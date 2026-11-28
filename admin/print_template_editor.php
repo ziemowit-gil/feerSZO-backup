@@ -14,6 +14,8 @@ require_once dirname(__DIR__) . '/includes/print_templates.php';
 
 require_role('admin');
 pt_migrate();
+// Kod wzoru dla Mautica (includes/mautic_api.php szuka po nim wzoru zaświadczenia).
+try { db()->exec("ALTER TABLE print_templates ADD COLUMN code TEXT NULL"); } catch (\Throwable $e) {}
 
 $SELF       = APP_URL . '/admin/print_template_editor.php';
 $LIST       = APP_URL . '/admin/print_templates.php';
@@ -29,6 +31,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $cat  = array_key_exists($_POST['category'] ?? '', $categories) ? $_POST['category'] : 'wlasne';
     $desc = trim($_POST['description'] ?? '');
     $body = $_POST['body'] ?? '';
+    // Kod wzoru dla Mautica (template_code w kampanii): wielkie litery, cyfry, _ i -.
+    $code = strtoupper(trim((string)($_POST['code'] ?? '')));
+    if ($code !== '' && !preg_match('/^[A-Z0-9_-]{2,64}$/', $code)) {
+        flash_set('danger', 'Kod wzoru może mieć tylko litery, cyfry, „_” i „-” (2–64 znaki).');
+        header('Location: ' . $SELF . ($id ? '?id=' . $id : '?new=1&cat=' . $cat)); exit;
+    }
+    if ($code !== '' && db_one("SELECT 1 FROM print_templates WHERE upper(code)=? AND id<>?", [$code, $id])) {
+        flash_set('danger', 'Kod „' . $code . '” ma już inny wzór.');
+        header('Location: ' . $SELF . ($id ? '?id=' . $id : '?new=1&cat=' . $cat)); exit;
+    }
 
     if (!$name) {
         flash_set('danger', 'Nazwa wzoru jest wymagana.');
@@ -69,6 +81,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'name'             => $name,
             'category'         => $cat,
             'description'      => $desc,
+            'code'             => $code !== '' ? $code : null,
             'body'             => $body,
             'options'          => json_encode($options),
             'background_image' => $bg,
@@ -78,9 +91,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         flash_set('success', 'Wzór zapisany.');
     } else {
         db()->prepare(
-            "UPDATE print_templates SET name=?, category=?, description=?, body=?, options=?, background_image=?,
+            "UPDATE print_templates SET name=?, category=?, description=?, code=?, body=?, options=?, background_image=?,
              updated_at=datetime('now','localtime') WHERE id=?"
-        )->execute([$name, $cat, $desc, $body, json_encode($options), $bg, $id]);
+        )->execute([$name, $cat, $desc, $code !== '' ? $code : null, $body, json_encode($options), $bg, $id]);
         flash_set('success', 'Wzór zaktualizowany.');
     }
 
@@ -157,6 +170,13 @@ include dirname(__DIR__) . '/includes/header.php';
     <div class="col-md-4">
       <label class="form-label small fw-semibold mb-1">Opis (opcjonalnie)</label>
       <input name="description" class="form-control form-control-sm" value="<?= h($tpl['description'] ?? '') ?>">
+    </div>
+    <div class="col-md-5">
+      <label for="pt-code" class="form-label small fw-semibold mb-1">Kod dla Mautica (opcjonalnie)</label>
+      <input id="pt-code" name="code" class="form-control form-control-sm font-monospace" maxlength="64"
+             pattern="[A-Za-z0-9_\-]{2,64}" aria-describedby="pt-code-help"
+             value="<?= h($tpl['code'] ?? '') ?>" placeholder="np. CERT_WCAG_2026">
+      <div id="pt-code-help" class="form-text">Ten sam kod wpisz w akcji kampanii „Zaświadczenie z SZO” (pole template_code). Działa dla aktywnych wzorów kategorii „Zaświadczenie”.</div>
     </div>
   </div>
 

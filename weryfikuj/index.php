@@ -17,6 +17,17 @@ header('X-Robots-Tag: noindex, nofollow');
 
 $code   = trim($_GET['kod'] ?? $_POST['kod'] ?? '');
 $req    = $code !== '' ? get_certificate_by_verify_code($code) : null;
+
+// Zaświadczenia ze szkoleń wystawione przez kampanię Mautica (includes/mautic_api.php).
+$mautic = null;
+if ($code !== '' && !$req && preg_match('/^[A-Za-z0-9]{6,20}$/', $code)) {
+    try {
+        $mautic = db_one("SELECT * FROM mautic_certificates WHERE upper(verify_code)=upper(?)", [$code]);
+    } catch (\Throwable $e) { $mautic = null; } // tabeli jeszcze nie ma
+    if ($mautic) {
+        $req = ['status' => 'wydane', 'cert_number' => $mautic['cert_number'], 'issued_at' => $mautic['created_at']];
+    }
+}
 $result = null; // 'valid' | 'pending' | 'rejected' | 'notfound'
 
 $person = ''; $okres = ''; $typ_label = 'Zaświadczenie';
@@ -31,7 +42,10 @@ if ($code !== '') {
         $result = 'rejected';
     }
 
-    if ($req && $result === 'valid') {
+    if ($mautic) {
+        $person    = (string)$mautic['person_name'];
+        $typ_label = 'Zaświadczenie ukończenia szkolenia „' . $mautic['training_title'] . '”';
+    } elseif ($req && $result === 'valid') {
         $t     = table_for_type($req['contract_type']);
         $row   = $t ? db_one("SELECT * FROM {$t} WHERE id=?", [$req['contract_id']]) : null;
         $person = $row ? get_contract_person_name($req['contract_type'], $row) : '';
