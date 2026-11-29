@@ -380,8 +380,9 @@ $accBox = function (string $only = '') use ($accessMsgs, $accSecrets, $accMask, 
     <li>Gdy dodamy Twój adres do Claude, dostaniesz wiadomość na nową skrzynkę.</li>
   </ol>
   <p class="tw-mb-3">Masz już link aktywacyjny? Otwórz go z wiadomości e-mail.</p>
-  <p class="tw-mb-4">Chcesz dostęp do Claude, a nie masz jeszcze konta? Napisz do nas w zakładce <a href="<?= h($U('sprawy')) ?>">Moje sprawy</a>.</p>
-  <a class="m-btn" href="<?= h($claudeStud['url']) ?>" target="_blank" rel="noopener">Strona kont @stud i Claude<span class="tw-sr-only"> (otwiera się w nowej karcie)</span></a>
+  <p class="tw-mb-4">Chcesz dostęp do Claude? Złóż wniosek. Twoje dane i kursy przeniesiemy z panelu, nie musisz ich wpisywać.</p>
+  <a class="m-btn" href="<?= h(route('lk.claude.request')) ?>">Złóż wniosek o Claude</a>
+  <a class="m-btn-ghost" href="<?= h($claudeStud['url']) ?>" target="_blank" rel="noopener">Strona kont @stud i Claude<span class="tw-sr-only"> (otwiera się w nowej karcie)</span></a>
 </section>
 <?php elseif (isset(ClaudeBilling::PRODUCTS[$page]) && !isset($paid[$page])): ?>
 <h1 class="m-title"><?= h(ClaudeBilling::P($page)['label']) ?></h1>

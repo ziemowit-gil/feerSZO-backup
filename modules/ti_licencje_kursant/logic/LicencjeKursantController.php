@@ -352,6 +352,19 @@ final class LicencjeKursantController
     }
 
     /** Przejście do portalu płatności (/platnosci) jednym kliknięciem — tam wszystkie opłaty uczestnika (zajęcia, licencje, inne). */
+    /** Claude → „Złóż wniosek”: świeży podpisany link (10 minut) do formularza w stud-claude z danymi z TI. Podgląd admina nie wychodzi. */
+    public function claudeRequest(): ?string
+    {
+        $me = $this->me();
+        if ($me['imp'] !== '') return $this->flash('err', 'Podgląd administratora: wniosek składa sam kursant.');
+        require_once dirname(__DIR__, 3) . '/includes/claude_request_link.php';
+        $url = crq_link($me['cid'], ClaudeStud::url());
+        if (!$url) return $this->flash('err', 'Wniosku nie da się teraz otworzyć. Napisz do biura w zakładce Moje sprawy.');
+        $this->log($me, 'claude_request_link', 'Przejście do wniosku o konto @stud i Claude (stud-claude).');
+        header('Location: ' . $url, true, 302);
+        exit;
+    }
+
     public function portal(): ?string
     {
         $me = $this->me();

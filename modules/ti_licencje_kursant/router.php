@@ -79,6 +79,7 @@ $r->group(['lp.auth', 'lp.contact', 'lp.readonly'], function (Router $r) {
     $r->get('/sprawy',                 [LicencjeKursantController::class, 'cases'])->name('lk.cases');
     $r->get('/sprawy/{kind}/{id}',     [LicencjeKursantController::class, 'caseView'])->name('lk.case');          // podgląd sprawy AM / zgłoszenia AM…
     $r->post('/sprawy/zgloszenie/{id}/odpowiedz', [LicencjeKursantController::class, 'caseReply'])->name('lk.case.reply');
+    $r->get('/claude/wniosek',         [LicencjeKursantController::class, 'claudeRequest'])->name('lk.claude.request');   // podpisany link (10 min) do wniosku w stud-claude
     $r->get('/produkty',               [LicencjeKursantController::class, 'products'])->name('lk.products');
     $r->get('/konto',                  [LicencjeKursantController::class, 'account'])->name('lk.account');
     $r->get('/dysk',                   [LicencjeKursantController::class, 'drive'])->name('lk.drive');             // Dysk Online (pilotaż, sdata.net.pl)
