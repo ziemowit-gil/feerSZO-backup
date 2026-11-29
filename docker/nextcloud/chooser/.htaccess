@@ -1,0 +1,12 @@
+# nc.feer.org.pl = strona wyboru serwera chmury (Atlas / Galaxy), od 2026-11.
+# Dotychczasowy Nextcloud przeniesiony na atlas.feer.org.pl: adresy API, synchronizacji,
+# udostępnień i logowania przekierowane tam (308 zachowuje metodę i treść żądania).
+DirectoryIndex index.html
+<IfModule mod_rewrite.c>
+  RewriteEngine on
+  RewriteRule ^(remote|public|ocs/v[12]|status|cron)\.php(.*)$ https://atlas.feer.org.pl/$1.php$2 [R=308,L]
+  RewriteRule ^ocs/(.*)$ https://atlas.feer.org.pl/ocs/$1 [R=308,L]
+  RewriteRule ^\.well-known/(carddav|caldav|webfinger|nodeinfo)(.*)$ https://atlas.feer.org.pl/.well-known/$1$2 [R=308,L]
+  RewriteRule ^(index\.php/)?(s|apps|login|f|settings|core|dav)(/.*)?$ https://atlas.feer.org.pl/$2$3 [R=308,L]
+  RewriteRule ^lokalne/?$ https://atlas.feer.org.pl/login?direct=1 [R=302,L]
+</IfModule>
