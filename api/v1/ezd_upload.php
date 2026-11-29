@@ -16,6 +16,8 @@
  *     grupa_id    — opcjonalnie: grupa plików w koszulce
  *     name        — opcjonalnie: własna nazwa pliku
  *     rpw_id      — dla target=rpw
+ *     wydruk      — opcjonalnie: 1 = SZO generuje „Wydruk dokumentu elektronicznego” (PDF z metryką i SHA-256) do tego pisma
+ *     podpis      — opcjonalnie: opis podpisu elektronicznego na wydruku (np. „podpis kwalifikowany PAdES, Jan Kowalski”)
  *   → 201 {"ok":true,"zalacznik_id":N}  |  201 {"ok":true,"rpw_id":N}
  */
 
@@ -74,4 +76,10 @@ $err = ezd_upload('file', $sprawa_id, $user_id, $pismo_id, null, null, null, $gr
 if ($err !== null) api_error($err, 422);
 
 api_audit('upload', 'ezd_zalaczniki', (int)$new_id);
-api_json(['ok' => true, 'zalacznik_id' => (int)$new_id], 201);
+$wydruk_id = null;
+if ((string)($_POST['wydruk'] ?? '') === '1') {
+    // Automatyczny „Wydruk dokumentu elektronicznego” (metryka + SHA-256) do tego samego pisma
+    require_once dirname(__DIR__, 2) . '/includes/ezd_wydruk.php';
+    try { $wydruk_id = ezd_wydruk_create((int)$new_id, $user_id, (string)($_POST['podpis'] ?? '')); } catch (\Throwable $e) { error_log('[ezd_wydruk] ' . $e->getMessage()); }
+}
+api_json(['ok' => true, 'zalacznik_id' => (int)$new_id] + ($wydruk_id ? ['wydruk_id' => $wydruk_id] : []), 201);
