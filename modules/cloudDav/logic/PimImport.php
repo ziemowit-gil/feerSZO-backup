@@ -82,7 +82,17 @@ final class PimImport
     }
 
     public static function exportAvailable(): bool { return GraphPim::configured(); }
-    public static function importAvailable(): bool { return SsoConfig::cloudConfigured() && NcPim::available(); }
+    public static function importAvailable(): bool
+    {
+        if (!SsoConfig::cloudConfigured()) return false;
+        foreach (NcPim::targets() as $t) {
+            NcPim::use($t);
+            $ok = NcPim::available();
+            NcPim::use(null);
+            if ($ok) return true;
+        }
+        return false;
+    }
 
     /** Nowe zadanie albo ponowienie istniejącego dla konta Microsoft (od kopii; stare pliki zastąpi nowa kopia). */
     public static function queue(string $upn, string $email, string $by): int
@@ -151,7 +161,7 @@ final class PimImport
         $j = self::job($id);
         if (!$j || empty($j['exported_at'])) return false;
         $st = json_decode((string)$j['state_json'], true) ?: [];
-        unset($st['imp']);
+        unset($st['imp'], $st['impt']);
         db_exec("UPDATE pim_jobs SET status='queued', phase='import', state_json=?, attempts=0, next_run_at=?, locked_until=NULL, last_error=NULL, created_by=?, updated_at=? WHERE id=?",
                 [json_encode($st, JSON_UNESCAPED_UNICODE), date('Y-m-d H:i:s'), $by, date('Y-m-d H:i:s'), $id]);
         return true;
@@ -325,13 +335,47 @@ final class PimImport
 
     // ── faza 2: import do chmury ─────────────────────────────────────────────
 
+    /**
+     * Import na każdy serwer chmury z NcPim::targets() (atlas + galaxy). Postęp osobno na serwer ($st['impt'][nazwa]),
+     * liczniki wspólne w $st['imp']. Serwer, na którym nie ma konta, jest pomijany z notatką (konto powstaje przy pierwszym
+     * logowaniu albo synchronizacji kont) — import tam można powtórzyć „Importuj ponownie”.
+     */
     private static function import(array $job, string $uid, array &$st, int $deadline): bool
     {
-        $dir = self::dir($job);
         $st['imp'] = ($st['imp'] ?? []) + ['cal' => 0, 'events' => 0, 'contacts' => 0, 'ab' => false, 'notes' => [], 'failed_ev' => 0, 'failed_ct' => 0];
+        $st['impt'] = $st['impt'] ?? [];
+        try {
+            foreach (NcPim::targets() as $t) {
+                $name = (string)$t['name'];
+                if (!empty($st['impt'][$name]['done'])) continue;
+                NcPim::use($t);
+                $st['impt'][$name] = ($st['impt'][$name] ?? []) + ['cal' => 0, 'ab' => false, 'done' => false];
+                try {
+                    if (!self::importTarget($job, $uid, $st, $st['impt'][$name], $deadline)) return false;
+                } catch (\RuntimeException $e) {
+                    if (!str_contains($e->getMessage(), 'nie ma konta')) throw $e;
+                    $st['imp']['notes'][] = $name . ': pominięto, nie ma tam konta ' . $uid;
+                }
+                $st['impt'][$name]['done'] = true;
+                self::saveState((int)$job['id'], $st);
+            }
+        } finally {
+            NcPim::use(null);
+        }
+        $imp = $st['imp'];
+        db_exec("UPDATE pim_jobs SET imported_events=?, imported_contacts=?, failed=?, log=? WHERE id=?",
+                [(int)$imp['events'], (int)$imp['contacts'], (int)$imp['failed_ev'] + (int)$imp['failed_ct'], mb_substr(implode("\n", $imp['notes']), 0, 4000), (int)$job['id']]);
+        return true;
+    }
+
+    /** Import na jeden serwer (NcPim::use). $p = postęp tego serwera. */
+    private static function importTarget(array $job, string $uid, array &$st, array &$p, int $deadline): bool
+    {
+        $dir = self::dir($job);
         $imp = &$st['imp'];
+        $srv = NcPim::name();
         foreach ($st['cals'] ?? [] as $i => $c) {
-            if ($i < $imp['cal']) continue;
+            if ($i < $p['cal']) continue;
             $enc = $dir . 'cal-' . $c['n'] . '.ics.enc';
             if ((int)$c['events'] > 0 && is_file($enc)) {
                 $uri = $c['n'] === 1 ? 'outlook' : 'outlook-' . $c['n'];
@@ -343,26 +387,24 @@ final class PimImport
                 if (preg_match('/Total Created:\s*(\d+)/i', $sum, $a) && preg_match('/Total Updated:\s*(\d+)/i', $sum, $b)) $imp['events'] += (int)$a[1] + (int)$b[1];
                 else $imp['events'] += (int)$c['events'];
                 if (preg_match('/Total Errors:\s*(\d+)/i', $sum, $e)) $imp['failed_ev'] += (int)$e[1];
-                $imp['notes'][] = $uri . ': ' . mb_substr(trim((string)$r['summary']), 0, 300);
+                $imp['notes'][] = $srv . ' ' . $uri . ': ' . mb_substr(trim((string)$r['summary']), 0, 300);
             }
-            $imp['cal'] = $i + 1;
+            $p['cal'] = $i + 1;
             self::saveState((int)$job['id'], $st);
             if (time() > $deadline - 30) return false;
         }
-        if (!$imp['ab']) {
+        if (!$p['ab']) {
             $enc = $dir . 'contacts.vcf.enc';
             if (is_file($enc)) {
                 NcPim::ensureAddressbook($uid, self::ADDRESSBOOK_URI, 'Kontakty z Outlooka');
                 $tmp = self::plainTemp($dir, $enc);
                 try { $r = NcPim::importVcards($uid, self::ADDRESSBOOK_URI, $tmp); } finally { @unlink($tmp); }
-                $imp['contacts'] = $r['created'] + $r['updated'];
-                $imp['failed_ct'] = (int)$r['failed'];
-                if ($r['errors']) $imp['notes'][] = 'kontakty: ' . implode('; ', $r['errors']);
+                $imp['contacts'] = max((int)$imp['contacts'], $r['created'] + $r['updated']);
+                $imp['failed_ct'] += (int)$r['failed'];
+                if ($r['errors']) $imp['notes'][] = $srv . ' kontakty: ' . implode('; ', $r['errors']);
             }
-            $imp['ab'] = true;
+            $p['ab'] = true;
         }
-        db_exec("UPDATE pim_jobs SET imported_events=?, imported_contacts=?, failed=?, log=? WHERE id=?",
-                [(int)$imp['events'], (int)$imp['contacts'], (int)$imp['failed_ev'] + (int)$imp['failed_ct'], mb_substr(implode("\n", $imp['notes']), 0, 4000), (int)$job['id']]);
         unset($imp);
         return true;
     }
