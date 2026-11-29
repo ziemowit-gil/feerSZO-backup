@@ -7,7 +7,8 @@
  *  - moduł Licencje: aktywne, niewygasłe przypisanie k30_ti_client_licenses licencji, której nazwa albo dostawca
  *    zawiera „claude” / „anthropic” / „antropic”,
  *  - Panel Licencji: abonament claude_subscriptions (product = claude, bez testów) w stanie requested / active / suspended.
- * GET → {"licences":[{client_id, student_no, first_name, last_name, email, phone, sources[], login, status, since, expires_at}], "generated":"…"}
+ * GET → {"licences":[{client_id, student_no, first_name, last_name, email, phone, is_minor, guardian_email, guardian_name, sources[], login, status, since, expires_at}], "generated":"…"}
+ * Osoba niepełnoletnia: guardian_email = e-mail opiekuna (kontakt w sprawach, np. postępowaniach wyjaśniających).
  *
  * Zabezpieczenie: nagłówek X-Internal-Key = ustawienie claude_stud_api_key (co najmniej 32 znaki; nowy klucz:
  * php cli/claudeStudApiKey.php). Puste ustawienie = endpoint wyłączony (403).
@@ -68,7 +69,16 @@ foreach ($people as $cid => $p) {
     $c = db_one("SELECT id, name, email, phone FROM k30_clients WHERE id = ?", [$cid]);
     if (!$c) continue;
     $no = '';
-    try { $no = (string)(db_value("SELECT student_no FROM k30_ti_student_accounts WHERE client_id = ? AND COALESCE(student_no,'') <> '' ORDER BY id LIMIT 1", [$cid]) ?? ''); } catch (\Throwable $e) {}
+    $minor = false; $gEmail = ''; $gName = '';
+    try {
+        $sa = db_one("SELECT student_no, COALESCE(is_minor,0) AS is_minor, guardian_email, guardian_name FROM k30_ti_student_accounts WHERE client_id = ? ORDER BY (COALESCE(student_no,'') = ''), id LIMIT 1", [$cid]);
+        if ($sa) {
+            $no = (string)$sa['student_no'];
+            $minor = (int)$sa['is_minor'] === 1;
+            $gEmail = strtolower(trim((string)$sa['guardian_email']));
+            $gName = trim((string)$sa['guardian_name']);
+        }
+    } catch (\Throwable $e) {}
     $name = preg_split('/\s+/u', trim((string)$c['name'])) ?: [];
     $last = count($name) > 1 ? (string)array_pop($name) : '';
     $email = strtolower(trim((string)$c['email']));
@@ -79,6 +89,9 @@ foreach ($people as $cid => $p) {
         'last_name'  => $last,
         'email'      => filter_var($email, FILTER_VALIDATE_EMAIL) ? $email : '',
         'phone'      => trim((string)$c['phone']),
+        'is_minor'   => $minor,
+        'guardian_email' => filter_var($gEmail, FILTER_VALIDATE_EMAIL) ? $gEmail : '',
+        'guardian_name'  => $gName,
         'sources'    => $p['sources'],
         'login'      => $p['login'],
         'status'     => $p['status'],
