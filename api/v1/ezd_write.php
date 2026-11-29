@@ -14,6 +14,9 @@
  *   POST ?resource=pisma   {sprawa_id, title, kierunek?, nadawca?, odbiorca?, tresc?,
  *                           data_pisma?, data_wplywu?, rodzaj_medium?}
  *        → 201 {"ok":true,"id":N}
+ *   POST ?resource=wysylka {pismo_id, sposob?, odbiorca?, adres?}   → wpis RPW-W (książka nadawcza) „przygotowana” do pisma
+ *        wychodzącego; nadanie przez Postivo.pl robi pracownik w SZO (EZD → przesyłka → Postivo), bo list jest płatny.
+ *        → 201 {"ok":true,"id":N,"rpwy_nr":N,"rok":YYYY}
  *   POST ?resource=rpw     {typ?, nadawca?, opis?, znak_obcy?, uwagi?, data_wplywu?}
  *        → 201 {"ok":true,"id":N,"rpw_nr":N,"rok":YYYY}
  *   Body: JSON (Content-Type: application/json) albo form-data.
@@ -100,6 +103,19 @@ try {
         api_json(['ok' => true, 'id' => $id], 201);
     }
 
+    if ($resource === 'wysylka') {
+        require_once dirname(__DIR__, 2) . '/includes/ezd_rpwy.php';
+        $pid = (int)($in['pismo_id'] ?? 0);
+        $p = $pid > 0 ? ezd_pismo_get($pid) : null;
+        if (!$p) api_error('Wymagane: pismo_id istniejącego pisma.', 422);
+        if (($p['kierunek'] ?? '') !== 'wychodzace') api_error('Wysyłka tylko dla pisma wychodzącego.', 422);
+        $sposob = array_key_exists($str('sposob'), EZD_RPWY_SPOSOBY) ? $str('sposob') : 'polecony';
+        $odb = trim($str('odbiorca') . ($str('adres') !== '' ? ', ' . $str('adres') : ''));
+        $r = ezd_rpwy_from_pismo($pid, array_filter(['sposob' => $sposob, 'odbiorca' => $odb, 'status' => 'przygotowana']), $user_id);
+        api_audit('create', 'ezd_rpwy', (int)$r['id']);
+        api_json(['ok' => true] + $r, 201);
+    }
+
     if ($resource === 'rpw') {
         $typ = array_key_exists($str('typ'), EZD_RPW_TYPY) ? $str('typ') : 'list';
         $data = $str('data_wplywu');
@@ -115,4 +131,4 @@ try {
     api_error($e->getMessage(), 422);
 }
 
-api_error('Nieznany resource (POST: sprawy, pisma, rpw).', 404);
+api_error('Nieznany resource (POST: sprawy, pisma, wysylka, rpw).', 404);
