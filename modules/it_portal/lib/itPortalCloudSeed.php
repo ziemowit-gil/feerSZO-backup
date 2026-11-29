@@ -28,7 +28,7 @@
 
 /** Adres chmury: z ustawień logowania jednokrotnego, domyślnie produkcyjny. */
 function itPortalCloudUrl(): string {
-    $url = 'https://nc.feer.org.pl';
+    $url = 'https://atlas.feer.org.pl';
     try {
         require_once dirname(__DIR__, 2) . '/sso_logto/lib/SsoConfig.php';
         if (SsoConfig::cloudUrl() !== '') $url = rtrim(SsoConfig::cloudUrl(), '/');
@@ -238,12 +238,19 @@ function itPortalCloudSlowNote(): string {
 }
 
 /**
- * Adresy chmury (polecenie 2026-11-14: „chmura będzie dostępna docelowo pod adresami nc.feer.org.pl, chmura.feer.org.pl i galaxy.feer.org.pl”).
+ * Adresy chmury. Od 2026-11-30 (polecenie: „nc.feer.org.pl ma pytać, gdzie chcesz się zalogować; galaxy dla plików wolo
+ * i mniej istotnych, na webh administracyjne”): nc.feer.org.pl = strona wyboru, atlas.feer.org.pl = chmura administracyjna
+ * (dotychczasowe pliki), galaxy.feer.org.pl = mniejsza chmura na projekty i wolontariat, 10 GB na konto. Konta na obu, jedno logowanie.
  */
 function itPortalCloudAddresses(): string {
-    return '<p>Docelowo chmura będzie dostępna pod trzema adresami: nc.feer.org.pl, chmura.feer.org.pl i galaxy.feer.org.pl. '
-         . 'Wszystkie prowadzą do tej samej chmury, tego samego konta i tych samych plików, więc wybierz ten, który łatwiej Ci zapamiętać. '
-         . 'Na razie używaj adresu nc.feer.org.pl.</p>';
+    return '<p>Fundacja ma dwa serwery chmury. Na oba logujesz się tym samym kontem i hasłem (logowanie jednokrotne IAM), '
+         . 'a konto masz od razu na każdym z nich.</p>'
+         . '<ul><li><a href="https://atlas.feer.org.pl/">atlas.feer.org.pl</a>: chmura administracyjna, dokumenty biura, umowy, finanse i foldery zespołów. '
+         . 'Tu są wszystkie pliki z dawnego adresu nc.feer.org.pl.</li>'
+         . '<li><a href="https://galaxy.feer.org.pl/">galaxy.feer.org.pl</a>: mniejsza chmura na projekty, wydarzenia i pliki wolontariuszy, 10 GB na konto.</li></ul>'
+         . '<p>Pod adresem <a href="https://nc.feer.org.pl/">nc.feer.org.pl</a> jest teraz strona, na której wybierasz serwer. '
+         . 'Programy do synchronizacji, kalendarze i kontakty ustawione na nc.feer.org.pl same trafiają do Atlasa, ale przy nowej konfiguracji '
+         . 'wpisz od razu atlas.feer.org.pl albo galaxy.feer.org.pl. Atlas rozpoznasz po niebieskim kolorze, Galaxy po fioletowym.</p>';
 }
 
 /**

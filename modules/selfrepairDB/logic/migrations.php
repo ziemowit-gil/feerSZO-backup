@@ -847,6 +847,16 @@ return [
     // (polecenie 2026-11-13). Nadpisuje wstęp i artykuły także tam, gdzie poprzednia migracja już się wykonała.
     // Portal Usług IT, „Chmura plików”: logowanie przez IAM już działa (polecenie 2026-11-13 „zaktualizuj, że już obsługuje IAM”) —
     // wstęp usługi i oba artykuły (nextcloud, instalacja-aplikacji): kroki z logowaniem jednokrotnym, ramka „Chmura obsługuje już IAM”.
+    // Portal Usług IT: dwa serwery chmury od 2026-11-30 (atlas administracyjny, galaxy projektowy 10 GB, nc.feer.org.pl = strona wyboru).
+    '2026-11_it_portal_cloud_atlas_galaxy' => [
+        'desc' => 'Portal Usług IT: chmura na dwóch serwerach (Atlas i Galaxy), nc.feer.org.pl jako strona wyboru',
+        'run'  => static function () use ($ROOT): void {
+            require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
+            require_once $ROOT . '/modules/it_portal/lib/itPortalCloudSeed.php';
+            itPortalCloudApply(ITP_SZO_URL);
+        },
+    ],
+
     '2026-11_it_portal_cloud_iam' => [
         'desc' => 'Portal Usług IT: chmura plików obsługuje logowanie jednokrotne (IAM) — wstęp i artykuły',
         'run'  => static function () use ($ROOT): void {
