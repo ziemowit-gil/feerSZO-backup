@@ -1,6 +1,6 @@
 <?php
 /**
- * feer_cloud_save — poczta.feer.org.pl ↔ chmura FEER (nc.feer.org.pl).
+ * feer_cloud_save — poczta.feer.org.pl ↔ chmura FEER (atlas.feer.org.pl).
  *
  * 1) „Zapisz w chmurze” dla załączników odebranych wiadomości: menu załącznika
  *    (przycisk ▾ przy pliku) → „Zapisz w chmurze” i, przy kilku plikach,

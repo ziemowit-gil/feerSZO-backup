@@ -1,7 +1,7 @@
 <?php
 // Duże załączniki trafiają do chmury jako link. Hasło chmury ≠ hasło poczty, więc od razu
 // logowanie Nextcloud Login Flow (jednorazowa zgoda w chmurze, potem hasło aplikacji).
-$config['nextcloud_attachment_server'] = 'https://nc.feer.org.pl';
+$config['nextcloud_attachment_server'] = 'https://atlas.feer.org.pl';
 $config['nextcloud_attachment_username'] = '%u';
 $config['nextcloud_attachment_dont_try_mail_password'] = true;
 $config['nextcloud_attachment_folder'] = 'Załączniki z poczty';

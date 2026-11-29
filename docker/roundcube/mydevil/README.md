@@ -41,7 +41,7 @@ Cron (blok `# roundcube-poczta`): 3:40 `bin/cleandb.sh`, 3:50 `bin/backup.sh`.
 ## Kontakty z chmury (CardDAV)
 
 Wtyczka `carddav` 5.1.5 (mstilkerich/rcmcarddav, paczka z zależnościami) w `app/plugins/carddav`.
-Preset „Chmura FEER” (`https://nc.feer.org.pl/remote.php/dav/`, adres zablokowany). Hasło do chmury
+Preset „Chmura FEER” (`https://atlas.feer.org.pl/remote.php/dav/`, adres zablokowany). Hasło do chmury
 jest inne niż do poczty, więc login i hasło (najlepiej hasło aplikacji z
 https://szo.feer.org.pl/kalendarz-kontakty) użytkownik wpisuje sam: Ustawienia → Kontakty CardDAV.
 Tabele wtyczki tworzą się same przy pierwszym logowaniu.
@@ -100,7 +100,7 @@ show_additional_headers. Konfiguracje wtyczek: `plugin-config/` = `~/roundcube/c
 ## Kalendarz i kontakty z chmury (feer_cloud_dav)
 
 Po połączeniu z chmurą (Login Flow, konto FEER/Logto) kalendarz przechodzi na `caldav`
-(nc.feer.org.pl, hasło aplikacji w adresie — kolab_dav_client czyta user:pass z URL-a), bez połączenia
+(atlas.feer.org.pl, hasło aplikacji w adresie — kolab_dav_client czyta user:pass z URL-a), bez połączenia
 `database`. `calendar_driver` NIE może być w configu wtyczki calendar (jej load_config nadpisałby
 ustawienie). Kontakty: preset carddav „Chmura FEER” liczony z tego samego połączenia
 (`carddav.config.inc.php`), odświeżany raz na sesję i zaraz po połączeniu. Ustawienie własnych wtyczek:

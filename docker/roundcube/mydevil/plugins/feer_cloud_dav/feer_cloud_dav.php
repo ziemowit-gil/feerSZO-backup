@@ -4,7 +4,7 @@
  *
  * Gdy poczta jest połączona z chmurą (preferencja nextcloud_login z feer_cloud_save,
  * Login Flow v2 przez konto FEER/Logto), kalendarz używa sterownika caldav na
- * nc.feer.org.pl z hasłem aplikacji podanym w adresie (kolab_dav_client czyta
+ * atlas.feer.org.pl z hasłem aplikacji podanym w adresie (kolab_dav_client czyta
  * user:pass z URL-a). Bez połączenia: sterownik database (kalendarz w bazie Roundcube).
  *
  * MUSI być na liście pluginów PRZED calendar, a calendar_driver/calendar_caldav_server

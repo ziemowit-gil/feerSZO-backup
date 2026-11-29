@@ -68,7 +68,7 @@ $config['plugins'] = [
     'feer_accounts',         // kilka skrzynek, przełączanie bez wylogowania (Ustawienia → Moje skrzynki; własny)
     'feer_theme',            // barwy FEER na skinie Elastic (własny)
     'feer_signature',        // stopka z SZO w tożsamości przy logowaniu (własny)
-    'carddav',               // książki adresowe z chmury nc.feer.org.pl
+    'carddav',               // książki adresowe z chmury atlas.feer.org.pl
     'feer_directory',        // książka „Fundacja FEER” z katalogu SZO (własny, tylko @feer.org.pl)
     'feer_cloud_dav',        // kalendarz z chmury po połączeniu (PRZED calendar; własny)
     'libcalendaring',        // wymagane przez calendar
@@ -127,7 +127,7 @@ $config['collected_senders'] = true;
 // feer_cloud_save: folder w chmurze (pod nim RRRR-MM); logowanie = połączenie nextcloud_attachments
 // Chmura FEER dla własnych wtyczek (feer_cloud_save, feer_cloud_dav) — niezależnie od tego, czy
 // nextcloud_attachments (który ma własne nextcloud_attachment_server) jest w danym zadaniu załadowany
-$config['feer_cloud_server'] = 'https://nc.feer.org.pl';
+$config['feer_cloud_server'] = 'https://atlas.feer.org.pl';
 $config['feer_cloud_save_folder'] = 'Załączniki z poczty/Odebrane';
 // Zachęta „Połącz pocztę z chmurą” po logowaniu: tylko skrzynki na tych serwerach IMAP (@feer.org.pl)
 $config['feer_cloud_prompt_hosts'] = ['imap.dpoczta.pl'];

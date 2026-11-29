@@ -1,6 +1,6 @@
 <?php
 /**
- * carddav (rcmcarddav 5.x) — kontakty z chmury FEER (Nextcloud nc.feer.org.pl), autokonfiguracja.
+ * carddav (rcmcarddav 5.x) — kontakty z chmury FEER (Nextcloud atlas.feer.org.pl), autokonfiguracja.
  *
  * Preset „Chmura FEER” powstaje sam, gdy poczta jest połączona z chmurą (preferencja
  * nextcloud_login z feer_cloud_save: Login Flow v2 przez konto FEER/Logto → hasło aplikacji).
@@ -18,7 +18,7 @@ $__nl = (!empty($__rc->user) && !empty($__rc->user->ID))
 if (!empty($__nl['loginName']) && !empty($__nl['appPassword'])) {
     $prefs['chmura'] = [
         'accountname'   => 'Chmura FEER',
-        'discovery_url' => 'https://nc.feer.org.pl/remote.php/dav/',
+        'discovery_url' => 'https://atlas.feer.org.pl/remote.php/dav/',
         'username'      => (string) $__nl['loginName'],
         'password'      => (string) $__nl['appPassword'],
         'fixed'         => ['accountname', 'discovery_url', 'username', 'password'],

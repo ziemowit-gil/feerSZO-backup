@@ -1,6 +1,6 @@
 <?php
 // kolab/calendar. Sterownik i adres CalDAV ustawia feer_cloud_dav (NIE tutaj — load_config wtyczki
-// nadpisałby ustawienie): chmura połączona → caldav na nc.feer.org.pl, inaczej database (main config).
+// nadpisałby ustawienie): chmura połączona → caldav na atlas.feer.org.pl, inaczej database (main config).
 // Zaproszenia (iTIP) z maili da się przyjąć do tego kalendarza; wysyłka przez SMTP użytkownika.
 $config['calendar_default_view'] = 'agendaWeek';
 $config['calendar_timeslots'] = 2;
