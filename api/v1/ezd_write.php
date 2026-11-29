@@ -14,9 +14,9 @@
  *   POST ?resource=pisma   {sprawa_id, title, kierunek?, nadawca?, odbiorca?, tresc?,
  *                           data_pisma?, data_wplywu?, rodzaj_medium?}
  *        → 201 {"ok":true,"id":N}
- *   POST ?resource=wysylka {pismo_id, sposob?, odbiorca?, adres?}   → wpis RPW-W (książka nadawcza) „przygotowana” do pisma
- *        wychodzącego; nadanie przez Postivo.pl robi pracownik w SZO (EZD → przesyłka → Postivo), bo list jest płatny.
- *        → 201 {"ok":true,"id":N,"rpwy_nr":N,"rok":YYYY}
+ *   POST ?resource=wysylka {pismo_id, sposob?, odbiorca?, adres?}   → wpis RPW-W (książka nadawcza) do pisma wychodzącego:
+ *        sposob=email → „nadana” (wysłane e-mailem przez aplikację), inne → „przygotowana” (nadanie przez Postivo.pl w SZO, list jest płatny).
+ *        → 201 {"ok":true,"id":N,"rpwy_nr":N,"rok":YYYY,"znak":"RPW-W N/YYYY"}
  *   POST ?resource=rpw     {typ?, nadawca?, opis?, znak_obcy?, uwagi?, data_wplywu?}
  *        → 201 {"ok":true,"id":N,"rpw_nr":N,"rok":YYYY}
  *   Body: JSON (Content-Type: application/json) albo form-data.
@@ -111,7 +111,10 @@ try {
         if (($p['kierunek'] ?? '') !== 'wychodzace') api_error('Wysyłka tylko dla pisma wychodzącego.', 422);
         $sposob = array_key_exists($str('sposob'), EZD_RPWY_SPOSOBY) ? $str('sposob') : 'polecony';
         $odb = trim($str('odbiorca') . ($str('adres') !== '' ? ', ' . $str('adres') : ''));
-        $r = ezd_rpwy_from_pismo($pid, array_filter(['sposob' => $sposob, 'odbiorca' => $odb, 'status' => 'przygotowana']), $user_id);
+        // E-mail wysyła stud-cloude od razu (nadana); list (Postivo) czeka na nadanie w SZO (przygotowana)
+        $r = ezd_rpwy_from_pismo($pid, array_filter(['sposob' => $sposob, 'odbiorca' => $odb, 'status' => $sposob === 'email' ? 'nadana' : 'przygotowana',
+            'data_wysylki' => date('Y-m-d')]), $user_id);
+        $r['znak'] = 'RPW-W ' . $r['rpwy_nr'] . '/' . $r['rok'];
         api_audit('create', 'ezd_rpwy', (int)$r['id']);
         api_json(['ok' => true] + $r, 201);
     }
