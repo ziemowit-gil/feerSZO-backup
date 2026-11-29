@@ -17,6 +17,8 @@
  *   POST ?resource=wysylka {pismo_id, sposob?, odbiorca?, adres?}   → wpis RPW-W (książka nadawcza) do pisma wychodzącego:
  *        sposob=email → „nadana” (wysłane e-mailem przez aplikację), inne → „przygotowana” (nadanie przez Postivo.pl w SZO, list jest płatny).
  *        → 201 {"ok":true,"id":N,"rpwy_nr":N,"rok":YYYY,"znak":"RPW-W N/YYYY"}
+ *   POST ?resource=kod     {ref, title?}   → kod rejestru dokumentu do stopki wydruku (DocRegistry::printCodes, jeden kod na ref)
+ *        → 201 {"ok":true,"code":"WYD/123456AB","doc_number":"DOK/2026/000123","url":".../espis/?c=..."}
  *   POST ?resource=rpw     {typ?, nadawca?, opis?, znak_obcy?, uwagi?, data_wplywu?}
  *        → 201 {"ok":true,"id":N,"rpw_nr":N,"rok":YYYY}
  *   Body: JSON (Content-Type: application/json) albo form-data.
@@ -103,6 +105,18 @@ try {
         api_json(['ok' => true, 'id' => $id], 201);
     }
 
+    if ($resource === 'kod') {
+        // Kod rejestru dokumentu do stopki wydruku z innej aplikacji (jak stopki umów i wydruków w SZO): jeden stały kod na ref,
+        // QR -> /espis/?c=KOD (publiczna weryfikacja), Code128 = kod. stud-cloude rysuje je sam w swoim PDF.
+        require_once dirname(__DIR__, 2) . '/modules/doc_registry/lib/DocRegistry.php';
+        $ref = $str('ref');
+        if ($ref === '' || mb_strlen($ref) > 120) api_error('Wymagane: ref (do 120 znaków).', 422);
+        $f = DocRegistry::printCodes('stud-claude', $ref, $str('title') ?: $ref, '/');
+        if (!$f) api_error('Nie udało się nadać kodu.', 422);
+        api_audit('create', 'doc_registry', null);
+        api_json(['ok' => true, 'code' => $f['code'], 'doc_number' => $f['doc_number'], 'url' => $f['url']], 201);
+    }
+
     if ($resource === 'wysylka') {
         require_once dirname(__DIR__, 2) . '/includes/ezd_rpwy.php';
         $pid = (int)($in['pismo_id'] ?? 0);
@@ -134,4 +148,4 @@ try {
     api_error($e->getMessage(), 422);
 }
 
-api_error('Nieznany resource (POST: sprawy, pisma, wysylka, rpw).', 404);
+api_error('Nieznany resource (POST: sprawy, pisma, wysylka, kod, rpw).', 404);
