@@ -352,7 +352,7 @@ final class LicencjeKursantController
     }
 
     /** Przejście do portalu płatności (/platnosci) jednym kliknięciem — tam wszystkie opłaty uczestnika (zajęcia, licencje, inne). */
-    /** Claude → „Złóż wniosek”: świeży podpisany link (10 minut) do formularza w stud-claude z danymi z TI. Podgląd admina nie wychodzi. */
+    /** Claude → „Złóż wniosek” (albo Poczta kursanta → ?rodzaj=konto): świeży podpisany link (10 minut) do formularza w stud-claude z danymi z TI. Podgląd admina nie wychodzi. */
     public function claudeRequest(): ?string
     {
         $me = $this->me();
@@ -360,7 +360,9 @@ final class LicencjeKursantController
         require_once dirname(__DIR__, 3) . '/includes/claude_request_link.php';
         $url = crq_link($me['cid'], ClaudeStud::url());
         if (!$url) return $this->flash('err', 'Wniosku nie da się teraz otworzyć. Napisz do biura w zakładce Moje sprawy.');
-        $this->log($me, 'claude_request_link', 'Przejście do wniosku o konto @stud i Claude (stud-claude).');
+        $mailOnly = ($_GET['rodzaj'] ?? '') === 'konto';   // Poczta kursanta → wniosek o samą skrzynkę (rodzaj poza podpisem: to tylko domyślny wybór)
+        if ($mailOnly) $url .= '&rodzaj=konto';
+        $this->log($me, 'claude_request_link', $mailOnly ? 'Przejście do wniosku o pocztę kursanta @stud (stud-claude).' : 'Przejście do wniosku o konto @stud i Claude (stud-claude).');
         header('Location: ' . $url, true, 302);
         exit;
     }

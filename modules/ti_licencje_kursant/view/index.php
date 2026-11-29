@@ -50,8 +50,8 @@ $tiles['sprawy'] = ['Moje sprawy', $_nSpr ? [count($sprawy ?? []) . ' ' . (count
 $tiles['produkty'] = ['Produkty i usługi', $products ? [count($products) . ' ' . (count($products) === 1 ? 'usługa' : 'usługi'), 'ok'] : ['brak', 'off'], $prodMonthly > 0 ? ClaudeBilling::zl($prodMonthly) . ' miesięcznie' : '', false];
 $drive = array_values(array_filter($products, fn($x) => ($x['provider'] ?? '') === 'sdata' || stripos((string)$x['name'], 'dysk online') !== false))[0] ?? null;   // Dysk Online (pilotaż, sdata.net.pl)
 $tiles['dysk'] = ['Dysk Online', $drive ? ($drive['status'] === 'suspended' ? ['zawieszony', 'bad'] : ['aktywny', 'ok']) : ['pilotaż', 'due'], $drive ? (string)$drive['name'] : 'dysk w chmurze', false];
-// Poczta @stud.feer.org.pl (sdata.net.pl) — kafel tylko, gdy kadra wpisała konto (PocztaStud)
-if (!empty($studMail)) $tiles['poczta'] = ['Poczta kursanta', ['aktywna', 'ok'], (string)$studMail['login'], false];
+// Poczta @stud.feer.org.pl (sdata.net.pl): z kontem — dane logowania (PocztaStud); bez konta — wniosek w stud-claude
+$tiles['poczta'] = !empty($studMail) ? ['Poczta kursanta', ['aktywna', 'ok'], (string)$studMail['login'], false] : ['Poczta kursanta', ['brak', 'off'], 'złóż wniosek o skrzynkę', false];
 $cardModes = array_filter($paid, fn($v) => ($v['payMode'] ?? '') === 'card' && $v['sub'] && in_array($v['sub']['status'], ['requested', 'active', 'suspended'], true));
 $tiles['rozliczenia'] = ['Rozliczenia', $card ? ['karta podpięta', 'ok'] : ($cardModes ? ['podepnij kartę', 'due'] : ['przelew', 'off']), $card ? LicenceCard::label($card) : 'karta i dane do faktur', !$card && $cardModes];
 $tiles['konto'] = ['Moje konto', $login ? ['aktywne', 'ok'] : ['bez numeru', 'off'], ($login ? 'numer ' . $login . ', ' : '') . 'hasło, kontakt', false];   // numer w opisie (znacznik zamienia litery na wielkie)
@@ -611,7 +611,12 @@ $pchip = ['active' => ['działa', 'ok'], 'expiring' => ['kończy się wkrótce',
 <p class="m-explain">Twoja skrzynka e-mail w Fundacji, na osobnym serwerze pocztowym. Otwierasz ją w przeglądarce na stronie <?= h(preg_replace('#^https?://|/$#', '', PocztaStud::WEBMAIL)) ?> albo w programie pocztowym.</p>
 <?= $idsLine ?>
 <?php if (!$sm): ?>
-<section class="m-tile"><p class="tw-text-sm">Nie masz jeszcze poczty @<?= h(PocztaStud::DOMAIN) ?>. Jeśli jej potrzebujesz, napisz do biura.</p></section>
+<section class="m-tile" aria-labelledby="pm-wniosek">
+  <h2 class="m-sect" id="pm-wniosek">Nie masz jeszcze poczty @<?= h(PocztaStud::DOMAIN) ?></h2>
+  <p class="tw-text-sm tw-mb-3">Złóż wniosek o skrzynkę. Twoje dane i kursy przeniesiemy z panelu. Wniosek sprawdzi biuro, a decyzję zatwierdzi kierownik. Dane do logowania dostaniesz na prywatny e-mail.</p>
+  <p class="tw-text-sm tw-mb-3">Potrzebujesz też Claude? We wniosku wybierz „Konto i licencja Claude”.</p>
+  <a class="m-btn" href="<?= h(route('lk.claude.request') . (str_contains(route('lk.claude.request'), '?') ? '&' : '?') . 'rodzaj=konto') ?>">Złóż wniosek o pocztę kursanta</a>
+</section>
 <?php else: $pmHost = preg_replace('#^https?://|/$#', '', PocztaStud::WEBMAIL); ?>
 <div class="tw-grid lg:tw-grid-cols-12 tw-gap-4 tw-items-start">
   <section class="m-tile lg:tw-col-span-7" aria-labelledby="pm-h">
