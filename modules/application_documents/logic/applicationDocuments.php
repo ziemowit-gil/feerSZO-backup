@@ -460,7 +460,7 @@ function appDocsHtml(array $app, array $tpl): string {
         return '<b>' . nl2br(h($val !== '' ? $val : '—')) . '</b>';
     }, h($s));
     if (!empty($tpl['blocks'])) return appDocsBlocksHtml($app, $tpl, $v, $fill, $date);
-    $att = array_values(array_filter(array_map('trim', preg_split('/\R/', $v('zalaczniki')))));
+    $att = array_values(array_filter(array_map('trim', preg_split('/\R/u', $v('zalaczniki')))));
     if (!empty($app['plik'])) $att[] = 'plik dołączony do wniosku: ' . basename((string)$app['plik']);
 
     ob_start(); ?>
@@ -497,7 +497,7 @@ function appDocsHtml(array $app, array $tpl): string {
  * podmiotu — status i odpowiedź z SZO), 'line' (miejsce na podpis odręczny).
  */
 function appDocsBlocksHtml(array $app, array $tpl, callable $v, callable $fill, string $date): string {
-    $att = array_values(array_filter(array_map('trim', preg_split('/\R/', $v('zalaczniki')))));
+    $att = array_values(array_filter(array_map('trim', preg_split('/\R/u', $v('zalaczniki')))));
     if (!empty($app['plik'])) $att[] = 'plik dołączony do wniosku: ' . basename((string)$app['plik']);
     $out = '<div class="ad-place">' . h($date) . ' r.</div>';
     $titleDone = false;
@@ -521,10 +521,10 @@ function appDocsBlocksHtml(array $app, array $tpl, callable $v, callable $fill, 
                 $out .= '<p>' . $fill($b[1]) . '</p>';
                 break;
             case 'table':
-                $rows = array_values(array_filter(array_map('trim', preg_split('/\R/', (string)$v($b[1])))));
+                $rows = array_values(array_filter(array_map('trim', preg_split('/\R/u', (string)$v($b[1])))));
                 $out .= '<table class="ad-grid"><tr>' . implode('', array_map(fn($c) => '<th>' . h($c) . '</th>', $b[2])) . '</tr>';
                 foreach ($rows ?: [''] as $row) {
-                    $cells = array_map('trim', preg_split('/\s*[|;\t]\s*/', $row));
+                    $cells = array_map('trim', preg_split('/\s*[|;\t]\s*/u', $row));
                     $cells = array_pad(array_slice($cells, 0, count($b[2])), count($b[2]), '');
                     $out .= '<tr>' . implode('', array_map(fn($c) => '<td>' . ($c !== '' ? h($c) : '&nbsp;') . '</td>', $cells)) . '</tr>';
                 }
@@ -817,7 +817,7 @@ function appDocsReceiptHtml(array $app, array $tpl): string {
 
 <div class="rc-sec">C. DANE ODBIORCY</div>
 <table class="rc-t"><tr><?= $cell('Nazwa odbiorcy', $org, 2) ?><?= $cell('Numer w rejestrze przesyłek (EZD)', $rpw['label'] ?? 'oczekuje na rejestrację', 1, true) ?></tr>
-<tr><?= $cell('Adresat wskazany we wniosku', preg_replace('/\s*\R\s*/', ', ', trim((string)($f['organ'] ?? ''))), 2) ?><?= $cell('Sposób złożenia', 'elektronicznie — Panel współpracownika') ?></tr></table>
+<tr><?= $cell('Adresat wskazany we wniosku', preg_replace('/\s*\R\s*/u', ', ', trim((string)($f['organ'] ?? ''))), 2) ?><?= $cell('Sposób złożenia', 'elektronicznie — Panel współpracownika') ?></tr></table>
 
 <div class="rc-sec">D. SUMA KONTROLNA DOKUMENTU</div>
 <table class="rc-t"><tr><?= $cell('Algorytm', 'SHA-256') ?><?= $cell('Wartość skrótu treści wniosku', appDocsHashPretty($hash), 2, true) ?></tr></table>
