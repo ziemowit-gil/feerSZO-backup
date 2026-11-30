@@ -2883,4 +2883,14 @@ return [
             itPortalEdokImportApply(ITP_SZO_URL);
         },
     ],
+
+    // Artykuł eodok/import-faktur (2026-12-01): nagłówek i kolumny, podział i podpowiedzi dekretacji, ZUS i PIT, przelewy własne, reklasyfikacja.
+    '2026-12_it_portal_edek_podzial' => [
+        'desc' => 'Portal Usług IT: artykuł EdEK o podziale dekretacji, ZUS i PIT, przelewach własnych, reklasyfikacji i kolumnach',
+        'run'  => static function () use ($ROOT): void {
+            require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
+            require_once $ROOT . '/modules/it_portal/lib/itPortalEdokImportSeed.php';
+            itPortalEdokImportApply(ITP_SZO_URL);
+        },
+    ],
 ];
