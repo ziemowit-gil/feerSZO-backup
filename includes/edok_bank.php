@@ -657,3 +657,38 @@ function edok_bank_unlink_from_doc(int $tx_id, int $doc_id): ?string {
     if (!$tx || (int)$tx['doc_id'] !== $doc_id) return 'Ta transakcja nie jest powiązana z tym dokumentem.';
     return edok_bank_unassign($tx_id);
 }
+
+/**
+ * Dokument z obiegu, który jest przelewem własnym fundacji (np. „PRZELEW. WŁASNY”, zmiana konta), przenosi się do rejestru
+ * przelewów własnych bez procesu akceptacji (polecenie 2026-11-30): operacje z wyciągu odpinamy i wpisujemy do rejestru
+ * (gdy znany jest rachunek drugiej strony; inaczej operacja zostaje oznaczona jako przelew własny bez dokumentu),
+ * a dokument jest wycofany z obiegu z tym powodem. Tylko dokument w obiegu bez decyzji. Zwraca [opis, błąd].
+ */
+function edok_doc_to_own_transfer(int $doc_id, int $user_id): array {
+    $doc = edok_get($doc_id);
+    if (!$doc) return ['', 'Nie ma takiego dokumentu.'];
+    if (!in_array($doc['status'], ['w_obiegu', 'draft'], true)) return ['', 'Przenieść można tylko dokument w obiegu.'];
+    foreach (($doc['steps'] ?? []) as $st) if (in_array($st['status'] ?? null, ['ok', 'uwagi', 'odrzucono'], true)) return ['', 'Dokument ma już decyzje na etapach.'];
+    $rej = 0; $bez = 0;
+    foreach (db_all("SELECT * FROM edok_bank_tx WHERE doc_id = ?", [$doc_id]) as $tx) {
+        edok_bank_unassign((int)$tx['id']);
+        $cnt = edok_bank_detect_own_counter($tx);
+        $err = $cnt ? edok_bank_register_own_transfer((int)$tx['id'], $cnt, 'Przelew własny fundacji (przeniesiony z dokumentu ' . $doc['number'] . ', bez obiegu)', $user_id) : 'brak rachunku drugiej strony';
+        if ($err === null) { $rej++; continue; }
+        db_exec("UPDATE edok_bank_tx SET ignored = 1, ignore_note = ? WHERE id = ? AND doc_id IS NULL", ['Przelew własny fundacji (z dokumentu ' . $doc['number'] . ') — ' . $err . '; rachunek drugiej strony wskażesz na ekranie wyciągów', (int)$tx['id']]);
+        $bez++;
+    }
+    edok_withdraw($doc_id, 'Przelew własny fundacji, przeniesiony do rejestru przelewów własnych bez procesu akceptacji.');
+    return ['Operacje w rejestrze przelewów własnych: ' . $rej . ($bez ? ', oznaczone jako przelew własny bez wpisu w rejestrze (brak rachunku drugiej strony): ' . $bez : '') . '.', null];
+}
+
+/** Czy dokument wygląda na przelew własny (typ albo tytuł operacji z wyciągu: PRZELEW WŁASNY, zmiana konta/banku). */
+function edok_doc_looks_own_transfer(array $doc): bool {
+    if (in_array((string)($doc['typ_dokumentu'] ?? ''), ['przelew_wlasny'], true)) return true;
+    $txt = mb_strtoupper((string)($doc['title'] ?? '') . ' ' . (string)($doc['description'] ?? ''));
+    if (preg_match('/PRZELEW\s*\.?\s*W[LŁ]ASNY|ZMIANA\s+(BANKU|KONTA)/u', $txt)) return true;
+    try { foreach (db_all("SELECT tytul, kategoria FROM edok_bank_tx WHERE doc_id = ?", [(int)($doc['id'] ?? 0)]) as $t) {
+        if (in_array($t['kategoria'], ['przelew_wlasny', 'zmiana_banku'], true) || preg_match('/PRZELEW\s*\.?\s*W[LŁ]ASNY|ZMIANA\s+(BANKU|KONTA)/u', mb_strtoupper((string)$t['tytul']))) return true;
+    } } catch (\Throwable $e) {}
+    return false;
+}

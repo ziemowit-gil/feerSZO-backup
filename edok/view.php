@@ -313,6 +313,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
+    // Przelew własny fundacji: do rejestru przelewów własnych, bez procesu akceptacji (dokument wycofany z obiegu).
+    if ($action === 'to_own_transfer' && (is_admin() || edok_has_role('upload') || edok_has_role('dekretacja'))) {
+        require_once __DIR__ . '/../includes/edok_bank.php';
+        try { [$msg, $err] = edok_doc_to_own_transfer($id, (int)$user['id']); } catch (\Throwable $e) { $msg = ''; $err = $e->getMessage(); }
+        flash_set($err ? 'danger' : 'success', $err ?? 'Przeniesiono do przelewów własnych, bez obiegu. ' . $msg);
+        header('Location: ' . APP_URL . ($err ? '/edok/view.php?id=' . $id : '/edok/transfers.php'));
+        exit;
+    }
+
     // Zmiana typu na przelew własny / wpłatę własną (akceptacja uproszczona).
     if ($action === 'make_wlasny' && (is_admin() || edok_has_role('upload') || edok_has_role('dekretacja'))) {
         $err = edok_doc_make_wlasny($doc, (string)($_POST['typ'] ?? ''));
@@ -1471,6 +1480,15 @@ $current_review = $current_key ? edok_step_review_fields($current_key, $doc) : [
           </div>
           <?php elseif ($pin_session_min > 0): ?>
           <p class="tw-text-xs tw-text-slate-500 tw-mb-2"><i class="bi bi-info-circle"></i> Po wpisaniu PIN-u kolejne akceptacje przez <?= $pin_session_min ?> min nie będą go wymagać.</p>
+          <?php endif; ?>
+          <?php require_once __DIR__ . '/../includes/edok_bank.php';
+          if (!$is_terminal && edok_doc_looks_own_transfer($doc) && !array_filter($doc['steps'] ?? [], fn($st) => in_array($st['status'] ?? null, ['ok', 'uwagi', 'odrzucono'], true)) && (is_admin() || edok_has_role('upload') || edok_has_role('dekretacja'))): ?>
+          <form method="post" class="tw-mb-3 tw-p-3 tw-border tw-border-solid tw-border-sky-300 tw-bg-sky-50" onsubmit="return confirm('Przenieść do przelewów własnych? Operacja z wyciągu trafi do rejestru przelewów własnych, a dokument zostanie wycofany z obiegu. Nie będzie akceptacji.');">
+            <input type="hidden" name="_csrf" value="<?= csrf_token() ?>"><input type="hidden" name="action" value="to_own_transfer">
+            <div class="tw-text-sm tw-font-semibold tw-mb-1"><i class="bi bi-arrow-left-right" aria-hidden="true"></i> To przelew własny Fundacji</div>
+            <div class="tw-text-xs tw-text-slate-600 tw-mb-2">Przeniesienie środków między rachunkami nie jest przychodem ani kosztem. Operacja trafi do rejestru przelewów własnych, bez akceptacji.</div>
+            <button type="submit" class="btn btn-sm btn-info"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Przenieś do przelewów własnych (bez obiegu)</button>
+          </form>
           <?php endif; ?>
           <?php $bq_wl = edok_doc_wlasny($doc); if (edok_doc_uproszczony($doc) && edok_pin_is_set((int)$user['id'])): ?>
           <form method="post" class="tw-mb-3 tw-p-3 tw-rounded tw-border tw-border-solid tw-border-amber-300 tw-bg-amber-50">
