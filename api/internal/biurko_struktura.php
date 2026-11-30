@@ -9,7 +9,8 @@
  *    "teams_free":[…zespoły bez jednostki…], "szo_url":"…",
  *    "external":[{id,code,name,description,type,status,legal_form,www,email,phone,location,contact_person,contact_role,
  *                 contact_email,contact_phone,from,to,members:[…],teams:[…]}],  ← podmioty zewnętrzne (partnerzy), aktywne i zawieszone
- *    "people":{"<id>":{name,position,unit,email,phone,bio,skills:[],avatar:bool,profile_url}}}
+ *    "people":{"<id>":{name,first_name,last_name,position,unit,group,email,phone,bio,skills:[],avatar:bool,profile_url}}}
+ * group = rodzaje obowiązujących umów osoby (jak „Grupa” w SkOs AGH), np. „Wolontariusz, Zleceniobiorca”.
  * Wizytówka jak w katalogu SZO (directory/profile.php): telefon tylko przy zgodzie osoby (user_profiles.phone_public),
  * zdjęcie tylko zatwierdzone.
  * GET ?email=…&avatar=<id> → zatwierdzone zdjęcie profilowe osoby (obraz), 404 gdy brak.
@@ -210,7 +211,7 @@ if ($uids) {
             : "'' AS bio, 0 AS phone_public, '' AS skills, '' AS avatar_file";
         $join = $hasProfiles ? "LEFT JOIN user_profiles up ON up.user_id = u.id" : "";
         $rows = db_all(
-            "SELECT u.id, u.email, u.phone_number,
+            "SELECT u.id, u.email, u.phone_number, COALESCE(u.first_name, '') AS first_name, COALESCE(u.last_name, '') AS last_name,
                     COALESCE(NULLIF(TRIM(u.name), ''), TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, ''))) AS name,
                     $prof
              FROM users u $join WHERE u.id IN ($ids) AND u.is_active = 1");
@@ -224,14 +225,32 @@ if ($uids) {
              ORDER BY m.is_primary DESC, m.id DESC") as $m) {
             $mem[(int)$m['user_id']] ??= $m;
         }
+        // Grupa: rodzaje obowiązujących umów (po e-mailu), bez projektów i umów zakończonych.
+        $groups = [];
+        $emails = array_filter(array_map(fn($u) => strtolower((string)$u['email']), $rows));
+        if ($emails) {
+            $in = implode(',', array_fill(0, count($emails), '?'));
+            foreach (['umowy_praca' => 'Pracownik', 'umowy_zlecenie' => 'Zleceniobiorca', 'umowy_uslugi' => 'Usługodawca',
+                      'umowy_dzielo' => 'Wykonawca dzieła', 'umowy_wolontariat' => 'Wolontariusz', 'umowy_inne' => 'Inna umowa'] as $t => $label) {
+                try {
+                    foreach (db_all("SELECT DISTINCT LOWER(email) AS e FROM $t WHERE LOWER(email) IN ($in)
+                                     AND COALESCE(status, '') NOT IN ('projekt', 'anulowana', 'rozwiązana', 'zakończona')", array_values($emails)) as $c) {
+                        $groups[$c['e']][$label] = true;
+                    }
+                } catch (\Throwable $e) {}
+            }
+        }
         foreach ($rows as $u) {
             $id = (int)$u['id'];
             $m = $mem[$id] ?? [];
             $skills = json_decode((string)$u['skills'], true);
             $out['people'][(string)$id] = [
                 'name'        => (string)$u['name'],
+                'first_name'  => (string)$u['first_name'],
+                'last_name'   => (string)$u['last_name'],
                 'position'    => (string)($m['position'] ?? ''),
                 'unit'        => (string)($m['unit_name'] ?? ''),
+                'group'       => implode(', ', array_keys($groups[strtolower((string)$u['email'])] ?? [])),
                 'email'       => (string)$u['email'],
                 'phone'       => (int)$u['phone_public'] ? (string)(($m['phone_direct'] ?? '') ?: (($m['phone_mobile'] ?? '') ?: ($u['phone_number'] ?? ''))) : '',
                 'bio'         => (string)$u['bio'],

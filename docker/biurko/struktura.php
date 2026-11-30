@@ -1,10 +1,16 @@
 <?php
 /**
- * docker/biurko/struktura.php — aplikacja towarzysząca „Struktura organizacyjna”: przeglądarka struktury z SZO.
- * Schemat drzewa jednostek (linie jak w organigramie), karta wybranej jednostki (osoby, zespoły, podległe),
- * wizytówka osoby w oknie (dane jak w katalogu SZO). Tylko odczyt, za logowaniem biurka (Logto).
- * Dane: szo_structure() w lib.php; zdjęcia przez foto.php. Bez JS: kotwice do kart i linki do profilu w SZO.
- * Wersja CSS/JS = data modyfikacji pliku (nie trzeba podbijać ?v= ręcznie).
+ * docker/biurko/struktura.php — „Struktura organizacyjna”: katalog osób i jednostek z SZO na wzór SkOs AGH
+ * (skos.agh.edu.pl). Tylko odczyt, za logowaniem biurka (Logto). Dane: szo_structure() w lib.php.
+ *
+ * Widoki (zwykłe linki i formularz GET, działa bez JavaScriptu):
+ *   ?                      Osoby: wyszukiwarka (nazwisko, imię, e-mail, telefon, jednostka), alfabet, lista wyników
+ *   ?litera=K              osoby na literę nazwiska
+ *   ?osoba=ID              wizytówka (główne miejsce pracy ze ścieżką, stanowisko, grupa, siedziba, telefon, e-mail) + .vcf
+ *   ?widok=jednostki       schemat (organigram) i lista jednostek z wcięciami
+ *   ?jednostka=ID          strona jednostki (nadrzędna, kierujący, kontakt, osoby, zespoły, podrzędne)
+ *   ?widok=zewnetrzne      podmioty zewnętrzne (partnerzy)
+ * Wersja CSS = data modyfikacji pliku (nie trzeba podbijać ?v= ręcznie).
  */
 require __DIR__ . '/lib.php';
 header('Cache-Control: no-store');
@@ -17,18 +23,61 @@ $prof = $me ? (szo_data($me)['profile'] ?? []) : [];
 $units = $org['units'] ?? [];
 $free = $org['teams_free'] ?? [];
 $people = $org['people'] ?? [];
-
-$byId = $kids = $teamIdx = [];
-foreach ($units as $u) {
-    $byId[$u['id']] = $u;
-    $kids[$u['parent_id'] ?? 0][] = $u;
-    foreach ($u['teams'] as $t) $teamIdx[] = ['name' => $t['name'], 'unit' => $u['id']];
-}
-foreach ($free as $t) $teamIdx[] = ['name' => $t['name'], 'unit' => 0];
 $ext = $org['external'] ?? [];
-foreach ($ext as $e) foreach ($e['teams'] as $t) $teamIdx[] = ['name' => $t['name'], 'unit' => $e['id']];
 
-/** Adres strony partnera: tylko http(s), bez schematu dopisujemy https://. */
+// ── Indeksy ──
+$byId = $kids = [];
+foreach ($units as $u) { $byId[$u['id']] = $u; $kids[$u['parent_id'] ?? 0][] = $u; }
+$extById = [];
+foreach ($ext as $e) $extById[$e['id']] = $e;
+$work = $teamsOf = [];   // osoba → przypisania do jednostek / zespoły
+foreach (array_merge($units, $ext) as $u) {
+    foreach ($u['members'] as $m) $work[(int)($m['id'] ?? 0)][] = ['unit' => $u, 'position' => $m['position'], 'head' => $m['head'], 'status' => $m['status']];
+    foreach ($u['teams'] as $t) foreach ($t['members'] as $m) $teamsOf[(int)($m['id'] ?? 0)][] = ['team' => $t, 'role' => $m['role'], 'unit' => $u];
+}
+foreach ($free as $t) foreach ($t['members'] as $m) $teamsOf[(int)($m['id'] ?? 0)][] = ['team' => $t, 'role' => $m['role'], 'unit' => null];
+
+const ORG_STATUS = ['leave' => 'urlop', 'sick' => 'zwolnienie', 'inactive' => 'nieaktywny'];
+const ALPHABET = ['A', 'B', 'C', 'Ć', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'Ł', 'M', 'N', 'O', 'P', 'R', 'S', 'Ś', 'T', 'U', 'W', 'Z', 'Ź', 'Ż'];
+
+/** [nazwisko, imię] — z pól SZO, a gdy puste: ostatnie słowo nazwy to nazwisko. */
+function split_name(array $p): array
+{
+    $l = trim((string)($p['last_name'] ?? '')); $f = trim((string)($p['first_name'] ?? ''));
+    if ($l !== '') return [$l, $f];
+    $w = preg_split('/\s+/u', trim(preg_replace('/\s*[|(].*$/u', '', (string)$p['name']))) ?: [];
+    $last = array_pop($w) ?? '';
+    return [$last, implode(' ', $w)];
+}
+function sort_name(array $p): string { [$l, $f] = split_name($p); return trim($l . ' ' . $f); }
+function first_letter(array $p): string { return mb_strtoupper(mb_substr(split_name($p)[0], 0, 1)); }
+function lc(string $s): string { return mb_strtolower($s); }
+function url(array $q): string { $q = array_filter($q, fn($v) => $v !== '' && $v !== null); return 'struktura.php' . ($q ? '?' . http_build_query($q) : ''); }
+function initials(string $name): string
+{
+    $i = '';
+    foreach (array_slice(preg_split('/\s+/u', trim($name)) ?: [], 0, 2) as $x) $i .= mb_strtoupper(mb_substr($x, 0, 1));
+    return $i !== '' ? $i : '?';
+}
+/** Ścieżka jednostek od korzenia (lista jednostek). */
+function chain(?int $id, array $byId): array
+{
+    $c = [];
+    while ($id !== null && isset($byId[$id]) && count($c) < 20) { array_unshift($c, $byId[$id]); $id = $byId[$id]['parent_id']; }
+    return $c;
+}
+function unit_link(array $u): string { return '<a href="' . h(url(['jednostka' => $u['id']])) . '">' . h($u['name']) . '</a>'; }
+function person_link(int $id, array $people, string $fallback): string
+{
+    return isset($people[(string)$id]) ? '<a href="' . h(url(['osoba' => $id])) . '">' . h(sort_name($people[(string)$id])) . '</a>' : h($fallback);
+}
+/** Wszystkie id jednostki i jej podrzędnych. */
+function descendants(int $id, array $kids): array
+{
+    $out = [$id];
+    foreach ($kids[$id] ?? [] as $k) $out = array_merge($out, descendants((int)$k['id'], $kids));
+    return $out;
+}
 function www(string $u): string
 {
     $u = trim($u);
@@ -36,42 +85,16 @@ function www(string $u): string
     if (!preg_match('#^https?://#i', $u)) $u = 'https://' . $u;
     return filter_var($u, FILTER_VALIDATE_URL) ? $u : '';
 }
+function tel(string $t): string { return '<a href="tel:' . h(preg_replace('/[^\d+]/', '', $t)) . '">' . h($t) . '</a>'; }
+function mail_link(string $e): string { return '<a href="mailto:' . h($e) . '">' . h($e) . '</a>'; }
 
-const ORG_STATUS = ['leave' => 'urlop', 'sick' => 'zwolnienie', 'inactive' => 'nieaktywny'];
-
-function initials(string $name): string
-{
-    $i = '';
-    foreach (array_slice(preg_split('/\s+/u', trim($name)) ?: [], 0, 2) as $x) $i .= mb_strtoupper(mb_substr($x, 0, 1));
-    return $i !== '' ? $i : '?';
-}
-
-function avatar(int $id, string $name, array $people, string $cls = ''): string
-{
-    if (!empty($people[(string)$id]['avatar'])) {
-        return '<img class="av ' . $cls . '" src="foto.php?id=' . $id . '" alt="" loading="lazy" width="44" height="44">';
-    }
-    return '<span class="av av-i ' . $cls . '" aria-hidden="true">' . h(initials($name)) . '</span>';
-}
-
-/** Osoba: link do profilu w SZO, JS otwiera wizytówkę w oknie. */
-function person(int $id, string $name, string $sub, array $people, bool $head = false): string
-{
-    $inner = avatar($id, $name, $people) . '<span class="p-txt"><span class="p-name">' . h($name)
-           . ($head ? ' <span class="pill">kieruje</span>' : '') . '</span>'
-           . ($sub !== '' ? '<span class="p-sub">' . h($sub) . '</span>' : '') . '</span>';
-    $p = $people[(string)$id] ?? null;
-    if (!$p) return '<span class="person">' . $inner . '</span>';
-    return '<a class="person" href="' . h($p['profile_url']) . '" data-person="' . $id . '" aria-haspopup="dialog">' . $inner
-         . '<span class="sr-only">, pokaż wizytówkę</span></a>';
-}
-
+/** Organigram (schemat) — węzły prowadzą do stron jednostek. */
 function node(array $u, array $kids, array $people): string
 {
     $head = array_values(array_filter($u['members'], fn($m) => $m['head']))[0] ?? null;
-    $o = '<li><a class="oc-node" href="#j' . $u['id'] . '" data-unit="' . $u['id'] . '">'
+    $o = '<li><a class="oc-node" href="' . h(url(['jednostka' => $u['id']])) . '">'
        . '<span class="oc-name">' . h($u['name']) . '</span>'
-       . ($head ? '<span class="oc-head">' . avatar((int)($head['id'] ?? 0), $head['name'], $people, 'av-s') . h($head['name']) . '</span>' : '')
+       . ($head ? '<span class="oc-head">' . h($head['name']) . '</span>' : '')
        . '<span class="oc-meta">' . count($u['members']) . ' os.' . ($u['teams'] ? ' · ' . count($u['teams']) . ' zesp.' : '') . '</span></a>';
     if (!empty($kids[$u['id']])) {
         $o .= '<ul>';
@@ -80,37 +103,74 @@ function node(array $u, array $kids, array $people): string
     }
     return $o . '</li>';
 }
-
-function team(array $t, array $people): string
+/** Lista jednostek z wcięciami (jak drzewo w SkOs). */
+function tree_list(int $pid, array $kids): string
 {
-    $o = '<li class="team"><details><summary><span class="t-name">' . h($t['name']) . '</span>'
-       . '<span class="muted"> · ' . h($t['type']) . ($t['code'] !== '' ? ' · ' . h($t['code']) : '') . ' · ' . count($t['members']) . ' os.</span></summary>';
-    if ($t['goal'] !== '') $o .= '<p class="goal">' . h($t['goal']) . '</p>';
-    if ($t['members']) {
-        $o .= '<ul class="people-grid">';
-        foreach ($t['members'] as $m) $o .= '<li>' . person((int)($m['id'] ?? 0), $m['name'], $m['role'], $people) . '</li>';
-        $o .= '</ul>';
-    } else {
-        $o .= '<p class="muted goal">Zespół nie ma jeszcze członków.</p>';
+    if (empty($kids[$pid])) return '';
+    $o = '<ul class="kat-tree">';
+    foreach ($kids[$pid] as $u) $o .= '<li>' . unit_link($u) . ' <span class="muted">' . h($u['code']) . ' · ' . count($u['members']) . ' os.</span>' . tree_list((int)$u['id'], $kids) . '</li>';
+    return $o . '</ul>';
+}
+/** Numerowana, alfabetyczna lista osób (jak „Osoby zatrudnione bezpośrednio w jednostce”). */
+function people_list(array $ids, array $people, array $work, ?array $onlyUnits = null): string
+{
+    $ids = array_values(array_filter(array_unique($ids), fn($id) => isset($people[(string)$id])));
+    static $col = null;
+    if ($col === null) $col = class_exists('Collator') ? new Collator('pl_PL') : false;
+    usort($ids, function ($a, $b) use ($people, $col) {
+        $x = sort_name($people[(string)$a]); $y = sort_name($people[(string)$b]);
+        return $col ? $col->compare($x, $y) : strcmp(mb_strtolower($x), mb_strtolower($y));
+    });
+    $o = '<ol class="kat-list">';
+    foreach ($ids as $id) {
+        $p = $people[(string)$id];
+        $ws = array_filter($work[$id] ?? [], fn($w) => $onlyUnits === null || in_array($w['unit']['id'], $onlyUnits, true));
+        $o .= '<li><a href="' . h(url(['osoba' => $id])) . '">' . h(sort_name($p)) . '</a>';
+        $bits = [];
+        foreach ($ws as $w) {
+            $b = $onlyUnits === null ? unit_link($w['unit']) : '';
+            $extra = trim(($w['position'] ?? '') . ($w['head'] ? ($w['position'] ? ', ' : '') . 'kieruje' : '') . (isset(ORG_STATUS[$w['status']]) ? ' · ' . ORG_STATUS[$w['status']] : ''), ' ·,');
+            $bits[] = trim($b . ($extra !== '' ? ($b !== '' ? ' · ' : '') . h($extra) : ''));
+        }
+        $bits = array_filter($bits);
+        if ($bits) $o .= '<span class="kat-sub">' . implode('; ', $bits) . '</span>';
+        $o .= '</li>';
     }
-    return $o . '</details></li>';
+    return $o . '</ol>';
+}
+function teams_html(array $teams, array $people): string
+{
+    $o = '<ul class="kat-teams">';
+    foreach ($teams as $t) {
+        $o .= '<li><strong>' . h($t['name']) . '</strong> <span class="muted">' . h($t['type']) . ($t['code'] !== '' ? ' · ' . h($t['code']) : '') . '</span>';
+        if ($t['goal'] !== '') $o .= '<span class="kat-sub">' . h($t['goal']) . '</span>';
+        if ($t['members']) {
+            $o .= '<span class="kat-sub">' . implode(', ', array_map(fn($m) => person_link((int)($m['id'] ?? 0), $people, $m['name']) . ($m['role'] !== 'Członek' ? ' (' . h(mb_strtolower($m['role'])) . ')' : ''), $t['members'])) . '</span>';
+        }
+        $o .= '</li>';
+    }
+    return $o . '</ul>';
 }
 
-function crumbs(array $u, array $byId): string
-{
-    $chain = [];
-    $p = $u['parent_id'];
-    while ($p !== null && isset($byId[$p]) && count($chain) < 20) { array_unshift($chain, $byId[$p]); $p = $byId[$p]['parent_id']; }
-    if (!$chain) return '';
-    return '<p class="crumbs">' . implode(' › ', array_map(fn($x) => '<a href="#j' . $x['id'] . '" data-unit="' . $x['id'] . '">' . h($x['name']) . '</a>', $chain)) . '</p>';
-}
+// ── Który widok ──
+$osoba = (int)($_GET['osoba'] ?? 0);
+$jedn = (int)($_GET['jednostka'] ?? 0);
+$widok = (string)($_GET['widok'] ?? '');
+$f = ['nazwisko' => trim((string)($_GET['nazwisko'] ?? '')), 'imie' => trim((string)($_GET['imie'] ?? '')),
+      'email' => trim((string)($_GET['email'] ?? '')), 'tel' => trim((string)($_GET['tel'] ?? '')),
+      'w' => (int)($_GET['w'] ?? 0), 'litera' => mb_strtoupper(mb_substr(trim((string)($_GET['litera'] ?? '')), 0, 1))];
+$tab = $osoba ? 'osoby' : ($jedn ? (isset($extById[$jedn]) ? 'zewnetrzne' : 'jednostki') : (in_array($widok, ['jednostki', 'zewnetrzne'], true) ? $widok : 'osoby'));
+$title = 'Struktura organizacyjna';
+if ($osoba && isset($people[(string)$osoba])) $title = $people[(string)$osoba]['name'];
+elseif ($jedn && isset($byId[$jedn])) $title = $byId[$jedn]['name'];
+elseif ($jedn && isset($extById[$jedn])) $title = $extById[$jedn]['name'];
 ?><!doctype html>
 <html lang="pl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Struktura organizacyjna · Biurko FEER</title>
+<title><?= h($title) ?> · Struktura · Biurko FEER</title>
 <link rel="stylesheet" href="style.css?v=<?= (int)@filemtime(__DIR__ . '/style.css') ?>">
 </head>
 <body>
@@ -127,7 +187,7 @@ function crumbs(array $u, array $byId): string
     </div>
     <?php include __DIR__ . '/a11y.html'; ?>
     <h1>Struktura organizacyjna</h1>
-    <p class="lead">Kto pracuje w której jednostce i zespole Fundacji. Kliknij osobę, żeby zobaczyć jej wizytówkę. Dane pochodzą z SZO i tam też się je zmienia.</p>
+    <p class="lead">Katalog osób i jednostek Fundacji. Dane pochodzą z SZO i tam też się je zmienia.</p>
   </header>
 
   <div id="tresc" tabindex="-1">
@@ -141,122 +201,149 @@ function crumbs(array $u, array $byId): string
     <p class="alert" role="alert"><?= h($err) ?></p>
   <?php else: ?>
     <?php include __DIR__ . '/profileNotice.php'; ?>
-    <section class="panel org" aria-labelledby="h-org">
-      <h2 id="h-org">Schemat</h2>
-      <p class="muted">Jednostki: <?= count($units) ?> · osoby: <?= count($people) ?> · zespoły: <?= count($teamIdx) ?><?= $ext ? ' · podmioty zewnętrzne: ' . count($ext) : '' ?></p>
-      <div class="org-search" hidden>
-        <label for="org-q">Szukaj osoby, jednostki, zespołu albo partnera</label>
-        <input type="search" id="org-q" autocomplete="off" aria-describedby="org-count" aria-controls="org-results">
-        <p id="org-count" class="muted" aria-live="polite"></p>
-        <ul id="org-results" class="results"></ul>
-      </div>
-      <?php if (!$units && !$free): ?>
-        <p class="muted">W SZO nie ma jeszcze aktywnych jednostek ani zespołów.</p>
-      <?php else: ?>
-        <?php if ($units): ?>
+    <nav class="kat-tabs" aria-label="Katalog">
+      <ul>
+        <li><a href="<?= h(url([])) ?>"<?= $tab === 'osoby' ? ' aria-current="page"' : '' ?>>Osoby <span class="muted-i"><?= count($people) ?></span></a></li>
+        <li><a href="<?= h(url(['widok' => 'jednostki'])) ?>"<?= $tab === 'jednostki' ? ' aria-current="page"' : '' ?>>Jednostki <span class="muted-i"><?= count($units) ?></span></a></li>
+        <?php if ($ext): ?><li><a href="<?= h(url(['widok' => 'zewnetrzne'])) ?>"<?= $tab === 'zewnetrzne' ? ' aria-current="page"' : '' ?>>Podmioty zewnętrzne <span class="muted-i"><?= count($ext) ?></span></a></li><?php endif; ?>
+      </ul>
+    </nav>
+
+    <section class="panel kat">
+    <?php if ($osoba): /* ═══ Wizytówka ═══ */
+      $p = $people[(string)$osoba] ?? null; ?>
+      <?php if (!$p): ?>
+        <h2>Nie znaleziono osoby</h2>
+        <p>Tej osoby nie ma w strukturze. <a href="<?= h(url([])) ?>">Wróć do wyszukiwania</a>.</p>
+      <?php else: [$ln, $fn] = split_name($p); $ws = $work[$osoba] ?? []; $tm = $teamsOf[$osoba] ?? []; ?>
+        <div class="kat-person">
+          <?php if ($p['avatar']): ?><img class="vc-av" src="foto.php?id=<?= $osoba ?>" alt="Zdjęcie: <?= h($p['name']) ?>" width="96" height="96">
+          <?php else: ?><span class="vc-av av-i" aria-hidden="true"><?= h(initials($p['name'])) ?></span><?php endif; ?>
+          <div>
+            <h2><?= h(trim($fn . ' ' . $ln)) ?></h2>
+            <?php if ($p['position'] !== ''): ?><p class="vc-pos"><?= h($p['position']) ?></p><?php endif; ?>
+            <a class="kat-vcf" href="vcf.php?id=<?= $osoba ?>">Pobierz wizytówkę (.vcf)</a>
+          </div>
+        </div>
+        <?php if ($ws): ?>
+          <h3>Główne miejsce pracy</h3>
+          <?php foreach ($ws as $w): $c = isset($byId[$w['unit']['id']]) ? chain((int)$w['unit']['id'], $byId) : [$w['unit']]; ?>
+            <p class="crumbs"><?= implode(' › ', array_map('unit_link', $c)) ?><?= $w['head'] ? ' <span class="pill">kieruje</span>' : '' ?></p>
+          <?php endforeach; ?>
+        <?php endif; ?>
+        <dl class="kat-dl">
+          <?php if ($p['position'] !== ''): ?><dt>Stanowisko</dt><dd><?= h($p['position']) ?></dd><?php endif; ?>
+          <?php if (($p['group'] ?? '') !== ''): ?><dt>Grupa</dt><dd><?= h($p['group']) ?></dd><?php endif; ?>
+          <?php $loc = array_filter(array_unique(array_map(fn($w) => (string)($w['unit']['location'] ?? ''), $ws))); if ($loc): ?><dt>Siedziba</dt><dd><?= h(implode('; ', $loc)) ?></dd><?php endif; ?>
+          <?php if ($p['phone'] !== ''): ?><dt>Telefon</dt><dd><?= tel($p['phone']) ?></dd><?php endif; ?>
+          <?php if ($p['email'] !== ''): ?><dt>E-mail</dt><dd><?= mail_link($p['email']) ?></dd><?php endif; ?>
+          <?php if ($tm): ?><dt>Zespoły</dt><dd><?= implode(', ', array_map(fn($t) => h($t['team']['name']) . ($t['role'] !== 'Członek' ? ' (' . h(mb_strtolower($t['role'])) . ')' : ''), $tm)) ?></dd><?php endif; ?>
+        </dl>
+        <?php if ($p['bio'] !== ''): ?><h3>O mnie</h3><p class="vc-bio"><?= h($p['bio']) ?></p><?php endif; ?>
+        <?php if ($p['skills']): ?><h3>Umiejętności</h3><ul class="vc-skills"><?php foreach ($p['skills'] as $k): ?><li><?= h($k) ?></li><?php endforeach; ?></ul><?php endif; ?>
+        <?php if ($p['bio'] === '' && !$p['skills'] && !$p['avatar']): ?><p class="vc-empty">Ta osoba nie uzupełniła jeszcze profilu w katalogu współpracowników.</p><?php endif; ?>
+        <p><a href="<?= h($p['profile_url']) ?>">Pełny profil w katalogu SZO</a></p>
+      <?php endif; ?>
+
+    <?php elseif ($jedn): /* ═══ Strona jednostki ═══ */
+      $u = $byId[$jedn] ?? $extById[$jedn] ?? null; ?>
+      <?php if (!$u): ?>
+        <h2>Nie znaleziono jednostki</h2>
+        <p>Tej jednostki nie ma w strukturze. <a href="<?= h(url(['widok' => 'jednostki'])) ?>">Wróć do listy jednostek</a>.</p>
+      <?php else:
+        $isExt = isset($extById[$jedn]);
+        $parent = !$isExt && $u['parent_id'] !== null ? ($byId[$u['parent_id']] ?? null) : null;
+        $head = array_values(array_filter($u['members'], fn($m) => $m['head']))[0] ?? null;
+        $site = www((string)($u['www'] ?? '')); ?>
+        <h2><?= h($u['name']) ?> <span class="muted">(<?= h($u['code']) ?>)</span></h2>
+        <?php if ($isExt): ?><p class="muted"><?= h(implode(' · ', array_filter([$u['type'], $u['legal_form'], $u['status']]))) ?></p><?php endif; ?>
+        <?php if ($u['description'] !== ''): ?><p><?= h($u['description']) ?></p><?php endif; ?>
+        <dl class="kat-dl">
+          <?php if ($parent): ?><dt>Jednostka nadrzędna</dt><dd><?= unit_link($parent) ?></dd><?php endif; ?>
+          <?php if ($head): ?><dt>Kieruje</dt><dd><?= person_link((int)($head['id'] ?? 0), $people, $head['name']) ?><?= $head['position'] !== '' ? ', ' . h($head['position']) : '' ?></dd><?php endif; ?>
+          <?php if ($isExt && $u['contact_person'] !== ''): ?><dt>Osoba kontaktowa</dt><dd><?= h($u['contact_person']) ?><?= $u['contact_role'] !== '' ? ', ' . h($u['contact_role']) : '' ?></dd><?php endif; ?>
+          <?php $tels = array_filter([$u['phone'], $u['contact_phone'] ?? '']); if ($tels): ?><dt>Telefony kontaktowe</dt><dd><?= implode(', ', array_map('tel', $tels)) ?></dd><?php endif; ?>
+          <?php $mails = array_filter([$u['email'], $u['contact_email'] ?? '']); if ($mails): ?><dt>E-maile kontaktowe</dt><dd><?= implode(', ', array_map('mail_link', $mails)) ?></dd><?php endif; ?>
+          <?php if ($u['location'] !== ''): ?><dt>Siedziba</dt><dd><?= h($u['location']) ?></dd><?php endif; ?>
+          <?php if ($site !== ''): ?><dt>Strona WWW</dt><dd><a href="<?= h($site) ?>" rel="noopener"><?= h(preg_replace('#^https?://#i', '', rtrim($site, '/'))) ?></a></dd><?php endif; ?>
+          <?php if ($isExt && ($u['from'] !== '' || $u['to'] !== '')): ?><dt>Współpraca</dt><dd><?= h(trim(($u['from'] !== '' ? 'od ' . substr($u['from'], 0, 10) : '') . ($u['to'] !== '' ? ' do ' . substr($u['to'], 0, 10) : ''))) ?></dd><?php endif; ?>
+        </dl>
+        <h3>Osoby w jednostce</h3>
+        <?php if ($u['members']): ?><?= people_list(array_map(fn($m) => (int)($m['id'] ?? 0), $u['members']), $people, $work, [$jedn]) ?>
+        <?php else: ?><p class="muted">Nikt nie jest przypisany bezpośrednio do tej jednostki.</p><?php endif; ?>
+        <?php if (!$isExt && !empty($kids[$jedn])): ?>
+          <p><a href="<?= h(url(['w' => $jedn])) ?>">Lista osób w tej jednostce i jednostkach podrzędnych</a></p>
+        <?php endif; ?>
+        <?php if ($u['teams']): ?><h3>Zespoły</h3><?= teams_html($u['teams'], $people) ?><?php endif; ?>
+        <?php if (!$isExt && !empty($kids[$jedn])): ?>
+          <h3>Jednostki podrzędne</h3>
+          <ol class="kat-list"><?php foreach ($kids[$jedn] as $k): ?><li><?= unit_link($k) ?> <span class="muted"><?= count($k['members']) ?> os.</span></li><?php endforeach; ?></ol>
+        <?php endif; ?>
+      <?php endif; ?>
+
+    <?php elseif ($tab === 'jednostki'): /* ═══ Jednostki ═══ */ ?>
+      <h2>Jednostki</h2>
+      <?php if (!$units): ?><p class="muted">W SZO nie ma jeszcze aktywnych jednostek.</p><?php else: ?>
         <div class="oc-wrap" role="region" aria-label="Schemat jednostek, można przewijać w bok" tabindex="0">
           <ul class="oc"><?php foreach ($kids[0] ?? [] as $u) echo node($u, $kids, $people); ?></ul>
         </div>
-        <?php endif; ?>
-
-        <?php foreach ($units as $u): ?>
-          <section class="unit-card" id="j<?= $u['id'] ?>" aria-labelledby="hj<?= $u['id'] ?>">
-            <?= crumbs($u, $byId) ?>
-            <h3 id="hj<?= $u['id'] ?>" tabindex="-1"><?= h($u['name']) ?> <span class="muted"><?= h($u['code']) ?></span></h3>
-            <?php if ($u['description'] !== ''): ?><p><?= h($u['description']) ?></p><?php endif; ?>
-            <?php
-              $c = [];
-              if ($u['email'] !== '') $c[] = '<a href="mailto:' . h($u['email']) . '">' . h($u['email']) . '</a>';
-              if ($u['phone'] !== '') $c[] = 'tel. ' . h($u['phone']);
-              if ($u['location'] !== '') $c[] = h($u['location']);
-              if ($c) echo '<p class="muted">' . implode(' · ', $c) . '</p>';
-            ?>
-            <h4>Osoby</h4>
-            <?php if ($u['members']): ?>
-              <ul class="people-grid">
-                <?php foreach ($u['members'] as $m):
-                  $sub = trim($m['position'] . (isset(ORG_STATUS[$m['status']]) ? ' · ' . ORG_STATUS[$m['status']] : ''), ' ·'); ?>
-                  <li><?= person((int)($m['id'] ?? 0), $m['name'], $sub, $people, $m['head']) ?></li>
-                <?php endforeach; ?>
-              </ul>
-            <?php else: ?><p class="muted">Nikt nie jest przypisany do tej jednostki.</p><?php endif; ?>
-            <?php if ($u['teams']): ?>
-              <h4>Zespoły</h4>
-              <ul class="teams"><?php foreach ($u['teams'] as $t) echo team($t, $people); ?></ul>
-            <?php endif; ?>
-            <?php if (!empty($kids[$u['id']])): ?>
-              <h4>Jednostki podległe</h4>
-              <ul class="sub-units"><?php foreach ($kids[$u['id']] as $k): ?>
-                <li><a href="#j<?= $k['id'] ?>" data-unit="<?= $k['id'] ?>"><?= h($k['name']) ?></a> <span class="muted"><?= count($k['members']) ?> os.</span></li>
-              <?php endforeach; ?></ul>
-            <?php endif; ?>
-          </section>
-        <?php endforeach; ?>
-
-        <?php if ($free): ?>
-          <section class="unit-card free" id="j0" aria-labelledby="h-free">
-            <h3 id="h-free">Zespoły bez przypisanej jednostki</h3>
-            <ul class="teams"><?php foreach ($free as $t) echo team($t, $people); ?></ul>
-          </section>
-        <?php endif; ?>
+        <h3>Lista jednostek</h3>
+        <?= tree_list(0, $kids) ?>
       <?php endif; ?>
-    </section>
+      <?php if ($free): ?><h3>Zespoły bez przypisanej jednostki</h3><?= teams_html($free, $people) ?><?php endif; ?>
 
-    <?php if ($ext): ?>
-    <section class="panel org ext-panel" aria-labelledby="h-ext">
-      <h2 id="h-ext">Podmioty zewnętrzne</h2>
+    <?php elseif ($tab === 'zewnetrzne'): /* ═══ Podmioty zewnętrzne ═══ */ ?>
+      <h2>Podmioty zewnętrzne</h2>
       <p class="muted">Organizacje i instytucje, z którymi współpracuje Fundacja.</p>
-      <ul class="ext-grid">
-        <?php foreach ($ext as $e):
-          $site = www($e['www']);
-          $meta = array_filter([$e['type'], $e['legal_form'], $e['location']]);
-          $period = trim(($e['from'] !== '' ? 'od ' . substr($e['from'], 0, 10) : '') . ($e['to'] !== '' ? ' do ' . substr($e['to'], 0, 10) : '')); ?>
-          <li class="ext-card" id="j<?= $e['id'] ?>">
-            <h3 id="hj<?= $e['id'] ?>" tabindex="-1"><?= h($e['name']) ?></h3>
-            <?php if ($meta): ?><p class="muted"><?= h(implode(' · ', $meta)) ?></p><?php endif; ?>
-            <?php if ($e['status'] !== ''): ?><p class="ext-status"><?= h(ucfirst($e['status'])) ?></p><?php endif; ?>
-            <?php if ($e['description'] !== ''): ?><p><?= h($e['description']) ?></p><?php endif; ?>
-            <dl class="vc-dl">
-              <?php if ($period !== ''): ?><dt>Współpraca</dt><dd><?= h($period) ?></dd><?php endif; ?>
-              <?php if ($site !== ''): ?><dt>Strona</dt><dd><a href="<?= h($site) ?>" rel="noopener"><?= h(preg_replace('#^https?://#i', '', rtrim($site, '/'))) ?></a></dd><?php endif; ?>
-              <?php if ($e['email'] !== ''): ?><dt>E-mail</dt><dd><a href="mailto:<?= h($e['email']) ?>"><?= h($e['email']) ?></a></dd><?php endif; ?>
-              <?php if ($e['phone'] !== ''): ?><dt>Telefon</dt><dd><a href="tel:<?= h(preg_replace('/[^\d+]/', '', $e['phone'])) ?>"><?= h($e['phone']) ?></a></dd><?php endif; ?>
-              <?php if ($e['contact_person'] !== ''): ?><dt>Kontakt</dt><dd><?= h($e['contact_person']) ?><?= $e['contact_role'] !== '' ? ', ' . h($e['contact_role']) : '' ?>
-                <?php if ($e['contact_email'] !== ''): ?><br><a href="mailto:<?= h($e['contact_email']) ?>"><?= h($e['contact_email']) ?></a><?php endif; ?>
-                <?php if ($e['contact_phone'] !== ''): ?><br><a href="tel:<?= h(preg_replace('/[^\d+]/', '', $e['contact_phone'])) ?>"><?= h($e['contact_phone']) ?></a><?php endif; ?></dd><?php endif; ?>
-            </dl>
-            <?php if ($e['members']): ?>
-              <h4>Osoby z Fundacji</h4>
-              <ul class="people-grid">
-                <?php foreach ($e['members'] as $m): ?><li><?= person((int)($m['id'] ?? 0), $m['name'], $m['position'], $people, $m['head']) ?></li><?php endforeach; ?>
-              </ul>
-            <?php endif; ?>
-            <?php if ($e['teams']): ?>
-              <h4>Zespoły</h4>
-              <ul class="teams"><?php foreach ($e['teams'] as $t) echo team($t, $people); ?></ul>
-            <?php endif; ?>
-          </li>
+      <ol class="kat-list">
+        <?php foreach ($ext as $e): ?>
+          <li><?= unit_link($e) ?><span class="kat-sub"><?= h(implode(' · ', array_filter([$e['type'], $e['location'], $e['status']]))) ?></span></li>
         <?php endforeach; ?>
-      </ul>
-    </section>
-    <?php endif; ?>
+      </ol>
 
-    <dialog id="card" class="vcard" aria-labelledby="card-name">
-      <button type="button" class="vc-close" id="card-close">Zamknij</button>
-      <div id="card-body"></div>
-    </dialog>
-    <script type="application/json" id="org-data"><?= json_encode([
-        'people' => (object)$people,
-        'units'  => array_merge(array_map(fn($u) => ['id' => $u['id'], 'name' => $u['name'], 'code' => $u['code']], $units),
-                                array_map(fn($e) => ['id' => $e['id'], 'name' => $e['name'], 'code' => $e['code'], 'ext' => true], $ext)),
-        'teams'  => $teamIdx,
-    ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
+    <?php else: /* ═══ Osoby: wyszukiwarka ═══ */
+      $unitScope = $f['w'] && isset($byId[$f['w']]) ? descendants($f['w'], $kids) : null;
+      $searching = $f['nazwisko'] !== '' || $f['imie'] !== '' || $f['email'] !== '' || $f['tel'] !== '' || $f['litera'] !== '' || $unitScope !== null;
+      $hits = [];
+      foreach ($people as $id => $p) {
+          [$ln, $fn] = split_name($p);
+          if ($f['nazwisko'] !== '' && mb_stripos($ln, $f['nazwisko']) === false) continue;
+          if ($f['imie'] !== '' && mb_stripos($fn, $f['imie']) === false) continue;
+          if ($f['email'] !== '' && mb_stripos($p['email'], $f['email']) === false) continue;
+          if ($f['tel'] !== '' && ($p['phone'] === '' || strpos(preg_replace('/\D/', '', $p['phone']), preg_replace('/\D/', '', $f['tel'])) === false)) continue;
+          if ($f['litera'] !== '' && first_letter($p) !== $f['litera']) continue;
+          if ($unitScope !== null && !array_filter($work[(int)$id] ?? [], fn($w) => in_array($w['unit']['id'], $unitScope, true))) continue;
+          $hits[] = (int)$id;
+      }
+      $letters = [];
+      foreach ($people as $p) $letters[first_letter($p)] = true; ?>
+      <h2>Wyszukiwanie osób</h2>
+      <form class="kat-form" method="get" action="struktura.php">
+        <div><label for="f-n">Nazwisko</label><input id="f-n" name="nazwisko" value="<?= h($f['nazwisko']) ?>" autocomplete="off"></div>
+        <div><label for="f-i">Imię</label><input id="f-i" name="imie" value="<?= h($f['imie']) ?>" autocomplete="off"></div>
+        <div><label for="f-e">E-mail</label><input id="f-e" name="email" value="<?= h($f['email']) ?>" autocomplete="off"></div>
+        <div><label for="f-t">Telefon</label><input id="f-t" name="tel" value="<?= h($f['tel']) ?>" inputmode="tel" autocomplete="off"></div>
+        <div class="kat-form-wide"><label for="f-w">Jednostka (razem z podrzędnymi)</label>
+          <select id="f-w" name="w"><option value="">Wszystkie</option>
+            <?php $opt = function ($pid, $d) use (&$opt, $kids, $f) { foreach ($kids[$pid] ?? [] as $u) { echo '<option value="' . (int)$u['id'] . '"' . ($f['w'] === (int)$u['id'] ? ' selected' : '') . '>' . str_repeat('— ', $d) . h($u['name']) . '</option>'; $opt((int)$u['id'], $d + 1); } }; $opt(0, 0); ?>
+          </select></div>
+        <div class="kat-form-btns"><button type="submit" class="btn">Szukaj</button><?php if ($searching): ?> <a href="<?= h(url([])) ?>">Wyczyść</a><?php endif; ?></div>
+      </form>
+      <nav class="kat-alpha" aria-label="Nazwiska na literę">
+        <ul><?php foreach (ALPHABET as $L): ?>
+          <li><?php if (isset($letters[$L])): ?><a href="<?= h(url(['litera' => $L])) ?>"<?= $f['litera'] === $L ? ' aria-current="page"' : '' ?>><?= h($L) ?></a><?php else: ?><span aria-hidden="true"><?= h($L) ?></span><?php endif; ?></li>
+        <?php endforeach; ?></ul>
+      </nav>
+      <h3 id="wyniki"><?= $searching ? 'Wyniki' : 'Wszystkie osoby' ?> <span class="muted">(<?= $searching ? count($hits) : count($people) ?>)</span></h3>
+      <?php if ($searching && !$hits): ?><p role="status">Nie znaleziono osób. Zmień kryteria albo wybierz inną literę.</p>
+      <?php else: ?><?= people_list($searching ? $hits : array_map('intval', array_keys($people)), $people, $work) ?><?php endif; ?>
+    <?php endif; ?>
+    </section>
   <?php endif; ?>
   </div>
 
-  <footer>Fundacja FEER · dane: <a href="<?= h(SZO_URL) ?>/org/">SZO, Struktura Organizacyjna</a></footer>
+  <footer>Fundacja FEER · dane: <a href="<?= h(SZO_URL) ?>/org/">SZO, Struktura Organizacyjna</a> · układ katalogu wzorowany na SkOs AGH</footer>
 </main>
 <script src="a11y.js?v=1"></script>
-<script src="struktura.js?v=<?= (int)@filemtime(__DIR__ . '/struktura.js') ?>"></script>
 </body>
 </html>

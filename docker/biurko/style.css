@@ -266,3 +266,55 @@ html.a11y-hc .ext-status { background: transparent; color: #FFD400; border: 1px 
 .head-badge.gold a:focus-visible { outline-color: #FFFFFF; }
 html.a11y-hc .head-badge { background: #000000; color: #FFFFFF; border-color: #FFFFFF; }
 html.a11y-hc .head-badge.gold { background: #FFD400; color: #000000; border-color: #FFD400; }
+
+/* Katalog struktury na wzór SkOs AGH (struktura.php): zakładki, formularz, alfabet, listy, wizytówka */
+.kat-tabs { margin: 0 0 -1px; }
+.kat-tabs ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.kat-tabs a { display: inline-block; padding: 10px 18px; border-radius: 10px 10px 0 0; background: rgba(255,255,255,.18); color: #FFFFFF; font-weight: 600; text-decoration: none; border: 2px solid transparent; }
+.kat-tabs a:hover { background: rgba(255,255,255,.3); }
+.kat-tabs a[aria-current="page"] { background: rgba(255,255,255,.96); color: #14213D; }
+.kat-tabs a:focus-visible { outline: 3px solid #FFD400; outline-offset: 2px; }
+.muted-i { font-weight: 400; opacity: .85; }
+.panel.kat { margin-top: 0; border-top-left-radius: 0; }
+.kat h2 { font-size: 1.4rem; margin: 0 0 10px; }
+.kat h3 { font-size: 1.1rem; margin: 20px 0 8px; }
+.kat-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px 16px; margin: 6px 0 14px; }
+.kat-form label { display: block; font-weight: 600; margin-bottom: 4px; }
+.kat-form input, .kat-form select { width: 100%; font: inherit; padding: 9px 11px; border: 2px solid #475569; border-radius: 8px; background: #FFFFFF; color: var(--text); }
+.kat-form input:focus-visible, .kat-form select:focus-visible { outline: 3px solid #14213D; outline-offset: 2px; }
+.kat-form-wide { grid-column: span 2; }
+.kat-form-btns { display: flex; align-items: flex-end; gap: 14px; }
+.kat-form-btns .btn { padding: 10px 22px; font-size: 1rem; }
+@media (max-width: 520px) { .kat-form-wide { grid-column: auto; } }
+.kat-alpha ul { list-style: none; padding: 0; margin: 4px 0 6px; display: flex; flex-wrap: wrap; gap: 4px; }
+.kat-alpha a, .kat-alpha span { display: inline-flex; align-items: center; justify-content: center; min-width: 34px; height: 34px; border-radius: 6px; font-weight: 700; }
+.kat-alpha a { background: #EAF1FF; color: #1550C4; text-decoration: none; }
+.kat-alpha a:hover { background: #D6E4FF; }
+.kat-alpha a[aria-current="page"] { background: #1550C4; color: #FFFFFF; }
+.kat-alpha span { color: #64748B; background: #F1F5F9; }
+.kat-alpha a:focus-visible, .kat a:focus-visible, .kat button:focus-visible { outline: 3px solid #14213D; outline-offset: 2px; }
+.panel ol.kat-list { margin: 6px 0 10px; padding-left: 2.2em; }
+.kat-list li { padding: 5px 0; border-bottom: 1px solid #E2E8F0; }
+.kat-list li:last-child { border-bottom: 0; }
+.kat-sub { display: block; font-size: .92rem; color: var(--muted); }
+.kat-sub a { font-weight: 600; }
+.panel ul.kat-teams { list-style: none; padding: 0; }
+.kat-teams li { padding: 6px 0; border-bottom: 1px solid #E2E8F0; }
+.panel ul.kat-tree { padding-left: 1.4em; margin: 4px 0; }
+.kat-tree li { margin: 4px 0; }
+.kat-dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 12px 0; }
+.kat-dl dt { font-weight: 600; }
+.kat-dl dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 520px) { .kat-dl { grid-template-columns: 1fr; gap: 2px; } .kat-dl dd { margin-bottom: 8px; } }
+.kat-person { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+.kat-person h2 { margin: 0; }
+.kat-person .vc-av { width: 96px; height: 96px; }
+.kat-vcf { display: inline-block; margin-top: 6px; }
+.kat .crumbs { margin: 2px 0; }
+html.a11y-hc .kat-tabs a { background: #000000; color: #FFFFFF; border-color: #FFFFFF; }
+html.a11y-hc .kat-tabs a[aria-current="page"] { background: #FFD400; color: #000000; }
+html.a11y-hc .kat-alpha a { background: #000000; color: #FFD400; border: 1px solid #FFD400; }
+html.a11y-hc .kat-alpha a[aria-current="page"] { background: #FFD400; color: #000000; }
+html.a11y-hc .kat-alpha span { background: #000000; color: #BBBBBB; }
+html.a11y-hc .kat-form input, html.a11y-hc .kat-form select { background: #000000; color: #FFFFFF; border-color: #FFFFFF; }
+html.a11y-hc .kat-sub { color: #FFFFFF; }
