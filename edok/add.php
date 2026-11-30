@@ -176,7 +176,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $tryb === 'dokument') {
     if (!$errors) {
         $user = current_user();
         $number = $is_test ? edok_next_test_number() : edok_next_number();
-        if ($tytul_przelewu === '' || $tytul_przelewu_auto) {
+        if ($kierunek === 'przychod') $tytul_przelewu = '';   // tytuł przelewu tylko przy wydatkach
+        elseif ($tytul_przelewu === '' || $tytul_przelewu_auto) {
             $tytul_przelewu = edok_generate_tytul_przelewu([
                 'kierunek'         => $kierunek,
                 'typ_dokumentu'    => $typ_dokumentu,
@@ -540,8 +541,8 @@ require_once __DIR__ . '/../includes/header.php';
         <i class="bi bi-exclamation-triangle-fill"></i> Kwota brutto ≥ 15 000 PLN — zwykle wymagany MPP.
       </div>
 
-      <div class="mb-3">
-        <label class="form-label" id="tytul_przelewu_label">Tytuł przelewu</label>
+      <div class="mb-3" id="tytul_przelewu_wrap">
+        <label class="form-label" id="tytul_przelewu_label" for="tytul_przelewu">Tytuł przelewu</label>
         <div class="input-group">
           <input type="text" name="tytul_przelewu" id="tytul_przelewu" class="form-control" maxlength="140"
             value="<?= h($_POST['tytul_przelewu'] ?? '') ?>" placeholder="Uzupełni się automatycznie z danych dokumentu…"
@@ -692,7 +693,7 @@ function edokToggleKierunek() {
   document.getElementById('description_label').firstChild.textContent = kierunek === 'przychod' ? 'Opis przychodu ' : 'Opis wydatku ';
   document.getElementById('zrodlo_przychodu_wrap').style.display = kierunek === 'przychod' ? '' : 'none';
   document.getElementById('zaplacono_wrap').style.display = kierunek === 'przychod' ? 'none' : '';
-  document.getElementById('tytul_przelewu_label').textContent = kierunek === 'przychod' ? 'Sugerowana referencja wpłaty' : 'Tytuł przelewu';
+  document.getElementById('tytul_przelewu_wrap').style.display = kierunek === 'przychod' ? 'none' : '';   // tytuł przelewu tylko przy wydatkach
   edokToggleProstyWplyw();
   edokCheckDataGraniczna();
 }

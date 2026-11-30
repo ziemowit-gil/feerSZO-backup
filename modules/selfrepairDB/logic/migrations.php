@@ -2813,4 +2813,14 @@ return [
             }
         },
     ],
+
+    // EODoK (2026-11-30): tytuł przelewu tylko przy wydatkach — przy przychodach („sugerowana referencja”) czyścimy.
+    '2026-11_edok_przychod_bez_tytulu' => [
+        'desc' => 'EODoK: przychody bez tytułu przelewu (sugerowanej referencji)',
+        'run'  => static function () use ($ROOT): void {
+            require_once $ROOT . '/includes/edok.php';
+            edok_migrate();
+            db_exec("UPDATE edok_documents SET tytul_przelewu = '' WHERE kierunek = 'przychod' AND tytul_przelewu <> ''");
+        },
+    ],
 ];

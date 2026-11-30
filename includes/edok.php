@@ -710,7 +710,9 @@ function edok_tytul_jest_faktura(string $typ_dokumentu): bool {
 function edok_generate_tytul_przelewu(array $doc, bool $z_akc = true): string {
     // Tytuł narzucony z zewnątrz (np. przelew składek ZUS) — bez generowania.
     if (!empty($doc['_tytul'])) return mb_substr((string)$doc['_tytul'], 0, 140);
-    $jest_przychod = ($doc['kierunek'] ?? 'wydatek') === 'przychod';
+    // Tytuł przelewu tylko przy wydatkach — przy wpływach go nie ma (polecenie 2026-11-30).
+    if (($doc['kierunek'] ?? 'wydatek') === 'przychod') return '';
+    $jest_przychod = false;
 
     $numer         = trim((string)($doc['number'] ?? ''));
     $typ_dokumentu = (string)($doc['typ_dokumentu'] ?? '');

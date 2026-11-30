@@ -110,7 +110,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!isset(EDOK_RODZAJ_DZIALALNOSCI[$rodzaj])) $rodzaj = $locked_dekretacja ? $doc['rodzaj_dzialalnosci'] : '';
         $projekt          = $locked_dekretacja  ? $doc['projekt']         : trim($_POST['projekt'] ?? '');
         $mpk              = trim($_POST['mpk'] ?? '');
-        $tytul_przelewu   = trim($_POST['tytul_przelewu'] ?? '');
+        $tytul_przelewu   = $doc['kierunek'] === 'przychod' ? '' : trim($_POST['tytul_przelewu'] ?? '');
         // Wynagrodzenia: okres, nr umowy z Rejestru Umów, kwota do wypłaty (po potrąceniach).
         $jest_wynagrodzenie = in_array($doc['typ_dokumentu'], ['rachunek', 'rachunek_zlecenie', 'lista_plac'], true) && $doc['kierunek'] === 'wydatek';
         $okres            = $jest_wynagrodzenie && !$locked_rachunkowa && preg_match('/^\d{4}-\d{2}$/', $_POST['okres'] ?? '') ? $_POST['okres'] : ($jest_wynagrodzenie && !$locked_rachunkowa && ($_POST['okres'] ?? null) === '' ? '' : $doc['okres']);
@@ -479,8 +479,7 @@ function edok_step_review_fields(string $step_key, array $doc): array {
             return array_merge($zap, [
                 ['Kontrahent', h($doc['kontrahent_nazwa']) ?: '—'],
                 ['Kwota brutto', h($doc['kwota_brutto']) . ' ' . h($doc['waluta'])],
-                [$doc['kierunek'] === 'przychod' ? 'Sugerowana referencja' : 'Tytuł przelewu', $doc['tytul_przelewu'] !== '' ? h($doc['tytul_przelewu']) : '—'],
-            ]);
+            ], $doc['kierunek'] === 'przychod' ? [] : [['Tytuł przelewu', $doc['tytul_przelewu'] !== '' ? h($doc['tytul_przelewu']) : '—']]);
         default:
             return [];
     }
@@ -775,9 +774,9 @@ $current_review = $current_key ? edok_step_review_fields($current_key, $doc) : [
             <?php if ($doc['kierunek'] === 'przychod' && $doc['zrodlo_przychodu']): ?>
             <tr><td>Źródło przychodu</td><td><?= h($doc['zrodlo_przychodu']) ?></td></tr>
             <?php endif; ?>
-            <?php if ($doc['tytul_przelewu']): ?>
+            <?php if ($doc['tytul_przelewu'] && $doc['kierunek'] !== 'przychod'): ?>
             <tr>
-              <td><?= $doc['kierunek'] === 'przychod' ? 'Sugerowana referencja' : 'Tytuł przelewu' ?></td>
+              <td>Tytuł przelewu</td>
               <td>
                 <span class="tw-font-mono tw-text-xs" id="tytul_przelewu_view"><?= h($doc['tytul_przelewu']) ?></span>
                 <button type="button" class="tw-text-blue-600 tw-ml-1" title="Kopiuj"
@@ -952,13 +951,15 @@ $current_review = $current_key ? edok_step_review_fields($current_key, $doc) : [
           <label class="tw-block tw-text-xs tw-font-semibold tw-text-slate-600 tw-mb-1">MPK</label>
           <input type="text" name="mpk" class="form-control form-control-sm" value="<?= h($doc['mpk']) ?>">
         </div>
+        <?php if ($doc['kierunek'] !== 'przychod'): // tytuł przelewu tylko przy wydatkach ?>
         <div class="tw-mb-3">
-          <label class="tw-block tw-text-xs tw-font-semibold tw-text-slate-600 tw-mb-1"><?= $doc['kierunek'] === 'przychod' ? 'Sugerowana referencja wpłaty' : 'Tytuł przelewu' ?></label>
+          <label class="tw-block tw-text-xs tw-font-semibold tw-text-slate-600 tw-mb-1" for="e_tytul">Tytuł przelewu</label>
           <div class="input-group input-group-sm">
             <input type="text" id="e_tytul" name="tytul_przelewu" class="form-control form-control-sm" maxlength="140" value="<?= h($doc['tytul_przelewu']) ?>">
             <button type="button" class="btn btn-outline-secondary btn-sm" onclick="edokViewSuggestTytul()"><i class="bi bi-magic"></i> Generuj</button>
           </div>
         </div>
+        <?php endif; ?>
         </div>
         <div class="modal-footer">
           <button type="button" class="edok-btn edok-btn-ghost" data-bs-dismiss="modal">Anuluj</button>
