@@ -59,7 +59,7 @@ function itPortalEdokImportArticles(string $app): array {
             . 'opis po kolei, opisywanie faktur, zapisz i następny, poczekalnia, księgowość, dokumenty księgowe, okienko, edycja dokumentu, lista płac, wypłacono, '
             . 'ten miesiąc, przychody za miesiąc, wydatki za miesiąc, suma, suma kwot, filtr miesiąca, miesiąc dokumentu, '
             . 'wyciąg, wyciąg bankowy, mt940, elixir, elixir-0, import wyciągu, powiąż z dokumentem, podpowiedzi, nazwa kontrahenta, dopasowanie, inna kwota, pewne, odepnij, '
-            . 'rozlicz miesiąc, rozliczenie miesiąca, kreator, kreator rozliczenia, dodaj dokumenty, automat, pomiń, xml, wielostronicowy pdf, jedna strona jedna faktura', [
+            . 'powtórzona, wcześniej wycofany, przywróć, co zrobić, oryginał i kopia, rozlicz miesiąc, rozliczenie miesiąca, kreator, kreator rozliczenia, dodaj dokumenty, automat, pomiń, xml, wielostronicowy pdf, jedna strona jedna faktura', [
             $t('<p>Cały miesiąc rozliczysz w kreatorze ' . $mies . ': wrzucasz wyciągi i faktury, a system zakłada dokumenty i łączy je z operacjami. '
                 . 'Pojedyncze faktury dodasz na stronie ' . $imp . '. Oba przyciski są na górze listy EODoK. Potrzebujesz roli EODoK „Może dodawać dokumenty”.</p>'
                 . '<p>Kreator ma sześć kroków. Na górze widać pasek kroków, a przy każdym jego stan, na przykład „3 do opisania” albo „gotowe”. '
@@ -109,10 +109,16 @@ function itPortalEdokImportArticles(string $app): array {
                     '„Nowa”: tej faktury nie ma w EODoK. Jest zaznaczona do importu.',
                     '„Duplikat”: w EODoK jest już dokument z tym samym numerem KSeF albo numerem faktury. Kliknij numer dokumentu obok, żeby go obejrzeć.',
                     '„Możliwy duplikat”: numer jest inny, ale zgadza się kontrahent, data wystawienia i kwota brutto.',
-                    '„Powtórzona”: ta sama faktura jest na liście drugi raz, na przykład dwa pliki z jedną fakturą.',
+                    '„Powtórzona”: ta sama faktura jest na liście drugi raz, na przykład oryginał i kopia na sąsiednich stronach PDF. Przy imporcie system weźmie ją tylko raz, a powtórzenie usunie z listy.',
+                    '„Wcześniej wycofany”: w EODoK jest ta faktura, ale jej dokument wycofano albo odrzucono. Taka pozycja czeka na Twoją decyzję w polu „Co zrobić?”.',
+                    '„Czeka na odczyt”: strona wielostronicowego PDF, której Claude jeszcze nie odczytał. System dokończy odczyt po otwarciu strony.',
                     '„Błąd odczytu”: Claude nie odczytał pliku. Usuń go z listy i dodaj fakturę w kolejce do opisu.',
                 ])
                 . '<p>Duplikaty nie są zaznaczone. Możesz je zaznaczyć ręcznie. Wtedy system zapyta, czy na pewno, i zapisze ostrzeżenie w historii nowego dokumentu.</p>'
+                . '<p>W polu „Co zrobić?” przy fakturze „Wcześniej wycofany” wybierasz jedną z trzech możliwości. „Zaimportuj jako nowy dokument” zakłada nowy dokument. '
+                . '„Przywróć … do obiegu” przywraca wycofany dokument do obiegu od pierwszego etapu, bez nowego dokumentu. „Pomiń” usuwa fakturę z listy. '
+                . 'Dopóki nie wybierzesz, faktura czeka na liście, a automaty jej nie importują.</p>'
+                . '<p>Powtórzenia możesz też usunąć od razu przyciskiem „Usuń powtórzone” pod listą.</p>'
                 . '<p>„Usuń zaznaczone z poczekalni” kasuje pozycje z listy. Do EODoK nic z nich nie trafia.</p>'),
 
             ['type' => 'wizard', 'title' => 'Import i opis po kolei', 'intro' => '', 'steps' => [

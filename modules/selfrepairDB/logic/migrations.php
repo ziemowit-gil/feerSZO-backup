@@ -2733,4 +2733,14 @@ return [
             itPortalEdokImportApply(ITP_SZO_URL);
         },
     ],
+
+    // Artykuł eodok/import-faktur (2026-11-30): powtórzenia w paczce raz, „Wcześniej wycofany” i „Co zrobić?”.
+    '2026-11_it_portal_edok_wycofane' => [
+        'desc' => 'Portal Usług IT: artykuł EODoK o powtórzeniach i fakturach pasujących do wycofanych dokumentów',
+        'run'  => static function () use ($ROOT): void {
+            require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
+            require_once $ROOT . '/modules/it_portal/lib/itPortalEdokImportSeed.php';
+            itPortalEdokImportApply(ITP_SZO_URL);
+        },
+    ],
 ];
