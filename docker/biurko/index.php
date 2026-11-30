@@ -19,7 +19,7 @@ $hello = $hour < 5 ? 'Dobry wieczór' : ($hour < 18 ? 'Dzień dobry' : 'Dobry wi
 <meta name="robots" content="noindex">
 <title>Biurko FEER</title>
 <meta name="description" content="Miejsce startowe Fundacji FEER: aplikacje z logowaniem jednokrotnym, komunikaty i zadania z SZO.">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <a class="skip" href="#tresc">Przejdź do treści</a>
@@ -114,7 +114,7 @@ $hello = $hour < 5 ? 'Dobry wieczór' : ($hour < 18 ? 'Dzień dobry' : 'Dobry wi
         <?php foreach ($list as $app): [$name, $url, $desc, $color, $sso] = $app; $extra = $app[5] ?? null; ?>
           <li class="app<?= $extra ? ' has-extra' : '' ?>" style="--c: <?= h($color) ?>">
             <a href="<?= h($url) ?>">
-              <span class="app-head"><span class="app-ico" aria-hidden="true"><?= h(mb_strtoupper(mb_substr($name, 0, 1))) ?></span><span class="app-name"><?= h($name) ?></span></span>
+              <span class="app-head"><span class="app-ico" aria-hidden="true"><?= app_icon($name) ?></span><span class="app-name"><?= h($name) ?></span></span>
               <span class="app-desc"><?= h($desc) ?></span>
               <span class="tag"><?= $sso === 'biurko' ? 'W biurku' : ($sso === 'microsoft' ? 'Konto Microsoft' : ($sso ? 'Logowanie jednokrotne' : 'Osobne hasło')) ?></span>
             </a>
