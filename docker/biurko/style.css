@@ -95,3 +95,35 @@ html.a11y-hc .app .tag, html.a11y-hc .badge, html.a11y-hc .btn { background: #FF
 html.a11y-hc .app-desc, html.a11y-hc .muted { color: #FFFFFF; }
 
 @media (prefers-reduced-motion: reduce) { .app a:hover { transform: none; } }
+
+/* Struktura organizacyjna (struktura.php) */
+.logo-link { display: inline-block; border-radius: 6px; }
+.logo-link:focus-visible { outline: 3px solid #FFD400; outline-offset: 4px; }
+.org-search { margin: 12px 0 16px; max-width: 520px; }
+.org-search label { display: block; font-weight: 600; margin-bottom: 6px; }
+.org-search input { width: 100%; font: inherit; padding: 10px 12px; border: 2px solid #475569; border-radius: 8px; color: var(--text); background: #FFFFFF; }
+.org-search input:focus-visible { outline: 3px solid #1E6DFF; outline-offset: 2px; border-color: #1E6DFF; }
+.org ul.tree, .org ul.teams, .org ul.people { list-style: none; margin: 6px 0; padding: 0; }
+.org ul.tree ul.tree { padding-left: 18px; border-left: 3px solid #BFD4FF; }
+.org li.unit, .org li.team { margin: 6px 0; }
+.org details { border: 1px solid #CBD5E1; border-radius: 10px; background: #FFFFFF; }
+.org li.unit > details { border-left: 6px solid #1E6DFF; }
+.org summary { cursor: pointer; padding: 10px 14px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; }
+.org summary:focus-visible { outline: 3px solid #1E6DFF; outline-offset: 2px; border-radius: 8px; }
+.org .u-name { font-weight: 700; font-size: 1.08rem; }
+.org .t-name { font-weight: 600; }
+.org .u-head { flex-basis: 100%; font-size: .92rem; color: var(--muted); }
+.org .u-body { padding: 0 14px 12px; }
+.org .u-body h3 { font-size: 1rem; margin: 12px 0 4px; }
+.org ul.people li { padding: 4px 0; border-bottom: 1px solid #E2E8F0; }
+.org ul.people li:last-child { border-bottom: 0; }
+.org .team details { background: #F8FAFC; }
+.org .team details > :not(summary) { margin-left: 14px; margin-right: 14px; }
+.org .goal { margin: 0 14px 6px; }
+.org .pill { display: inline-block; font-size: .78rem; font-weight: 600; color: #FFFFFF; background: #1550C4; border-radius: 999px; padding: 0 8px; }
+.org .free-title { margin: 18px 0 4px; font-size: 1.1rem; }
+html.a11y-hc .org details, html.a11y-hc .org .team details { background: #000000; border-color: #FFFFFF; }
+html.a11y-hc .org li.unit > details { border-left-color: #FFD400; }
+html.a11y-hc .org .pill { background: #FFD400; color: #000000; }
+html.a11y-hc .org .u-head, html.a11y-hc .org ul.people li { color: #FFFFFF; border-color: #FFFFFF; }
+html.a11y-hc .org-search input { background: #000000; color: #FFFFFF; border-color: #FFFFFF; }

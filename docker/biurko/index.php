@@ -19,7 +19,7 @@ $hello = $hour < 5 ? 'Dobry wieczór' : ($hour < 18 ? 'Dzień dobry' : 'Dobry wi
 <meta name="robots" content="noindex">
 <title>Biurko FEER</title>
 <meta name="description" content="Miejsce startowe Fundacji FEER: aplikacje z logowaniem jednokrotnym, komunikaty i zadania z SZO.">
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <a class="skip" href="#tresc">Przejdź do treści</a>
@@ -91,7 +91,7 @@ $hello = $hour < 5 ? 'Dobry wieczór' : ($hour < 18 ? 'Dzień dobry' : 'Dobry wi
               <span class="muted"><?= h($t['unit']) ?><?= $t['unit'] !== '' ? ' · ' : '' ?><?= (int)$t['members'] ?> os.</span></li>
           <?php endforeach; ?></ul>
         <?php endif; ?>
-        <a class="more" href="<?= h($d['teams_url'] ?? SZO_URL . '/org/teams.php') ?>">Struktura i zespoły</a>
+        <a class="more" href="struktura.php">Struktura i zespoły</a>
       </section>
     </div>
   <?php endif; ?>
@@ -116,7 +116,7 @@ $hello = $hour < 5 ? 'Dobry wieczór' : ($hour < 18 ? 'Dzień dobry' : 'Dobry wi
             <a href="<?= h($url) ?>">
               <span class="app-name"><?= h($name) ?></span>
               <span class="app-desc"><?= h($desc) ?></span>
-              <span class="tag"><?= $sso === 'microsoft' ? 'Konto Microsoft' : ($sso ? 'Logowanie jednokrotne' : 'Osobne hasło') ?></span>
+              <span class="tag"><?= $sso === 'biurko' ? 'W biurku' : ($sso === 'microsoft' ? 'Konto Microsoft' : ($sso ? 'Logowanie jednokrotne' : 'Osobne hasło')) ?></span>
             </a>
           </li>
         <?php endforeach; ?>

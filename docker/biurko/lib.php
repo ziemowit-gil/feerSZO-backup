@@ -104,6 +104,26 @@ function szo_data(array $me): array
     return $d;
 }
 
+/** Struktura organizacyjna z SZO (api/internal/biurko_struktura.php, tylko odczyt); w sesji na 10 minut.
+ *  Zwraca [dane, komunikat błędu] — przy błędzie dane są puste. */
+function szo_structure(array $me): array
+{
+    sess();
+    $c = $_SESSION['szo_org'] ?? null;
+    if (is_array($c) && (int)$c['at'] > time() - 600) return [$c['d'], ''];
+    if (cfg('szo_key') === '' || $me['email'] === '') return [[], 'Biurko nie ma jeszcze połączenia z SZO.'];
+    $ch = curl_init(SZO_URL . '/api/internal/biurko_struktura.php?' . http_build_query(['email' => $me['email']]));
+    curl_setopt_array($ch, [CURLOPT_HTTPHEADER => ['X-Internal-Key: ' . cfg('szo_key')], CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 10]);
+    $j = json_decode((string)curl_exec($ch), true);
+    $http = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    if ($http === 404) return [[], 'Nie znaleźliśmy Twojego konta w SZO, więc struktura się nie pokaże.'];
+    if ($http === 409) return [[], 'Moduł struktury organizacyjnej jest w SZO wyłączony.'];
+    if ($http !== 200 || !is_array($j)) { error_log('[biurko] struktura HTTP ' . $http); return [[], 'Nie udało się pobrać struktury z SZO. Spróbuj za chwilę.']; }
+    $_SESSION['szo_org'] = ['at' => time(), 'd' => $j];
+    return [$j, ''];
+}
+
 /** SZO: główny system Fundacji (na biurku osobna, duża karta). */
 function szo_main(): array
 {
@@ -115,6 +135,7 @@ function apps(): array
 {
     return [
         'Codzienna praca' => [
+            ['Struktura organizacyjna', 'struktura.php', 'Jednostki, zespoły i osoby z SZO, tylko do przeglądania', '#1E6DFF', 'biurko'],
             ['Zadania', SZO_URL . '/tasks/', 'Moje zadania, obszary pracy, terminy i kalendarz (moduł SZO)', '#1E6DFF', true],
             ['Microsoft 365', SZO_URL . '/panel/m365.php', 'Aktywacja konta Microsoft 365 (Teams, Word, Excel, OneDrive) i zmiana hasła do niego', '#0078D4', 'microsoft'],
             ['Poczta', 'https://poczta.feer.org.pl/', 'Poczta @feer.org.pl w przeglądarce (osobne hasło do poczty)', '#475569', false],
