@@ -6,7 +6,7 @@
 body {
   margin: 0; min-height: 100vh; color: var(--text);
   font: 1rem/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  background: #0B1026 url("page-bg.jpg") center / cover fixed;
+  background: linear-gradient(rgba(8,12,30,.55), rgba(8,12,30,.72)), #0B1026 url("desk-bg.jpg") center / cover fixed;
 }
 main { max-width: 1120px; margin: 0 auto; padding: 40px 16px 32px; }
 header { color: #FFFFFF; margin-bottom: 28px; }
@@ -42,7 +42,7 @@ footer { margin-top: 24px; color: #E2E8F0; font-size: .9rem; }
 .a11y input { width: 1.15rem; height: 1.15rem; accent-color: #1550C4; }
 .a11y .reset { background: #FFFFFF; color: #1550C4; border: 2px solid #1550C4; border-radius: 8px; padding: 7px 14px; font: inherit; font-weight: 600; cursor: pointer; }
 /* tryby */
-html.a11y-noimg body { background: #0B1026; }
+html.a11y-noimg body { background: #0B1026 !important; }
 html.a11y-links a { text-decoration: underline !important; text-underline-offset: 3px; }
 html.a11y-spacing body { line-height: 1.9; letter-spacing: .03em; word-spacing: .12em; }
 html.a11y-spacing .body li, html.a11y-spacing .panel li { margin: 10px 0; }

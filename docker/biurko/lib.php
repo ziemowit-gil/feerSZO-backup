@@ -115,6 +115,7 @@ function apps(): array
 {
     return [
         'Codzienna praca' => [
+            ['Zadania', SZO_URL . '/tasks/', 'Moje zadania, obszary pracy, terminy i kalendarz (moduł SZO)', '#1E6DFF', true],
             ['Poczta', 'https://poczta.feer.org.pl/', 'Poczta @feer.org.pl w przeglądarce (osobne hasło do poczty)', '#475569', false],
             ['TI · panel prowadzącego', 'https://ti.feer.org.pl/', 'Zajęcia, dziennik, materiały i godziny prowadzących', '#B45309', true],
             ['CRM', 'https://crm.feer.org.pl/', 'Kontakty, sprawy i korespondencja z beneficjentami', '#0E7490', true],

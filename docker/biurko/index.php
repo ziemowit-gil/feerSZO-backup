@@ -131,7 +131,7 @@ $hello = $hour < 5 ? 'Dobry wieczór' : ($hour < 18 ? 'Dzień dobry' : 'Dobry wi
   </section>
   </div>
 
-  <footer>Fundacja FEER · <a href="https://nc.feer.org.pl/">Chmura FEER</a> · zdjęcie tła: Unsplash</footer>
+  <footer>Fundacja FEER · <a href="https://nc.feer.org.pl/">Chmura FEER</a> · zdjęcie biurka: Unsplash</footer>
 </main>
 <script src="a11y.js?v=1"></script>
 </body>
