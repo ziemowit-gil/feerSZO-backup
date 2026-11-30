@@ -175,17 +175,28 @@ function edokDonationsBackfill(): array {
 
 /** Sumy miesiąca według kierunku, rodzaju działalności i projektu (bez wycofanych i odrzuconych). */
 function edokMonthByProject(string $ym): array {
-    $rows = db_all("SELECT COALESCE(kierunek,'wydatek') k, rodzaj_dzialalnosci r, projekt p, kwota_brutto b FROM edok_documents
+    // Wydatki z przeniesieniami kosztu (modules/edok_przeniesienia) liczą się wg bieżącego podziału, nie dekretacji.
+    require_once dirname(__DIR__, 2) . '/edok_przeniesienia/logic/edokPrzeniesienia.php';
+    $docs = db_all("SELECT * FROM edok_documents
         WHERE substr(COALESCE(NULLIF(data_wplywu,''), NULLIF(data_wystawienia,''), created_at), 1, 7) = ? AND status NOT IN ('wycofany','odrzucony')", [$ym]);
+    $alok = edokPrzAlokacjaMany(array_column(array_filter($docs, fn($d) => ($d['kierunek'] ?? 'wydatek') !== 'przychod'), null, 'id'));
     $g = [];
-    foreach ($rows as $r) {
-        $key = $r['k'] . '|' . $r['r'] . '|' . trim((string)$r['p']);
-        $g[$key] ??= ['kierunek' => $r['k'], 'rodzaj' => EDOK_RODZAJ_DZIALALNOSCI[$r['r']] ?? ($r['r'] !== '' ? $r['r'] : 'bez dekretacji'), 'projekt' => trim((string)$r['p']), 'suma' => 0.0, 'n' => 0];
-        $g[$key]['suma'] += _edok_kwota_float((string)$r['b']);
+    $add = function (string $k, string $r, string $p, float $kw) use (&$g) {
+        $key = $k . '|' . $r . '|' . trim($p);
+        $g[$key] ??= ['kierunek' => $k, 'rodzaj' => EDOK_RODZAJ_DZIALALNOSCI[$r] ?? ($r !== '' ? $r : 'bez dekretacji'), 'projekt' => trim($p), 'suma' => 0.0, 'n' => 0];
+        $g[$key]['suma'] += $kw;
         $g[$key]['n']++;
+    };
+    foreach ($docs as $d) {
+        $k = $d['kierunek'] ?: 'wydatek';
+        if (!empty($alok[(int)$d['id']])) {
+            foreach ($alok[(int)$d['id']] as $key => $kw) { [$r, $p] = edokPrzSplitKey($key); $add($k, $r, $p, $kw); }
+        } else {
+            $add($k, (string)$d['rodzaj_dzialalnosci'], (string)$d['projekt'], _edok_kwota_float((string)$d['kwota_brutto']));
+        }
     }
     usort($g, fn($a, $b) => [$a['kierunek'], $a['rodzaj'], $a['projekt']] <=> [$b['kierunek'], $b['rodzaj'], $b['projekt']]);   // przychody, potem wydatki
-    return $g;
+    return array_values($g);
 }
 
 // ── Zaksięguj i zatwierdź miesiąc (okienko „Sprawdziłem”) ─────────────────

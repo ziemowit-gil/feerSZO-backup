@@ -228,3 +228,61 @@ function edokPrzProjekty(): array {
     natcasesort($a);
     return array_values($a);
 }
+
+// ── Wydruki dla księgowej (dla_ksiegowego.php, PDF rozliczenia miesiąca) ──
+
+/** Podział kosztu po przeniesieniach jako tekst („A: 10,00; B: 62,57 PLN”) albo '' gdy koszt jest tam, gdzie dekretacja. */
+function edokPrzPodzialTekst(array $doc): string {
+    if (($doc['kierunek'] ?? 'wydatek') === 'przychod') return '';
+    $a = edokPrzAlokacja($doc);
+    $base = edokPrzKey((string)($doc['rodzaj_dzialalnosci'] ?? ''), (string)($doc['projekt'] ?? ''));
+    if (count($a) === 1 && array_key_first($a) === $base) return '';
+    if (!edokPrzList((int)$doc['id'])) return '';
+    $o = [];
+    foreach ($a as $k => $v) $o[] = edokPrzLabel(...edokPrzSplitKey($k)) . ': ' . number_format($v, 2, ',', ' ');
+    return implode('; ', $o) . ' ' . ($doc['waluta'] ?: 'PLN');
+}
+
+/**
+ * Przeniesienia zapisane albo anulowane w okresie [$od, $do] (daty RRRR-MM-DD), z numerem dokumentu.
+ * Anulowanie w okresie przeniesienia z wcześniejszego okresu też jest na liście (księgowa musi je odwrócić).
+ */
+function edokPrzOkres(string $od, string $do): array {
+    edokPrzMigrate();
+    return db_all("SELECT p.*, d.number, d.kontrahent_nazwa, d.nr_faktury
+                     FROM edok_przeniesienia p LEFT JOIN edok_documents d ON d.id = p.doc_id
+                    WHERE substr(p.created_at,1,10) BETWEEN ? AND ? OR substr(COALESCE(p.anulowane_at,''),1,10) BETWEEN ? AND ?
+                    ORDER BY p.created_at, p.id", [$od, $do, $od, $do]);
+}
+
+/** Opis stanu wpisu z okresu: aktywne / anulowane (kiedy). */
+function edokPrzStanTekst(array $p): string {
+    return empty($p['anulowane_at']) ? 'obowiązuje' : 'anulowane ' . date('d.m.Y', strtotime($p['anulowane_at'])) . ' (' . $p['anulowane_powod'] . ')';
+}
+
+/** Sekcja HTML (mPDF) „Przeniesienia kosztów w okresie”; '' gdy nie ma wpisów. */
+function edokPrzPdfSection(string $od, string $do): string {
+    $rows = edokPrzOkres($od, $do);
+    if (!$rows) return '';
+    $e = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES);
+    $h = '<h2>Przeniesienia kosztów w okresie (' . count($rows) . ')</h2>'
+       . '<p>Dekretacja na dokumencie się nie zmienia. Koszt przenosi osobny wpis zatwierdzony PIN-em: zaksięguj przeksięgowanie z działania „Skąd” na „Dokąd”. Anulowany wpis odwróć.</p>'
+       . '<table><thead><tr><th>Data</th><th>Nr EODoK</th><th>Kontrahent / nr faktury</th><th>Skąd</th><th>Dokąd</th><th class="r">Kwota brutto</th><th>Uzasadnienie</th><th>Kto</th><th>Stan</th></tr></thead><tbody>';
+    foreach ($rows as $p) {
+        $h .= '<tr><td>' . $e(date('d.m.Y', strtotime($p['created_at']))) . '</td><td>' . $e($p['number']) . '</td><td>' . $e($p['kontrahent_nazwa']) . ($p['nr_faktury'] ? '<br>' . $e($p['nr_faktury']) : '') . '</td>'
+            . '<td>' . $e(edokPrzLabel($p['rodzaj_z'], $p['projekt_z'])) . '</td><td>' . $e(edokPrzLabel($p['rodzaj_do'], $p['projekt_do'])) . '</td>'
+            . '<td class="r">' . number_format((float)$p['kwota'], 2, ',', ' ') . ' ' . $e($p['waluta']) . '</td><td>' . $e($p['uzasadnienie']) . '</td><td>' . $e($p['creator_name']) . '</td><td>' . $e(edokPrzStanTekst($p)) . '</td></tr>';
+    }
+    return $h . '</tbody></table>';
+}
+
+/** Arkusz Excel (format edok_xlsx) z przeniesieniami okresu albo null. */
+function edokPrzSheet(string $od, string $do): ?array {
+    $rows = edokPrzOkres($od, $do);
+    if (!$rows) return null;
+    return ['cols' => ['Data', 'Nr EODoK', 'Kontrahent', 'Nr faktury', 'Skąd', 'Dokąd', 'Kwota brutto', 'Waluta', 'Uzasadnienie', 'Kto', 'Stan'],
+        'num' => [6], 'sum' => false, 'widths' => [12, 18, 30, 18, 30, 30, 14, 8, 40, 20, 30],
+        'rows' => array_map(fn($p) => [date('Y-m-d', strtotime($p['created_at'])), (string)$p['number'], (string)$p['kontrahent_nazwa'], (string)$p['nr_faktury'],
+            edokPrzLabel($p['rodzaj_z'], $p['projekt_z']), edokPrzLabel($p['rodzaj_do'], $p['projekt_do']), (float)$p['kwota'], $p['waluta'],
+            $p['uzasadnienie'], $p['creator_name'], edokPrzStanTekst($p)], $rows)];
+}

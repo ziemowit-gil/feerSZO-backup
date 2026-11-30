@@ -35,6 +35,7 @@ if (in_array($format, ['pdf', 'xlsx'], true)) {
         $sheets = [];
         if ($zakres !== 'przychody') $sheets['Wydatki']   = edok_ksiegowy_sheet($wyd, true);
         if ($zakres !== 'wydatki')   $sheets['Przychody'] = edok_ksiegowy_sheet($prz, false);
+        if ($zakres !== 'przychody' && ($ps = edokPrzSheet($od, $do))) $sheets['Przeniesienia kosztów'] = $ps;
         $bin = edok_xlsx($sheets);
         header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         header('Content-Disposition: attachment; filename="' . $base . '.xlsx"');

@@ -5,6 +5,7 @@
  * nie ma biblioteki arkuszy). Okres wg daty wpływu dokumentu (jak tabela analityczna).
  */
 require_once __DIR__ . '/edok_bank.php';
+require_once dirname(__DIR__) . '/modules/edok_przeniesienia/logic/edokPrzeniesienia.php';   // przeniesienia kosztu między działaniami
 
 /** Zaakceptowane dokumenty okresu (bez proform i dokumentów testowych), z transakcją bankową, jeśli przypisana. */
 function edok_ksiegowy_rows(string $od, string $do, string $kierunek): array {
@@ -34,6 +35,7 @@ function edok_ksiegowy_rows(string $od, string $do, string $kierunek): array {
             'brutto'   => _edok_kwota_float((string)$d['kwota_brutto']),
             'waluta'   => $d['waluta'] ?: 'PLN',
             'klasyf'   => edok_transfer_label_klasyfikacja($d['rodzaj_dzialalnosci'], $d['projekt']),
+            'przenies' => edokPrzPodzialTekst($d),   // podział kosztu po przeniesieniach ('' = jak w dekretacji)
             'mpk'      => $d['mpk'],
             'opis'     => $d['description'],
             'platnosc' => $kierunek === 'wydatek' ? edok_ksiegowy_platnosc($d, $bank) : '',
@@ -88,7 +90,7 @@ function edok_ksiegowy_wskazowka(array $d, string $kierunek, array $bank): strin
 
 const EDOK_KSIEGOWY_COLS = [
     'number' => 'Nr EODoK', 'data' => 'Data', 'typ' => 'Typ', 'nr' => 'Nr dokumentu', 'kontr' => 'Kontrahent', 'nip' => 'NIP',
-    'netto' => 'Netto', 'vat' => 'VAT', 'brutto' => 'Brutto', 'waluta' => 'Waluta', 'klasyf' => 'Klasyfikacja', 'mpk' => 'MPK',
+    'netto' => 'Netto', 'vat' => 'VAT', 'brutto' => 'Brutto', 'waluta' => 'Waluta', 'klasyf' => 'Klasyfikacja', 'przenies' => 'Podział kosztu po przeniesieniu', 'mpk' => 'MPK',
     'opis' => 'Opis', 'platnosc' => 'Płatność', 'bank' => 'Transakcja bankowa',
     'rejestr' => 'Rodzaj', 'sprzedaz' => 'Data sprzedaży', 'termin' => 'Termin płatności', 'rachunek' => 'Rachunek do zapłaty/zwrotu',
     'wskazowka' => 'Jak zaksięgować',
@@ -153,10 +155,10 @@ function edok_xlsx(array $sheets): string {
 /** Arkusz z wierszy edok_ksiegowy_rows(). */
 function edok_ksiegowy_sheet(array $rows, bool $wydatek): array {
     $keys = array_keys(EDOK_KSIEGOWY_COLS);
-    if (!$wydatek) $keys = array_values(array_diff($keys, ['platnosc']));
+    if (!$wydatek) $keys = array_values(array_diff($keys, ['platnosc', 'przenies']));
     $cols = array_map(fn($k) => EDOK_KSIEGOWY_COLS[$k], $keys);
     $num = [array_search('netto', $keys), array_search('vat', $keys), array_search('brutto', $keys)];
-    return ['cols' => $cols, 'num' => $num, 'sum' => true, 'widths' => array_map(fn($k) => in_array($k, ['kontr', 'opis', 'klasyf', 'bank', 'platnosc', 'wskazowka', 'rachunek']) ? 34 : 16, $keys),
+    return ['cols' => $cols, 'num' => $num, 'sum' => true, 'widths' => array_map(fn($k) => in_array($k, ['kontr', 'opis', 'klasyf', 'przenies', 'bank', 'platnosc', 'wskazowka', 'rachunek']) ? 34 : 16, $keys),
         'rows' => array_map(fn($r) => array_map(fn($k) => $r[$k], $keys), $rows)];
 }
 
@@ -173,7 +175,7 @@ function edok_ksiegowy_pdf(string $od, string $do, array $wydatki, array $przych
         foreach ($rows as $r) {
             $sn += $r['netto']; $sv += $r['vat']; $sb += $r['brutto'];
             $h .= '<tr><td>' . h($r['number']) . '</td><td>' . h(date_pl($r['data'])) . '</td><td>' . h($r['typ']) . '<br>' . h($r['nr']) . '</td><td>' . h($r['kontr']) . ($r['nip'] ? '<br>NIP ' . h($r['nip']) : '') . '</td>'
-                . '<td class="r">' . $fmt($r['netto']) . '</td><td class="r">' . $fmt($r['vat']) . '</td><td class="r">' . $fmt($r['brutto']) . ' ' . h($r['waluta']) . '</td><td><strong>' . h($r['rejestr']) . '</strong><br>' . h($r['klasyf']) . ($r['mpk'] ? '<br>MPK: ' . h($r['mpk']) : '') . ($r['sprzedaz'] ? '<br>sprzedaż: ' . h(date_pl($r['sprzedaz'])) : '') . '</td>'
+                . '<td class="r">' . $fmt($r['netto']) . '</td><td class="r">' . $fmt($r['vat']) . '</td><td class="r">' . $fmt($r['brutto']) . ' ' . h($r['waluta']) . '</td><td><strong>' . h($r['rejestr']) . '</strong><br>' . h($r['klasyf']) . (!empty($r['przenies']) ? '<br><b>Po przeniesieniu:</b> ' . h($r['przenies']) : '') . ($r['mpk'] ? '<br>MPK: ' . h($r['mpk']) : '') . ($r['sprzedaz'] ? '<br>sprzedaż: ' . h(date_pl($r['sprzedaz'])) : '') . '</td>'
                 . '<td>' . h($r['wskazowka']) . ($r['rachunek'] ? '<br>rachunek: ' . h($r['rachunek']) : '') . '</td>'
                 . ($wydatek ? '<td>' . h($r['platnosc']) . ($r['bank'] ? '<br>bank: ' . h($r['bank']) : '') . '</td>' : '') . '</tr>';
         }
@@ -181,7 +183,8 @@ function edok_ksiegowy_pdf(string $od, string $do, array $wydatki, array $przych
     };
     $html = '<style>body{font-family:dejavusans;font-size:8pt} h1{font-size:13pt;margin:0} h2{font-size:11pt;margin:14px 0 4px} table{border-collapse:collapse;width:100%} th,td{border:.5px solid #999;padding:2px 4px;vertical-align:top} th{background:#e5e7eb} .r{text-align:right;white-space:nowrap} .sum td{font-weight:bold;background:#f3f4f6}</style>'
         . '<h1>EODoK — dokumenty do zaksięgowania</h1><p>Okres: ' . h(date_pl($od)) . ' – ' . h(date_pl($do)) . ' · wygenerowano ' . date('d.m.Y H:i') . '</p>'
-        . $table('Wydatki', $wydatki, true) . $table('Przychody', $przychody, false);
+        . $table('Wydatki', $wydatki, true) . $table('Przychody', $przychody, false)
+        . edokPrzPdfSection($od, $do);
     require_once dirname(__DIR__) . '/vendor/autoload.php';
     $tmp_dir = rtrim(UPLOAD_DIR, '/') . '/mpdf_tmp';
     if (!is_dir($tmp_dir)) @mkdir($tmp_dir, 0755, true);

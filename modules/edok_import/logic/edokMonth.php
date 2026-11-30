@@ -177,6 +177,10 @@ function edokMonthPdf(string $ym, string $who = ''): string {
             foreach (edokMonthByProject($ym) as $p) $r .= '<tr><td>' . ($p['kierunek'] === 'przychod' ? 'przychody' : 'wydatki') . '</td><td>' . $e($p['rodzaj']) . '</td><td>' . $e($p['projekt'] ?: '—') . '</td><td class="r">' . $p['n'] . '</td><td class="r">' . $f($p['suma']) . ' zł</td></tr>';
             return '<h2>Według rodzaju działalności i projektu</h2><table><thead><tr><th>Kierunek</th><th>Rodzaj działalności</th><th>Projekt</th><th>Dok.</th><th>Suma brutto</th></tr></thead><tbody>' . ($r ?: '<tr><td colspan="5">brak</td></tr>') . '</tbody></table>';
         })()
+        . (function () use ($from, $to) {   // przeniesienia kosztu między działaniami zapisane albo anulowane w miesiącu
+            require_once dirname(__DIR__, 2) . '/edok_przeniesienia/logic/edokPrzeniesienia.php';
+            return edokPrzPdfSection(substr((string)$from, 0, 10), substr((string)$to, 0, 10));
+        })()
         . '<h2>Dokumenty</h2><table><thead><tr><th>Numer</th><th>Rodzaj</th><th>Kontrahent</th><th>Nr faktury</th><th>Brutto</th><th>Status</th><th>Zapłata z wyciągu</th></tr></thead><tbody>' . ($rows ?: '<tr><td colspan="7">brak</td></tr>') . '</tbody></table>'
         . '<h2>Operacje z wyciągów bez dokumentu (' . count($st['tx_open']) . ')</h2><table><thead><tr><th>Data</th><th>Kwota</th><th>Kontrahent</th><th>Tytuł</th></tr></thead><tbody>' . ($txRows ?: '<tr><td colspan="4">brak</td></tr>') . '</tbody></table>';
     $mp = new \Mpdf\Mpdf(['mode' => 'utf-8', 'format' => 'A4-L', 'margin_left' => 10, 'margin_right' => 10, 'margin_top' => 10, 'margin_bottom' => 10, 'tempDir' => rtrim(UPLOAD_DIR, '/') . '/mpdf_tmp']);
