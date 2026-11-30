@@ -86,7 +86,7 @@ function edokUepikAnaliza(string $ym): array {
             'Wpisz go w UEPIK (działanie: ' . edok_transfer_label_klasyfikacja((string)$d['rodzaj_dzialalnosci'], (string)$d['projekt']) . ') i zaznacz „Wpisane do UEPIK”.', $url((int)$d['id']), (int)$d['id']);
     }
     // 1b) Brak dekretacji — prośba o uzupełnienie w kroku 1 kreatora
-    foreach ($docs as $d) if (trim((string)$d['rodzaj_dzialalnosci']) === '' && empty($d['rozrachunek'])) {
+    foreach ($docs as $d) if (trim((string)$d['rodzaj_dzialalnosci']) === '' && (int)($d['rozrachunek'] ?? 0) !== 1) {
         $add('bez_dekretacji', 'blok', $d['number'] . ' · ' . $d['kontrahent_nazwa'], 'Dokument nie ma dekretacji (rodzaju działalności i działania).',
             'Uzupełnij ją w kroku 1 „Rozlicz miesiąc” albo na karcie dokumentu.', rtrim(APP_URL, '/') . '/modules/edok_import/router.php?_route=/miesiac&ym=' . $ym . '&krok=1#bezDekH', (int)$d['id']);
     }

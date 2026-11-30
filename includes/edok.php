@@ -995,7 +995,8 @@ function edok_step_validation_errors(array $doc, string $step_key): array {
         }
     }
 
-    if ($step_key === 'dekretacja') {
+    // Rozrachunek (np. PIT-4R — składowa rachunków): dekretacja wynika z rachunków, osobna nie jest wymagana.
+    if ($step_key === 'dekretacja' && (int)($doc['rozrachunek'] ?? 0) !== 1) {
         $rodzaj = trim((string)($doc['rodzaj_dzialalnosci'] ?? ''));
         if ($rodzaj === '' || !isset(EDOK_RODZAJ_DZIALALNOSCI[$rodzaj])) {
             $errors[] = 'Dekretacja: wskaż rodzaj działalności (projekt/działanie, statutowa odpłatna lub nieodpłatna).';
@@ -1447,7 +1448,7 @@ function edok_print_html(array $doc): string {
         if ($pdz = edokPodzialGet((int)$doc['id'])) {
             $html .= '<table class="head-table"><tr><td class="l">Podział kwoty</td><td>' . implode('<br>', array_map(fn($c) => h(edok_transfer_label_klasyfikacja((string)$c['rodzaj'], (string)$c['projekt'])) . ': ' . number_format((float)$c['kwota'], 2, ',', ' '), $pdz)) . '</td></tr></table>';
         }
-        if (!empty(db_one("SELECT rozrachunek FROM edok_documents WHERE id = ?", [(int)$doc['id']])['rozrachunek'])) {
+        if ((int)(db_one("SELECT rozrachunek FROM edok_documents WHERE id = ?", [(int)$doc['id']])['rozrachunek'] ?? 0) === 1) {
             $html .= '<div class="desc" style="margin-top:4px"><strong>Rozrachunek, nie koszt.</strong> ' . edokRozrachunekHtml($doc, false) . '</div>';
         }
         foreach (db_all("SELECT actor_name, created_at, comment FROM edok_events WHERE doc_id = ? AND event_type = 'reklasyfikacja' ORDER BY id", [(int)$doc['id']]) as $rk) {

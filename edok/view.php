@@ -10,6 +10,7 @@ require_once __DIR__ . '/../modules/edok_import/logic/edokChecks.php';
 
 edok_require_access();
 edok_migrate();
+require_once dirname(__DIR__) . '/modules/edok_podzial/logic/edokPodzial.php'; edokPodzialMigrate();   // podział dekretacji, rozrachunek (PIT-4R automatycznie)
 
 $id  = (int)($_GET['id'] ?? 0);
 $doc = edok_get($id);
@@ -1024,7 +1025,7 @@ $current_review = $current_key ? edok_step_review_fields($current_key, $doc) : [
         <p class="tw-text-sm tw-text-slate-500 tw-mb-0">Nie uzupełniono — wymagane przed zaakceptowaniem etapu „Dekretacja i alokacja kosztów lub przychodu”.</p>
         <?php endif; ?>
         <?php require_once __DIR__ . '/../modules/edok_podzial/logic/edokPodzial.php'; edokPodzialMigrate();
-        $rozr = (int)(db_one("SELECT rozrachunek FROM edok_documents WHERE id = ?", [$id])['rozrachunek'] ?? 0);
+        $rozr = (int)(db_one("SELECT rozrachunek FROM edok_documents WHERE id = ?", [$id])['rozrachunek'] ?? 0) === 1;
         if (($doc['kierunek'] ?? 'wydatek') !== 'przychod' && !in_array($doc['status'], ['odrzucony', 'wycofany'], true) && (is_admin() || edok_has_role('upload') || edok_has_role('dekretacja'))): ?>
         <form method="post" class="tw-mt-2 tw-text-sm">
           <input type="hidden" name="_csrf" value="<?= csrf_token() ?>"><input type="hidden" name="action" value="rozrachunek"><input type="hidden" name="on" value="<?= $rozr ? '' : '1' ?>">

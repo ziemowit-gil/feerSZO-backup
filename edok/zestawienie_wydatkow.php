@@ -43,7 +43,7 @@ function zw_dzialanie(array $d): string {
 
 $dataExpr = "substr(COALESCE(NULLIF(data_wplywu,''), NULLIF(data_wystawienia,''), created_at), 1, 10)";
 require_once dirname(__DIR__) . '/modules/edok_podzial/logic/edokPodzial.php'; edokPodzialMigrate();
-$where = ["COALESCE(kierunek,'wydatek') <> 'przychod'", "COALESCE(rozrachunek,0) = 0", "{$dataExpr} BETWEEN ? AND ?",
+$where = ["COALESCE(kierunek,'wydatek') <> 'przychod'", "COALESCE(rozrachunek,0) <> 1", "{$dataExpr} BETWEEN ? AND ?",
           $zakres === 'zaakceptowane' ? "status = 'zaakceptowany'" : "status NOT IN ('odrzucony','wycofany')"];
 $rows = db_all("SELECT id, number, typ_dokumentu, title, description, kontrahent_nazwa, kontrahent_nip, nr_faktury,
                        data_wystawienia, data_wplywu, created_at, kwota_netto, kwota_vat, kwota_brutto, waluta,

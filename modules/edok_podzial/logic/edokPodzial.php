@@ -28,14 +28,28 @@ function edokPodzialMigrate(): void {
     db()->exec("CREATE INDEX IF NOT EXISTS idx_edok_podzial_doc ON edok_podzial(doc_id)");
     // „Rozrachunek, nie koszt” (np. przelew PIT-4R, ZUS części pracownika): bez kosztu w raportach działań.
     if (!in_array('rozrachunek', array_column(db_all("PRAGMA table_info(edok_documents)"), 'name'), true)) db()->exec("ALTER TABLE edok_documents ADD COLUMN rozrachunek INTEGER NOT NULL DEFAULT 0");
+    edokRozrachunekSync();
+}
+
+/**
+ * Przelew PIT-4R do US powstaje z rachunków i jest ich składową (decyzja 2026-12-01): automatycznie „rozrachunek, nie koszt”.
+ * Wartości kolumny: 1 rozrachunek, 0 domyślnie koszt, -1 ręcznie oznaczony jako koszt (automat go nie zmienia).
+ */
+function edokRozrachunekSync(): void {
+    $rows = db_all("SELECT id, status FROM edok_documents WHERE COALESCE(rozrachunek,0) = 0 AND COALESCE(kierunek,'wydatek') <> 'przychod'
+                      AND (typ_dokumentu = 'podatek_us' OR UPPER(title) LIKE '%PIT4R%' OR UPPER(title) LIKE '%PIT-4R%')");
+    foreach ($rows as $d) {
+        db_exec("UPDATE edok_documents SET rozrachunek = 1 WHERE id = ?", [(int)$d['id']]);
+        edok_log((int)$d['id'], 'edit', 'dekretacja', $d['status'], $d['status'], 'Oznaczono automatycznie: rozrachunek, nie koszt (zaliczka PIT-4R jest składową rachunków; dekretacja wynika z rachunków).');
+    }
 }
 
 /** Przełącza „rozrachunek, nie koszt” (wpis w historii). Zwraca nowy stan. */
 function edokRozrachunekToggle(int $docId, bool $on): bool {
     edokPodzialMigrate();
     $d = db_one("SELECT id, status, rozrachunek FROM edok_documents WHERE id = ?", [$docId]);
-    if (!$d || (bool)$d['rozrachunek'] === $on) return (bool)($d['rozrachunek'] ?? false);
-    db_exec("UPDATE edok_documents SET rozrachunek = ?, updated_at = datetime('now') WHERE id = ?", [$on ? 1 : 0, $docId]);
+    if (!$d || ((int)$d['rozrachunek'] === 1) === $on) return (int)($d['rozrachunek'] ?? 0) === 1;
+    db_exec("UPDATE edok_documents SET rozrachunek = ?, updated_at = datetime('now') WHERE id = ?", [$on ? 1 : -1, $docId]);
     edok_log($docId, 'edit', 'dekretacja', $d['status'], $d['status'], $on ? 'Oznaczono: rozrachunek, nie koszt (nie wchodzi do kosztów w zestawieniach i rozliczeniach).' : 'Cofnięto oznaczenie „rozrachunek, nie koszt”.');
     return $on;
 }

@@ -75,7 +75,7 @@ if ($umowa) {
             $wplywy[] = $d;
             continue;
         }
-        if (!empty($d['rozrachunek'])) continue;   // rozrachunek (PIT, ZUS pracownika) — nie koszt
+        if ((int)($d['rozrachunek'] ?? 0) === 1) continue;   // rozrachunek (PIT, ZUS pracownika) — nie koszt
         // Wydatek: część kosztu na wybranych projektach (po przeniesieniach) albo cały, gdy powiązany z umową.
         $podzial = $alok[(int)$d['id']] ?? [edokPrzKey((string)$d['rodzaj_dzialalnosci'], (string)$d['projekt']) => $brutto];
         $czesc = 0.0; $gdzie = [];

@@ -8,6 +8,7 @@ require_once __DIR__ . '/../includes/edok.php';
 
 edok_require_access();
 edok_migrate();
+require_once dirname(__DIR__) . '/modules/edok_podzial/logic/edokPodzial.php'; edokPodzialMigrate();   // podział dekretacji, rozrachunek (PIT-4R automatycznie)
 
 // Zapisane widoki listy (modules/edok_views): ?v=ID — filtry i kolumny widoku; bez parametrów — domyślny widok użytkownika; ?v=0 — lista standardowa.
 require_once dirname(__DIR__) . '/modules/edok_views/logic/edokViews.php';

@@ -189,7 +189,7 @@ function edokMonthByProject(string $ym): array {
     };
     foreach ($docs as $d) {
         $k = $d['kierunek'] ?: 'wydatek';
-        if ($k !== 'przychod' && !empty($d['rozrachunek'])) continue;   // rozrachunek (PIT, ZUS pracownika) — nie koszt
+        if ($k !== 'przychod' && (int)($d['rozrachunek'] ?? 0) === 1) continue;   // rozrachunek (PIT, ZUS pracownika) — nie koszt
         if (!empty($alok[(int)$d['id']])) {
             foreach ($alok[(int)$d['id']] as $key => $kw) { [$r, $p] = edokPrzSplitKey($key); $add($k, $r, $p, $kw); }
         } else {
@@ -309,7 +309,7 @@ function edokMonthPivot(string $ym): array {
 function edokMonthBezDekretacji(string $ym): array {
     require_once dirname(__DIR__, 2) . '/edok_podzial/logic/edokPodzial.php'; edokPodzialMigrate();
     return db_all("SELECT * FROM edok_documents WHERE substr(COALESCE(NULLIF(data_wplywu,''), NULLIF(data_wystawienia,''), created_at), 1, 7) = ?
-                     AND status NOT IN ('odrzucony','wycofany') AND COALESCE(rodzaj_dzialalnosci,'') = '' AND COALESCE(rozrachunek,0) = 0 AND number NOT LIKE 'EODoK-TEST/%' ORDER BY number", [$ym]);
+                     AND status NOT IN ('odrzucony','wycofany') AND COALESCE(rodzaj_dzialalnosci,'') = '' AND COALESCE(rozrachunek,0) <> 1 AND number NOT LIKE 'EODoK-TEST/%' ORDER BY number", [$ym]);
 }
 
 /**
