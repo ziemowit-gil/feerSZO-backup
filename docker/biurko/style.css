@@ -257,3 +257,7 @@ html.tiles-compact .app .app-extra { padding: 6px 12px; font-size: .85rem; borde
 .ext-card .vc-dl a { color: #1550C4; font-weight: 600; }
 html.a11y-hc .ext-card { background: #000000; color: #FFFFFF; border-color: #FFFFFF; border-left-color: #FFD400; }
 html.a11y-hc .ext-status { background: transparent; color: #FFD400; border: 1px solid #FFD400; }
+
+/* Panel „Kierowane jednostki” (index.php): pokazuje się tylko osobom kierującym choć jedną jednostką */
+.cols .panel.heads { border-top: 6px solid #1E6DFF; }
+html.a11y-hc .cols .panel.heads { border-top-color: #FFD400; }

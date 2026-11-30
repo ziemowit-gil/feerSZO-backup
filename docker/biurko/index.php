@@ -94,6 +94,16 @@ $hello = $hour < 5 ? 'Dobry wieczór' : ($hour < 18 ? 'Dzień dobry' : 'Dobry wi
         <?php endif; ?>
         <a class="more" href="struktura.php">Struktura i zespoły</a>
       </section>
+      <?php if (!empty($d['heads'])): ?>
+      <section class="panel heads" aria-labelledby="h-kier">
+        <h2 id="h-kier">Kierowane jednostki <span class="badge"><?= count($d['heads']) ?></span></h2>
+        <ul class="list"><?php foreach ($d['heads'] as $u): ?>
+          <li><a href="struktura.php#j<?= (int)$u['id'] ?>"><?= h($u['name']) ?></a>
+            <span class="muted"><?= h($u['code']) ?> · <?= (int)$u['members'] ?> os.</span></li>
+        <?php endforeach; ?></ul>
+        <a class="more" href="struktura.php">Struktura organizacyjna</a>
+      </section>
+      <?php endif; ?>
     </div>
   <?php endif; ?>
 

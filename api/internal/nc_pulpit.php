@@ -9,6 +9,7 @@
  *    "teams":[{id,name,unit,members,url}], "teams_url":"…"}
  * ?profile=1 (biurko.feer.org.pl): dodatkowo "profile":{name,first_name,email,role,job_title,unit,
  *   complete,missing:[etykiety],edit_url} — kompletność profilu w Katalogu jak na pulpicie SZO (directoryProfileStatus).
+ *   oraz "heads":[{id,name,code,members}] — aktywne jednostki, którymi osoba kieruje (org_members.is_head).
  * Zespoły: aktywne zespoły osoby (task_team_members) ze Struktury (org/teams.php), z jednostką.
  *
  * Osoba: sso_accounts.cloud_uid = uid, a gdy brak — users.email = email (aktywne konto).
@@ -82,6 +83,15 @@ if ($user && ($_GET['profile'] ?? '') === '1') {
             'job_title'  => (string)($p['crm_job_title'] ?? ''),
             'unit'       => (string)($p['unit_name'] ?? ''),
         ];
+    } catch (\Throwable $e) {}
+    // Kierowane jednostki (biurko: panel „Kierowane jednostki”).
+    try {
+        $out['heads'] = array_map(fn($r) => ['id' => (int)$r['id'], 'name' => (string)$r['name'], 'code' => (string)$r['code'], 'members' => (int)$r['members']],
+            db_all("SELECT ou.id, ou.name, ou.code,
+                           (SELECT COUNT(*) FROM org_members x WHERE x.unit_id = ou.id AND (x.valid_to IS NULL OR x.valid_to >= date('now'))) AS members
+                    FROM org_members m JOIN org_units ou ON ou.id = m.unit_id AND ou.status = 'active'
+                    WHERE m.user_id = ? AND m.is_head = 1 AND (m.valid_to IS NULL OR m.valid_to >= date('now'))
+                    ORDER BY ou.name", [(int)$user['id']]));
     } catch (\Throwable $e) {}
     // Profil w Katalogu współpracowników: biurko prosi o uzupełnienie, gdy brakuje wymaganych pól.
     try {
