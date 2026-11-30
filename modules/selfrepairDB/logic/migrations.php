@@ -2853,4 +2853,14 @@ return [
             itPortalEdokImportApply(ITP_SZO_URL);
         },
     ],
+
+    // Artykuł eodok/import-faktur (2026-11-30): kolumny K/P i „Zapłacone”, dokumenty testowe.
+    '2026-11_it_portal_edok_kp_testowe' => [
+        'desc' => 'Portal Usług IT: artykuł EODoK o kolumnach K/P i „Zapłacone” oraz usuwaniu dokumentów testowych',
+        'run'  => static function () use ($ROOT): void {
+            require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
+            require_once $ROOT . '/modules/it_portal/lib/itPortalEdokImportSeed.php';
+            itPortalEdokImportApply(ITP_SZO_URL);
+        },
+    ],
 ];

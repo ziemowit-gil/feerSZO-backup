@@ -59,7 +59,7 @@ function itPortalEdokImportArticles(string $app): array {
             . 'opis po kolei, opisywanie faktur, zapisz i następny, poczekalnia, księgowość, dokumenty księgowe, okienko, edycja dokumentu, lista płac, wypłacono, '
             . 'ten miesiąc, przychody za miesiąc, wydatki za miesiąc, suma, suma kwot, filtr miesiąca, miesiąc dokumentu, '
             . 'wyciąg, wyciąg bankowy, mt940, elixir, elixir-0, import wyciągu, powiąż z dokumentem, podpowiedzi, nazwa kontrahenta, dopasowanie, inna kwota, pewne, odepnij, '
-            . 'biała lista, rachunek, zmiana konta, termin płatności, po terminie, darowizna, darczyńca, projekt, akceptacja zbiorcza, zamknij miesiąc, zamknięcie miesiąca, księgowa, podsumowanie, przelewy, plik przelewów, dekretacja podpowiedziana, powtórzona, wcześniej wycofany, przywróć, co zrobić, oryginał i kopia, rozlicz miesiąc, rozliczenie miesiąca, kreator, kreator rozliczenia, dodaj dokumenty, automat, pomiń, xml, wielostronicowy pdf, jedna strona jedna faktura, preliminarz, preliminarz płatności, do zapłaty, plik przelewów, nieukończone etapy, w obiegu, czeka na etap, akcje masowe, zmień parametry, wycofaj zbiorczo, umowa, mpk, zestawienie wydatków, działanie, wydruk, przeniesienie kosztu, przenieś koszt, rozliczenie umowy, wpływy i wydatki, dotacja, niw, pozostało do wydania, edycja inline, szybka edycja, oś czasu, etapy, korekta bez kwot, korekta danych, fko, odpłatna, nieodpłatna, źródło finansowania, przeksięgowanie, okienko, potwierdzenie', [
+            . 'biała lista, rachunek, zmiana konta, termin płatności, po terminie, darowizna, darczyńca, projekt, akceptacja zbiorcza, zamknij miesiąc, zamknięcie miesiąca, księgowa, podsumowanie, przelewy, plik przelewów, dekretacja podpowiedziana, powtórzona, wcześniej wycofany, przywróć, co zrobić, oryginał i kopia, rozlicz miesiąc, rozliczenie miesiąca, kreator, kreator rozliczenia, dodaj dokumenty, automat, pomiń, xml, wielostronicowy pdf, jedna strona jedna faktura, preliminarz, preliminarz płatności, do zapłaty, plik przelewów, nieukończone etapy, w obiegu, czeka na etap, akcje masowe, zmień parametry, wycofaj zbiorczo, umowa, mpk, zestawienie wydatków, działanie, wydruk, przeniesienie kosztu, przenieś koszt, rozliczenie umowy, wpływy i wydatki, k/p, koszt, czy zapłacone, zapłacone, dokument testowy, usuń dokument testowy, test, dotacja, niw, pozostało do wydania, edycja inline, szybka edycja, oś czasu, etapy, korekta bez kwot, korekta danych, fko, odpłatna, nieodpłatna, źródło finansowania, przeksięgowanie, okienko, potwierdzenie', [
             $t('<p>Cały miesiąc rozliczysz w kreatorze ' . $mies . ': wrzucasz wyciągi i faktury, a system zakłada dokumenty i łączy je z operacjami. '
                 . 'Pojedyncze faktury dodasz na stronie ' . $imp . '. Oba przyciski są na górze listy EODoK. Potrzebujesz roli EODoK „Może dodawać dokumenty”.</p>'
                 . '<p>Kreator ma sześć kroków. Na górze widać pasek kroków, a przy każdym jego stan, na przykład „3 do opisania” albo „gotowe”. '
@@ -153,6 +153,18 @@ function itPortalEdokImportArticles(string $app): array {
                 . 'W ostatnim kroku są dokumenty z miesiąca czekające na Twój podpis: zaakceptujesz je razem jednym PIN-em.</p>'
                 . '<p>Faktury z KSeF system pobiera też wstecz, od września 2026 r., po jednym miesiącu przy każdym przebiegu. '
                 . 'Wynik ostatniego pobrania widać na stronie „Dodaj dokumenty”.</p>'),
+
+            $t('<h2>Kolumny K/P i „Zapłacone” na liście</h2>'
+                . '<p>Na liście EODoK zaraz po polu zaznaczenia jest kolumna K/P. K na czerwonym tle to koszt (wydatek), P na zielonym to przychód.</p>'
+                . '<p>Za kwotą brutto jest kolumna „Zapłacone”, wypełniona tylko przy kosztach. „Tak” oznacza, że do dokumentu przypięto operację z wyciągu, ma status „Opłacony” albo zapłacono go przed akceptacją. '
+                . '„Nie” jest szare, a po terminie płatności czerwone. „Zlecone” to przelew wysłany do banku, a „Do zwrotu” oznacza, że ktoś zapłacił z prywatnych pieniędzy. '
+                . 'Po najechaniu na stan widać szczegóły, na przykład datę operacji z wyciągu albo termin płatności.</p>'),
+
+            $t('<h2>Dokumenty testowe</h2>'
+                . '<p>Administrator może dodać dokument testowy, zaznaczając przy dodawaniu opcję „Dokument testowy”. Taki dokument ma numer EODoK-TEST/… i plakietkę TEST na liście, a do wydruków dla księgowej nie trafia.</p>'
+                . '<p>Po teście usuniesz go przyciskiem „Usuń dokument testowy” na karcie dokumentu. Wszystkie testowe naraz usuniesz w menu „Więcej” na liście, pozycją „Usuń dokumenty testowe”. Znikną ich etapy, historia, przeniesienia kosztu i pliki. '
+                . 'Operacje z wyciągów zostają, tracą tylko powiązanie z dokumentem. Prawdziwego dokumentu tak usunąć się nie da.</p>'),
+            $box('warn', '<p>Usunięcia dokumentu testowego nie można cofnąć. W dzienniku systemowym zostaje tylko informacja, który numer usunięto.</p>'),
 
             $t('<h2>Szybka edycja na karcie dokumentu</h2>'
                 . '<p>Większość danych poprawisz bez otwierania okienka. Na karcie dokumentu kliknij wartość z przerywanym podkreśleniem i ołówkiem, na przykład kontrahenta, numer dokumentu, datę, kwotę, rodzaj działalności albo projekt. '
