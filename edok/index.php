@@ -334,6 +334,20 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
 .edl-paid--zlec { background:#dcebf7; color:#00497f; }
 .edl-paid--zwrot { background:#fbe9d7; color:#7a3f03; }
 .edl-paid--na { background:transparent; color:#595959; font-weight:400; }
+.edl-head2 { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.75rem; margin-bottom:.75rem; }
+.edl-head2 .edl-actions { display:flex; flex-wrap:wrap; gap:.4rem; align-items:center; }
+.edl-menu { min-width:20rem; max-height:75vh; overflow-y:auto; }
+.edl-stats { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; margin-bottom:1rem; }
+.edl-stat { display:inline-flex; align-items:baseline; gap:.35rem; padding:.3rem .7rem; font-size:.85rem; color:#595959; background:#f3f3f3; text-decoration:none; border-left:4px solid #d0d0d0; }
+.edl-stat strong { font-size:1.05rem; }
+.edl-stat:hover, .edl-stat:focus-visible { background:#e8eef9; color:#1d1d1d; }
+.edl-stat:focus-visible { outline:2px solid #1E6DFF; outline-offset:1px; }
+.edl-stat--on { color:#1d1d1d; background:#eef2f7; border-left-color:#595959; }
+.edl-stat--accent { color:#fff; background:#0072c6; border-left-color:#004f8a; }
+.edl-stat--accent:hover, .edl-stat--accent:focus-visible { background:#005a9e; color:#fff; }
+.edl-stat--ok { color:#0f5a2a; background:#e3f2e6; border-left-color:#128a3f; }
+.edl-stat--warn { color:#7a3f03; background:#fbe9d7; border-left-color:#b45f06; }
+.edl-stat-btn { margin-left:auto; }
 .edl-uepik-alert { display:inline-flex; align-items:center; gap:.35rem; margin-top:.35rem; padding:.2rem .6rem; background:#fde8ea; color:#a20025; font-size:.85rem; text-decoration:none; }
 .edl-uepik-alert:hover, .edl-uepik-alert:focus-visible { background:#f9d0d6; color:#7a001c; }
 .edl-kp { display:inline-flex; align-items:center; justify-content:center; width:1.6rem; height:1.6rem; font-weight:700; font-size:.85rem; }
@@ -379,44 +393,34 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
 </style>
 
 <div class="edl-page">
-<div class="edl-head">
+<div class="edl-head2">
   <h1 class="edl-title">EdEK <span class="edl-subtitle">Edekretacja</span></h1>
-  <?php if ($uepik_do): ?><a class="edl-uepik-alert" href="<?= APP_URL ?>/modules/edok_uepik/router.php"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i> Do wpisania w UEPIK: <strong><?= $uepik_do ?></strong></a><?php endif; ?>
   <div class="edl-actions">
-    <?php if ($bank_pin_ok): ?>
-    <button type="button" class="btn btn-warning btn-sm" data-bs-toggle="modal" data-bs-target="#bankQuickModal" id="bankQuickBtn" title="Rozpoznane operacje banku w obiegu albo dokumenty zaznaczone na liście">
-      <i class="bi bi-bank" aria-hidden="true"></i> Zatwierdź operacje bankowe <span class="badge bg-dark ms-1" id="bankQuickCount"><?= count($bank_docs_pending) ?></span>
-    </button>
-    <?php endif; ?>
-
     <?php if ($can_upload): ?>
     <a href="<?= APP_URL ?>/modules/edok_import/router.php?_route=/miesiac" class="btn btn-outline-primary btn-sm"><i class="bi bi-calendar2-check" aria-hidden="true"></i> Rozlicz miesiąc</a>
-    <a href="<?= APP_URL ?>/modules/edok_import/router.php" class="btn btn-outline-secondary btn-sm"><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i> Dodaj dokumenty</a>
-    <?php endif; ?>
-
-    <div class="dropdown">
-      <button class="btn btn-outline-secondary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-bank2" aria-hidden="true"></i> Bank i płatności<?php if ($bank_open): ?> <span class="badge bg-warning text-dark"><?= $bank_open ?></span><?php endif; ?></button>
+    <div class="btn-group">
+      <a href="<?= APP_URL ?>/edok/add.php" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nowy dokument</a>
+      <button type="button" class="btn btn-primary btn-sm dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false"><span class="visually-hidden">Inne sposoby dodania</span></button>
       <ul class="dropdown-menu dropdown-menu-end">
-        <?php if ($can_upload): ?>
-        <li><h6 class="dropdown-header">Bank</h6></li>
-        <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/mt940_import.php"><i class="bi bi-upload" aria-hidden="true"></i> Import wyciągu (MT940 i Elixir)</a></li>
-        <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/wyciag.php"><i class="bi bi-bank2" aria-hidden="true"></i> Wyciągi bankowe<?php if ($bank_open): ?> <span class="badge bg-warning text-dark"><?= $bank_open ?></span><?php endif; ?></a></li>
-        <li><hr class="dropdown-divider"></li>
-        <?php endif; ?>
-        <li><h6 class="dropdown-header">Płatności</h6></li>
-        <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/preliminarz.php"><i class="bi bi-calendar-check" aria-hidden="true"></i> Preliminarz płatności</a></li>
+        <li><a class="dropdown-item" href="<?= APP_URL ?>/modules/edok_import/router.php"><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i> Z KSeF i plików PDF</a></li>
+        <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/queue.php"><i class="bi bi-inboxes" aria-hidden="true"></i> Kolejka skanów do opisu</a></li>
+        <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/mt940_import.php"><i class="bi bi-upload" aria-hidden="true"></i> Wyciąg bankowy (MT940 i Elixir)</a></li>
       </ul>
     </div>
-
+    <?php endif; ?>
     <div class="dropdown">
-      <button class="btn btn-outline-secondary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false"><i class="bi bi-file-earmark-bar-graph" aria-hidden="true"></i> Raporty i eksport</button>
-      <ul class="dropdown-menu dropdown-menu-end" style="min-width:19rem">
-        <li><h6 class="dropdown-header">Raporty</h6></li>
+      <button class="btn btn-outline-secondary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false"><i class="bi bi-list" aria-hidden="true"></i> Menu</button>
+      <ul class="dropdown-menu dropdown-menu-end edl-menu">
+        <li><h6 class="dropdown-header">Bank i płatności</h6></li>
+        <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/preliminarz.php"><i class="bi bi-calendar-check" aria-hidden="true"></i> Preliminarz płatności</a></li>
+        <?php if ($can_upload): ?>
+        <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/wyciag.php"><i class="bi bi-bank2" aria-hidden="true"></i> Wyciągi bankowe<?php if ($bank_open): ?> <span class="badge bg-warning text-dark"><?= $bank_open ?></span><?php endif; ?></a></li>
+        <?php endif; ?>
+        <li><hr class="dropdown-divider"></li>
+        <li><h6 class="dropdown-header">Raporty i eksport</h6></li>
         <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/index.php?<?= h(http_build_query(array_merge($_GET, ['export' => 'csv']))) ?>"><i class="bi bi-filetype-csv" aria-hidden="true"></i> Eksport listy (CSV)</a></li>
         <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/dla_ksiegowego.php"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i> Dla księgowego (PDF/Excel)</a></li>
         <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/archiwum.php"><i class="bi bi-archive" aria-hidden="true"></i> Archiwum miesięczne</a></li>
-        <li><hr class="dropdown-divider"></li>
-        <li><h6 class="dropdown-header">Za miesiąc</h6></li>
         <li>
           <form method="get" action="<?= APP_URL ?>/edok/monthly_pdf.php" class="px-3 py-1">
             <?php $months_pl = ['', 'Styczeń', 'Luty', 'Marzec', 'Kwiecień', 'Maj', 'Czerwiec', 'Lipiec', 'Sierpień', 'Wrzesień', 'Październik', 'Listopad', 'Grudzień']; ?>
@@ -436,12 +440,8 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
             </div>
           </form>
         </li>
-      </ul>
-    </div>
-
-    <div class="dropdown">
-      <button class="btn btn-outline-secondary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Więcej"><i class="bi bi-three-dots" aria-hidden="true"></i> Więcej</button>
-      <ul class="dropdown-menu dropdown-menu-end">
+        <li><hr class="dropdown-divider"></li>
+        <li><h6 class="dropdown-header">Zestawienia, kontrola, ustawienia</h6></li>
         <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/raport_analityczny.php"><i class="bi bi-bar-chart-line" aria-hidden="true"></i> Tabela analityczna</a></li>
         <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/zestawienie_wydatkow.php"><i class="bi bi-printer" aria-hidden="true"></i> Zestawienie przychodów i wydatków wg działania</a></li>
         <li><a class="dropdown-item" href="<?= APP_URL ?>/modules/edok_przeniesienia/router.php"><i class="bi bi-arrow-left-right" aria-hidden="true"></i> Przeniesienia kosztów</a></li>
@@ -469,51 +469,33 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
           <input type="hidden" name="_csrf" value="<?= csrf_token() ?>"><input type="hidden" name="action" value="delete_test_docs">
           <button type="submit" class="dropdown-item text-danger"><i class="bi bi-trash3" aria-hidden="true"></i> Usuń dokumenty testowe</button></form></li>
         <?php endif; ?>
+        <li><hr class="dropdown-divider"></li>
+        <li><a class="dropdown-item" href="<?= APP_URL ?>/uslugi-it/uslugi/eodok/import-faktur" target="_blank" rel="noopener"><i class="bi bi-question-circle" aria-hidden="true"></i> Jak rozliczyć miesiąc (Pomoc IT)<span class="visually-hidden"> (otwiera się w nowej karcie)</span></a></li>
       </ul>
     </div>
-
-    <?php if ($can_upload): ?>
-    <a href="<?= APP_URL ?>/edok/add.php" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nowy dokument</a>
-    <?php endif; ?>
   </div>
 </div>
 
-<ul class="edl-tiles" aria-label="Podsumowanie obiegu">
-  <li><a class="edl-tile<?= $pending_count ? ' edl-tile--accent' : '' ?>" href="<?= APP_URL ?>/edok/pending.php">
-    <i class="bi bi-check2-all edl-tile__i" aria-hidden="true"></i><span class="edl-tile__n"><?= $pending_count ?></span><span class="edl-tile__l">Czeka na Twoją akceptację</span></a></li>
-  <li><a class="edl-tile" href="<?= APP_URL ?>/edok/index.php?status=w_obiegu">
-    <i class="bi bi-arrow-repeat edl-tile__i" aria-hidden="true"></i><span class="edl-tile__n"><?= $status_counts['w_obiegu'] ?></span><span class="edl-tile__l">Dokumenty w obiegu</span></a></li>
-  <li><a class="edl-tile<?= $do_zaplaty ? ' edl-tile--ok' : '' ?>" href="<?= APP_URL ?>/edok/preliminarz.php">
-    <i class="bi bi-calendar-check edl-tile__i" aria-hidden="true"></i><span class="edl-tile__n"><?= $do_zaplaty ?></span><span class="edl-tile__l">Zaakceptowane, do zapłaty</span></a></li>
-  <?php if ($can_upload): ?>
-  <li><a class="edl-tile<?= $queue_count ? ' edl-tile--warn' : '' ?>" href="<?= APP_URL ?>/edok/queue.php">
-    <i class="bi bi-inboxes edl-tile__i" aria-hidden="true"></i><span class="edl-tile__n"><?= $queue_count ?></span><span class="edl-tile__l">Kolejka do opisu</span></a></li>
-  <li><a class="edl-tile<?= $bank_open ? ' edl-tile--warn' : '' ?>" href="<?= APP_URL ?>/edok/wyciag.php">
-    <i class="bi bi-bank2 edl-tile__i" aria-hidden="true"></i><span class="edl-tile__n"><?= $bank_open ?></span><span class="edl-tile__l">Operacje z wyciągu bez dokumentu</span></a></li>
-  <?php else: ?>
-  <li><a class="edl-tile" href="<?= APP_URL ?>/edok/index.php?status=draft">
-    <i class="bi bi-pencil edl-tile__i" aria-hidden="true"></i><span class="edl-tile__n"><?= $status_counts['draft'] ?></span><span class="edl-tile__l">Projekty</span></a></li>
-  <li><a class="edl-tile" href="<?= APP_URL ?>/edok/index.php?status=odrzucony">
-    <i class="bi bi-x-circle edl-tile__i" aria-hidden="true"></i><span class="edl-tile__n"><?= $status_counts['odrzucony'] ?></span><span class="edl-tile__l">Odrzucone</span></a></li>
+<nav class="edl-stats" aria-label="Podsumowanie obiegu">
+  <?php
+  $edl_stat = function (string $href, int $n, string $label, string $kind = '') {
+      return '<a class="edl-stat' . ($n ? ' edl-stat--' . ($kind ?: 'on') : '') . '" href="' . h($href) . '"><strong>' . $n . '</strong> ' . h($label) . '</a>';
+  };
+  echo $edl_stat(APP_URL . '/edok/pending.php', (int)$pending_count, 'czeka na Ciebie', 'accent');
+  echo $edl_stat(APP_URL . '/edok/index.php?status=w_obiegu', (int)$status_counts['w_obiegu'], 'w obiegu');
+  echo $edl_stat(APP_URL . '/edok/preliminarz.php', (int)$do_zaplaty, 'do zapłaty', 'ok');
+  if ($can_upload) {
+      echo $edl_stat(APP_URL . '/edok/queue.php', (int)$queue_count, 'do opisu', 'warn');
+      echo $edl_stat(APP_URL . '/edok/wyciag.php', (int)$bank_open, 'operacji z wyciągu bez dokumentu', 'warn');
+  }
+  echo $edl_stat(APP_URL . '/modules/edok_uepik/router.php', (int)$uepik_do, 'do wpisania w UEPIK', 'warn');
+  ?>
+  <?php if ($bank_pin_ok): ?>
+  <button type="button" class="btn btn-warning btn-sm edl-stat-btn" data-bs-toggle="modal" data-bs-target="#bankQuickModal" id="bankQuickBtn" title="Rozpoznane operacje banku w obiegu albo dokumenty zaznaczone na liście">
+    <i class="bi bi-bank" aria-hidden="true"></i> Zatwierdź operacje banku <span class="badge bg-dark ms-1" id="bankQuickCount"><?= count($bank_docs_pending) ?></span>
+  </button>
   <?php endif; ?>
-</ul>
-
-<details class="edl-howto" id="jak-rozliczyc">
-  <summary><i class="bi bi-signpost-split" aria-hidden="true"></i> Jak rozliczyć miesiąc</summary>
-  <ol>
-    <?php if ($can_upload): ?>
-    <li>Pobierz faktury: <a href="<?= APP_URL ?>/modules/edok_import/router.php">Import z kontrolą duplikatów</a> (KSeF i PDF). Duplikatów nie importuj, resztę opisz po kolei.</li>
-    <li>Opisz skany z <a href="<?= APP_URL ?>/edok/queue.php">kolejki do opisu</a>.</li>
-    <li>Wgraj wyciągi za miesiąc: <a href="<?= APP_URL ?>/edok/mt940_import.php">Import wyciągu (MT940 i Elixir)</a>. Pewne dopasowania system powiąże sam, resztę wybierz z podpowiedzi albo wyszukaj.</li>
-    <li>Przypisz albo pomiń pozostałe <a href="<?= APP_URL ?>/edok/wyciag.php">operacje z wyciągu bez dokumentu</a>, aż licznik pokaże 0.</li>
-    <?php endif; ?>
-    <li>Doprowadź dokumenty do akceptacji: <a href="<?= APP_URL ?>/edok/pending.php">czeka na Twoją akceptację</a> i zakładka „W obiegu”. Kilka dokumentów zaakceptujesz naraz jednym PIN-em z paska pod listą.</li>
-    <li>Sprawdź miesiąc: <a href="<?= h($list_url(['mies' => date('Y-m'), 'kierunek' => 'przychod'])) ?>">przychody</a> i <a href="<?= h($list_url(['mies' => date('Y-m'), 'kierunek' => 'wydatek'])) ?>">wydatki</a> za ten miesiąc z sumą nad tabelą. Inny miesiąc wybierzesz w „Filtrach szczegółowych”.</li>
-    <li>Zapłać zaakceptowane wydatki z <a href="<?= APP_URL ?>/edok/preliminarz.php">Preliminarza płatności</a>, tam też przelew do ZUS.</li>
-    <li>Przekaż księgowości: <a href="<?= APP_URL ?>/edok/dla_ksiegowego.php">Dla księgowego (PDF/Excel)</a> albo „PDF ze wszystkimi dokumentami z miesiąca” w menu „Raporty i eksport”.</li>
-  </ol>
-  <p class="edl-howto__more">Więcej: <a href="<?= APP_URL ?>/uslugi-it/uslugi/eodok/import-faktur" target="_blank" rel="noopener">instrukcja EdEK w Pomocy IT<span class="visually-hidden"> (otwiera się w nowej karcie)</span></a>.</p>
-</details>
+</nav>
 
 <nav aria-label="Status dokumentów">
   <div class="edl-tabs">
