@@ -221,3 +221,66 @@ function edokBulkMarkPaid(array $ids, string $paidOn, string $forma, string $not
     }
     return $res;
 }
+
+/**
+ * Masowa zmiana parametrów (polecenie 2026-11-30): rodzaj działalności, projekt/działanie, MPK, umowa („w ramach umowy”).
+ * $ch: rodzaj|projekt|mpk => string albo null (bez zmian); umowa => null (bez zmian) | 'clear' | ['type'=>…, 'id'=>…].
+ * Te same blokady co na karcie: dokument zamknięty (zaakceptowany/odrzucony/wycofany) — pominięty; dekretacja po decyzji
+ * na etapie „Dekretacja” — bez zmiany rodzaju/projektu/MPK; umowa po decyzji na etapie formalnym — bez zmiany umowy.
+ */
+function edokBulkFields(array $ids, int $userId, array $ch): array {
+    $res = ['done' => [], 'skipped' => [], 'error' => null];
+    $docs = edokBulkDocs($ids, $res['skipped']);
+    $u = null;
+    if (is_array($ch['umowa'] ?? null)) {
+        $u = edok_umowa_find((string)$ch['umowa']['type'], (int)$ch['umowa']['id']);
+        if (!$u) { $res['error'] = 'Nie znaleziono wskazanej umowy.'; return $res; }
+    }
+    foreach ($docs as $id => $doc) {
+        $skip = function (string $why) use (&$res, $doc) { $res['skipped'][] = ['label' => edokBulkLabel($doc), 'title' => edokBulkTitle($doc), 'reason' => $why]; };
+        if (in_array($doc['status'], ['zaakceptowany', 'odrzucony', 'wycofany'], true)) { $skip('obieg zamknięty (' . (EDOK_STATUSES[$doc['status']]['label'] ?? $doc['status']) . ')'); continue; }
+        $decided = fn(string $sk) => in_array($doc['steps'][$sk]['status'] ?? null, ['ok', 'uwagi', 'odrzucono'], true);
+        $set = []; $what = []; $notes = [];
+        foreach (['rodzaj' => 'rodzaj_dzialalnosci', 'projekt' => 'projekt', 'mpk' => 'mpk'] as $k => $col) {
+            if (!array_key_exists($k, $ch) || $ch[$k] === null) continue;
+            if ($decided('dekretacja')) { $notes[] = 'dekretacja już zatwierdzona'; continue; }
+            if ((string)$doc[$col] === (string)$ch[$k]) continue;
+            $set[$col] = (string)$ch[$k];
+            $what[] = ['rodzaj' => 'rodzaj działalności', 'projekt' => 'projekt', 'mpk' => 'MPK'][$k] . ': ' . ($k === 'rodzaj' ? (EDOK_RODZAJ_DZIALALNOSCI[$ch[$k]] ?? ($ch[$k] ?: 'brak')) : ($ch[$k] ?: 'brak'));
+        }
+        if (!empty($ch['data_z_wystawienia']) && !empty($doc['data_wystawienia']) && (string)$doc['data_wplywu'] !== (string)$doc['data_wystawienia']) {
+            $set['data_wplywu'] = (string)$doc['data_wystawienia'];
+            $what[] = 'data wpływu = data wystawienia (' . $doc['data_wystawienia'] . ')';
+        }
+        if (($ch['umowa'] ?? null) !== null) {
+            if ($decided('formal')) $notes[] = 'umowa: kontrola formalna już zatwierdzona';
+            elseif ($ch['umowa'] === 'clear') {
+                if ($doc['contract_id'] || (string)$doc['umowa_numer'] !== '') { $set += ['contract_type' => null, 'contract_id' => null, 'umowa_numer' => '']; $what[] = 'bez umowy'; }
+            } elseif ($u) {
+                $set += ['contract_type' => $u['contract_type'], 'contract_id' => (int)$u['id'], 'umowa_numer' => (string)$u['numer']];
+                if (($doc['kierunek'] ?? '') === 'przychod' && trim((string)$doc['zrodlo_przychodu']) === '') $set['zrodlo_przychodu'] = trim((string)$u['strona']) ?: (string)$u['numer'];
+                $what[] = 'w ramach umowy ' . $u['numer'];
+            }
+        }
+        if (!$set) { $skip($notes ? implode('; ', array_unique($notes)) : 'bez zmian'); continue; }
+        $cols = implode(', ', array_map(fn($c) => $c . ' = ?', array_keys($set)));
+        db_exec("UPDATE edok_documents SET {$cols}, updated_at = datetime('now') WHERE id = ?", array_merge(array_values($set), [$id]));
+        edok_log($id, 'edit', '', (string)$doc['status'], (string)$doc['status'], 'Zmiana zbiorcza: ' . implode(', ', $what) . '.' . ($notes ? ' Pominięto: ' . implode('; ', array_unique($notes)) . '.' : ''));
+        $res['done'][] = edokBulkLabel($doc) . ' (' . implode(', ', $what) . ')';
+    }
+    return $res;
+}
+
+/** Masowe wycofanie (jak „Wycofaj” na karcie: autor dokumentu albo administrator; nie zaakceptowane). */
+function edokBulkWithdraw(array $ids, int $userId, string $reason): array {
+    $res = ['done' => [], 'skipped' => [], 'error' => null];
+    if (mb_strlen(trim($reason)) < 3) { $res['error'] = 'Podaj powód wycofania.'; return $res; }
+    foreach (edokBulkDocs($ids, $res['skipped']) as $id => $doc) {
+        $skip = function (string $why) use (&$res, $doc) { $res['skipped'][] = ['label' => edokBulkLabel($doc), 'title' => edokBulkTitle($doc), 'reason' => $why]; };
+        if (in_array($doc['status'], ['zaakceptowany', 'wycofany'], true)) { $skip('nie można wycofać dokumentu ' . (EDOK_STATUSES[$doc['status']]['label'] ?? $doc['status'])); continue; }
+        if (!is_admin() && (int)$doc['created_by'] !== $userId) { $skip('wycofać może autor dokumentu albo administrator'); continue; }
+        try { edok_withdraw($id, 'Wycofanie zbiorcze: ' . trim($reason)); $res['done'][] = edokBulkLabel($doc); }
+        catch (\Throwable $e) { $skip($e->getMessage()); }
+    }
+    return $res;
+}

@@ -81,4 +81,33 @@ final class EdokBulkController
         edokBulkRemember('Oznaczenie jako opłacone', edokBulkMarkPaid($ids, $on, $forma, $notes));
         return $this->back();
     }
+
+    /** Masowa zmiana parametrów: rodzaj działalności, projekt, MPK, umowa. Pole „bez zmian” = nie ruszamy. */
+    public function fields(): ?string {
+        if (!($ids = $this->ids())) return $this->back();
+        if (!(is_admin() || edok_has_role('upload') || edok_has_role('dekretacja'))) { flash_set('danger', 'Zmiana parametrów wymaga roli EODoK do wprowadzania dokumentów albo dekretacji.'); return $this->back(); }
+        $ch = [];
+        if (($_POST['f_rodzaj_on'] ?? '') === '1') { $r = (string)($_POST['f_rodzaj'] ?? ''); $ch['rodzaj'] = isset(EDOK_RODZAJ_DZIALALNOSCI[$r]) ? $r : ''; }
+        if (($_POST['f_projekt_on'] ?? '') === '1') $ch['projekt'] = mb_substr(trim((string)($_POST['f_projekt'] ?? '')), 0, 200);
+        if (($_POST['f_mpk_on'] ?? '') === '1') $ch['mpk'] = mb_substr(trim((string)($_POST['f_mpk'] ?? '')), 0, 100);
+        $um = (string)($_POST['f_umowa'] ?? '');
+        if ($um === 'clear') $ch['umowa'] = 'clear';
+        elseif ($um === 'set' && (int)($_POST['bf_id'] ?? 0) > 0) $ch['umowa'] = ['type' => (string)($_POST['bf_type'] ?? ''), 'id' => (int)$_POST['bf_id']];
+        if (!empty($_POST['f_data'])) $ch['data_z_wystawienia'] = true;
+        if (!$ch) { flash_set('warning', 'Zaznacz, co zmienić.'); return $this->back(); }
+        $res = edokBulkFields($ids, $this->userId(), $ch);
+        if ($res['error'] !== null) { flash_set('danger', $res['error']); return $this->back(); }
+        unset($res['error']);
+        edokBulkRemember('Zmiana parametrów', $res);
+        return $this->back();
+    }
+
+    public function withdraw(): ?string {
+        if (!($ids = $this->ids())) return $this->back();
+        $res = edokBulkWithdraw($ids, $this->userId(), (string)($_POST['reason'] ?? ''));
+        if ($res['error'] !== null) { flash_set('danger', $res['error']); return $this->back(); }
+        unset($res['error']);
+        edokBulkRemember('Wycofanie', $res);
+        return $this->back();
+    }
 }

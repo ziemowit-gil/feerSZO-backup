@@ -25,6 +25,8 @@ $r->group(['auth', 'edok'], function (Router $r) {
     $r->post('/sign', [EdokBulkController::class, 'sign'])->name('edokBulk.sign');
     $r->post('/zip',  [EdokBulkController::class, 'zip'])->name('edokBulk.zip');
     $r->post('/paid', [EdokBulkController::class, 'paid'])->name('edokBulk.paid');
+    $r->post('/fields', [EdokBulkController::class, 'fields'])->name('edokBulk.fields');
+    $r->post('/withdraw', [EdokBulkController::class, 'withdraw'])->name('edokBulk.withdraw');
 });
 
 $r->dispatch();

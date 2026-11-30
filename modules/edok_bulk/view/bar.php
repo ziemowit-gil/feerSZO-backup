@@ -35,6 +35,8 @@ html body .edb-modal .btn{border-radius:0}
     <?php if (edokBulkCanPay()): ?>
     <button type="button" class="edb-act" data-bs-toggle="modal" data-bs-target="#edbPaidModal"><i class="bi bi-cash-coin" aria-hidden="true"></i>Oznacz jako opłacone</button>
     <?php endif; ?>
+    <button type="button" class="edb-act" data-bs-toggle="modal" data-bs-target="#edbFieldsModal"><i class="bi bi-sliders" aria-hidden="true"></i>Zmień parametry</button>
+    <button type="button" class="edb-act" data-bs-toggle="modal" data-bs-target="#edbWithdrawModal"><i class="bi bi-x-octagon" aria-hidden="true"></i>Wycofaj</button>
     <button type="button" class="edb-act edb-act--end" id="edbClear"><i class="bi bi-x-lg" aria-hidden="true"></i>Odznacz</button>
   </div>
 </div>

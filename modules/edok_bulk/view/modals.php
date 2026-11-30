@@ -19,6 +19,86 @@ $edbToday   = date('Y-m-d');
   <input type="hidden" name="back" value="<?= h($edbBack) ?>">
 </form>
 
+<!-- Okno: zmiana parametrów (rodzaj działalności, projekt, MPK, umowa, data wpływu) -->
+<div class="modal fade edb-modal" id="edbFieldsModal" tabindex="-1" aria-labelledby="edbFieldsTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" method="post" action="<?= h(edokBulkUrl('/fields')) ?>" data-edb-ids>
+      <div class="modal-header">
+        <h2 class="modal-title h6 mb-0" id="edbFieldsTitle"><i class="bi bi-sliders me-2" aria-hidden="true"></i>Zmień parametry zaznaczonych dokumentów</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Anuluj"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" name="_csrf" value="<?= h(csrf_token()) ?>">
+        <input type="hidden" name="back" value="<?= h($edbBack) ?>">
+        <p class="small text-muted mb-3">Zmienią się tylko zaznaczone pola. Dokumenty zamknięte i etapy już zatwierdzone system pominie, podając powód.</p>
+        <div class="form-check mb-1"><input type="checkbox" class="form-check-input" id="f_rodzaj_on" name="f_rodzaj_on" value="1" onchange="document.getElementById('f_rodzaj').disabled=!this.checked"><label class="form-check-label" for="f_rodzaj_on">Rodzaj działalności</label></div>
+        <select class="form-select form-select-sm mb-3" id="f_rodzaj" name="f_rodzaj" disabled aria-label="Rodzaj działalności">
+          <option value="">(brak)</option>
+          <?php foreach (EDOK_RODZAJ_DZIALALNOSCI as $rk => $rl): ?><option value="<?= h($rk) ?>"><?= h($rl) ?></option><?php endforeach; ?>
+        </select>
+        <div class="form-check mb-1"><input type="checkbox" class="form-check-input" id="f_projekt_on" name="f_projekt_on" value="1" onchange="document.getElementById('f_projekt').disabled=!this.checked"><label class="form-check-label" for="f_projekt_on">Projekt / działanie</label></div>
+        <input type="text" class="form-control form-control-sm mb-3" id="f_projekt" name="f_projekt" maxlength="200" disabled aria-label="Projekt / działanie">
+        <div class="form-check mb-1"><input type="checkbox" class="form-check-input" id="f_mpk_on" name="f_mpk_on" value="1" onchange="document.getElementById('f_mpk').disabled=!this.checked"><label class="form-check-label" for="f_mpk_on">MPK</label></div>
+        <input type="text" class="form-control form-control-sm mb-3" id="f_mpk" name="f_mpk" maxlength="100" disabled aria-label="MPK">
+        <fieldset class="mb-3"><legend class="form-label mb-1">W ramach umowy</legend>
+          <div class="form-check"><input type="radio" class="form-check-input" name="f_umowa" id="f_um0" value="" checked><label class="form-check-label" for="f_um0">bez zmian</label></div>
+          <div class="form-check"><input type="radio" class="form-check-input" name="f_umowa" id="f_um1" value="set"><label class="form-check-label" for="f_um1">wskaż umowę:</label>
+            <button type="button" class="btn btn-link btn-sm p-0 ms-1" id="bf_pick">wybierz z Rejestru Umów</button> <span id="bf_label" class="small fw-semibold"></span></div>
+          <div class="form-check"><input type="radio" class="form-check-input" name="f_umowa" id="f_um2" value="clear"><label class="form-check-label" for="f_um2">usuń powiązanie z umową</label></div>
+          <input type="hidden" name="bf_type" id="bf_type"><input type="hidden" name="bf_id" id="bf_id"><input type="checkbox" id="bf_check" hidden>
+        </fieldset>
+        <div class="form-check"><input type="checkbox" class="form-check-input" id="f_data" name="f_data" value="1"><label class="form-check-label" for="f_data">Data wpływu = data wystawienia (miesiąc według daty wystawienia)</label></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Anuluj</button>
+        <button type="submit" class="btn btn-primary">Zmień</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Okno: wycofanie zbiorcze -->
+<div class="modal fade edb-modal" id="edbWithdrawModal" tabindex="-1" aria-labelledby="edbWithdrawTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" method="post" action="<?= h(edokBulkUrl('/withdraw')) ?>" data-edb-ids>
+      <div class="modal-header">
+        <h2 class="modal-title h6 mb-0" id="edbWithdrawTitle"><i class="bi bi-x-octagon me-2" style="color:#b4232a" aria-hidden="true"></i>Wycofaj zaznaczone dokumenty</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Anuluj"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" name="_csrf" value="<?= h(csrf_token()) ?>">
+        <input type="hidden" name="back" value="<?= h($edbBack) ?>">
+        <p class="small text-muted">Wycofany dokument kończy obieg bez decyzji. Zaakceptowanych system nie wycofa. Wycofać może autor dokumentu albo administrator.</p>
+        <label class="form-label" for="edbWithdrawReason">Powód (trafi do historii każdego dokumentu)</label>
+        <textarea class="form-control form-control-sm" id="edbWithdrawReason" name="reason" rows="2" maxlength="300" required></textarea>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Anuluj</button>
+        <button type="submit" class="btn btn-danger">Wycofaj</button>
+      </div>
+    </form>
+  </div>
+</div>
+<script>
+(function () {
+  // „Wskaż umowę” to osobne okienko (edok/_umowa_modal.php): chowamy okno parametrów na czas wyboru i wracamy do niego.
+  var btn = document.getElementById('bf_pick'), fm = document.getElementById('edbFieldsModal');
+  if (!btn || !fm) return;
+  window.edokUmowaPicked = function (p) { if (p === 'bf') document.getElementById('f_um1').checked = true; };
+  btn.addEventListener('click', function () {
+    var um = document.getElementById('edokUmowaModal');
+    if (!um || typeof window.edokUmowaOpen !== 'function') { alert('Wybór umowy jest niedostępny.'); return; }
+    var inst = bootstrap.Modal.getOrCreateInstance(fm);
+    fm.addEventListener('hidden.bs.modal', function h1() {
+      fm.removeEventListener('hidden.bs.modal', h1);
+      um.addEventListener('hidden.bs.modal', function h2() { um.removeEventListener('hidden.bs.modal', h2); inst.show(); });
+      window.edokUmowaOpen('bf');
+    });
+    inst.hide();
+  });
+})();
+</script>
+
 <!-- Okno: akceptacja zbiorcza jednym PIN-em -->
 <div class="modal fade edb-modal" id="edbSignModal" tabindex="-1" aria-labelledby="edbSignTitle" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
