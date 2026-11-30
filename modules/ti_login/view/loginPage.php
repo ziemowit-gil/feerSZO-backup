@@ -14,6 +14,7 @@
 $smsOn = !empty($smsOn);
 $ssoOn = !empty($ssoOn) && !empty($ssoUrl);
 $_lpOrg = (string)(org_setting('org_name') ?: (defined('ORG_NAME') ? ORG_NAME : 'FEER'));
+$_lpBase = rtrim((string)(parse_url(APP_URL, PHP_URL_PATH) ?? ''), '/');
 $_lpTiles = [TiLogin::STUDENT => '#0f6fa8', TiLogin::PARENT => '#00a300', TiLogin::AUTHP => '#7e3878', TiLogin::STAFF => '#1d1d1d'];
 ?><!DOCTYPE html>
 <html lang="pl">
@@ -90,12 +91,34 @@ $_lpTiles = [TiLogin::STUDENT => '#0f6fa8', TiLogin::PARENT => '#00a300', TiLogi
             background: #1e6dff; border: 2px solid #1e6dff; color: #fff !important; font-size: 1.2rem; font-weight: 700; text-decoration: none; }
   .lp-sso:hover { background: #1559e0; border-color: #1559e0; }
   .lp-sso-h { text-align: center; }
+  /* 2026-11-30 („logowanie i TI w stylu jak biurko”): zdjęcie biurka z ciemną nakładką, białe logo i pasek na zdjęciu,
+     treść na białej karcie z zaokrągleniem i cieniem — jak biurko.feer.org.pl. Fokus na ciemnym tle żółty (#ffd400). */
+  body.pp { background: linear-gradient(rgba(8,12,30,.55), rgba(8,12,30,.72)), #0b1026 url("<?= h($_lpBase) ?>/assets/img/desk-bg.jpg") center / cover fixed; }
+  .pp-top { background: transparent; border-bottom: 0; }
+  .pp-top-in { min-height: 88px; }
+  .pp-brand, .pp-brand .pp-title { color: #fff !important; }
+  .pp-brand img { height: 48px; }
+  .pp-title-sep { background: rgba(255,255,255,.55); }
+  .pp-top-link, .pp-a11y-menu > summary { color: #fff !important; border-radius: 8px; }
+  .pp-top-link:hover, .pp-a11y-menu > summary:hover, .pp-a11y-menu[open] > summary { background: rgba(255,255,255,.16); }
+  .pp-btn-acc, .pp-btn-log { border-radius: 8px; }
+  .pp-btn-acc { background: #1e6dff; border-color: #1e6dff; } .pp-btn-acc:hover { background: #1559e0; border-color: #1559e0; }
+  .pp-btn-log { background: rgba(255,255,255,.14); color: #fff !important; border-color: #fff; } .pp-btn-log:hover { background: rgba(255,255,255,.26); }
+  .pp-a11y-pop { border-radius: 12px; border-color: #fff; box-shadow: 0 14px 34px rgba(0,0,0,.4); }
+  .pp-top :focus-visible, .pp-foot-links a:focus-visible { outline: 3px solid #ffd400 !important; outline-offset: 2px; }
+  #pp-main { border-radius: 12px; box-shadow: 0 14px 34px rgba(0,0,0,.4); }
+  .lp-one .pp-input, .lp-pass-btn, .lp-ms, .lp-sso, .lp-one .pp-submit, .pp-error, .pp-ok, .lp-sms, .lp-office, .lp-imp, .lp-more a, .lp-more button.lp-link, .lp-tile { border-radius: 8px !important; }
+  .lp-pass-btn { right: 3px; top: 3px; bottom: 3px; }
+  .pp-foot-links a { color: #e2e8f0; } .pp-foot-links a:hover { color: #fff; }
+  body.pp > div.pp-wrap { color: #cbd5e1 !important; }
+  html.pp-contrast body.pp { background: #000; }
+  html.pp-contrast .pp-foot-links a, html.pp-contrast body.pp > div.pp-wrap { color: #ffd400 !important; }
 </style>
 </head>
 <body class="pp">
 <?php
 $ppTitle = 'Panel kursanta / dydaktyka';   // nazwa wg polecenia 2026-11-14 „Panel TI = Panel kursanta / dydaktyka”
- $ppOrg = $_lpOrg; $ppCrumb = 'Logowanie'; $ppLogo = ''; $ppLoginUrl = $formAction; $ppAccount = null;
+ $ppOrg = $_lpOrg; $ppCrumb = 'Logowanie'; $ppLogo = $_lpBase . '/assets/img/feer-logo-white.png'; $ppLoginUrl = $formAction; $ppAccount = null;
 include dirname(__DIR__, 2) . '/ti/view/portal/_header.php';
 ?>
 <main id="pp-main" class="pp-wrap" tabindex="-1">
