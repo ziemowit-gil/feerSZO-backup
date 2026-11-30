@@ -2703,4 +2703,14 @@ return [
             itPortalEdokImportApply(ITP_SZO_URL);   // to samo ręcznie: php cli/it_portal_edok_import_seed.php
         },
     ],
+
+    // Artykuł eodok/import-faktur (2026-11-30): nazwa menu „Import wyciągu (MT940 i Elixir)”.
+    '2026-11_it_portal_edok_import_elixir' => [
+        'desc' => 'Portal Usług IT: artykuł EODoK z nową nazwą „Import wyciągu (MT940 i Elixir)”',
+        'run'  => static function () use ($ROOT): void {
+            require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
+            require_once $ROOT . '/modules/it_portal/lib/itPortalEdokImportSeed.php';
+            itPortalEdokImportApply(ITP_SZO_URL);
+        },
+    ],
 ];

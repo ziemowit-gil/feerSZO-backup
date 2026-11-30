@@ -103,12 +103,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'impor
 }
 
 $own_accounts = edok_rachunki_list();
-$PAGE_TITLE = 'Import wyciągu bankowego (MT940) — EODoK';
+$PAGE_TITLE = 'Import wyciągu bankowego (MT940 i Elixir) — EODoK';
 require_once __DIR__ . '/../includes/header.php';
 ?>
 <div class="d-flex align-items-center gap-2 mb-3">
   <a href="<?= APP_URL ?>/edok/index.php" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left"></i></a>
-  <h4 class="mb-0"><i class="bi bi-bank2"></i> Import wyciągu bankowego (MT940)</h4>
+  <h4 class="mb-0"><i class="bi bi-bank2"></i> Import wyciągu bankowego (MT940 i Elixir)</h4>
 </div>
 <p class="text-muted small">Wgraj plik MT940 lub Elixir-0 wyeksportowany z iPKO biznes (PKO BP) — pojedynczy wyciąg albo <strong>raport zbiorczy</strong> (wiele wyciągów za kilka dni lub z kilku rachunków w jednym pliku; każda operacja zachowuje swój rachunek i numer wyciągu). Format jest rozpoznawany automatycznie, a ta sama operacja z obu formatów nie zostanie zapisana dwa razy. Możesz zapisać cały wyciąg i przypisać każdą transakcję do dokumentu EODoK (<a href="<?= APP_URL ?>/edok/wyciag.php">ekran przypisywania</a>) albo — z operacji uznaniowych (wpływów) można od razu utworzyć dokumenty przychodowe EODoK. Każdy z nich trzeba potem uzupełnić o skan wyciągu i dekretację, zanim przejdzie kontrolę merytoryczną.</p>
 
@@ -124,7 +124,7 @@ require_once __DIR__ . '/../includes/header.php';
       <input type="hidden" name="action" value="parse">
       <div class="mb-3">
         <label class="form-label" for="bank_files">Pliki wyciągu / raportu (MT940 lub Elixir-0)</label>
-        <input type="file" name="file[]" id="bank_files" class="form-control" accept=".txt,.sta" multiple required>
+        <input type="file" name="file[]" id="bank_files" class="form-control" accept=".txt,.sta,.mt940,.exp,.pli,.csv" multiple required>
         <div class="form-text">Można zaznaczyć kilka plików naraz (raport zbiorczy w częściach, wyciągi z kilku rachunków, różne formaty) — zostaną scalone w jeden podgląd.</div>
       </div>
       <button type="submit" class="btn btn-primary"><i class="bi bi-upload"></i> Wczytaj i pokaż operacje</button>

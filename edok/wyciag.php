@@ -95,7 +95,7 @@ require_once __DIR__ . '/../includes/header.php';
     <?php if ($can_edit): ?>
     <form method="post"><input type="hidden" name="_csrf" value="<?= csrf_token() ?>"><input type="hidden" name="action" value="auto">
       <button class="btn btn-outline-primary btn-sm"><i class="bi bi-magic"></i> Dopasuj automatycznie</button></form>
-    <a href="<?= APP_URL ?>/edok/mt940_import.php" class="btn btn-primary btn-sm"><i class="bi bi-upload"></i> Wgraj wyciąg (MT940)</a>
+    <a href="<?= APP_URL ?>/edok/mt940_import.php" class="btn btn-primary btn-sm"><i class="bi bi-upload"></i> Wgraj wyciąg (MT940 i Elixir)</a>
     <?php endif; ?>
   </div>
 </div>
@@ -105,7 +105,7 @@ require_once __DIR__ . '/../includes/header.php';
   <div class="card-body py-3">
     <h2 class="h6 fw-bold mb-1" id="bankpdf-h"><i class="bi bi-file-earmark-pdf"></i> PDF-y z banku (potwierdzenia przelewów, wyciągi)</h2>
     <p class="small text-muted mb-2">Wgraj PDF-y z iPKO biznes — system sam dołączy każdy do właściwej transakcji (kwota, rachunek, data, identyfikator operacji). Wyciąg dołącza się do wszystkich swoich operacji naraz.
-      PDF wgrany przed transakcjami dopasuje się przy imporcie MT940.</p>
+      PDF wgrany przed transakcjami dopasuje się przy imporcie wyciągu (MT940 albo Elixir).</p>
     <form method="post" action="<?= h($bfUrl('/wgraj')) ?>" enctype="multipart/form-data" class="d-flex flex-wrap gap-2 align-items-end">
       <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
       <div><label for="bankpdf-files" class="form-label small mb-1">Pliki PDF (można kilka naraz)</label>
@@ -122,7 +122,7 @@ require_once __DIR__ . '/../includes/header.php';
           <?php if ($pf['kind'] === 'potwierdzenie'): ?>
             <span class="text-muted"><?= h(number_format((float)($pm['kwota'] ?? 0), 2, ',', ' ')) ?> <?= h($pm['waluta'] ?? '') ?> · <?= h($pm['data'] ?? '') ?> · <?= h($pm['nazwa'] ?? '') ?></span>
           <?php elseif ($pf['kind'] === 'wyciag'): ?>
-            <span class="text-muted">wyciąg <?= h($pm['statement_no'] ?? '') ?> · operacji bez transakcji: <?= (int)$pf['unmatched_ops'] ?> z <?= count((array)($pm['ops'] ?? [])) ?> (dołączą się po imporcie MT940)</span>
+            <span class="text-muted">wyciąg <?= h($pm['statement_no'] ?? '') ?> · operacji bez transakcji: <?= (int)$pf['unmatched_ops'] ?> z <?= count((array)($pm['ops'] ?? [])) ?> (dołączą się po imporcie wyciągu MT940 albo Elixir)</span>
           <?php elseif ($pf['error']): ?><span class="text-danger"><?= h($pf['error']) ?></span><?php endif; ?>
           <form method="post" action="<?= h($bfUrl('/usun')) ?>" class="ms-auto" onsubmit="return confirm('Usunąć ten PDF?');"><input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
             <input type="hidden" name="file_id" value="<?= (int)$pf['id'] ?>"><button class="btn btn-sm btn-link text-danger p-0">usuń</button></form>

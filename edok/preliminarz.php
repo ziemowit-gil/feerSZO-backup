@@ -265,7 +265,7 @@ $_zu_kw = fn(float $v) => $v > 0.005 ? number_format($v, 2, ',', ' ') : '—';
       </tbody>
     </table>
   </div>
-  <div class="card-footer small text-muted">Przelewy ZUS i US rozpoznane na wyciągu (import MT940) potwierdzają wpisy rejestrów automatycznie: przelew ZUS dostaje datę zapłaty, zobowiązanie w „Przelewach do US” przechodzi na „zapłacony”. Operacje te nie wymagają zatwierdzania — wynikają z rachunków.</div>
+  <div class="card-footer small text-muted">Przelewy ZUS i US rozpoznane na wyciągu (import MT940 albo Elixir) potwierdzają wpisy rejestrów automatycznie: przelew ZUS dostaje datę zapłaty, zobowiązanie w „Przelewach do US” przechodzi na „zapłacony”. Operacje te nie wymagają zatwierdzania — wynikają z rachunków.</div>
 </div>
 
 

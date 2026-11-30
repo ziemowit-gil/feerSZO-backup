@@ -346,7 +346,7 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
         <?php endif; ?>
         <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#salesXmlModal"><i class="bi bi-file-earmark-code" aria-hidden="true"></i> Import sprzedaży z plików XML</button></li>
         <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/ksef_sync.php"><i class="bi bi-cloud-arrow-down" aria-hidden="true"></i> Synchronizacja KSeF (zakupy)</a></li>
-        <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/mt940_import.php"><i class="bi bi-upload" aria-hidden="true"></i> Import wyciągu (MT940)</a></li>
+        <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/mt940_import.php"><i class="bi bi-upload" aria-hidden="true"></i> Import wyciągu (MT940 i Elixir)</a></li>
         <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/szablony.php"><i class="bi bi-file-earmark-richtext" aria-hidden="true"></i> Szablony</a></li>
       </ul>
     </div>

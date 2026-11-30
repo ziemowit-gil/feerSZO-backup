@@ -57,7 +57,7 @@ function itPortalEdokImportArticles(string $app): array {
             'eodok, edok, import faktur, faktury sprzedaży, sprzedaż, faktury zakupu, ksef, pdf, ocr, claude, skan faktury, duplikat, duplikaty, podwójna faktura, '
             . 'opis po kolei, opisywanie faktur, zapisz i następny, poczekalnia, księgowość, dokumenty księgowe, okienko, edycja dokumentu, lista płac, wypłacono, '
             . 'ten miesiąc, przychody za miesiąc, wydatki za miesiąc, suma, suma kwot, filtr miesiąca, miesiąc dokumentu, '
-            . 'wyciąg, wyciąg bankowy, mt940, import wyciągu, powiąż z dokumentem, podpowiedzi, nazwa kontrahenta, dopasowanie, inna kwota, pewne, odepnij', [
+            . 'wyciąg, wyciąg bankowy, mt940, elixir, elixir-0, import wyciągu, powiąż z dokumentem, podpowiedzi, nazwa kontrahenta, dopasowanie, inna kwota, pewne, odepnij', [
             $t('<p>Faktury z KSeF i z plików PDF możesz wgrać do EODoK hurtem. Najpierw trafiają na listę do sprawdzenia, '
                 . 'gdzie system pokazuje, które już są w EODoK. Importujesz tylko zaznaczone, a potem opisujesz je jedna po drugiej.</p>'
                 . '<p>Strona: ' . $imp . '. W SZO znajdziesz ją też na liście EODoK pod przyciskiem „Import”. '
@@ -125,7 +125,7 @@ function itPortalEdokImportArticles(string $app): array {
             $box('important', '<p>Do sumy nie wchodzą dokumenty odrzucone i wycofane.</p>'),
 
             $t('<h2>Wyciąg bankowy: podpowiedzi po nazwie</h2>'
-                . '<p>Wyciąg wgrywasz przez „Import” → „Import wyciągu (MT940)” na liście EODoK. Przy każdej operacji jest pole „Powiąż z dokumentem” z podpowiedziami. '
+                . '<p>Wyciąg wgrywasz przez „Import” → „Import wyciągu (MT940 i Elixir)” na liście EODoK. Przy każdej operacji jest pole „Powiąż z dokumentem” z podpowiedziami. '
                 . 'System szuka dokumentów po kwocie, po nazwie kontrahenta, po numerze EODoK albo numerze faktury w tytule przelewu, po rachunku, po NIP i po dacie. '
                 . 'Przy każdej podpowiedzi w nawiasie widać, co się zgadza.</p>'
                 . '<p>Podpowiedź z dopiskiem „inna kwota” pasuje tylko po nazwie. Tak bywa, gdy ktoś zapłacił część faktury albo kilka faktur jednym przelewem. '
