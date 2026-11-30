@@ -251,6 +251,9 @@ function flash_get(): ?array {
 
 function flash_html(): string {
     $f = flash_get();
+    // EODoK: komunikat w okienku + okienko „Czy na pewno?” zamiast systemowego confirm() (includes/edokUiModals.php).
+    require_once __DIR__ . '/edokUiModals.php';
+    if (edokUiIsPage()) return edokUiModalsHtml($f);
     if (!$f) return '';
     // Powiadomienie w szacie Metro UI: pełny kolor stanu, biały tekst, zero zaokrągleń i cieni
     // poza jednym miękkim, w prawym górnym rogu pod paskiem aplikacji (nie zasłania menu).

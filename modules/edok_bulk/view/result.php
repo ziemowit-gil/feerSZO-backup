@@ -1,7 +1,7 @@
 <?php
 /**
- * modules/edok_bulk/view/result.php — podsumowanie ostatniej akcji zbiorczej (raz, nad listą EODoK).
- * Pas Metro z grubą lewą krawędzią: co zrobiono, co pominięto i dlaczego.
+ * modules/edok_bulk/view/result.php — podsumowanie ostatniej akcji zbiorczej (raz, w okienku po przeładowaniu).
+ * Co zrobiono, co pominięto i dlaczego.
  */
 require_once dirname(__DIR__) . '/logic/edokBulk.php';
 $edbRes = edokBulkTakeResult();
@@ -9,33 +9,49 @@ if (!$edbRes) return;
 $edbDone = $edbRes['done'] ?? [];
 $edbSkip = $edbRes['skipped'] ?? [];
 ?>
+<?php $edbCol = $edbDone ? '#007a00' : '#c25100'; ?>
 <style>
-html body .edb-result{display:flex;gap:.75rem;align-items:flex-start;background:#f2f2f2;border-left:6px solid #007a00;padding:.75rem 1rem;margin-bottom:1rem;font-size:.86rem;color:#111827}
-html body .edb-result--warn{border-left-color:#c25100}
-html body .edb-result ul{margin:.35rem 0 0;padding-left:1.1rem}
-html body .edb-result li{margin:.1rem 0}
-html body .edb-result .edb-x{margin-left:auto;background:transparent;border:0;color:#111827;font-size:1rem;line-height:1;padding:.1rem .3rem;cursor:pointer}
-html body .edb-result .edb-x:hover,html body .edb-result .edb-x:focus-visible{background:#111827;color:#fff}
+html body #edbResultModal ul{margin:.35rem 0 0;padding-left:1.1rem;font-size:.86rem}
+html body #edbResultModal li{margin:.1rem 0}
+html body #edbResultModal summary{font-weight:600;margin-top:.5rem}
 </style>
-<div class="edb-result<?= $edbDone ? '' : ' edb-result--warn' ?>" role="status" id="edbResult">
-  <i class="bi <?= $edbDone ? 'bi-check2-square' : 'bi-exclamation-triangle' ?>" aria-hidden="true" style="font-size:1.2rem;color:<?= $edbDone ? '#007a00' : '#c25100' ?>"></i>
-  <div>
-    <strong><?= h($edbRes['verb'] ?? 'Akcja zbiorcza') ?></strong> — wykonano: <strong><?= count($edbDone) ?></strong>, pominięto: <strong><?= count($edbSkip) ?></strong>.
-    <?php if ($edbDone): ?>
-    <details<?= count($edbDone) <= 10 ? ' open' : '' ?>><summary>Wykonano</summary>
-      <ul><?php foreach (array_slice($edbDone, 0, 100) as $dn): ?><li><?= h($dn) ?></li><?php endforeach; ?></ul>
-    </details>
-    <?php endif; ?>
-    <?php if ($edbSkip): ?>
-    <details open><summary>Pominięto</summary>
-      <ul>
-        <?php foreach (array_slice($edbSkip, 0, 50) as $sk): ?>
-        <li><code><?= h($sk['label']) ?></code><?= ($sk['title'] ?? '') !== '' ? ' ' . h(mb_strimwidth($sk['title'], 0, 70, '…')) : '' ?> — <em><?= h($sk['reason']) ?></em></li>
-        <?php endforeach; ?>
-        <?php if (count($edbSkip) > 50): ?><li>…i <?= count($edbSkip) - 50 ?> więcej</li><?php endif; ?>
-      </ul>
-    </details>
-    <?php endif; ?>
+<div class="modal fade" id="edbResultModal" tabindex="-1" aria-labelledby="edbResultTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+    <div class="modal-content" style="border:0;border-top:6px solid <?= $edbCol ?>;border-radius:0">
+      <div class="modal-header">
+        <h2 class="modal-title h6 mb-0" id="edbResultTitle"><i class="bi <?= $edbDone ? 'bi-check2-square' : 'bi-exclamation-triangle' ?> me-2" style="color:<?= $edbCol ?>" aria-hidden="true"></i><?= h($edbRes['verb'] ?? 'Akcja zbiorcza') ?></h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zamknij"></button>
+      </div>
+      <div class="modal-body">
+        <p class="mb-1">Wykonano: <strong><?= count($edbDone) ?></strong>, pominięto: <strong><?= count($edbSkip) ?></strong>.</p>
+        <?php if ($edbDone): ?>
+        <details<?= count($edbDone) <= 10 ? ' open' : '' ?>><summary>Wykonano</summary>
+          <ul><?php foreach (array_slice($edbDone, 0, 100) as $dn): ?><li><?= h($dn) ?></li><?php endforeach; ?></ul>
+        </details>
+        <?php endif; ?>
+        <?php if ($edbSkip): ?>
+        <details<?= count($edbSkip) <= 15 || !$edbDone ? ' open' : '' ?>><summary>Pominięto</summary>
+          <ul>
+            <?php foreach (array_slice($edbSkip, 0, 50) as $sk): ?>
+            <li><code><?= h($sk['label']) ?></code><?= ($sk['title'] ?? '') !== '' ? ' ' . h(mb_strimwidth($sk['title'], 0, 70, '…')) : '' ?> — <em><?= h($sk['reason']) ?></em></li>
+            <?php endforeach; ?>
+            <?php if (count($edbSkip) > 50): ?><li>…i <?= count($edbSkip) - 50 ?> więcej</li><?php endif; ?>
+          </ul>
+        </details>
+        <?php endif; ?>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-primary" data-bs-dismiss="modal">OK</button></div>
+    </div>
   </div>
-  <button type="button" class="edb-x" aria-label="Ukryj podsumowanie" onclick="this.parentNode.remove()"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
 </div>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var m = document.getElementById('edbResultModal');
+  if (!m || !window.bootstrap) return;
+  document.body.appendChild(m);
+  var f = document.getElementById('edokFlashModal');
+  // Jeśli jest też zwykły komunikat, wynik pokaż po jego zamknięciu.
+  var show = function () { bootstrap.Modal.getOrCreateInstance(m).show(); };
+  if (f) f.addEventListener('hidden.bs.modal', show, { once: true }); else show();
+});
+</script>
