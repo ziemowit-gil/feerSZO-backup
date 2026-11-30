@@ -301,3 +301,31 @@ function edokMonthPivot(string $ym): array {
     $sum = ['in' => array_sum(array_column($rows, 'in')), 'out' => array_sum(array_column($rows, 'out')), 'n' => array_sum(array_column($rows, 'n'))];
     return ['rows' => array_values($rows), 'sum' => $sum];
 }
+
+// ── Brak dekretacji w miesiącu: prośba o uzupełnienie (polecenie 2026-11-30) ───────────────
+
+/** Dokumenty miesiąca bez rodzaju działalności (nieodrzucone, niewycofane, nie testowe). */
+function edokMonthBezDekretacji(string $ym): array {
+    return db_all("SELECT * FROM edok_documents WHERE substr(COALESCE(NULLIF(data_wplywu,''), NULLIF(data_wystawienia,''), created_at), 1, 7) = ?
+                     AND status NOT IN ('odrzucony','wycofany') AND COALESCE(rodzaj_dzialalnosci,'') = '' AND number NOT LIKE 'EODoK-TEST/%' ORDER BY number", [$ym]);
+}
+
+/**
+ * Uzupełnienie brakującej dekretacji („rodzaj|działanie” ze słownika). Tylko gdy rodzaj jest pusty — to dopisanie braku,
+ * nie zmiana podjętej decyzji. Dokument zaakceptowany wymaga PIN-u EdEK (albo sesji PIN). Wpis w historii dokumentu.
+ */
+function edokMonthUzupelnijDekretacje(int $docId, string $wybor, int $uid, string $pin): ?string {
+    require_once dirname(__DIR__, 2) . '/edok_przeniesienia/logic/edokPrzeniesienia.php';
+    $d = db_one("SELECT * FROM edok_documents WHERE id = ?", [$docId]);
+    if (!$d) return 'Nie ma takiego dokumentu.';
+    if (trim((string)$d['rodzaj_dzialalnosci']) !== '') return 'Dokument ma już dekretację.';
+    if (!(is_admin() || edok_has_role('upload') || edok_has_role('dekretacja'))) return 'Dekretację uzupełnia administrator albo osoba z rolą „Dodawanie” lub „Dekretacja”.';
+    [$r, $p] = array_pad(explode('|', $wybor, 2), 2, '');
+    if (!isset(EDOK_RODZAJ_DZIALALNOSCI[$r])) return 'Wybierz rodzaj działalności.';
+    if ($r === 'projekt' && trim($p) === '') return 'Przy projekcie wybierz zadanie publiczne albo projekt.';
+    if ($d['status'] === 'zaakceptowany' && ($err = edokPrzCheckPin($uid, $pin, $docId))) return $err;
+    db_exec("UPDATE edok_documents SET rodzaj_dzialalnosci = ?, projekt = ?, updated_at = datetime('now') WHERE id = ?", [$r, trim($p), $docId]);
+    edok_log($docId, 'edit', 'dekretacja', $d['status'], $d['status'], 'Uzupełniono brakującą dekretację: ' . edok_transfer_label_klasyfikacja($r, trim($p))
+        . ($d['status'] === 'zaakceptowany' ? ' (dokument był zaakceptowany bez dekretacji; uzupełnienie potwierdzone PIN-em).' : '.'));
+    return null;
+}

@@ -97,6 +97,36 @@ $done = fn(int $k) => in_array($kroki[$k][1], ['gotowe', 'zamknięty'], true);
       </tbody>
     </table></div>
     <?php endif; ?>
+    <?php $bezDek = edokMonthBezDekretacji($ym); if ($bezDek):
+      require_once dirname(__DIR__, 2) . '/edok_dzialania/logic/edokDzialania.php';
+      $dzOpts = edokDzAll(); $pinNeed = edok_pin_session_until((int)(current_user()['id'] ?? 0)) <= 0; ?>
+    <div class="mt-3 p-3 border border-warning bg-warning-subtle" role="region" aria-labelledby="bezDekH">
+      <h3 class="h6" id="bezDekH"><i class="bi bi-exclamation-triangle-fill text-warning" aria-hidden="true"></i> Uzupełnij dekretację: <?= count($bezDek) ?> dok.</h3>
+      <p class="small mb-2">Tych dokumentów nie da się przypisać do działania w raportach, w UEPIK ani w rozliczeniu projektów. Wybierz rodzaj działalności i działanie.<?= $pinNeed ? ' Przy dokumencie już zaakceptowanym potwierdzisz to PIN-em.' : '' ?></p>
+      <ul class="list-unstyled mb-0">
+      <?php foreach ($bezDek as $i => $d): $akc = $d['status'] === 'zaakceptowany'; ?>
+        <li class="py-2 border-top">
+          <form method="post" action="<?= h(APP_URL . '/modules/edok_import/router.php?_route=/miesiac/dekretacja') ?>" class="d-flex flex-wrap gap-2 align-items-center">
+            <input type="hidden" name="_csrf" value="<?= csrf_token() ?>"><input type="hidden" name="ym" value="<?= h($ym) ?>"><input type="hidden" name="doc_id" value="<?= (int)$d['id'] ?>">
+            <span class="small" style="min-width:18rem"><a href="<?= APP_URL ?>/edok/view.php?id=<?= (int)$d['id'] ?>" class="fw-semibold"><?= h($d['number']) ?></a> · <?= h(mb_strimwidth((string)$d['kontrahent_nazwa'], 0, 40, '…')) ?> · <strong><?= h($d['kwota_brutto']) ?> zł</strong> <span class="text-muted">(<?= h(mb_strtolower(EDOK_STATUSES[$d['status']]['label'] ?? $d['status'])) ?>)</span></span>
+            <label class="visually-hidden" for="bd_<?= $i ?>">Rodzaj i działanie dla <?= h($d['number']) ?></label>
+            <select class="form-select form-select-sm" style="width:auto;max-width:26rem" id="bd_<?= $i ?>" name="dzialanie" required>
+              <option value="">wybierz rodzaj i działanie</option>
+              <?php foreach (['nieodplatna', 'odplatna', 'pozostala', 'projekt'] as $g): if (!isset(EDOK_RODZAJ_DZIALALNOSCI[$g])) continue; ?>
+              <optgroup label="<?= h($g === 'projekt' ? 'Zadania publiczne / projekty' : EDOK_RODZAJ_DZIALALNOSCI[$g]) ?>">
+                <?php if ($g !== 'projekt'): ?><option value="<?= h($g) ?>|"><?= h(EDOK_RODZAJ_DZIALALNOSCI[$g]) ?> (bez subkategorii)</option><?php endif; ?>
+                <?php foreach ($dzOpts as $o): if ($o['rodzaj'] !== $g) continue; ?><option value="<?= h($g . '|' . $o['nazwa']) ?>"><?= h($o['kod'] . ' ' . $o['nazwa']) ?></option><?php endforeach; ?>
+              </optgroup>
+              <?php endforeach; ?>
+            </select>
+            <?php if ($akc && $pinNeed): ?><label class="visually-hidden" for="bdp_<?= $i ?>">PIN EdEK</label><input type="password" class="form-control form-control-sm" style="width:7rem" id="bdp_<?= $i ?>" name="pin" inputmode="numeric" pattern="\d{6}" maxlength="6" placeholder="PIN" autocomplete="off" required><?php endif; ?>
+            <button type="submit" class="btn btn-sm btn-primary">Zapisz</button>
+          </form>
+        </li>
+      <?php endforeach; ?>
+      </ul>
+    </div>
+    <?php endif; ?>
   </div>
 </section>
 

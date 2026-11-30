@@ -85,7 +85,12 @@ function edokUepikAnaliza(string $ym): array {
         $add('uepik', 'blok', $d['number'] . ' · ' . $d['kontrahent_nazwa'], 'Dokument jest zaakceptowany, ale nie oznaczono go jako wpisany do UEPIK NGO.',
             'Wpisz go w UEPIK (działanie: ' . edok_transfer_label_klasyfikacja((string)$d['rodzaj_dzialalnosci'], (string)$d['projekt']) . ') i zaznacz „Wpisane do UEPIK”.', $url((int)$d['id']), (int)$d['id']);
     }
-    // 2) Dokumenty w obiegu — akceptacja niedokończona
+    // 1b) Brak dekretacji — prośba o uzupełnienie w kroku 1 kreatora
+    foreach ($docs as $d) if (trim((string)$d['rodzaj_dzialalnosci']) === '') {
+        $add('bez_dekretacji', 'blok', $d['number'] . ' · ' . $d['kontrahent_nazwa'], 'Dokument nie ma dekretacji (rodzaju działalności i działania).',
+            'Uzupełnij ją w kroku 1 „Rozlicz miesiąc” albo na karcie dokumentu.', rtrim(APP_URL, '/') . '/modules/edok_import/router.php?_route=/miesiac&ym=' . $ym . '&krok=1#bezDekH', (int)$d['id']);
+    }
+        // 2) Dokumenty w obiegu — akceptacja niedokończona
     foreach ($docs as $d) if ($d['status'] === 'w_obiegu') {
         $add('w_obiegu', 'blok', $d['number'] . ' · ' . $d['kontrahent_nazwa'], 'Dokument jest jeszcze w obiegu akceptacji.', 'Dokończ akceptację albo wycofaj dokument, jeśli jest zbędny.', $url((int)$d['id']), (int)$d['id']);
     }
@@ -139,6 +144,7 @@ function edokUepikBlokady(string $ym): array {
 
 const EDOK_UEPIK_KIND = [
     'uepik'            => 'Nie wpisane do UEPIK',
+    'bez_dekretacji'   => 'Brak dekretacji',
     'w_obiegu'         => 'Akceptacja niedokończona',
     'tx_bez_dok'       => 'Operacja z wyciągu bez dokumentu',
     'rozna_kwota'      => 'Kwota na wyciągu inna niż w dokumencie',
