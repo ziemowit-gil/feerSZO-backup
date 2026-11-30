@@ -229,3 +229,20 @@ main { max-width: 1260px; }
 html.a11y-hc .app-ico { color: #FFD400; }
 @media (max-width: 1023.98px) { .apps .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; } }
 @media (max-width: 639.98px) { .apps .grid { grid-template-columns: 1fr; gap: 16px; } .app a { min-height: 0; padding: 22px 20px; } .app .app-extra { padding: 12px 20px; } }
+
+/* Przycisk „Mniejsze kafle” (kafle.js): wszystkie aplikacje na jednym ekranie, opisy tylko dla czytników ekranu */
+.apps-bar { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 34px; }
+.apps-bar .apps-title { margin: 0; }
+#tiles-compact[aria-pressed="true"] { background: #FFFFFF; color: #14213D; }
+html.tiles-compact .apps { margin-top: 16px; }
+html.tiles-compact .apps > h3 { font-size: 1rem; margin: 0 0 8px; }
+html.tiles-compact .apps .grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+html.tiles-compact .app a { min-height: 0; padding: 10px 12px; gap: 0; border-left-width: 4px; box-shadow: 0 3px 10px rgba(0,0,0,.22); }
+html.tiles-compact .app-head { gap: 8px; }
+html.tiles-compact .app-ico { flex-basis: 28px; height: 28px; font-size: .9rem; }
+html.tiles-compact .app-ico svg { width: 24px; height: 24px; }
+html.tiles-compact .app-ico-l { width: 26px; height: 26px; }
+html.tiles-compact .app-name { font-size: .95rem; line-height: 1.25; }
+html.tiles-compact .app-desc, html.tiles-compact .app .tag { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+html.tiles-compact .app .app-extra { padding: 6px 12px; font-size: .85rem; border-left-width: 4px; }
+@media (max-width: 639.98px) { html.tiles-compact .apps .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

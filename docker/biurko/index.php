@@ -107,7 +107,10 @@ $hello = $hour < 5 ? 'Dobry wieczór' : ($hour < 18 ? 'Dzień dobry' : 'Dobry wi
     <a class="btn btn-szo" href="<?= h($szoUrl) ?>">Przejdź do SZO</a>
   </section>
 
-  <h2 class="apps-title">Aplikacje wspomagające</h2>
+  <div class="apps-bar">
+    <h2 class="apps-title">Aplikacje wspomagające</h2>
+    <button type="button" class="a11y-btn" id="tiles-compact" aria-pressed="false" hidden>Mniejsze kafle</button>
+  </div>
   <?php foreach (apps() as $group => $list): ?>
     <section class="apps" aria-labelledby="g-<?= md5($group) ?>">
       <h3 id="g-<?= md5($group) ?>"><?= h($group) ?></h3>
@@ -138,5 +141,6 @@ $hello = $hour < 5 ? 'Dobry wieczór' : ($hour < 18 ? 'Dzień dobry' : 'Dobry wi
   <footer>Fundacja FEER · <a href="https://nc.feer.org.pl/">Chmura FEER</a> · zdjęcie biurka: Unsplash</footer>
 </main>
 <script src="a11y.js?v=1"></script>
+<script src="kafle.js?v=<?= (int)@filemtime(__DIR__ . '/kafle.js') ?>"></script>
 </body>
 </html>
