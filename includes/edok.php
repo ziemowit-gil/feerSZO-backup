@@ -89,7 +89,13 @@ function edok_typ_korekta(string $typ): bool { return in_array($typ, ['faktura_k
 
 /** Korekta danych (merytoryczna, bez kwot): faktura korygująca z kwotą brutto 0 albo pustą, np. zmiana numeru umowy czy nazwy. */
 function edok_korekta_danych(array $d): bool {
-    return edok_typ_korekta((string)($d['typ_dokumentu'] ?? '')) && abs((float)str_replace([' ', ','], ['', '.'], (string)($d['kwota_brutto'] ?? ''))) < 0.005;
+    return edok_jest_korekta($d) && abs((float)str_replace([' ', ','], ['', '.'], (string)($d['kwota_brutto'] ?? ''))) < 0.005;
+}
+
+/** Czy dokument jest korektą: typ korygujący albo przychód z numerem FKO/FK… (faktura korygująca sprzedaży), decyzja 2026-11-30. */
+function edok_jest_korekta(array $d): bool {
+    if (edok_typ_korekta((string)($d['typ_dokumentu'] ?? ''))) return true;
+    return ($d['kierunek'] ?? 'wydatek') === 'przychod' && preg_match('/^\s*FK/i', (string)($d['nr_faktury'] ?? ''));
 }
 
 // Daty graniczne wprowadzenia EODoK dla dokumentów historycznych — faktury
@@ -917,7 +923,7 @@ function edok_step_validation_errors(array $doc, string $step_key): array {
         $brutto = (float) str_replace(',', '.', str_replace(' ', '', (string)($doc['kwota_brutto'] ?? '')));
         // Faktura korygująca: kwota ujemna (obniżenie), dodatnia albo zero / brak, gdy to korekta danych bez kwot
         // (np. zmiana numeru umowy) — decyzja użytkownika 2026-11-30. Pozostałe dokumenty: kwota większa od zera.
-        if (!edok_typ_korekta((string)($doc['typ_dokumentu'] ?? '')) && $brutto <= 0) {
+        if (!edok_jest_korekta($doc) && $brutto <= 0) {
             $errors[] = 'Kontrola merytoryczna: podaj kwotę brutto większą od zera.';
         }
     }
