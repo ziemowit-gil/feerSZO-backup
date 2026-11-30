@@ -258,6 +258,11 @@ html.tiles-compact .app .app-extra { padding: 6px 12px; font-size: .85rem; borde
 html.a11y-hc .ext-card { background: #000000; color: #FFFFFF; border-color: #FFFFFF; border-left-color: #FFD400; }
 html.a11y-hc .ext-status { background: transparent; color: #FFD400; border: 1px solid #FFD400; }
 
-/* Panel „Kierowane jednostki” (index.php): pokazuje się tylko osobom kierującym choć jedną jednostką */
-.cols .panel.heads { border-top: 6px solid #1E6DFF; }
-html.a11y-hc .cols .panel.heads { border-top-color: #FFD400; }
+/* Prostokąt „Masz uprawnienia kierownika w: …” obok „Wyloguj” (index.php); złoty dla Zarządu i Prezesa */
+.head-badge { margin: 0; max-width: 460px; padding: 8px 14px; border: 2px solid #FFFFFF; border-radius: 8px; background: rgba(255,255,255,.14); color: #FFFFFF; font-weight: 600; line-height: 1.35; }
+.head-badge a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.head-badge a:focus-visible { outline: 3px solid #FFD400; outline-offset: 2px; }
+.head-badge.gold { background: #F2C230; border-color: #F2C230; color: #14213D; }
+.head-badge.gold a:focus-visible { outline-color: #FFFFFF; }
+html.a11y-hc .head-badge { background: #000000; color: #FFFFFF; border-color: #FFFFFF; }
+html.a11y-hc .head-badge.gold { background: #FFD400; color: #000000; border-color: #FFD400; }

@@ -28,6 +28,13 @@ $hello = $hour < 5 ? 'Dobry wieczór' : ($hour < 18 ? 'Dzień dobry' : 'Dobry wi
     <div class="topbar">
       <img src="feer-logo-white.png" alt="Fundacja FEER" width="171" height="56">
       <div class="top-actions">
+        <?php if ($me && !empty($d['heads'])):
+          $gold = (bool)preg_match('/prezes/iu', (string)($p['job_title'] ?? ''))
+               || (bool)array_filter($d['heads'], fn($u) => strtoupper((string)$u['code']) === 'ZAR' || preg_match('/zarz[aą]d/iu', (string)$u['name'])); ?>
+          <p class="head-badge<?= $gold ? ' gold' : '' ?>">Masz uprawnienia kierownika w:
+            <?php foreach (array_values($d['heads']) as $i => $u): ?><?= $i ? ', ' : ' ' ?><a href="struktura.php?jednostka=<?= (int)$u['id'] ?>"><?= h($u['name']) ?></a><?php endforeach; ?>
+          </p>
+        <?php endif; ?>
         <?php if ($me): ?><a class="a11y-btn" href="logout.php">Wyloguj</a><?php endif; ?>
         <button type="button" class="a11y-btn" id="a11y-toggle" aria-expanded="false" aria-controls="a11y">Ułatwienia dostępu</button>
       </div>
@@ -94,16 +101,6 @@ $hello = $hour < 5 ? 'Dobry wieczór' : ($hour < 18 ? 'Dzień dobry' : 'Dobry wi
         <?php endif; ?>
         <a class="more" href="struktura.php">Struktura i zespoły</a>
       </section>
-      <?php if (!empty($d['heads'])): ?>
-      <section class="panel heads" aria-labelledby="h-kier">
-        <h2 id="h-kier">Kierowane jednostki <span class="badge"><?= count($d['heads']) ?></span></h2>
-        <ul class="list"><?php foreach ($d['heads'] as $u): ?>
-          <li><a href="struktura.php#j<?= (int)$u['id'] ?>"><?= h($u['name']) ?></a>
-            <span class="muted"><?= h($u['code']) ?> · <?= (int)$u['members'] ?> os.</span></li>
-        <?php endforeach; ?></ul>
-        <a class="more" href="struktura.php">Struktura organizacyjna</a>
-      </section>
-      <?php endif; ?>
     </div>
   <?php endif; ?>
 
