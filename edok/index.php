@@ -665,7 +665,7 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
           <a class="edl-num" href="<?= h($view_url) ?>"><?= h($doc['number']) ?></a>
           <div class="edl-tags">
             <?php if (edok_is_test_number($doc['number'])): ?><span class="edl-pill edl-pill--warn">TEST</span><?php endif; ?>
-            <?= edokDueBadge($doc) ?>
+            <?= $edokView ? edokDueBadge($doc) : '' /* „po terminie” tylko w zapisanych widokach, nie w standardowym (polecenie 2026-11-30) */ ?>
             <?php if (edok_zaplata_do_zwrotu($doc)): ?><span class="edl-pill edl-pill--warn" title="<?= h(edok_zaplata_opis($doc)) ?>"><i class="bi bi-person-check" aria-hidden="true"></i> do zwrotu</span>
             <?php endif; ?>
             <?php if ($doc['typ_dokumentu'] === 'proforma'): ?><span class="edl-pill edl-pill--info" title="<?= isset($proforma_z_faktura[$doc['id']]) ? 'Rozliczona fakturą końcową' : 'Czeka na fakturę końcową' ?>">proforma<?= isset($proforma_z_faktura[$doc['id']]) ? ' ✓' : ' · bez faktury' ?></span><?php endif; ?>
