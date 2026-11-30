@@ -620,7 +620,7 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
 <?php endif; ?>
 <div class="edl-meta">
   <span role="status">Dokumenty <strong><?= $from_n ?>–<?= $to_n ?></strong> z <strong><?= $total_docs ?></strong><?= $filter_mies !== '' ? ': ' . h(($filter_kierunek === 'przychod' ? 'przychody' : ($filter_kierunek === 'wydatek' ? 'wydatki' : 'wszystkie')) . ', ' . $mies_label($filter_mies)) : '' ?><?= $filters_any ? ' (po filtrach)' : '' ?></span>
-  <span>Zaznacz dokumenty, żeby użyć akcji zbiorczych (pasek na dole)<?= $can_export ? ' lub wyeksportować przelewy zaakceptowanych, nieopłaconych wydatków' : '' ?>.<?php if ($pages > 1): ?> · Strona <?= $page ?> z <?= $pages ?><?php endif; ?></span>
+  <?php if ($pages > 1): ?><span>Strona <?= $page ?> z <?= $pages ?></span><?php endif; ?>
 </div>
 
 <div class="edl-tablewrap">
