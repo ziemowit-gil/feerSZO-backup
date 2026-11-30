@@ -149,6 +149,7 @@ const EDOK_RODZAJ_DZIALALNOSCI = [
     'projekt'     => 'Projekt / działanie',
     'odplatna'    => 'Działalność statutowa odpłatna',
     'nieodplatna' => 'Działalność statutowa nieodpłatna',
+    'pozostala'   => 'Pozostała działalność',   // jak kategoria systemowa w UEPIK NGO: np. odsetki bankowe, różnice kursowe (2026-11-30)
 ];
 
 // ── Schemat (samonaprawa, jak w innych modułach: CREATE TABLE + ALTER ADD COLUMN) ─
@@ -1330,7 +1331,10 @@ function edok_transfer_add(array $d, int $user_id): int {
 function edok_transfer_label_klasyfikacja(string $rodzaj, string $projekt): string {
     if ($rodzaj === '') return '—';
     $label = EDOK_RODZAJ_DZIALALNOSCI[$rodzaj] ?? $rodzaj;
-    return $rodzaj === 'projekt' && $projekt !== '' ? $label . ': ' . $projekt : $label;
+    if (trim($projekt) === '') return $label;
+    // Działanie ze słownika z kodem (modules/edok_dzialania); przy projekcie sam projekt, przy pozostałych rodzaj + subkategoria.
+    try { require_once dirname(__DIR__) . '/modules/edok_dzialania/logic/edokDzialania.php'; $projekt = edokDzLabel($projekt, $rodzaj); } catch (\Throwable $e) {}
+    return $label . ': ' . $projekt;
 }
 
 // ── Helpery UI ────────────────────────────────────────────────────────────────

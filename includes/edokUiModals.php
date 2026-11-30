@@ -55,6 +55,8 @@ HTML;
     }
     if (!$shim) {
         $shim = true;
+        // Słownik działań: pola projektu → lista wyboru (modules/edok_dzialania).
+        try { require_once dirname(__DIR__) . '/modules/edok_dzialania/logic/edokDzialania.php'; $out .= edokDzialaniaPickerHtml(); } catch (\Throwable $e) {}
         $out .= <<<'HTML'
 <div class="modal fade" id="edokConfirmModal" tabindex="-1" aria-labelledby="edokConfirmTitle" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">

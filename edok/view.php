@@ -80,6 +80,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         if ($f === 'kontrahent_nip') { $v = preg_replace('/\D/', '', $v); if ($v !== '' && strlen($v) !== 10) $fail('NIP ma 10 cyfr.'); }
         if ($f === 'rodzaj_dzialalnosci' && $v !== '' && !isset(EDOK_RODZAJ_DZIALALNOSCI[$v])) $fail('Wybierz rodzaj działalności z listy.');
+        // Projekt z listy słownika przychodzi jako „rodzaj|nazwa” — ustawiamy też rodzaj działalności.
+        $set_rodzaj = null;
+        if ($f === 'projekt' && str_contains($v, '|')) { [$rr, $v] = explode('|', $v, 2); if (isset(EDOK_RODZAJ_DZIALALNOSCI[$rr])) $set_rodzaj = $rr; }
         $v = mb_substr($v, 0, $typ === 'textarea' ? 4000 : 300);
         $old = (string)($doc[$f] ?? '');
         if ($v === $old) { echo json_encode(['ok' => true, 'same' => true], JSON_UNESCAPED_UNICODE); exit; }
@@ -90,6 +93,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         };
         $errBefore = $openErr($doc);
         $set = [$f => $v];
+        if ($set_rodzaj !== null && $set_rodzaj !== (string)$doc['rodzaj_dzialalnosci']) $set['rodzaj_dzialalnosci'] = $set_rodzaj;
         // Tytuł przelewu wygenerowany automatycznie przeliczamy z nowymi danymi (ręcznie zmieniony zostaje).
         if ($doc['kierunek'] !== 'przychod' && (string)$doc['tytul_przelewu'] === edok_generate_tytul_przelewu($doc)) {
             $set['tytul_przelewu'] = edok_generate_tytul_przelewu(array_merge($doc, $set));
@@ -107,7 +111,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'select'   => h(EDOK_RODZAJ_DZIALALNOSCI[$v] ?? $v),
             default    => h($v),
         };
-        echo json_encode(['ok' => true, 'value' => $v, 'html' => $html, 'reload' => $errBefore !== $errAfter || isset($set['tytul_przelewu']) || $typ === 'money'], JSON_UNESCAPED_UNICODE);
+        if ($f === 'projekt' && $v !== '') { require_once dirname(__DIR__) . '/modules/edok_dzialania/logic/edokDzialania.php'; $html = h(edokDzLabel($v, $set['rodzaj_dzialalnosci'] ?? (string)$doc['rodzaj_dzialalnosci'])); }
+        echo json_encode(['ok' => true, 'value' => $v, 'html' => $html, 'reload' => $errBefore !== $errAfter || isset($set['tytul_przelewu']) || isset($set['rodzaj_dzialalnosci']) || $typ === 'money'], JSON_UNESCAPED_UNICODE);
         exit;
     }
 
@@ -928,7 +933,7 @@ $current_review = $current_key ? edok_step_review_fields($current_key, $doc) : [
         <table class="edok-kv">
           <tbody>
             <?php if ($doc['rodzaj_dzialalnosci'] || $dek_edit): ?><tr><td>Rodzaj działalności</td><td><?= $ie('rodzaj_dzialalnosci', $doc['rodzaj_dzialalnosci'] ? h(EDOK_RODZAJ_DZIALALNOSCI[$doc['rodzaj_dzialalnosci']] ?? $doc['rodzaj_dzialalnosci']) : '') ?></td></tr><?php endif; ?>
-            <?php if ($doc['projekt'] || $dek_edit): ?><tr><td>Projekt / działanie</td><td class="tw-font-mono"><?= $ie('projekt', h($doc['projekt'])) ?></td></tr><?php endif; ?>
+            <?php if ($doc['projekt'] || $dek_edit): ?><tr><td>Projekt / działanie</td><td class="tw-font-mono"><?= $ie('projekt', $doc['projekt'] !== '' ? h((function ($d) { require_once dirname(__DIR__) . '/modules/edok_dzialania/logic/edokDzialania.php'; return edokDzLabel((string)$d['projekt'], (string)$d['rodzaj_dzialalnosci']); })($doc)) : '') ?></td></tr><?php endif; ?>
             <?php if ($doc['mpk'] || $dek_edit): ?><tr><td>MPK</td><td class="tw-font-mono"><?= $ie('mpk', h($doc['mpk'])) ?></td></tr><?php endif; ?>
           </tbody>
         </table>
@@ -1897,6 +1902,17 @@ function edokViewSuggestTytul() {
     var box = document.createElement('span'); box.className = 'edok-ie-edit';
     var inp;
     if (t === 'textarea') { inp = document.createElement('textarea'); inp.rows = 3; inp.className = 'form-control form-control-sm'; inp.value = v; }
+    else if (f === 'projekt' && window.EDOK_DZ) {   // słownik działań: wybór z listy (rodzaj ustawi się sam)
+      inp = document.createElement('select'); inp.className = 'form-select form-select-sm';
+      inp.add(new Option('(bez działania)', ''));
+      var found = false;
+      Object.keys(window.EDOK_DZ_GR).forEach(function (g) {
+        var og = document.createElement('optgroup'); og.label = window.EDOK_DZ_GR[g];
+        window.EDOK_DZ.filter(function (d) { return d.r === g; }).forEach(function (d) { var o = new Option(d.k + ' ' + d.n, d.r + '|' + d.n); if (!found && d.n.toLowerCase() === v.toLowerCase()) { o.selected = true; found = true; } og.appendChild(o); });
+        if (og.children.length) inp.appendChild(og);
+      });
+      if (v && !found) inp.add(new Option(v + ' (spoza słownika)', '|' + v, true, true));
+    }
     else if (t === 'select') {
       inp = document.createElement('select'); inp.className = 'form-select form-select-sm';
       inp.add(new Option('(brak)', ''));

@@ -36,12 +36,9 @@ const ZW_BEZ = 'Bez działania (do dekretacji)';
 
 /** Etykieta działania dokumentu: rodzaj działalności i projekt. */
 function zw_dzialanie(array $d): string {
-    $r = (string)($d['rodzaj_dzialalnosci'] ?? '');
-    $p = trim((string)($d['projekt'] ?? ''));
-    if ($r === '' && $p === '') return ZW_BEZ;
-    if ($r === '') return $p;
-    $l = EDOK_RODZAJ_DZIALALNOSCI[$r] ?? $r;
-    return $p !== '' ? ($r === 'projekt' ? $p : $l . ': ' . $p) : $l;
+    require_once dirname(__DIR__) . '/modules/edok_przeniesienia/logic/edokPrzeniesienia.php';
+    $l = edokPrzLabel((string)($d['rodzaj_dzialalnosci'] ?? ''), (string)($d['projekt'] ?? ''));
+    return $l === 'Bez działania (do dekretacji)' ? ZW_BEZ : $l;
 }
 
 $dataExpr = "substr(COALESCE(NULLIF(data_wplywu,''), NULLIF(data_wystawienia,''), created_at), 1, 10)";
