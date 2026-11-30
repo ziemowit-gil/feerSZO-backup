@@ -1,0 +1,22 @@
+    <section class="a11y" id="a11y" aria-labelledby="h-a11y" hidden>
+      <h2 id="h-a11y">Ułatwienia dostępu</h2>
+      <fieldset>
+        <legend>Wielkość tekstu</legend>
+        <div class="opts">
+          <label><input type="radio" name="a11y-size" value="100" checked><span>Zwykła</span></label>
+          <label><input type="radio" name="a11y-size" value="125"><span>Większa (125%)</span></label>
+          <label><input type="radio" name="a11y-size" value="150"><span>Największa (150%)</span></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Wygląd</legend>
+        <div class="opts">
+          <label><input type="checkbox" data-a11y="hc"><span>Wysoki kontrast</span></label>
+          <label><input type="checkbox" data-a11y="noimg"><span>Tło bez zdjęć</span></label>
+          <label><input type="checkbox" data-a11y="links"><span>Podkreślone linki</span></label>
+          <label><input type="checkbox" data-a11y="spacing"><span>Większe odstępy w tekście</span></label>
+        </div>
+      </fieldset>
+      <button type="button" class="reset" id="a11y-reset">Przywróć domyślne</button>
+      <p id="a11y-status" class="sr-status" aria-live="polite" style="position:absolute;left:-9999px"></p>
+    </section>
