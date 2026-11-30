@@ -60,6 +60,7 @@ final class ActionsController
             'ezdOn'        => ActionsEzd::enabled(),
             'ezdCases'     => ActionsEzd::cases($id),
             'cloudFolder'  => self::cloudFolder($id),
+            'actionWs'     => self::actionWs($id),
             'users'        => ActionsService::coordinators(),
         ]);
     }
@@ -404,6 +405,15 @@ final class ActionsController
     {
         http_response_code($code);
         return ['ok' => false, 'error' => $msg];
+    }
+
+    /** Obszar Zadań projektu (tasks/lib/tasksActionWorkspaces.php) albo null. */
+    private static function actionWs(int $id): ?array
+    {
+        $f = dirname(__DIR__, 3) . '/tasks/lib/tasksActionWorkspaces.php';
+        if (!is_file($f)) return null;
+        require_once $f;
+        return TasksActionWorkspaces::forAction($id);
     }
 
     /** Folder działania w chmurze „Projekty/{nazwa}” (modules/sso_logto/logic/CloudActionFolders.php) albo null. */

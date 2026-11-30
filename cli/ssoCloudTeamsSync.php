@@ -29,6 +29,9 @@ foreach ($res['teams'] as $r) {
     if ($r['without']) echo '    bez konta w chmurze: ' . implode(', ', $r['without']) . "\n";
     if ($r['error'] !== '') echo '    BŁĄD: ' . $r['error'] . "\n";
 }
+if (!empty($res['workspaces'])) echo "\nObszary Zadań dla działań:\n";
+foreach ($res['workspaces'] ?? [] as $w) echo '• ' . $w['name'] . ' → obszar #' . $w['ws'] . ' (' . $w['state'] . ')'
+    . ($w['added'] ? '; dopisani: ' . implode(', ', $w['added']) : '') . ($w['removed'] ? '; wypisani: ' . implode(', ', $w['removed']) : '') . "\n";
 $f = $res['folders'] ?? ['rows' => [], 'error' => ''];
 if ($f['rows'] || $f['error'] !== '') echo "\nFoldery działań w chmurze (" . CloudActionFolders::root() . "/…):\n";
 foreach ($f['rows'] as $r) echo '• ' . $r['mount'] . ' (' . $r['state'] . ')' . ($r['error'] !== '' ? ' BŁĄD: ' . $r['error'] : '') . "\n";

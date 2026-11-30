@@ -118,6 +118,10 @@ final class WsCloud
         }
         $ws = db_one("SELECT id, name FROM task_workspaces WHERE id = ?", [$wsId]);
         if (!$ws) throw new RuntimeException('Nie znaleziono obszaru.');
+        if (self::isActionWorkspace($wsId)) {
+            // obszar działania używa folderu „Projekty/{działanie}” (podpina go CloudActionFolders, CRON co 2 min)
+            throw new RuntimeException('Folder projektu w chmurze jeszcze się zakłada. Spróbuj ponownie za kilka minut.');
+        }
         $base = self::root() . '/' . self::name((string)$ws['name'], 'Obszar ' . $wsId);
         // Inny obszar o tej samej nazwie ma już folder → dopisek z numerem
         $path = $base;
@@ -260,6 +264,7 @@ final class WsCloud
         $res = ['added' => [], 'updated' => [], 'removed' => [], 'without' => [], 'error' => ''];
         $row = self::rootRow($wsId);
         if (!$row) return $res;
+        if (self::isActionWorkspace($wsId)) return $res;   // folder działania: dostęp daje grupa szo-dzialanie-{id}, bez udostępnień osobom
         try {
             $api = self::api();
             if ($row['owner'] !== $api->apiUid()) throw new RuntimeException('folder należy do konta „' . $row['owner'] . '”, SZO używa „' . $api->apiUid() . '”');
@@ -288,6 +293,13 @@ final class WsCloud
         if (!$dry) db()->prepare("UPDATE ws_cloud_roots SET shares_at = ?, shares_error = ? WHERE workspace_id = ?")
                        ->execute([date('Y-m-d H:i:s'), $res['error'], $wsId]);
         return $res;
+    }
+
+    /** Obszar Zadań działania (task_workspaces.action_id, tasks/lib/tasksActionWorkspaces.php). */
+    public static function isActionWorkspace(int $wsId): bool
+    {
+        require_once dirname(__DIR__, 3) . '/tasks/lib/tasksActionWorkspaces.php';
+        return TasksActionWorkspaces::actionOf($wsId) > 0;
     }
 
     /** Wszystkie obszary z folderem w chmurze (agent CRON). */

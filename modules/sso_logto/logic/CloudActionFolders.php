@@ -14,7 +14,8 @@ declare(strict_types=1);
  *   • folder działania rozpoznajemy po grupie szo-dzialanie-{id} w folderze pod „Projekty/”, bez zapamiętanych numerów;
  *     tabela cloud_action_folders trzyma tylko adres do pokazania na karcie działania.
  * Folder nadrzędny: ustawienie cloud_actions_root (domyślnie „Projekty”; „-” wyłącza foldery działań).
- * Obszary Zadań mają własne foldery „Obszary zadań/{obszar}” z udostępnieniami według roli (modules/wsCloud), tu ich nie ruszamy.
+ * Obszar Zadań działania (tasks/lib/tasksActionWorkspaces.php) używa tego samego folderu (ws_cloud_roots, grupa admin daje dostęp
+ * kontu API SZO); pozostałe obszary mają własne foldery „Obszary zadań/{obszar}” (modules/wsCloud).
  * Wywołuje CloudTeamsSync::run() po grupach (CRON sso_cloud_teams co 2 min, /ssoadmin#zespoly, cli/ssoCloudTeamsSync.php).
  */
 require_once dirname(__DIR__) . '/lib/CloudGroupFolders.php';
@@ -22,6 +23,40 @@ require_once dirname(__DIR__) . '/lib/SsoConfig.php';
 
 final class CloudActionFolders
 {
+    /** Grupa administratorów chmury (należy do niej konto API SZO). */
+    public const ADMIN_GROUP = 'admin';
+
+    /**
+     * Folder działania = folder obszaru Zadań tego działania (ws_cloud_roots, właściciel = konto API). Po zmianie nazwy folderu
+     * przepisuje zapamiętane ścieżki folderów i plików obszaru (ws_folders, ws_files), bo WsCloud pobiera pliki po ścieżce.
+     */
+    private static function linkWorkspace(CloudApi $api, int $wsId, string $mount, ?string $oldMount): void
+    {
+        require_once dirname(__DIR__, 3) . '/modules/wsCloud/lib/WsCloud.php';
+        WsCloud::migrate();
+        $row = db_one("SELECT path, owner FROM ws_cloud_roots WHERE workspace_id = ?", [$wsId]);
+        if ($row && $row['path'] === $mount) return;
+        $st = $api->ownStat($mount);
+        if (!$st) return;   // konto API jeszcze nie widzi folderu (grupa admin dodana przed chwilą): następny przebieg
+        $old = $row ? (string)$row['path'] : (string)$oldMount;
+        db()->beginTransaction();
+        try {
+            db_exec("INSERT OR REPLACE INTO ws_cloud_roots (workspace_id, path, fileid, owner, shares_at, shares_error, created_at)
+                     VALUES (?, ?, ?, ?, NULL, '', COALESCE((SELECT created_at FROM ws_cloud_roots WHERE workspace_id = ?), datetime('now','localtime')))",
+                    [$wsId, $mount, (int)($st['fileid'] ?? 0), $api->apiUid(), $wsId]);
+            if ($old !== '' && $old !== $mount) {
+                foreach (['ws_folders', 'ws_files'] as $t) {
+                    db_exec("UPDATE {$t} SET remote_path = ? || substr(remote_path, ?) WHERE workspace_id = ? AND (remote_path = ? OR remote_path LIKE ?)",
+                            [$mount, mb_strlen($old) + 1, $wsId, $old, $old . '/%']);
+                }
+            }
+            db()->commit();
+        } catch (\Throwable $e) {
+            db()->rollBack();
+            throw $e;
+        }
+    }
+
     public static function root(): string
     {
         $r = function_exists('org_setting') ? trim((string)org_setting('cloud_actions_root')) : '';
@@ -96,13 +131,20 @@ final class CloudActionFolders
             }
         }
         $have = array_flip($groupIds);
-        if (!$dry) self::ensureTable();
+        self::ensureTable();
+        // folder założony, zanim powstała grupa działania (sam obszar Zadań): rozpoznajemy po zapamiętanym numerze
+        foreach (db_all("SELECT action_id, folder_id FROM cloud_action_folders") as $k) {
+            if (!isset($byAction[(int)$k['action_id']]) && isset($all[(int)$k['folder_id']])) $byAction[(int)$k['action_id']] = $all[(int)$k['folder_id']];
+        }
+        require_once dirname(__DIR__, 3) . '/tasks/lib/tasksActionWorkspaces.php';
 
         foreach ($actions as $a) {
             $id = (int)$a['id'];
             $gid = CloudTeamsSync::ACTION_PREFIX . $id;
             $f = $byAction[$id] ?? null;
-            if (!$f && (!$a['active'] || !isset($have[$gid]))) continue;
+            $ws = TasksActionWorkspaces::forAction($id);
+            $hasGroup = isset($have[$gid]);
+            if (!$f && (!$a['active'] || (!$hasGroup && !$ws))) continue;
             $want = $root . '/' . self::folderName((string)$a['name'], $id);
             // ta sama nazwa u innego folderu (dwa działania o jednej nazwie): dopisujemy numer działania
             $owner = $taken[mb_strtolower($want)] ?? null;
@@ -113,11 +155,12 @@ final class CloudActionFolders
                     $row['state'] = $dry ? 'do utworzenia' : 'utworzony';
                     if (!$dry) {
                         $fid = $gf->create($want);
-                        $gf->grant($fid, $gid);
-                        $f = ['id' => $fid, 'mount' => $want, 'groups' => [$gid => CloudGroupFolders::PERM_ALL]];
+                        $f = ['id' => $fid, 'mount' => $want, 'groups' => []];
                     }
                     $taken[mb_strtolower($want)] = $f['id'] ?? -$id;
+                    $oldMount = null;
                 } else {
+                    $oldMount = $f['mount'];
                     if (!$a['active']) $row['state'] = 'zakończone';
                     elseif ($f['mount'] !== $want) {
                         $row['state'] = $dry ? 'do zmiany nazwy' : 'nowa nazwa';
@@ -125,9 +168,16 @@ final class CloudActionFolders
                         $taken[mb_strtolower($want)] = $f['id'];
                         $row['mount'] = $want;
                     }
-                    if ($a['active'] && ($f['groups'][$gid] ?? 0) !== CloudGroupFolders::PERM_ALL && !$dry) {
-                        $gf->grant($f['id'], $gid, CloudGroupFolders::PERM_ALL, isset($f['groups'][$gid]));
+                }
+                if ($f && !$dry) {
+                    // grupa działania (gdy już jest w chmurze) i grupa administratorów chmury (konto API SZO zapisuje pliki zadań)
+                    foreach (array_filter([$a['active'] && $hasGroup ? $gid : '', $ws ? self::ADMIN_GROUP : '']) as $g) {
+                        if (($f['groups'][$g] ?? 0) !== CloudGroupFolders::PERM_ALL) {
+                            $gf->grant($f['id'], $g, CloudGroupFolders::PERM_ALL, isset($f['groups'][$g]));
+                            $f['groups'][$g] = CloudGroupFolders::PERM_ALL;
+                        }
                     }
+                    if ($ws) self::linkWorkspace($api, (int)$ws['id'], $f['mount'], $oldMount);
                 }
                 if (!$dry && $f) {
                     db_exec("INSERT INTO cloud_action_folders (action_id, folder_id, mount, synced_at) VALUES (?, ?, ?, datetime('now','localtime'))

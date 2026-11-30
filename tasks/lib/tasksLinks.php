@@ -210,6 +210,13 @@ function tasksLinksTasksFor(string $type, string $ref, int $uid): array
         $sql .= " OR (t.contract_type=? AND t.contract_id=?)";
         array_push($params, $ctype, (int)$cid);
     }
+    if ($type === 'action') {
+        // zadania z obszaru projektu (tasks/lib/tasksActionWorkspaces.php) też należą do działania
+        require_once __DIR__ . '/tasksActionWorkspaces.php';
+        TasksActionWorkspaces::migrate();
+        $sql .= " OR t.workspace_id IN (SELECT id FROM task_workspaces WHERE action_id=?)";
+        $params[] = (int)$ref;
+    }
     $sql .= ") ORDER BY (t.completed_at IS NOT NULL), t.due_date IS NULL, t.due_date, t.id DESC";
     $roles = [];
     $out = [];

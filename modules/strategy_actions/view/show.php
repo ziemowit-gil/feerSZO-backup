@@ -2,7 +2,7 @@
 /**
  * modules/strategy_actions/view/show.php — karta działania (Metro): szczegóły, harmonogram, finansowanie,
  * wskaźniki, etapy i historia, uczestnicy CRM. Zmienne: $a (ActionsService::find), $v (kształt ekranu z flagami),
- * $crmOn, $participants, $candidates, $canDelete, $journal, $users, $budgets, $ezdOn, $ezdCases, $cloudFolder.
+ * $crmOn, $participants, $candidates, $canDelete, $journal, $users, $budgets, $ezdOn, $ezdCases, $cloudFolder, $actionWs.
  */
 $navActive = '';
 $id    = (int)$a['id'];
@@ -140,6 +140,9 @@ include __DIR__ . '/_head.php';
     <p class="dz-muted small">Folder na Atlasie widzą koordynator i wolontariusze z aktywnymi umowami w tym działaniu.</p>
     <?php else: ?>
     <p class="dz-muted small">Folder w chmurze powstanie sam, gdy koordynator albo wolontariusz tego działania będzie miał konto w chmurze.</p>
+    <?php endif; ?>
+    <?php if (!empty($actionWs)): ?>
+    <p class="mb-2"><a class="dz-btn dz-btn--ghost dz-btn--sm" href="<?= h(rtrim(APP_URL, '/') . '/tasks/index.php?ws=' . (int)$actionWs['id']) ?>"><i class="bi bi-kanban" aria-hidden="true"></i>Tablica projektu w Zadaniach</a><?= (int)$actionWs['is_active'] ? '' : ' <small class="dz-muted">(obszar nieaktywny)</small>' ?></p>
     <?php endif; ?>
     <?php // Zadania powiązane z działaniem (task_links 'action'); „Nowe zadanie” zakłada zadanie od razu z powiązaniem
       require_once dirname(__DIR__, 3) . '/tasks/includes/linked_tasks_box.php';

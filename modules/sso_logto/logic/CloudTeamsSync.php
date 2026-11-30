@@ -203,6 +203,9 @@ final class CloudTeamsSync
             $res['error'] = $e->getMessage();
             return $res;
         }
+        // obszary Zadań dla działań (tylko baza SZO), zanim policzymy grupy obszarów i folderów
+        require_once dirname(__DIR__, 3) . '/tasks/lib/tasksActionWorkspaces.php';
+        try { $res['workspaces'] = TasksActionWorkspaces::sync($dry); } catch (\Throwable $e) { $res['workspaces'] = []; error_log('[sso] obszary działań: ' . $e->getMessage()); }
         $sources = [self::PREFIX => self::teams(), self::WS_PREFIX => self::workspaces(), self::ACTION_PREFIX => self::actions(), self::UNIT_PREFIX => self::units()];
         foreach (self::KINDS as $prefix => [$kind, $orphan, $label]) {
             array_push($res['teams'], ...self::syncKind($groups, $prefix, $kind, $orphan, $label, $sources[$prefix], $existing[$prefix], $dry));
@@ -272,7 +275,8 @@ final class CloudTeamsSync
         $err = count(array_filter($res['teams'], fn($r) => $r['error'] !== ''));
         return 'zespołów: ' . $count('zespół') . ', obszarów: ' . $count('obszar') . ', działań: ' . $count('działanie') . ', jednostek: ' . $count('jednostka')
              . ', nowe grupy: ' . $made . ', dopisani: ' . $add . ', wypisani: ' . $rem . ($err ? ', błędy: ' . $err : '')
-             . self::foldersSummary($res['folders'] ?? []);
+             . self::foldersSummary($res['folders'] ?? [])
+             . (!empty($res['workspaces']) ? '; ' . TasksActionWorkspaces::summary($res['workspaces']) : '');
     }
 
     /** Dopisek o folderach działań: nowe, zmienione nazwy, błędy. */
