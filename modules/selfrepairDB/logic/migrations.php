@@ -2843,4 +2843,14 @@ return [
             itPortalEdokImportApply(ITP_SZO_URL);
         },
     ],
+
+    // Artykuł eodok/import-faktur (2026-11-30): rozliczenie umowy, edycja na karcie, oś czasu, korekta bez kwot, przeniesienia w wydrukach.
+    '2026-11_it_portal_edok_rozliczenie_umowy' => [
+        'desc' => 'Portal Usług IT: artykuł EODoK o rozliczeniu umowy, szybkiej edycji, osi czasu etapów i korekcie bez kwot',
+        'run'  => static function () use ($ROOT): void {
+            require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
+            require_once $ROOT . '/modules/it_portal/lib/itPortalEdokImportSeed.php';
+            itPortalEdokImportApply(ITP_SZO_URL);
+        },
+    ],
 ];

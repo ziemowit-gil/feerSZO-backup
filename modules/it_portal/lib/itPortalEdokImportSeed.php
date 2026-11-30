@@ -59,7 +59,7 @@ function itPortalEdokImportArticles(string $app): array {
             . 'opis po kolei, opisywanie faktur, zapisz i następny, poczekalnia, księgowość, dokumenty księgowe, okienko, edycja dokumentu, lista płac, wypłacono, '
             . 'ten miesiąc, przychody za miesiąc, wydatki za miesiąc, suma, suma kwot, filtr miesiąca, miesiąc dokumentu, '
             . 'wyciąg, wyciąg bankowy, mt940, elixir, elixir-0, import wyciągu, powiąż z dokumentem, podpowiedzi, nazwa kontrahenta, dopasowanie, inna kwota, pewne, odepnij, '
-            . 'biała lista, rachunek, zmiana konta, termin płatności, po terminie, darowizna, darczyńca, projekt, akceptacja zbiorcza, zamknij miesiąc, zamknięcie miesiąca, księgowa, podsumowanie, przelewy, plik przelewów, dekretacja podpowiedziana, powtórzona, wcześniej wycofany, przywróć, co zrobić, oryginał i kopia, rozlicz miesiąc, rozliczenie miesiąca, kreator, kreator rozliczenia, dodaj dokumenty, automat, pomiń, xml, wielostronicowy pdf, jedna strona jedna faktura, preliminarz, preliminarz płatności, do zapłaty, plik przelewów, nieukończone etapy, w obiegu, czeka na etap, akcje masowe, zmień parametry, wycofaj zbiorczo, umowa, mpk, zestawienie wydatków, działanie, wydruk, przeniesienie kosztu, przenieś koszt, odpłatna, nieodpłatna, źródło finansowania, przeksięgowanie, okienko, potwierdzenie', [
+            . 'biała lista, rachunek, zmiana konta, termin płatności, po terminie, darowizna, darczyńca, projekt, akceptacja zbiorcza, zamknij miesiąc, zamknięcie miesiąca, księgowa, podsumowanie, przelewy, plik przelewów, dekretacja podpowiedziana, powtórzona, wcześniej wycofany, przywróć, co zrobić, oryginał i kopia, rozlicz miesiąc, rozliczenie miesiąca, kreator, kreator rozliczenia, dodaj dokumenty, automat, pomiń, xml, wielostronicowy pdf, jedna strona jedna faktura, preliminarz, preliminarz płatności, do zapłaty, plik przelewów, nieukończone etapy, w obiegu, czeka na etap, akcje masowe, zmień parametry, wycofaj zbiorczo, umowa, mpk, zestawienie wydatków, działanie, wydruk, przeniesienie kosztu, przenieś koszt, rozliczenie umowy, wpływy i wydatki, dotacja, niw, pozostało do wydania, edycja inline, szybka edycja, oś czasu, etapy, korekta bez kwot, korekta danych, fko, odpłatna, nieodpłatna, źródło finansowania, przeksięgowanie, okienko, potwierdzenie', [
             $t('<p>Cały miesiąc rozliczysz w kreatorze ' . $mies . ': wrzucasz wyciągi i faktury, a system zakłada dokumenty i łączy je z operacjami. '
                 . 'Pojedyncze faktury dodasz na stronie ' . $imp . '. Oba przyciski są na górze listy EODoK. Potrzebujesz roli EODoK „Może dodawać dokumenty”.</p>'
                 . '<p>Kreator ma sześć kroków. Na górze widać pasek kroków, a przy każdym jego stan, na przykład „3 do opisania” albo „gotowe”. '
@@ -154,6 +154,23 @@ function itPortalEdokImportArticles(string $app): array {
                 . '<p>Faktury z KSeF system pobiera też wstecz, od września 2026 r., po jednym miesiącu przy każdym przebiegu. '
                 . 'Wynik ostatniego pobrania widać na stronie „Dodaj dokumenty”.</p>'),
 
+            $t('<h2>Szybka edycja na karcie dokumentu</h2>'
+                . '<p>Większość danych poprawisz bez otwierania okienka. Na karcie dokumentu kliknij wartość z przerywanym podkreśleniem i ołówkiem, na przykład kontrahenta, numer dokumentu, datę, kwotę, rodzaj działalności albo projekt. '
+                . 'W jej miejscu pojawi się pole. Enter albo „✓” zapisuje, Esc albo „✗” anuluje. Opis zapiszesz klawiszami Ctrl+Enter.</p>'
+                . '<p>Puste pole ma napis „uzupełnij”. Z klawiatury przejdziesz do wartości klawiszem Tab i otworzysz ją Enterem.</p>'
+                . '<p>Pole zamyka się po decyzji na swoim etapie, tak samo jak w okienku edycji: opis po kontroli merytorycznej, dane kontrahenta i daty po formalnej, kwoty po rachunkowej, dekretacja po dekretacji. '
+                . 'Kwoty list płac i rachunków do umów zmieniasz w okienku „Edytuj dane dokumentu”.</p>'
+                . '<p>Każda zmiana trafia do historii dokumentu. Gdy zmiana wpływa na komunikaty o brakach albo na kwoty, strona sama się odświeża.</p>'),
+
+            $t('<h2>Etapy obiegu</h2>'
+                . '<p>Etapy są na górze karty jako oś czasu. Zielone kółko z ptaszkiem to etap zaakceptowany, pomarańczowe to akceptacja z uwagami, czerwone to odrzucenie, niebieskie to etap, który czeka teraz na decyzję. '
+                . 'Pod kółkiem widać, kto i kiedy zdecydował, oraz uwagi. Na telefonie oś jest pionowa.</p>'),
+
+            $t('<h2>Faktura korygująca bez kwot</h2>'
+                . '<p>Korekta, która zmienia tylko dane, na przykład numer umowy albo nazwę, nie ma kwot. Zostaw kwotę pustą albo wpisz 0. '
+                . 'Kontrola merytoryczna jej nie zablokuje, a na karcie zamiast kwoty jest napis „bez zmiany kwot (korekta danych)”. '
+                . 'Tak samo działa przychód z numerem dokumentu zaczynającym się od FK, na przykład FKO/2/26.</p>'),
+
             $t('<h2>Edycja w okienkach</h2>'
                 . '<p>Na karcie dokumentu przycisk „Edytuj dane dokumentu” otwiera okienko z formularzem. Przyciski „Anuluj” i „Zapisz” są zawsze na dole okienka, '
                 . 'nawet gdy formularz jest długi. Kursor od razu stoi w polu „Opis”.</p>'
@@ -219,7 +236,9 @@ function itPortalEdokImportArticles(string $app): array {
                 . '<p>Dekretacja i podpisy na dokumencie się nie zmieniają, więc przeniesienie działa też przy dokumentach zaakceptowanych. '
                 . 'Na karcie widać, jak koszt jest teraz podzielony, a Zestawienie wydatków wg działania liczy go według przeniesień. '
                 . 'Wszystkie wpisy są w menu „Raporty i eksport”, w „Przeniesieniach kosztów”.</p>'
-                . '<p>Przeniesienia nie usuniesz. Możesz je anulować na karcie dokumentu z powodem i PIN-em, a anulowany wpis zostaje w historii.</p>'),
+                . '<p>Przeniesienia nie usuniesz. Możesz je anulować na karcie dokumentu z powodem i PIN-em, a anulowany wpis zostaje w historii.</p>'
+                . '<p>Przeniesienia są też w wydrukach dla księgowej. W „Dla księgowego” przy wydatku jest dopisek „Po przeniesieniu” z podziałem kwoty, a na końcu tabela „Przeniesienia kosztów w okresie”. '
+                . 'W Excelu jest osobny arkusz „Przeniesienia kosztów”. PDF z rozliczenia miesiąca ma tę samą tabelę, a sumy według projektu liczy po przeniesieniach.</p>'),
             $box('important', '<p>Przenosić koszty może administrator albo osoba z rolą „Dekretacja” w EODoK.</p>'),
 
             $t('<h2>Zestawienie wydatków wg działania</h2>'
@@ -227,6 +246,15 @@ function itPortalEdokImportArticles(string $app): array {
                 . 'Pod nim lista dokumentów pogrupowana według działań, z sumą każdego działania i sumą końcową. Wydatki bez dekretacji są na końcu, w grupie „Bez działania”.</p>'
                 . '<p>Miesiąc zmieniasz strzałkami, a dowolny okres wpiszesz w polach dat. W polu „Dokumenty” wybierasz tylko zaakceptowane albo wszystkie, także te w obiegu. '
                 . 'Możesz też pokazać jedno działanie. Wydruk pobierzesz przyciskami „Drukuj”, „PDF” i „Excel”.</p>'),
+
+            $t('<h2>Rozliczenie umowy: wpływy i wydatki</h2>'
+                . '<p>Przy umowie, z której przyszedł wpływ, na przykład dotacji na projekt, porównasz wpływy z wydatkami. Otwórz menu „Raporty i eksport” i wybierz „Rozliczenie umowy: wpływy i wydatki”.</p>'
+                . '<p>Na liście są umowy, z których są wpływy w EODoK. Inną umowę wybierzesz przyciskiem „inna umowa z Rejestru Umów”. '
+                . 'System sam zaznaczy projekty, na które zadekretowano dokumenty tej umowy. Inny projekt dopiszesz w polu „Dodaj projekt”.</p>'
+                . '<p>Do wydatków wchodzą dokumenty z kosztem na zaznaczonych projektach i dokumenty „w ramach umowy”. Przy przeniesionym koszcie liczy się tylko część przypisana do projektu.</p>'
+                . '<p>Na górze widać, ile zostało do wydania albo o ile wydatki przekraczają wpływy. Niżej jest podsumowanie, zestawienie według miesięcy oraz tabele wpływów i wydatków. '
+                . 'Okres i zakres dokumentów zmienisz w polach nad raportem. Raport pobierzesz przyciskami „Drukuj”, „PDF” i „Excel”.</p>'),
+            $box('tip', '<p>Wpływ wiążesz z umową na karcie przychodu, polem „Wpływ na podstawie umowy”. Wydatki oznaczysz „w ramach umowy” zbiorczo, przyciskiem „Zmień parametry” na liście EODoK.</p>'),
 
             $t('<h2>Okienka z potwierdzeniem</h2>'
                 . '<p>W całym EODoK komunikaty po zapisie, błędy i pytania „Czy na pewno?” pokazują się w okienku na środku ekranu. Zamkniesz je przyciskiem „OK”. '
