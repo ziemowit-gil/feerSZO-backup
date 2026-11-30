@@ -43,6 +43,11 @@ $r->group(['auth', 'edokUpload'], function (Router $r) {
     $r->post('/miesiac/match', [EdokImportController::class, 'monthMatch'])->name('edokMonth.match');
     $r->post('/miesiac/assign', [EdokImportController::class, 'monthAssign'])->name('edokMonth.assign');
     $r->post('/miesiac/ignore', [EdokImportController::class, 'monthIgnore'])->name('edokMonth.ignore');
+    $r->post('/miesiac/zamknij', [EdokImportController::class, 'monthClose'])->name('edokMonth.close');
+    $r->post('/miesiac/otworz', [EdokImportController::class, 'monthReopen'])->name('edokMonth.reopen');
+    $r->get('/miesiac/pdf', [EdokImportController::class, 'monthPdf'])->name('edokMonth.pdf');
+    $r->post('/miesiac/wyslij', [EdokImportController::class, 'monthSend'])->name('edokMonth.send');
+    $r->post('/miesiac/ustawienia', [EdokImportController::class, 'monthSettings'])->name('edokMonth.settings');
 });
 // Wyszukiwarka dokumentów do powiązania z operacją z wyciągu (podgląd importu, strona wyciągów) — JSON.
 $r->aliasMiddleware('edokAccess', function () { edok_require_access(); edok_migrate(); });

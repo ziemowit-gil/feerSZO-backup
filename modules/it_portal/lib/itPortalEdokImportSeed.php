@@ -59,7 +59,7 @@ function itPortalEdokImportArticles(string $app): array {
             . 'opis po kolei, opisywanie faktur, zapisz i następny, poczekalnia, księgowość, dokumenty księgowe, okienko, edycja dokumentu, lista płac, wypłacono, '
             . 'ten miesiąc, przychody za miesiąc, wydatki za miesiąc, suma, suma kwot, filtr miesiąca, miesiąc dokumentu, '
             . 'wyciąg, wyciąg bankowy, mt940, elixir, elixir-0, import wyciągu, powiąż z dokumentem, podpowiedzi, nazwa kontrahenta, dopasowanie, inna kwota, pewne, odepnij, '
-            . 'powtórzona, wcześniej wycofany, przywróć, co zrobić, oryginał i kopia, rozlicz miesiąc, rozliczenie miesiąca, kreator, kreator rozliczenia, dodaj dokumenty, automat, pomiń, xml, wielostronicowy pdf, jedna strona jedna faktura', [
+            . 'zamknij miesiąc, zamknięcie miesiąca, księgowa, podsumowanie, przelewy, plik przelewów, dekretacja podpowiedziana, powtórzona, wcześniej wycofany, przywróć, co zrobić, oryginał i kopia, rozlicz miesiąc, rozliczenie miesiąca, kreator, kreator rozliczenia, dodaj dokumenty, automat, pomiń, xml, wielostronicowy pdf, jedna strona jedna faktura', [
             $t('<p>Cały miesiąc rozliczysz w kreatorze ' . $mies . ': wrzucasz wyciągi i faktury, a system zakłada dokumenty i łączy je z operacjami. '
                 . 'Pojedyncze faktury dodasz na stronie ' . $imp . '. Oba przyciski są na górze listy EODoK. Potrzebujesz roli EODoK „Może dodawać dokumenty”.</p>'
                 . '<p>Kreator ma sześć kroków. Na górze widać pasek kroków, a przy każdym jego stan, na przykład „3 do opisania” albo „gotowe”. '
@@ -74,13 +74,21 @@ function itPortalEdokImportArticles(string $app): array {
                     . 'Odznacz ją, jeśli faktura zajmuje kilka stron.</p>'
                     . '<p>Przycisk „Pobierz faktury z KSeF za …” pobierze faktury z wybranego miesiąca od razu.</p>'),
                 $step('Opis', '<p>Lista dokumentów z miesiąca, które nie mają jeszcze opisu i dekretacji. Kliknij „Opisz po kolei”: otworzy się pierwszy dokument '
-                    . 'z okienkiem edycji, a „Zapisz i następny” przeprowadzi Cię przez wszystkie.</p>'),
+                    . 'z okienkiem edycji, a „Zapisz i następny” przeprowadzi Cię przez wszystkie.</p>'
+                    . '<p>Jeśli ten sam kontrahent był już zadekretowany, system wpisze rodzaj działalności, projekt i MPK z jego ostatniego dokumentu. '
+                    . 'Taki dokument ma plakietkę „dekretacja podpowiedziana”. Sprawdź ją i popraw, jeśli trzeba.</p>'),
                 $step('Dopasowanie', '<p>Operacje z wyciągów bez dokumentu. Kliknij przycisk przy właściwej podpowiedzi, wyszukaj dokument albo kliknij „Pomiń”, '
                     . 'gdy operacja nie wymaga dokumentu, na przykład przelew między kontami Fundacji. „Dopasuj automatycznie” powiąże pewne dopasowania.</p>'),
-                $step('Braki', '<p>Dokumenty z miesiąca, do których nie ma operacji z wyciągu. Wydatek zwykle czeka na zapłatę w Preliminarzu, przychód na wpłatę.</p>'),
-                $step('Zakończenie', '<p>Doprowadź dokumenty do akceptacji, zapłać zaakceptowane wydatki z Preliminarza i przekaż dokumenty księgowości („Dla księgowego”).</p>'),
+                $step('Braki', '<p>Dokumenty z miesiąca, do których nie ma operacji z wyciągu. Wydatek zwykle czeka na zapłatę, przychód na wpłatę.</p>'
+                    . '<p>Zaakceptowane wydatki do zapłaty zaznaczysz tu od razu: wybierz rachunek i format, kliknij „Utwórz plik przelewów” i wgraj plik w banku.</p>'),
+                $step('Zakończenie', '<p>Doprowadź dokumenty do akceptacji i zapłać zaakceptowane wydatki. Potem kliknij „Zamknij miesiąc”: system zapisze, kto i kiedy zamknął, '
+                    . 'i przygotuje PDF z podsumowaniem. Dokument dodany później do zamkniętego miesiąca dostanie ostrzeżenie.</p>'
+                    . '<p>W polu „Wyślij podsumowanie księgowej” widzisz adres i treść e-maila. Zaznacz potwierdzenie i kliknij „Wyślij”. '
+                    . 'Ponownie otworzyć miesiąc może administrator albo księgowy.</p>'),
             ]],
-            $box('info', '<p>Faktury z KSeF z ostatnich 30 dni system pobiera sam co 3 godziny. Przycisk „Pobierz faktury z KSeF za …” na stronie miesiąca pobierze je od razu.</p>'),
+            $box('info', '<p>Faktury z KSeF z ostatnich 30 dni system pobiera sam co 3 godziny. Przycisk „Pobierz faktury z KSeF za …” na stronie miesiąca pobierze je od razu.</p>'
+                . '<p>Rano przychodzi krótki e-mail z podsumowaniem: nowe dokumenty, ile czeka na opis i akceptację, ile operacji z wyciągów nie ma dokumentu. '
+                . 'Adresy ustawia administrator w kroku 6 kreatora, w części „Ustawienia”.</p>'),
 
             $t('<h2>Dodaj dokumenty</h2>'
                 . '<p>Na stronie ' . $imp . ' faktury najpierw trafiają na listę do sprawdzenia, gdzie system pokazuje, które już są w EODoK. '
@@ -101,8 +109,8 @@ function itPortalEdokImportArticles(string $app): array {
                     . 'Nie zamykaj strony, dopóki nie skończy. Potem lista odświeży się sama.</p>'),
             ]],
             $box('warn', '<p>Odczyt z PDF może mieć błędy. Przy opisie porównaj numer faktury, daty i kwoty z plikiem.</p>'
-                . '<p>Faktury zakupu z PDF trafiają do kolejki „do opisu”, bo formularz zakupu wymaga numeru konta i danych płatności. '
-                . 'Opisujesz je tam przyciskiem „Opisz”.</p>'),
+                . '<p>Faktury zakupu z PDF i XML od razu stają się dokumentami wydatków z numerem konta, kwotami i terminem odczytanymi z faktury. '
+                . 'Opiszesz je razem z resztą przyciskiem „Opisz po kolei”.</p>'),
 
             $t('<h2>Co oznaczają znaczniki na liście</h2>'
                 . $ul([

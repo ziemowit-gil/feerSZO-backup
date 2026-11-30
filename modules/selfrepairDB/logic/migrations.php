@@ -2755,4 +2755,14 @@ return [
             itPortalEdokImportApply(ITP_SZO_URL);
         },
     ],
+
+    // Artykuł eodok/import-faktur (2026-11-30): zakupy z PDF jako dokumenty, dekretacja z historii, zamknięcie miesiąca, przelewy, poranne podsumowanie.
+    '2026-11_it_portal_edok_zamkniecie' => [
+        'desc' => 'Portal Usług IT: artykuł EODoK o zamknięciu miesiąca, podpowiedzi dekretacji, przelewach i porannym podsumowaniu',
+        'run'  => static function () use ($ROOT): void {
+            require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
+            require_once $ROOT . '/modules/it_portal/lib/itPortalEdokImportSeed.php';
+            itPortalEdokImportApply(ITP_SZO_URL);
+        },
+    ],
 ];

@@ -36,7 +36,12 @@ function edokMonthState(string $ym): array {
     // Do opisania: w obiegu i bez dekretacji (rodzaju działalności) — tak wyglądają dokumenty z importu i automatu.
     foreach ($docs as $d) {
         if ($d['status'] === 'w_obiegu') $st['in_flow']++;
-        if ($d['status'] === 'w_obiegu' && trim((string)$d['rodzaj_dzialalnosci']) === '') $st['to_describe'][] = $d;
+        if ($d['status'] !== 'w_obiegu') continue;
+        $bez = trim((string)$d['rodzaj_dzialalnosci']) === '';
+        // podpowiedziana dekretacja (edokImportSuggestDekretacja) — do sprawdzenia, dopóki nie ma decyzji na etapie merytorycznym
+        $auto = !$bez && db_one("SELECT 1 FROM edok_events WHERE doc_id = ? AND event_type = 'dekretacja_auto' LIMIT 1", [(int)$d['id']])
+            && !db_one("SELECT 1 FROM edok_steps WHERE doc_id = ? AND step_key = 'meryt' AND status IN ('ok','uwagi','odrzucono') LIMIT 1", [(int)$d['id']]);
+        if ($bez || $auto) { $d['_dekretacja_auto'] = $auto; $st['to_describe'][] = $d; }
     }
     foreach ($docs as $d) {
         $kw = _edok_kwota_float((string)$d['kwota_brutto']);
@@ -111,4 +116,110 @@ function edokMonthFile(array $file, int $userId): array {
 function edokMonthStrony(int $n): string {
     if ($n === 1) return 'strona';
     return ($n % 10 >= 2 && $n % 10 <= 4 && ($n % 100 < 12 || $n % 100 > 14)) ? 'strony' : 'stron';
+}
+
+// ── Zamknięcie miesiąca ────────────────────────────────────────────────────
+
+function edokMonthClosed(string $ym): ?array {
+    if (!edokMonthValid($ym)) return null;
+    try { return db_one("SELECT * FROM edok_month_close WHERE ym = ?", [$ym]); } catch (\Throwable $e) { return null; }
+}
+
+/** Miesiąc dokumentu (jak filtr listy): data wpływu, potem wystawienia, potem dodania. */
+function edokMonthOfDoc(array $d): string {
+    foreach (['data_wplywu', 'data_wystawienia', 'created_at'] as $k) if (!empty($d[$k])) return substr((string)$d[$k], 0, 7);
+    return date('Y-m');
+}
+
+/** Zamyka miesiąc: zapis kto/kiedy, podsumowanie i PDF. Zwraca ścieżkę PDF (względną do UPLOAD_DIR). */
+function edokMonthClose(string $ym, array $user): string {
+    $st = edokMonthState($ym);
+    $sum = ['docs' => $st['docs'], 'in' => round($st['in'], 2), 'out' => round($st['out'], 2), 'tx' => $st['tx'], 'tx_done' => $st['tx_done'],
+            'tx_open' => count($st['tx_open']), 'docs_open' => count($st['docs_open']), 'to_describe' => count($st['to_describe']), 'in_flow' => $st['in_flow']];
+    $pdf = edokMonthPdf($ym, $user['name'] ?? '');
+    db_exec("INSERT OR REPLACE INTO edok_month_close (ym, closed_by, closed_name, closed_at, summary_json, pdf_path, sent_to, sent_at) VALUES (?,?,?,?,?,?,'','')",
+        [$ym, (int)($user['id'] ?? 0) ?: null, (string)($user['name'] ?? ''), date('Y-m-d H:i:s'), json_encode($sum), $pdf]);
+    require_once dirname(__DIR__, 2) . '/audit_logs/logic/audit_logs.php';
+    audit_log('edok.month_close', ['ym' => $ym] + $sum, (int)($user['id'] ?? 0) ?: null);
+    return $pdf;
+}
+
+function edokMonthReopen(string $ym, array $user): void {
+    db_exec("DELETE FROM edok_month_close WHERE ym = ?", [$ym]);
+    require_once dirname(__DIR__, 2) . '/audit_logs/logic/audit_logs.php';
+    audit_log('edok.month_reopen', ['ym' => $ym], (int)($user['id'] ?? 0) ?: null);
+}
+
+/** PDF podsumowania miesiąca (mPDF): stan, dokumenty, operacje bez dokumentu, dokumenty bez operacji. Zwraca ścieżkę względną. */
+function edokMonthPdf(string $ym, string $who = ''): string {
+    require_once dirname(__DIR__, 3) . '/vendor/autoload.php';
+    $st = edokMonthState($ym);
+    $e = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES);
+    $f = fn(float $v) => number_format(round($v, 2), 2, ',', ' ');
+    [$from, $to] = edokMonthRange($ym);
+    $docs = db_all("SELECT * FROM edok_documents WHERE substr(COALESCE(NULLIF(data_wplywu,''), NULLIF(data_wystawienia,''), created_at), 1, 7) = ? AND status NOT IN ('odrzucony','wycofany') ORDER BY kierunek DESC, number", [$ym]);
+    $rows = '';
+    foreach ($docs as $d) {
+        $paid = db_one("SELECT 1 FROM edok_bank_tx WHERE doc_id = ? LIMIT 1", [(int)$d['id']]) ? 'tak' : (($d['status_platnosci'] ?? '') === 'oplacony' || !empty($d['zaplacono_przed']) ? 'inaczej' : 'nie');
+        $rows .= '<tr><td>' . $e($d['number']) . '</td><td>' . (($d['kierunek'] ?? '') === 'przychod' ? 'przychód' : 'wydatek') . '</td><td>' . $e($d['kontrahent_nazwa']) . '</td><td>'
+            . $e($d['nr_faktury']) . '</td><td class="r">' . $e($d['kwota_brutto']) . ' ' . $e($d['waluta'] ?: 'PLN') . '</td><td>' . $e(EDOK_STATUSES[$d['status']]['label'] ?? $d['status']) . '</td><td>' . $paid . '</td></tr>';
+    }
+    $txRows = '';
+    foreach ($st['tx_open'] as $t) $txRows .= '<tr><td>' . $e($t['data_waluty']) . '</td><td class="r">' . ($t['znak'] === 'C' ? '+' : '−') . $f((float)$t['kwota']) . '</td><td>' . $e($t['kontrahent_nazwa']) . '</td><td>' . $e(mb_substr((string)$t['tytul'], 0, 80)) . '</td></tr>';
+    $html = '<style>body{font-family:dejavusans;font-size:9pt}h1{font-size:15pt;margin:0 0 4pt}h2{font-size:11pt;margin:12pt 0 4pt}table{width:100%;border-collapse:collapse}th,td{border:0.5pt solid #999;padding:2pt 3pt;vertical-align:top}th{background:#eee;text-align:left}.r{text-align:right;white-space:nowrap}.m{color:#555}</style>'
+        . '<h1>Rozliczenie miesiąca: ' . $e(edokMonthLabel($ym)) . '</h1>'
+        . '<p class="m">' . $e(ORG_NAME) . ' · wygenerowano ' . date('d.m.Y H:i') . ($who !== '' ? ' · ' . $e($who) : '') . '</p>'
+        . '<p>Dokumentów: <b>' . $st['docs'] . '</b> · przychody: <b>' . $f($st['in']) . ' zł</b> · wydatki: <b>' . $f($st['out']) . ' zł</b> · operacje z wyciągów rozliczone: <b>' . $st['tx_done'] . ' z ' . $st['tx'] . '</b>'
+        . ' · w obiegu: <b>' . $st['in_flow'] . '</b> · bez operacji z wyciągu: <b>' . count($st['docs_open']) . '</b></p>'
+        . '<h2>Dokumenty</h2><table><thead><tr><th>Numer</th><th>Rodzaj</th><th>Kontrahent</th><th>Nr faktury</th><th>Brutto</th><th>Status</th><th>Zapłata z wyciągu</th></tr></thead><tbody>' . ($rows ?: '<tr><td colspan="7">brak</td></tr>') . '</tbody></table>'
+        . '<h2>Operacje z wyciągów bez dokumentu (' . count($st['tx_open']) . ')</h2><table><thead><tr><th>Data</th><th>Kwota</th><th>Kontrahent</th><th>Tytuł</th></tr></thead><tbody>' . ($txRows ?: '<tr><td colspan="4">brak</td></tr>') . '</tbody></table>';
+    $mp = new \Mpdf\Mpdf(['mode' => 'utf-8', 'format' => 'A4-L', 'margin_left' => 10, 'margin_right' => 10, 'margin_top' => 10, 'margin_bottom' => 10, 'tempDir' => rtrim(UPLOAD_DIR, '/') . '/mpdf_tmp']);
+    $mp->WriteHTML($html);
+    $dir = UPLOAD_DIR . 'edok_month/';
+    if (!is_dir($dir)) mkdir($dir, 0755, true);
+    $rel = 'edok_month/rozliczenie_' . $ym . '_' . date('Ymd_His') . '.pdf';
+    $mp->Output(UPLOAD_DIR . $rel, \Mpdf\Output\Destination::FILE);
+    return $rel;
+}
+
+/** Wysyłka podsumowania (PDF w załączniku) przez kolejkę e-maili. */
+function edokMonthSend(string $ym, string $email, array $user): void {
+    require_once dirname(__DIR__, 3) . '/includes/mail_queue.php';
+    $c = edokMonthClosed($ym);
+    $pdf = $c && $c['pdf_path'] !== '' && is_file(UPLOAD_DIR . $c['pdf_path']) ? $c['pdf_path'] : edokMonthPdf($ym, (string)($user['name'] ?? ''));
+    $label = edokMonthLabel($ym);
+    $html = '<p>' . edokMonthMailText($ym) . '</p>'
+        . '<p>' . htmlspecialchars((string)($user['name'] ?? '')) . '<br>' . htmlspecialchars(ORG_NAME) . '</p>';
+    mail_queue_add($email, '', 'Rozliczenie miesiąca ' . $label . ' (EODoK)', $html, '', 'edok_month', null, '', true,
+        [['path' => $pdf, 'name' => 'rozliczenie_' . $ym . '.pdf', 'mime' => 'application/pdf', 'size' => (int)@filesize(UPLOAD_DIR . $pdf)]]);
+    db_exec("UPDATE edok_month_close SET sent_to = ?, sent_at = ? WHERE ym = ?", [$email, date('Y-m-d H:i:s'), $ym]);
+    require_once dirname(__DIR__, 2) . '/audit_logs/logic/audit_logs.php';
+    audit_log('edok.month_send', ['ym' => $ym, 'to' => $email], (int)($user['id'] ?? 0) ?: null);
+}
+
+// ── Codzienne podsumowanie (agent CRON edok_digest) ───────────────────────
+
+/** Adresy z ustawienia (po przecinku), tylko poprawne. */
+function edokEmails(string $key): array {
+    return array_values(array_unique(array_filter(array_map('trim', explode(',', (string)org_setting($key))), fn($e) => filter_var($e, FILTER_VALIDATE_EMAIL))));
+}
+
+/** Stan EODoK do porannego e-maila. @return array{lines:list<string>, any:bool} */
+function edokDigest(): array {
+    $since = date('Y-m-d H:i:s', strtotime('-1 day'));
+    $n = fn(string $sql, array $p = []) => (int)(db_one($sql, $p)['n'] ?? 0);
+    $new = $n("SELECT COUNT(*) n FROM edok_documents WHERE created_at >= ?", [$since]);
+    $opis = $n("SELECT COUNT(*) n FROM edok_documents WHERE status = 'w_obiegu' AND rodzaj_dzialalnosci = ''");
+    $obieg = $n("SELECT COUNT(*) n FROM edok_documents WHERE status = 'w_obiegu'");
+    $tx = function_exists('edok_bank_unassigned_count') ? edok_bank_unassigned_count() : 0;
+    $staging = 0; try { $staging = $n("SELECT COUNT(*) n FROM edok_import_staging WHERE status IN ('nowy','blad','ocr')"); } catch (\Throwable $e) {}
+    $queue = function_exists('edok_queue_count') ? edok_queue_count() : 0;
+    $lines = ["Nowe dokumenty w ostatniej dobie: {$new}", "Do opisania (bez dekretacji): {$opis}", "W obiegu akceptacji: {$obieg}",
+              "Operacje z wyciągów bez dokumentu: {$tx}", "W poczekalni importu: {$staging}", "Skany w kolejce do opisu: {$queue}"];
+    return ['lines' => $lines, 'any' => ($new + $opis + $tx + $staging + $queue) > 0];
+}
+
+/** Treść e-maila do księgowej (pokazywana w kreatorze przed wysłaniem). */
+function edokMonthMailText(string $ym): string {
+    return 'W załączniku podsumowanie rozliczenia miesiąca ' . htmlspecialchars(edokMonthLabel($ym)) . ' z EODoK: dokumenty, sumy przychodów i wydatków oraz operacje z wyciągów bez dokumentu.';
 }

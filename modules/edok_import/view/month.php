@@ -21,9 +21,9 @@ $kroki = [
     3 => ['Opis', count($st['to_describe']) ? count($st['to_describe']) . ' do opisania' : 'gotowe'],
     4 => ['Dopasowanie', $st['tx'] ? ($open ? $open . ' bez dokumentu' : 'gotowe') : 'brak wyciągów'],
     5 => ['Braki', count($st['docs_open']) ? count($st['docs_open']) . ' bez operacji' : 'gotowe'],
-    6 => ['Zakończenie', $st['in_flow'] ? $st['in_flow'] . ' w obiegu' : ''],
+    6 => ['Zakończenie', edokMonthClosed($ym) ? 'zamknięty' : ($st['in_flow'] ? $st['in_flow'] . ' w obiegu' : '')],
 ];
-$done = fn(int $k) => $kroki[$k][1] === 'gotowe';
+$done = fn(int $k) => in_array($kroki[$k][1], ['gotowe', 'zamknięty'], true);
 ?>
 <style>
 .mk-steps { display: flex; flex-wrap: wrap; gap: .25rem; list-style: none; padding: 0; margin: 0 0 1rem; }
@@ -44,6 +44,9 @@ $done = fn(int $k) => $kroki[$k][1] === 'gotowe';
 </div>
 
 <?= flash_html() ?>
+<?php if (($zamTop = edokMonthClosed($ym)) && $krok !== 6): ?>
+<div class="alert alert-secondary py-2"><i class="bi bi-lock" aria-hidden="true"></i> <?= h(edokMonthLabel($ym)) ?> jest zamknięty (<?= h(date('d.m.Y', strtotime($zamTop['closed_at']))) ?><?= $zamTop['closed_name'] !== '' ? ', ' . h($zamTop['closed_name']) : '' ?>). Zmiany w dokumentach z tego miesiąca uzgodnij z księgowością.</div>
+<?php endif; ?>
 
 <nav aria-label="Kroki rozliczenia">
   <ol class="mk-steps">
@@ -121,9 +124,9 @@ $done = fn(int $k) => $kroki[$k][1] === 'gotowe';
     <?php endif; ?>
   </div>
   <?php if (!$st['to_describe']): ?>
-  <p class="text-success small m-3"><i class="bi bi-check-circle" aria-hidden="true"></i> Wszystkie dokumenty w obiegu z tego miesiąca mają dekretację.<?= $st['queue'] ? ' W kolejce do opisu czekają jeszcze skany: <a href="' . APP_URL . '/edok/queue.php">' . (int)$st['queue'] . '</a>.' : '' ?></p>
+  <p class="text-success small m-3"><i class="bi bi-check-circle" aria-hidden="true"></i> Wszystkie dokumenty w obiegu z tego miesiąca mają sprawdzoną dekretację.<?= $st['queue'] ? ' W kolejce do opisu czekają jeszcze skany: <a href="' . APP_URL . '/edok/queue.php">' . (int)$st['queue'] . '</a>.' : '' ?></p>
   <?php else: ?>
-  <p class="small text-muted mx-3 mt-2 mb-1">Dokumenty w obiegu bez opisu i dekretacji (rodzaju działalności). „Opisz po kolei” otwiera je jeden po drugim z okienkiem edycji.<?= $st['queue'] ? ' Skany zakupów czekają w <a href="' . APP_URL . '/edok/queue.php">kolejce do opisu</a> (' . (int)$st['queue'] . ').' : '' ?></p>
+  <p class="small text-muted mx-3 mt-2 mb-1">Dokumenty w obiegu bez dekretacji albo z dekretacją podpowiedzianą z poprzednich dokumentów tego kontrahenta (do sprawdzenia). „Opisz po kolei” otwiera je jeden po drugim z okienkiem edycji.<?= $st['queue'] ? ' Skany zakupów czekają w <a href="' . APP_URL . '/edok/queue.php">kolejce do opisu</a> (' . (int)$st['queue'] . ').' : '' ?></p>
   <div class="table-responsive">
     <table class="table table-sm align-middle mb-0 small">
       <caption class="visually-hidden">Dokumenty do opisania</caption>
@@ -131,7 +134,7 @@ $done = fn(int $k) => $kroki[$k][1] === 'gotowe';
       <tbody>
       <?php foreach ($st['to_describe'] as $d): $hint = edok_bank_doc_hint($d); $in = ($d['kierunek'] ?? 'wydatek') === 'przychod'; ?>
         <tr>
-          <td><a href="<?= h($hint['url']) ?>" data-doc-tip title="<?= h(edok_bank_doc_title($hint)) ?>"><?= h($hint['number']) ?></a><div class="text-muted"><?= h($hint['typ']) ?><?= $hint['nr_faktury'] !== '' ? ' ' . h($hint['nr_faktury']) : '' ?></div></td>
+          <td><a href="<?= h($hint['url']) ?>" data-doc-tip title="<?= h(edok_bank_doc_title($hint)) ?>"><?= h($hint['number']) ?></a><div class="text-muted"><?= h($hint['typ']) ?><?= $hint['nr_faktury'] !== '' ? ' ' . h($hint['nr_faktury']) : '' ?></div><?= !empty($d['_dekretacja_auto']) ? '<span class="badge bg-info text-dark">dekretacja podpowiedziana</span>' : '' ?></td>
           <td><?= h($hint['kontrahent']) ?></td>
           <td class="text-nowrap"><?= h($hint['data']) ?></td>
           <td class="text-end text-nowrap fw-semibold <?= $in ? 'text-success' : 'text-danger' ?>"><?= $in ? '+' : '−' ?><?= h($hint['kwota']) ?></td>
@@ -211,14 +214,38 @@ $done = fn(int $k) => $kroki[$k][1] === 'gotowe';
   <?php if (!$st['docs_open']): ?>
   <p class="text-success small m-3"><i class="bi bi-check-circle" aria-hidden="true"></i> Każdy dokument z tego miesiąca ma operację z wyciągu albo jest opłacony inaczej.</p>
   <?php else: ?>
-  <p class="small text-muted mx-3 mt-2 mb-1">Wydatek bez operacji zwykle czeka na zapłatę (Preliminarz) albo był zapłacony gotówką lub kartą, co zaznaczysz na karcie dokumentu. Przychód bez operacji czeka na wpłatę.</p>
+  <p class="small text-muted mx-3 mt-2 mb-1">Wydatek bez operacji zwykle czeka na zapłatę albo był zapłacony gotówką lub kartą, co zaznaczysz na karcie dokumentu. Przychód bez operacji czeka na wpłatę.</p>
+  <?php
+    $rachunki = edok_rachunki_list();
+    $canPay = $rachunki && (is_admin() || edok_has_role('zatwierdza'));
+    $doZaplaty = $canPay ? array_filter($st['docs_open'], fn($d) => edok_przelew_exportable($d)) : [];
+  ?>
+  <?php if ($doZaplaty): ?>
+  <form method="post" action="<?= APP_URL ?>/edok/preliminarz.php" id="mPay" class="border rounded mx-3 my-2 p-2 bg-light">
+    <input type="hidden" name="_csrf" value="<?= csrf_token() ?>"><input type="hidden" name="action" value="export_przelewy">
+    <input type="hidden" name="pakiet_ids" id="mPayIds"><input type="hidden" name="rachunek_map" value="{}">
+    <div class="d-flex flex-wrap gap-2 align-items-center small">
+      <span>Zaznacz wydatki poniżej i utwórz plik przelewów do banku (<?= count($doZaplaty) ?> do zapłaty):</span>
+      <label for="mPayAcc" class="visually-hidden">Rachunek, z którego mają pójść przelewy</label>
+      <select name="rachunek_zlecen" id="mPayAcc" class="form-select form-select-sm" style="width:auto" required>
+        <?php foreach ($rachunki as $ra): ?><option value="<?= h($ra['nrb']) ?>"><?= h(edok_rachunek_etykieta($ra)) ?> (…<?= h(substr(preg_replace('/\D/', '', $ra['nrb']), -4)) ?>)</option><?php endforeach; ?>
+      </select>
+      <label for="mPayFmt" class="visually-hidden">Format pliku przelewów</label>
+      <select name="format" id="mPayFmt" class="form-select form-select-sm" style="width:auto">
+        <?php foreach (EDOK_PRZELEWY_FORMATY as $fk => $fl): ?><option value="<?= h($fk) ?>"><?= h($fl) ?></option><?php endforeach; ?>
+      </select>
+      <button class="btn btn-sm btn-success"><i class="bi bi-bank" aria-hidden="true"></i> Utwórz plik przelewów</button>
+    </div>
+  </form>
+  <?php endif; ?>
   <div class="table-responsive">
     <table class="table table-sm align-middle mb-0 small">
       <caption class="visually-hidden">Dokumenty miesiąca bez operacji z wyciągu</caption>
-      <thead class="table-light"><tr><th scope="col">Dokument</th><th scope="col">Kontrahent</th><th scope="col">Data</th><th scope="col" class="text-end">Kwota</th><th scope="col">Status</th></tr></thead>
+      <thead class="table-light"><tr><?php if ($doZaplaty): ?><th scope="col"><span class="visually-hidden">Zapłać</span></th><?php endif; ?><th scope="col">Dokument</th><th scope="col">Kontrahent</th><th scope="col">Data</th><th scope="col" class="text-end">Kwota</th><th scope="col">Status</th></tr></thead>
       <tbody>
-      <?php foreach ($st['docs_open'] as $d): $hint = edok_bank_doc_hint($d); $in = ($d['kierunek'] ?? 'wydatek') === 'przychod'; ?>
+      <?php foreach ($st['docs_open'] as $d): $hint = edok_bank_doc_hint($d); $in = ($d['kierunek'] ?? 'wydatek') === 'przychod'; $pay = isset($doZaplaty) && in_array($d, $doZaplaty, true); ?>
         <tr>
+          <?php if (!empty($doZaplaty)): ?><td><?php if ($pay): ?><input type="checkbox" class="form-check-input m-pay" value="<?= (int)$d['id'] ?>" aria-label="Zapłać <?= h($hint['number']) ?>"><?php endif; ?></td><?php endif; ?>
           <td><a href="<?= h($hint['url']) ?>" data-doc-tip title="<?= h(edok_bank_doc_title($hint)) ?>"><?= h($hint['number']) ?></a><div class="text-muted"><?= h($hint['typ']) ?><?= $hint['nr_faktury'] !== '' ? ' ' . h($hint['nr_faktury']) : '' ?></div></td>
           <td><?= h($hint['kontrahent']) ?></td>
           <td class="text-nowrap"><?= h($hint['data']) ?></td>
@@ -232,17 +259,57 @@ $done = fn(int $k) => $kroki[$k][1] === 'gotowe';
   <?php endif; ?>
 </section>
 
-<?php else: ?>
+<?php else: $zam = edokMonthClosed($ym); $ksiegowa = (string)org_setting('edok_ksiegowa_email'); ?>
 <section class="card shadow-sm" aria-labelledby="k6">
-  <div class="card-header py-2"><h2 class="h6 mb-0" id="k6">6. Zakończenie</h2></div>
+  <div class="card-header py-2 d-flex align-items-center gap-2 flex-wrap">
+    <h2 class="h6 mb-0" id="k6">6. Zakończenie</h2>
+    <?php if ($zam): ?><span class="badge bg-success">Zamknięty <?= h(date('d.m.Y H:i', strtotime($zam['closed_at']))) ?><?= $zam['closed_name'] !== '' ? ' · ' . h($zam['closed_name']) : '' ?></span><?php endif; ?>
+  </div>
   <div class="card-body small">
     <ol class="mb-3">
       <li>Doprowadź dokumenty do akceptacji: w obiegu jest <?= (int)$st['in_flow'] ?> dok. z tego miesiąca.
         <a href="<?= APP_URL ?>/edok/pending.php">Czeka na Twoją akceptację</a> · <a href="<?= h(APP_URL . '/edok/index.php?' . http_build_query(['status' => 'w_obiegu', 'mies' => $ym])) ?>">w obiegu z <?= h(edokMonthLabel($ym)) ?></a>.</li>
-      <li>Zapłać zaakceptowane wydatki z <a href="<?= APP_URL ?>/edok/preliminarz.php">Preliminarza płatności</a>, tam też przelew do ZUS.</li>
-      <li>Przekaż księgowości: <a href="<?= APP_URL ?>/edok/dla_ksiegowego.php">Dla księgowego (PDF/Excel)</a>.</li>
+      <li>Zapłać zaakceptowane wydatki: plik przelewów utworzysz w <a href="<?= h($stepUrl(5)) ?>">kroku 5</a> albo w <a href="<?= APP_URL ?>/edok/preliminarz.php">Preliminarzu</a> (tam też ZUS).</li>
+      <li>Zamknij miesiąc i wyślij podsumowanie księgowej.</li>
     </ol>
-    <p class="mb-0">Stan miesiąca: <?= (int)$st['docs'] ?> dokumentów, <span class="text-success fw-semibold">+<?= h($fmt($st['in'])) ?> zł</span>, <span class="text-danger fw-semibold">−<?= h($fmt($st['out'])) ?> zł</span>, operacje z wyciągów rozliczone <?= (int)$st['tx_done'] ?> z <?= (int)$st['tx'] ?>.</p>
+    <p>Stan miesiąca: <?= (int)$st['docs'] ?> dokumentów, <span class="text-success fw-semibold">+<?= h($fmt($st['in'])) ?> zł</span>, <span class="text-danger fw-semibold">−<?= h($fmt($st['out'])) ?> zł</span>, operacje z wyciągów rozliczone <?= (int)$st['tx_done'] ?> z <?= (int)$st['tx'] ?>.</p>
+
+    <?php if (!$zam): ?>
+    <?php $braki = array_filter([count($st['to_describe']) ? count($st['to_describe']) . ' do opisania' : '', $open ? $open . ' operacji bez dokumentu' : '', $st['in_flow'] ? $st['in_flow'] . ' w obiegu' : '']); ?>
+    <?php if ($braki): ?><div class="alert alert-warning py-2">Zostało: <?= h(implode(', ', $braki)) ?>. Miesiąc możesz zamknąć mimo to, a braki trafią do podsumowania.</div><?php endif; ?>
+    <form method="post" action="<?= h(route('edokMonth.close')) ?>" data-busy="Zamykam i tworzę PDF…" onsubmit="return confirm('Zamknąć <?= h(edokMonthLabel($ym)) ?>? Dokumenty dodane później do tego miesiąca dostaną ostrzeżenie.');"><?= Router::csrfField() ?><input type="hidden" name="ym" value="<?= h($ym) ?>">
+      <button class="btn btn-primary"><i class="bi bi-lock" aria-hidden="true"></i> Zamknij miesiąc</button>
+    </form>
+    <?php else: ?>
+    <div class="d-flex flex-wrap gap-2 mb-3">
+      <a class="btn btn-sm btn-outline-primary" href="<?= h(route('edokMonth.pdf', ['ym' => $ym])) ?>" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> PDF podsumowania<span class="visually-hidden"> (otwiera się w nowej karcie)</span></a>
+      <?php if (is_admin() || edok_has_role('ksiegowy')): ?>
+      <form method="post" action="<?= h(route('edokMonth.reopen')) ?>" onsubmit="return confirm('Otworzyć <?= h(edokMonthLabel($ym)) ?> ponownie?');"><?= Router::csrfField() ?><input type="hidden" name="ym" value="<?= h($ym) ?>">
+        <button class="btn btn-sm btn-outline-secondary"><i class="bi bi-unlock" aria-hidden="true"></i> Otwórz ponownie</button></form>
+      <?php endif; ?>
+    </div>
+    <?php if ($zam['sent_at'] !== ''): ?><p class="text-success">Wysłano na <?= h($zam['sent_to']) ?>, <?= h(date('d.m.Y H:i', strtotime($zam['sent_at']))) ?>.</p><?php endif; ?>
+    <form method="post" action="<?= h(route('edokMonth.send')) ?>" class="border rounded p-2" style="max-width:40rem"><?= Router::csrfField() ?><input type="hidden" name="ym" value="<?= h($ym) ?>">
+      <label class="form-label fw-semibold mb-1" for="m_mail">Wyślij podsumowanie księgowej</label>
+      <input type="email" id="m_mail" name="email" class="form-control form-control-sm mb-2" value="<?= h($ksiegowa) ?>" required>
+      <div class="text-muted mb-1">Temat: Rozliczenie miesiąca <?= h(edokMonthLabel($ym)) ?> (EODoK)</div>
+      <div class="border bg-white p-2 mb-2"><?= edokMonthMailText($ym) ?><br><?= h((string)(current_user()['name'] ?? '')) ?><br><?= h(ORG_NAME) ?><br><span class="text-muted">Załącznik: rozliczenie_<?= h($ym) ?>.pdf</span></div>
+      <div class="form-check mb-2"><input type="checkbox" class="form-check-input" id="m_conf" name="confirm" value="1" required><label class="form-check-label" for="m_conf">Sprawdziłem treść i adres, wyślij</label></div>
+      <button class="btn btn-sm btn-success"><i class="bi bi-send" aria-hidden="true"></i> Wyślij</button>
+    </form>
+    <?php endif; ?>
+
+    <?php if (is_admin()): ?>
+    <details class="mt-3"><summary>Ustawienia: adresy księgowej i codziennego podsumowania</summary>
+      <form method="post" action="<?= h(route('edokMonth.settings')) ?>" class="mt-2" style="max-width:40rem"><?= Router::csrfField() ?><input type="hidden" name="ym" value="<?= h($ym) ?>">
+        <label class="form-label mb-1" for="s_k">E-mail księgowej (podpowiadany przy wysyłce)</label>
+        <input type="text" id="s_k" name="ksiegowa" class="form-control form-control-sm mb-2" value="<?= h($ksiegowa) ?>">
+        <label class="form-label mb-1" for="s_d">Codzienne podsumowanie EODoK o 7:00 (adresy po przecinku, puste = wyłączone)</label>
+        <input type="text" id="s_d" name="digest" class="form-control form-control-sm mb-2" value="<?= h((string)org_setting('edok_digest_emails')) ?>">
+        <button class="btn btn-sm btn-outline-primary">Zapisz</button>
+      </form>
+    </details>
+    <?php endif; ?>
   </div>
 </section>
 <?php endif; ?>
@@ -256,6 +323,12 @@ $done = fn(int $k) => $kroki[$k][1] === 'gotowe';
 <script src="<?= APP_URL ?>/modules/edok_import/view/docPicker.js?v=1" data-url="<?= h(APP_URL . '/modules/edok_import/router.php?_route=/docs') ?>"></script>
 <script>
 function strony(n) { return n === 1 ? 'strona' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'strony' : 'stron'); }
+var mPay = document.getElementById('mPay');
+if (mPay) mPay.addEventListener('submit', function (e) {
+  var ids = Array.prototype.map.call(document.querySelectorAll('.m-pay:checked'), function (c) { return c.value; });
+  if (!ids.length) { e.preventDefault(); alert('Zaznacz wydatki do zapłaty.'); return; }
+  document.getElementById('mPayIds').value = ids.join(',');
+});
 document.querySelectorAll('form[data-busy]').forEach(function (f) {
   f.addEventListener('submit', function () {
     var b = f.querySelector('button');

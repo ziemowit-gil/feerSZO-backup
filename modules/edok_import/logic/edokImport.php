@@ -40,6 +40,17 @@ function edokImportMigrate(): void {
         created_at     TEXT    NOT NULL DEFAULT ''
     )");
     try { db()->exec("CREATE INDEX IF NOT EXISTS ix_edok_import_staging_user ON edok_import_staging(created_by, status)"); } catch (\Throwable $e) {}
+    // Zamknięcie miesiąca (kreator rozliczenia, krok 6): kto i kiedy, podsumowanie, PDF, wysyłka do księgowej.
+    db()->exec("CREATE TABLE IF NOT EXISTS edok_month_close (
+        ym           TEXT    PRIMARY KEY,
+        closed_by    INTEGER DEFAULT NULL,
+        closed_name  TEXT    NOT NULL DEFAULT '',
+        closed_at    TEXT    NOT NULL DEFAULT '',
+        summary_json TEXT    NOT NULL DEFAULT '{}',
+        pdf_path     TEXT    NOT NULL DEFAULT '',
+        sent_to      TEXT    NOT NULL DEFAULT '',
+        sent_at      TEXT    NOT NULL DEFAULT ''
+    )");
 }
 
 /** Numer faktury do porównań: bez białych znaków, wielkie litery. */
@@ -373,16 +384,68 @@ function edokImportDropRepeated(int $userId): int {
     return edokImportDiscard($userId, edokImportRepeatedIds($userId));
 }
 
+/** Dokument wydatku z odczytanej faktury zakupu (PDF przez Claude albo XML). Zwraca id dokumentu. */
+function edokImportCreatePurchaseDoc(array $d, string $rel, string $source, string $creator): int {
+    $now = date('Y-m-d H:i:s');
+    $typ = (string)($d['typ_dokumentu'] ?? 'faktura_vat');
+    if (!isset(EDOK_TYPES[$typ]) || in_array($typ, EDOK_TYPES_PRZYCHOD, true)) $typ = 'faktura_vat';
+    $g = fn(string $k) => trim((string)($d[$k] ?? ''));
+    $zrodlo = $source === 'xml' ? 'z pliku XML' : 'odczytana z pliku PDF (OCR), sprawdź dane z dokumentem';
+    $doc = [
+        'number' => edok_next_number(), 'title' => $g('nr_faktury') ?: 'faktura zakupu', 'kierunek' => 'wydatek', 'typ_dokumentu' => $typ,
+        'description' => ($g('description') !== '' ? $g('description') . '. ' : '') . 'Faktura zakupu ' . $zrodlo . '.',
+        'kontrahent_nazwa' => $g('kontrahent_nazwa') ?: '(sprzedawca bez nazwy)', 'kontrahent_nip' => preg_replace('/\D/', '', $g('kontrahent_nip')),
+        'nr_faktury' => $g('nr_faktury'), 'data_wystawienia' => $g('data_wystawienia') ?: null, 'data_sprzedazy' => $g('data_sprzedazy') ?: null,
+        'data_wplywu' => date('Y-m-d'), 'kwota_netto' => $g('kwota_netto'), 'stawka_vat' => $g('stawka_vat'), 'kwota_vat' => $g('kwota_vat'),
+        'kwota_brutto' => $g('kwota_brutto'), 'waluta' => $g('waluta') ?: 'PLN', 'termin_platnosci' => $g('termin_platnosci') ?: null,
+        'rachunek_bankowy' => preg_replace('/\D/', '', $g('rachunek_bankowy')), 'nr_transakcji_bramki' => $g('nr_transakcji_bramki'),
+        'zaplacono_przed' => (int)$g('zaplacono_przed'), 'data_zaplaty' => $g('data_zaplaty') ?: null, 'forma_zaplaty' => $g('forma_zaplaty'),
+        'file_path' => $rel, 'file_size' => $rel !== '' && is_file(UPLOAD_DIR . $rel) ? filesize(UPLOAD_DIR . $rel) : null,
+        'status' => 'w_obiegu', 'created_by' => (int)(current_user()['id'] ?? 0) ?: null,
+        'creator_name' => trim($creator) !== '' ? $creator . ' (import zakupu ' . ($source === 'xml' ? 'XML' : 'PDF') . ')' : 'Import zakupu (auto)',
+        'created_at' => $now, 'updated_at' => $now,
+    ];
+    try { $doc['tytul_przelewu'] = edok_generate_tytul_przelewu(['description' => $g('description')] + $doc); } catch (\Throwable $e) {}   // tytuł z opisu faktury, bez dopisku o źródle
+    $id = db_insert('edok_documents', $doc);
+    edok_log($id, 'submit', '', 'draft', 'w_obiegu', 'Import faktury zakupu ' . $zrodlo . '. Uzupełnij opis i dekretację przed kontrolą merytoryczną.');
+    return $id;
+}
+
+/**
+ * Dekretacja z historii: ostatni dokument tego kontrahenta (ten sam kierunek; po NIP, bez NIP po nazwie) z rodzajem
+ * działalności → rodzaj, projekt i MPK przepisane do nowego dokumentu, jeśli go nie ma. Wpis „dekretacja_auto” w historii
+ * (krok „Opis” kreatora pokazuje takie dokumenty do sprawdzenia). Zwraca numer dokumentu-wzoru albo null.
+ */
+function edokImportSuggestDekretacja(int $docId): ?string {
+    $d = db_one("SELECT * FROM edok_documents WHERE id = ?", [$docId]);
+    if (!$d || trim((string)$d['rodzaj_dzialalnosci']) !== '') return null;
+    $kier = ($d['kierunek'] ?? 'wydatek') === 'przychod' ? 'przychod' : 'wydatek';
+    $nip = preg_replace('/\D/', '', (string)$d['kontrahent_nip']);
+    $where = "id <> ? AND COALESCE(kierunek,'wydatek') = ? AND rodzaj_dzialalnosci <> '' AND status NOT IN ('wycofany','odrzucony')";
+    $wz = strlen($nip) === 10
+        ? db_one("SELECT * FROM edok_documents WHERE {$where} AND REPLACE(REPLACE(kontrahent_nip,'-',''),' ','') = ? ORDER BY id DESC LIMIT 1", [$docId, $kier, $nip])
+        : null;
+    if (!$wz && trim((string)$d['kontrahent_nazwa']) !== '' && !str_starts_with((string)$d['kontrahent_nazwa'], '(')) {
+        $wz = db_one("SELECT * FROM edok_documents WHERE {$where} AND LOWER(TRIM(kontrahent_nazwa)) = LOWER(TRIM(?)) ORDER BY id DESC LIMIT 1", [$docId, $kier, (string)$d['kontrahent_nazwa']]);
+    }
+    if (!$wz) return null;
+    db_exec("UPDATE edok_documents SET rodzaj_dzialalnosci = ?, projekt = ?, mpk = ?, updated_at = datetime('now') WHERE id = ? AND rodzaj_dzialalnosci = ''",
+        [(string)$wz['rodzaj_dzialalnosci'], (string)$wz['projekt'], (string)$wz['mpk'], $docId]);
+    edok_log($docId, 'dekretacja_auto', '', (string)$d['status'], (string)$d['status'], 'Dekretacja podpowiedziana z ' . $wz['number'] . ' (ten sam kontrahent): '
+        . (EDOK_RODZAJ_DZIALALNOSCI[$wz['rodzaj_dzialalnosci']] ?? $wz['rodzaj_dzialalnosci']) . ($wz['projekt'] !== '' ? ', projekt ' . $wz['projekt'] : '') . '. Sprawdź przy opisie.');
+    return (string)$wz['number'];
+}
+
 // ── Import zaznaczonych ────────────────────────────────────────────────────
 
 /**
  * Zakłada dokumenty z zaznaczonych wierszy poczekalni.
  * Sprzedaż (KSeF, PDF) → dokument przychodowy; zakup z KSeF → dokument wydatkowy jak przy synchronizacji;
- * zakup z PDF → kolejka „do opisu” (formularz zakupu wymaga danych, których skan nie daje: rachunku, płatności).
+ * zakup z PDF/XML → dokument wydatku z odczytanych danych (edokImportCreatePurchaseDoc), do sprawdzenia przy opisie.
  * @return array{doc_ids:list<int>, queued:int, errors:list<string>}
  */
 function edokImportCommit(int $userId, array $ids): array {
-    $res = ['doc_ids' => [], 'queued' => 0, 'errors' => []];
+    $res = ['doc_ids' => [], 'queued' => 0, 'errors' => [], 'closed' => []];
     $creator = (string)(current_user()['name'] ?? '');
     foreach ($ids as $id) {
         $r = db_one("SELECT * FROM edok_import_staging WHERE id = ? AND (created_by = ? OR created_by IS NULL) AND status = 'nowy'", [(int)$id, $userId]);
@@ -408,14 +471,16 @@ function edokImportCommit(int $userId, array $ids): array {
                     'currency' => $d['waluta'] ?? 'PLN', 'xml' => $xml]);
                 db_exec("UPDATE edok_ksef_queue SET doc_id = ? WHERE ksef_reference = ?", [$docId, $ref]);
             } else {
-                $queueId = db_insert('edok_queue', ['file_path' => $r['file_path'], 'orig_name' => $r['orig_name'],
-                    'file_size' => is_file(UPLOAD_DIR . $r['file_path']) ? filesize(UPLOAD_DIR . $r['file_path']) : null,
-                    'note' => 'Import PDF (OCR): ' . ($d['nr_faktury'] ?? '') . ' ' . ($d['kontrahent_nazwa'] ?? ''),
-                    'uploaded_by' => $userId, 'uploader_name' => $creator, 'created_at' => date('Y-m-d H:i:s')]);
-                $res['queued']++;
+                // Zakup z PDF/XML od razu jako dokument wydatku (polecenie 2026-11-30) — dane z odczytu, do sprawdzenia przy opisie.
+                $docId = edokImportCreatePurchaseDoc($d, (string)$r['file_path'], (string)$r['source'], $creator);
             }
             if ($docId) {
                 $res['doc_ids'][] = $docId;
+                edokImportSuggestDekretacja($docId);
+                if (function_exists('edokMonthClosed')) {
+                    $ymDoc = edokMonthOfDoc((array)db_one("SELECT data_wplywu, data_wystawienia, created_at FROM edok_documents WHERE id = ?", [$docId]));
+                    if (edokMonthClosed($ymDoc)) $res['closed'][$ymDoc] = true;
+                }
                 $dups = edokImportFindDups($d, (string)$r['kierunek'], '');
                 $dups = array_filter($dups, fn($x) => $x['id'] !== $docId && $x['level'] !== 'wycofany');
                 if ($dups) edok_log($docId, 'edit', '', 'w_obiegu', 'w_obiegu', 'Zaimportowano mimo ostrzeżenia o duplikacie: '

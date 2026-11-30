@@ -84,7 +84,7 @@ $fmtDate = fn($d) => preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', (string)$d, $m) ?
             <label class="form-check-label small" for="pi_split">Jedna strona = jedna faktura (wielostronicowy PDF dzielony na strony)</label>
           </div></div>
         </form>
-        <p class="form-text small mb-0 mt-2" id="pi_help">PDF i zdjęcia czyta Claude (kilkanaście sekund na plik), XML system odczytuje sam. Zakupy z PDF trafią do kolejki do opisu.</p>
+        <p class="form-text small mb-0 mt-2" id="pi_help">PDF i zdjęcia czyta Claude (kilkanaście sekund na plik), XML system odczytuje sam. Zakupy i sprzedaż stają się dokumentami do opisania.</p>
         <ol id="pi_progress" class="small mt-2 mb-0 ps-3" aria-live="polite"></ol>
         <?php endif; ?>
       </div>

@@ -110,7 +110,8 @@ final class EdokImportController
             . ($dec['restored'] ? " Przywrócono wycofanych dokumentów: {$dec['restored']}." : '')
             . ($dec['skipped'] ? " Pominięto: {$dec['skipped']}." : '');
         if ($res['errors']) $msg .= ' Nie zaimportowano: ' . implode('; ', array_slice($res['errors'], 0, 4));
-        flash_set($res['errors'] ? 'warning' : 'success', $msg);
+        if (!empty($res['closed'])) $msg .= ' Uwaga: część dokumentów należy do zamkniętego miesiąca (' . implode(', ', array_map('edokMonthLabel', array_keys($res['closed']))) . ').';
+        flash_set($res['errors'] || !empty($res['closed']) ? 'warning' : 'success', $msg);
         if ($n && !empty($_POST['seq'])) {
             edokImportSeqStart($res['doc_ids'], 'Import ' . date('d.m.Y H:i'));
             return Router::redirect(edokImportSeqUrl($res['doc_ids'][0]));
@@ -141,6 +142,59 @@ final class EdokImportController
         edokImportSeqEnd();
         $back = (string)($_POST['back'] ?? '');
         return Router::redirect(str_starts_with($back, '/') && !str_starts_with($back, '//') ? $back : APP_URL . '/edok/index.php');
+    }
+
+    // ── Zamknięcie miesiąca (krok 6) ──────────────────────────────────────
+
+    private function canReopen(): bool { return is_admin() || edok_has_role('ksiegowy'); }
+
+    public function monthClose(): ?string {
+        $ym = $this->ym();
+        if (edokMonthClosed($ym)) { flash_set('info', 'Miesiąc jest już zamknięty.'); return $this->monthBack($ym, 6); }
+        @set_time_limit(300);
+        try { edokMonthClose($ym, (array)current_user()); flash_set('success', 'Zamknięto ' . edokMonthLabel($ym) . '. PDF podsumowania jest gotowy.'); }
+        catch (\Throwable $e) { flash_set('danger', 'Nie udało się zamknąć miesiąca: ' . $e->getMessage()); }
+        return $this->monthBack($ym, 6);
+    }
+
+    public function monthReopen(): ?string {
+        $ym = $this->ym();
+        if (!$this->canReopen()) { flash_set('danger', 'Ponownie otworzyć miesiąc może administrator albo księgowy.'); return $this->monthBack($ym, 6); }
+        edokMonthReopen($ym, (array)current_user());
+        flash_set('info', 'Otwarto ponownie ' . edokMonthLabel($ym) . '.');
+        return $this->monthBack($ym, 6);
+    }
+
+    public function monthPdf(): ?string {
+        $ym = $this->ym();
+        $c = edokMonthClosed($ym);
+        $rel = $c && $c['pdf_path'] !== '' && is_file(UPLOAD_DIR . $c['pdf_path']) ? $c['pdf_path'] : edokMonthPdf($ym, (string)(current_user()['name'] ?? ''));
+        header('Content-Type: application/pdf');
+        header('Content-Disposition: inline; filename="rozliczenie_' . $ym . '.pdf"');
+        header('X-Content-Type-Options: nosniff');
+        readfile(UPLOAD_DIR . $rel);
+        return null;
+    }
+
+    public function monthSend(): ?string {
+        $ym = $this->ym();
+        $email = trim((string)($_POST['email'] ?? ''));
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) { flash_set('danger', 'Podaj poprawny adres e-mail księgowej.'); return $this->monthBack($ym, 6); }
+        if (empty($_POST['confirm'])) { flash_set('danger', 'Zaznacz potwierdzenie wysyłki.'); return $this->monthBack($ym, 6); }
+        if (!edokMonthClosed($ym)) { flash_set('warning', 'Najpierw zamknij miesiąc.'); return $this->monthBack($ym, 6); }
+        try { edokMonthSend($ym, $email, (array)current_user()); flash_set('success', 'Wysłano podsumowanie na ' . $email . '.'); }
+        catch (\Throwable $e) { flash_set('danger', 'Nie udało się wysłać: ' . $e->getMessage()); }
+        return $this->monthBack($ym, 6);
+    }
+
+    public function monthSettings(): ?string {
+        $ym = $this->ym();
+        if (!is_admin()) { flash_set('danger', 'Ustawienia zmienia administrator.'); return $this->monthBack($ym, 6); }
+        $clean = fn(string $v) => implode(', ', array_filter(array_map('trim', explode(',', $v)), fn($e) => filter_var($e, FILTER_VALIDATE_EMAIL)));
+        org_setting_set('edok_ksiegowa_email', $clean((string)($_POST['ksiegowa'] ?? '')));
+        org_setting_set('edok_digest_emails', $clean((string)($_POST['digest'] ?? '')));
+        flash_set('success', 'Zapisano adresy.');
+        return $this->monthBack($ym, 6);
     }
 
     // ── Rozlicz miesiąc ──────────────────────────────────────────────────

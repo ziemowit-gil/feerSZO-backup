@@ -250,6 +250,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $tryb === 'dokument') {
         edok_log($doc_id, 'submit', '', 'draft', 'w_obiegu', 'Dokument ' . $number . ' złożony do obiegu akceptacji przez ' . ($user['name'] ?? '—') . '.');
 
         flash_set('success', 'Dokument ' . $number . ' złożony do obiegu akceptacji.');
+        try {
+            require_once __DIR__ . '/../modules/edok_import/logic/edokMonth.php';
+            $ymNew = edokMonthOfDoc(['data_wplywu' => $_POST['data_wplywu'] ?? '', 'data_wystawienia' => $_POST['data_wystawienia'] ?? '', 'created_at' => date('Y-m-d')]);
+            if (edokMonthClosed($ymNew)) flash_set('warning', 'Dokument ' . $number . ' złożony, ale ' . edokMonthLabel($ymNew) . ' jest już zamknięty w rozliczeniu. Daj znać księgowości albo otwórz miesiąc ponownie w kreatorze.');
+        } catch (\Throwable $e) { error_log('[edok add] zamknięty miesiąc: ' . $e->getMessage()); }
         header('Location: ' . APP_URL . '/edok/view.php?id=' . $doc_id);
         exit;
     }
