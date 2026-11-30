@@ -823,18 +823,24 @@ $current_review = $current_key ? edok_step_review_fields($current_key, $doc) : [
     </div>
 
     <?php if (!$is_terminal && (is_admin() || edok_has_role('upload') || edok_has_role('dekretacja'))): ?>
-    <button class="edok-btn edok-btn-ghost tw-mb-4" type="button" data-bs-toggle="collapse" data-bs-target="#metaForm">
-      <i class="bi bi-pencil"></i> Edytuj dane dokumentu
+    <button class="edok-btn edok-btn-ghost tw-mb-4" type="button" data-bs-toggle="modal" data-bs-target="#metaModal">
+      <i class="bi bi-pencil" aria-hidden="true"></i> Edytuj dane dokumentu
     </button>
-    <div class="collapse<?= $edokSeq ? ' show' : '' ?>" id="metaForm">
-      <form method="post" class="edok-card" enctype="multipart/form-data">
-        <div class="edok-card__bd">
+    <?php // Okienko edycji: przenoszone skryptem do <body> (poza kontenery strony), w trybie „opis po kolei” otwiera się samo. ?>
+    <div class="modal fade edok-wizard" id="metaModal" tabindex="-1" aria-labelledby="metaModalTitle" aria-hidden="true"<?= $edokSeq ? ' data-auto-open="1"' : '' ?>>
+     <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <form method="post" class="modal-content" id="metaForm" enctype="multipart/form-data">
+        <div class="modal-header">
+          <h5 class="modal-title" id="metaModalTitle">Edytuj dane dokumentu <?= h($doc['number']) ?></h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zamknij"></button>
+        </div>
+        <div class="modal-body">
         <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
         <input type="hidden" name="action" value="update_meta">
 
         <div class="tw-mb-2">
           <label class="tw-block tw-text-xs tw-font-semibold tw-text-slate-600 tw-mb-1">Opis <?= $locked_meryt ? '<i class="bi bi-lock-fill tw-text-slate-400"></i>' : '' ?></label>
-          <textarea name="description" class="form-control form-control-sm" rows="2" <?= $locked_meryt ? 'readonly' : ($edokSeq ? 'autofocus' : '') ?>><?= h($doc['description']) ?></textarea>
+          <textarea name="description" class="form-control form-control-sm" rows="2" <?= $locked_meryt ? 'readonly' : '' ?>><?= h($doc['description']) ?></textarea>
         </div>
         <div class="row g-2 mb-2">
           <div class="col-sm-8">
@@ -943,15 +949,50 @@ $current_review = $current_key ? edok_step_review_fields($current_key, $doc) : [
             <button type="button" class="btn btn-outline-secondary btn-sm" onclick="edokViewSuggestTytul()"><i class="bi bi-magic"></i> Generuj</button>
           </div>
         </div>
-        <?php if ($edokSeq): ?>
-        <button type="submit" name="_seq_next" value="1" class="edok-btn edok-btn-primary"><i class="bi bi-save"></i> <?= $edokSeq['next'] ? 'Zapisz i następny' : 'Zapisz i zakończ' ?></button>
-        <button type="submit" class="edok-btn edok-btn-ghost">Zapisz</button>
-        <?php else: ?>
-        <button type="submit" class="edok-btn edok-btn-primary"><i class="bi bi-save"></i> Zapisz</button>
-        <?php endif; ?>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="edok-btn edok-btn-ghost" data-bs-dismiss="modal">Anuluj</button>
+          <?php if ($edokSeq): ?>
+          <button type="submit" class="edok-btn edok-btn-ghost">Zapisz</button>
+          <button type="submit" name="_seq_next" value="1" class="edok-btn edok-btn-primary"><i class="bi bi-save" aria-hidden="true"></i> <?= $edokSeq['next'] ? 'Zapisz i następny' : 'Zapisz i zakończ' ?></button>
+          <?php else: ?>
+          <button type="submit" class="edok-btn edok-btn-primary"><i class="bi bi-save" aria-hidden="true"></i> Zapisz</button>
+          <?php endif; ?>
         </div>
       </form>
+     </div>
     </div>
+    <script>
+    (function () {
+      var m = document.getElementById('metaModal');
+      if (!m) return;
+      document.body.appendChild(m);
+      m.addEventListener('shown.bs.modal', function () {
+        var t = m.querySelector('textarea[name="description"]:not([readonly])') || m.querySelector('.modal-body input:not([type=hidden]):not([readonly]), .modal-body select, .modal-body textarea');
+        if (t) t.focus();
+      });
+      // „Wskaż umowę” (edok/_umowa_modal.php) to osobne okienko: na czas wyboru chowamy edycję, potem wracamy do niej.
+      window.addEventListener('load', function () {
+        var um = document.getElementById('edokUmowaModal');
+        if (!um || typeof window.edokUmowaOpen !== 'function' || !window.bootstrap) return;
+        var orig = window.edokUmowaOpen;
+        window.edokUmowaOpen = function (p) {
+          var inst = bootstrap.Modal.getInstance(m);
+          if (!inst || !m.classList.contains('show')) { orig(p); return; }
+          m.addEventListener('hidden.bs.modal', function onHidden() {
+            m.removeEventListener('hidden.bs.modal', onHidden);
+            um.addEventListener('hidden.bs.modal', function back() { um.removeEventListener('hidden.bs.modal', back); inst.show(); });
+            orig(p);
+          });
+          inst.hide();
+        };
+      });
+      if (m.dataset.autoOpen === '1') {
+        var open = function () { if (window.bootstrap) bootstrap.Modal.getOrCreateInstance(m).show(); };
+        if (document.readyState === 'complete') open(); else window.addEventListener('load', open);
+      }
+    })();
+    </script>
     <?php endif; ?>
 
     <?php if ($doc['typ_dokumentu'] === 'lista_plac' && $doc['kierunek'] === 'wydatek'):
