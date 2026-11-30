@@ -76,6 +76,12 @@ if (in_array($filter_kierunek, ['wydatek', 'przychod'], true)) {
     $where[]  = "COALESCE(kierunek,'wydatek') = ?";
     $params[] = $filter_kierunek;
 }
+// Miesiąc dokumentu (RRRR-MM): ta sama data co w tabeli analitycznej (edok_raport_analityczny): wpływ, wystawienie, dodanie.
+$filter_mies = preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', (string)($_GET['mies'] ?? '')) ? (string)$_GET['mies'] : '';
+if ($filter_mies !== '') {
+    $where[]  = "substr(COALESCE(NULLIF(data_wplywu,''), NULLIF(data_wystawienia,''), created_at), 1, 7) = ?";
+    $params[] = $filter_mies;
+}
 // Obieg: E = elektroniczny, P = papierowy.
 $filter_obieg = in_array($_GET['c_obieg'] ?? '', ['E', 'P'], true) ? $_GET['c_obieg'] : '';
 if ($filter_obieg !== '') {
@@ -198,7 +204,10 @@ $step_short = ['meryt' => 'merytoryczny', 'formal' => 'formalny', 'rachunkowa' =
 $status_short = ['draft' => 'Projekt', 'w_obiegu' => 'W obiegu', 'zaakceptowany' => 'Zaakceptowany', 'odrzucony' => 'Odrzucony', 'wycofany' => 'Wycofany'];
 $tab_labels   = ['' => 'Wszystkie', 'draft' => 'Projekty', 'w_obiegu' => 'W obiegu', 'zaakceptowany' => 'Zaakceptowane', 'odrzucony' => 'Odrzucone', 'wycofany' => 'Wycofane'];
 $adv_active   = $cf_active || $filter_obieg !== '';
-$filters_any  = $filter_status !== '' || $filter_kierunek !== '' || $filter_q !== '' || $filter_proformy || $adv_active;
+$filters_any  = $filter_status !== '' || $filter_kierunek !== '' || $filter_q !== '' || $filter_proformy || $filter_mies !== '' || $adv_active;
+$mies_teraz   = date('Y-m');
+$mies_nazwy  = ['01' => 'styczeń', '02' => 'luty', '03' => 'marzec', '04' => 'kwiecień', '05' => 'maj', '06' => 'czerwiec', '07' => 'lipiec', '08' => 'sierpień', '09' => 'wrzesień', '10' => 'październik', '11' => 'listopad', '12' => 'grudzień'];
+$mies_label  = fn(string $ym): string => ($mies_nazwy[substr($ym, 5, 2)] ?? '') . ' ' . substr($ym, 0, 4);
 
 $PAGE_TITLE = 'EODoK — Elektroniczny Obieg Dokumentów Księgowych';
 require_once __DIR__ . '/../includes/header.php';
@@ -248,6 +257,7 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
 .edl-seg a { @apply tw-px-3 tw-py-1.5 tw-text-sm tw-text-neutral-800 tw-no-underline hover:tw-bg-neutral-200; }
 .edl-seg a + a { @apply tw-border-0 tw-border-l tw-border-solid tw-border-neutral-400; }
 .edl-seg a[aria-current="true"] { @apply tw-bg-neutral-900 tw-text-white; }
+.edl-seg__lbl { @apply tw-px-2 tw-py-1.5 tw-text-sm tw-text-neutral-700 tw-bg-neutral-100 tw-border-0 tw-border-r tw-border-solid tw-border-neutral-400; }
 .edl-adv { @apply tw-bg-neutral-100 tw-border-0 tw-border-l-[6px] tw-border-solid tw-border-[#0072c6] tw-mb-3; }
 .edl-adv > summary { @apply tw-cursor-pointer tw-px-4 tw-py-2 tw-text-sm tw-font-semibold tw-text-neutral-900; }
 .edl-adv__grid { @apply tw-grid tw-gap-3 tw-px-4 tw-pb-4 tw-pt-1 sm:tw-grid-cols-2 lg:tw-grid-cols-4 xl:tw-grid-cols-6; }
@@ -432,6 +442,12 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
       <a href="<?= h($list_url(['kierunek' => $k])) ?>"<?= $filter_kierunek === $k ? ' aria-current="true"' : '' ?>><?= h($lbl) ?></a>
       <?php endforeach; ?>
     </div>
+    <div class="edl-seg" role="group" aria-label="Ten miesiąc (<?= h($mies_label($mies_teraz)) ?>)">
+      <span class="edl-seg__lbl" aria-hidden="true">Ten miesiąc</span>
+      <?php foreach (['przychod' => 'Przychody', 'wydatek' => 'Wydatki'] as $k => $lbl): $on = $filter_mies === $mies_teraz && $filter_kierunek === $k; ?>
+      <a href="<?= h($list_url($on ? ['mies' => '', 'kierunek' => ''] : ['mies' => $mies_teraz, 'kierunek' => $k])) ?>"<?= $on ? ' aria-current="true"' : '' ?>><?= h($lbl) ?><span class="visually-hidden"> za <?= h($mies_label($mies_teraz)) ?><?= $on ? ' (kliknij, żeby wyłączyć)' : '' ?></span></a>
+      <?php endforeach; ?>
+    </div>
     <div class="form-check mb-0">
       <input type="checkbox" class="form-check-input" name="proformy_bez_faktury" id="f_proformy" value="1" <?= $filter_proformy ? 'checked' : '' ?> onchange="this.form.submit()">
       <label class="form-check-label small" for="f_proformy">Proformy bez faktury końcowej</label>
@@ -445,6 +461,7 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
       <div><label for="f_kontr">Kontrahent</label><input id="f_kontr" name="c_kontrahent" value="<?= h($cf['c_kontrahent']) ?>" class="form-control form-control-sm"></div>
       <div><label for="f_tytul">Tytuł</label><input id="f_tytul" name="c_tytul" value="<?= h($cf['c_tytul']) ?>" class="form-control form-control-sm"></div>
       <div><label for="f_kwota">Kwota brutto</label><input id="f_kwota" name="c_kwota" value="<?= h($cf['c_kwota']) ?>" class="form-control form-control-sm" placeholder="np. 220" inputmode="decimal"></div>
+      <div><label for="f_mies">Miesiąc dokumentu</label><input id="f_mies" type="month" name="mies" value="<?= h($filter_mies) ?>" class="form-control form-control-sm" aria-describedby="f_mies_h"><span id="f_mies_h" class="visually-hidden">Data wpływu, a gdy jej brak, data wystawienia</span></div>
       <div><label for="f_od">Dodano od</label><input id="f_od" type="date" name="c_od" value="<?= h($cf['c_od']) ?>" class="form-control form-control-sm"></div>
       <div><label for="f_do">Dodano do</label><input id="f_do" type="date" name="c_do" value="<?= h($cf['c_do']) ?>" class="form-control form-control-sm"></div>
       <div><label for="f_obieg">Obieg</label><select id="f_obieg" name="c_obieg" class="form-select form-select-sm">
@@ -484,7 +501,7 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
 
 <?php $from_n = $total_docs ? ($page - 1) * $per_page + 1 : 0; $to_n = min($page * $per_page, $total_docs); ?>
 <div class="edl-meta">
-  <span role="status">Dokumenty <strong><?= $from_n ?>–<?= $to_n ?></strong> z <strong><?= $total_docs ?></strong><?= $filters_any ? ' (po filtrach)' : '' ?></span>
+  <span role="status">Dokumenty <strong><?= $from_n ?>–<?= $to_n ?></strong> z <strong><?= $total_docs ?></strong><?= $filter_mies !== '' ? ': ' . h(($filter_kierunek === 'przychod' ? 'przychody' : ($filter_kierunek === 'wydatek' ? 'wydatki' : 'wszystkie')) . ', ' . $mies_label($filter_mies)) : '' ?><?= $filters_any ? ' (po filtrach)' : '' ?></span>
   <span>Zaznacz dokumenty, żeby użyć akcji zbiorczych (pasek na dole)<?= $can_export ? ' lub wyeksportować przelewy zaakceptowanych, nieopłaconych wydatków' : '' ?>.<?php if ($pages > 1): ?> · Strona <?= $page ?> z <?= $pages ?><?php endif; ?></span>
 </div>
 
