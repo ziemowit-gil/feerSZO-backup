@@ -1030,6 +1030,7 @@ $current_review = $current_key ? edok_step_review_fields($current_key, $doc) : [
           <input type="hidden" name="_csrf" value="<?= csrf_token() ?>"><input type="hidden" name="action" value="rozrachunek"><input type="hidden" name="on" value="<?= $rozr ? '' : '1' ?>">
           <?php if ($rozr): ?>
           <span class="badge text-bg-info">Rozrachunek, nie koszt</span> <button type="submit" class="btn btn-link btn-sm p-0">licz jako koszt</button>
+          <?= edokRozrachunekHtml($doc) ?>
           <?php else: ?>
           <button type="submit" class="btn btn-link btn-sm p-0" title="Np. przelew PIT-4R albo ZUS części pracownika: kwota jest już w brutto wynagrodzeń"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Oznacz: rozrachunek, nie koszt</button>
           <?php if (edokPodzialZusUsRodzaj($doc) !== ''): ?><span class="tw-text-xs tw-text-slate-500">(przelew <?= edokPodzialZusUsRodzaj($doc) === 'pit' ? 'PIT' : 'ZUS' ?>: sprawdź z księgową)</span><?php endif; ?>

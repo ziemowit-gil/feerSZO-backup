@@ -276,3 +276,35 @@ function edokPodzialReklasyfikacja(int $docId, array $rows, int $uid, string $pi
     try { require_once dirname(__DIR__, 2) . '/audit_logs/logic/audit_logs.php'; audit_log('edok.reklasyfikacja', ['doc' => $doc['number'], 'powod' => $powod]); } catch (\Throwable $e) {}
     return null;
 }
+
+/**
+ * Rachunki z okresu, których dotyczy przelew ZUS / PIT (rozrachunek do wystawionych rachunków):
+ * [rachunek, osoba, kwota składki albo zaliczki, doc_id i numer dokumentu EdEK albo null]. Pusta lista, gdy to nie ZUS/US.
+ */
+function edokRozrachunekRachunki(array $doc): array {
+    $co = edokPodzialZusUsRodzaj($doc);
+    $okres = edokPodzialOkres($doc);
+    if ($co === '' || $okres === '') return [];
+    $out = [];
+    foreach (edok_zus_us_oczekiwane($okres)['pozycje'] as $p) {
+        if ((float)$p[$co] <= 0) continue;
+        $d = db_one("SELECT id, number FROM edok_documents WHERE nr_faktury = ? AND status NOT IN ('odrzucony','wycofany') ORDER BY id DESC LIMIT 1", [$p['rachunek']]);
+        $out[] = ['rachunek' => $p['rachunek'], 'osoba' => $p['osoba'], 'kwota' => (float)$p[$co], 'doc_id' => $d ? (int)$d['id'] : null, 'number' => $d['number'] ?? null];
+    }
+    return $out;
+}
+
+/** HTML listy rachunków rozrachunku (karta dokumentu i wydruk). */
+function edokRozrachunekHtml(array $doc, bool $linki = true): string {
+    $r = edokRozrachunekRachunki($doc);
+    if (!$r) return '';
+    $co = edokPodzialZusUsRodzaj($doc) === 'zus' ? 'składka ZUS' : 'zaliczka PIT';
+    $suma = array_sum(array_column($r, 'kwota'));
+    $h = '<div class="small"><strong>Rozrachunek do rachunków za ' . h(edok_okres_label(edokPodzialOkres($doc))) . '</strong> (' . $co . ', wyliczenie z rachunków: ' . number_format($suma, 2, ',', ' ') . ' zł'
+       . (abs($suma - abs(_edok_kwota_float((string)$doc['kwota_brutto']))) >= 0.01 ? '; przelew: ' . h($doc['kwota_brutto']) . ' zł' : '') . ')<ul class="mb-0 ps-3">';
+    foreach ($r as $x) {
+        $nr = $x['number'] && $linki ? '<a href="' . h(rtrim(APP_URL, '/') . '/edok/view.php?id=' . $x['doc_id']) . '">' . h($x['number']) . '</a>' : h($x['number'] ?? 'brak w EdEK');
+        $h .= '<li>' . h($x['rachunek']) . ' · ' . h($x['osoba']) . ' · ' . number_format($x['kwota'], 2, ',', ' ') . ' zł · ' . $nr . '</li>';
+    }
+    return $h . '</ul></div>';
+}

@@ -1447,6 +1447,9 @@ function edok_print_html(array $doc): string {
         if ($pdz = edokPodzialGet((int)$doc['id'])) {
             $html .= '<table class="head-table"><tr><td class="l">Podział kwoty</td><td>' . implode('<br>', array_map(fn($c) => h(edok_transfer_label_klasyfikacja((string)$c['rodzaj'], (string)$c['projekt'])) . ': ' . number_format((float)$c['kwota'], 2, ',', ' '), $pdz)) . '</td></tr></table>';
         }
+        if (!empty(db_one("SELECT rozrachunek FROM edok_documents WHERE id = ?", [(int)$doc['id']])['rozrachunek'])) {
+            $html .= '<div class="desc" style="margin-top:4px"><strong>Rozrachunek, nie koszt.</strong> ' . edokRozrachunekHtml($doc, false) . '</div>';
+        }
         foreach (db_all("SELECT actor_name, created_at, comment FROM edok_events WHERE doc_id = ? AND event_type = 'reklasyfikacja' ORDER BY id", [(int)$doc['id']]) as $rk) {
             $html .= '<div class="desc" style="border:1px solid #a20025;padding:3px 5px;margin-top:4px"><strong>Reklasyfikacja</strong> ' . h(date('d.m.Y H:i', strtotime((string)$rk['created_at']))) . ', ' . h((string)$rk['actor_name']) . ': ' . h(preg_replace('/^REKLASYFIKACJA \\([^)]*\\): /', '', (string)$rk['comment'])) . '</div>';
         }
