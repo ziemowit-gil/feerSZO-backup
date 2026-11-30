@@ -296,6 +296,9 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
 .edl-table tbody tr:last-child td { @apply tw-border-b-0; }
 .edl-num { @apply tw-font-mono tw-font-semibold tw-text-[#0072c6] tw-no-underline tw-whitespace-nowrap hover:tw-underline; }
 .edl-tags { @apply tw-flex tw-flex-wrap tw-gap-1 tw-mt-1; }
+.edl-kp { display:inline-flex; align-items:center; justify-content:center; width:1.6rem; height:1.6rem; font-weight:700; font-size:.85rem; }
+.edl-kp--k { background:#fde8ea; color:#a20025; }
+.edl-kp--p { background:#e3f2e6; color:#0f6b31; }
 .edl-pill { @apply tw-inline-flex tw-items-center tw-gap-1 tw-px-1.5 tw-py-0.5 tw-text-[11px] tw-font-semibold tw-leading-tight tw-whitespace-nowrap; }
 .edl-pill--out  { @apply tw-bg-neutral-200 tw-text-neutral-800; }
 .edl-pill--in   { @apply tw-bg-[#dcebf7] tw-text-[#00497f]; }
@@ -580,6 +583,7 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
     <thead>
       <tr>
         <th scope="col" style="width:2.25rem"><input type="checkbox" class="form-check-input" id="edokSelAll" title="Zaznacz wszystkie na stronie" aria-label="Zaznacz wszystkie dokumenty na stronie"></th>
+        <th scope="col" class="tw-text-center" style="width:2.25rem" title="K — koszt (wydatek), P — przychód"><abbr title="Kierunek: K — koszt (wydatek), P — przychód" style="text-decoration:none">K/P</abbr></th>
         <th scope="col">Numer</th>
         <th scope="col">Kontrahent</th>
         <th scope="col">Tytuł</th>
@@ -592,7 +596,7 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
     </thead>
     <tbody>
       <?php if (!$docs): ?>
-      <tr><td colspan="9" class="edl-empty"><i class="bi bi-inbox tw-text-3xl tw-block tw-mb-2" aria-hidden="true"></i>Brak dokumentów<?= $filters_any ? ' dla wybranych filtrów' : '' ?>.</td></tr>
+      <tr><td colspan="10" class="edl-empty"><i class="bi bi-inbox tw-text-3xl tw-block tw-mb-2" aria-hidden="true"></i>Brak dokumentów<?= $filters_any ? ' dla wybranych filtrów' : '' ?>.</td></tr>
       <?php endif; ?>
       <?php foreach ($docs as $doc):
         $kier = ($doc['kierunek'] ?? 'wydatek') === 'przychod' ? 'przychod' : 'wydatek';
@@ -608,11 +612,10 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
                    data-export="<?= $can_export && edok_przelew_exportable($doc) ? 1 : 0 ?>"
                    data-bank="<?= $bank_pin_ok && $doc['status'] === 'w_obiegu' ? 1 : 0 ?>"
                    aria-label="Zaznacz dokument <?= h($doc['number']) ?>"></td>
+        <td class="tw-text-center"><?php if ($kier === 'przychod'): ?><span class="edl-kp edl-kp--p" title="Przychód"><span aria-hidden="true">P</span><span class="visually-hidden">Przychód</span></span><?php else: ?><span class="edl-kp edl-kp--k" title="Koszt (wydatek)"><span aria-hidden="true">K</span><span class="visually-hidden">Koszt (wydatek)</span></span><?php endif; ?></td>
         <td>
           <a class="edl-num" href="<?= h($view_url) ?>"><?= h($doc['number']) ?></a>
           <div class="edl-tags">
-            <?php if ($kier === 'przychod'): ?><span class="edl-pill edl-pill--in"><i class="bi bi-arrow-down-left" aria-hidden="true"></i> Przychód</span>
-            <?php else: ?><span class="edl-pill edl-pill--out"><i class="bi bi-arrow-up-right" aria-hidden="true"></i> Wydatek</span><?php endif; ?>
             <?php if (edok_is_test_number($doc['number'])): ?><span class="edl-pill edl-pill--warn">TEST</span><?php endif; ?>
             <?= edokDueBadge($doc) ?>
             <?php if (edok_zaplata_do_zwrotu($doc)): ?><span class="edl-pill edl-pill--warn" title="<?= h(edok_zaplata_opis($doc)) ?>"><i class="bi bi-person-check" aria-hidden="true"></i> do zwrotu</span>
@@ -657,6 +660,7 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
   </table>
 </div>
 <p class="edl-legend">
+  <span><strong>K/P:</strong> K — koszt (wydatek), P — przychód.</span>
   <span><strong>Etapy:</strong> M — merytoryczny, F — formalny, R — rachunkowy, D — dekretacja, Z — zatwierdzenie do zapłaty.</span>
   <span>✓ zielony — zatwierdzone, ! pomarańczowy — z uwagami, ✗ czerwony — odrzucone, niebieska ramka — bieżący etap, szara ramka — oczekuje.</span>
 </p>
