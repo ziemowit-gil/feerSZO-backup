@@ -19,8 +19,8 @@ function edokUepikMigrate(): void {
     }
 }
 
-/** Od tego miesiąca (wg daty wpływu, wystawienia albo dodania) dokumenty muszą być w UEPIK (decyzja 2026-11-30). */
-const EDOK_UEPIK_OD = '2026-10';
+/** Od tego miesiąca (wg daty wpływu, wystawienia albo dodania) dokumenty muszą być w UEPIK (decyzja 2026-11-30: od 11.2026). */
+const EDOK_UEPIK_OD = '2026-11';
 
 /** Miesiąc dokumentu RRRR-MM (data wpływu, potem wystawienia, potem dodania). */
 function edokUepikMiesiac(array $d): string {
