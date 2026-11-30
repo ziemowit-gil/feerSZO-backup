@@ -534,17 +534,7 @@ $current_review = $current_key ? edok_step_review_fields($current_key, $doc) : [
 .edok-amounts { @apply tw-bg-white tw-p-3 tw-mb-3; }
 .edok-amounts .total { @apply tw-border-t tw-border-solid tw-border-neutral-300 tw-pt-1.5 tw-mt-1.5 tw-text-xl tw-font-light; }
 
-/* Przebieg obiegu: poziomy pas pięciu kafli — stan zapisany słowami, nie samym kolorem */
-.edok-stepper { @apply tw-list-none tw-p-0 tw-m-0 tw-mb-4 tw-grid tw-grid-cols-1 sm:tw-grid-cols-2 lg:tw-grid-cols-5 tw-gap-1; }
-.edok-stepper__item { @apply tw-flex tw-flex-col tw-gap-1 tw-bg-neutral-300 tw-text-neutral-900 tw-p-3 tw-min-h-[7.5rem]; }
-.edok-stepper__dot { @apply tw-text-3xl tw-font-light tw-leading-none; }
-.is-done      { @apply tw-bg-[#128a3f] tw-text-white; }
-.is-uwagi     { @apply tw-bg-[#b45f06] tw-text-white; }
-.is-rejected  { @apply tw-bg-[#c4262e] tw-text-white; }
-.is-current   { @apply tw-bg-[#0072c6] tw-text-white; }
-.edok-stepper__name  { @apply tw-block tw-text-sm tw-font-semibold tw-leading-snug; }
-.edok-stepper__state { @apply tw-block tw-text-xs tw-opacity-90; }
-.edok-stepper__note  { @apply tw-block tw-text-xs tw-mt-1 tw-bg-black/20 tw-px-2 tw-py-1; }
+/* Przebieg obiegu: pozioma oś czasu (kropki połączone linią); stan zapisany słowami, nie samym kolorem */
 .edok-progress { @apply tw-h-1.5 tw-bg-neutral-300 tw-overflow-hidden; }
 .edok-progress > span { @apply tw-block tw-h-full tw-bg-[#0072c6]; }
 .edok-review { @apply tw-bg-white tw-p-3 tw-mb-3; }
@@ -690,26 +680,53 @@ $current_review = $current_key ? edok_step_review_fields($current_key, $doc) : [
 </div>
 <?php endif; ?>
 
-    <!-- Przebieg obiegu (pas kafli) -->
-<ol class="edok-stepper" aria-label="Przebieg obiegu akceptacji">
+    <!-- Przebieg obiegu: pozioma oś czasu -->
+<style>
+.edok-tl{list-style:none;margin:0 0 1.25rem;padding:.75rem .5rem .5rem;display:flex;background:#fff;border:1px solid #dee2e6}
+.edok-tl__item{position:relative;flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center;padding:0 .4rem}
+.edok-tl__item::before{content:"";position:absolute;top:1.125rem;left:-50%;width:100%;height:4px;background:#c8c8c8;z-index:0}
+.edok-tl__item:first-child::before{display:none}
+.edok-tl__item.is-done::before,.edok-tl__item.is-uwagi::before,.edok-tl__item.is-rejected::before,.edok-tl__item.is-current::before{background:#128a3f}
+.edok-tl__dot{position:relative;z-index:1;width:2.25rem;height:2.25rem;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:1rem;background:#fff;color:#595959;border:3px solid #c8c8c8}
+.edok-tl__item.is-done .edok-tl__dot{background:#128a3f;border-color:#128a3f;color:#fff}
+.edok-tl__item.is-uwagi .edok-tl__dot{background:#b45f06;border-color:#b45f06;color:#fff}
+.edok-tl__item.is-rejected .edok-tl__dot{background:#c4262e;border-color:#c4262e;color:#fff}
+.edok-tl__item.is-current .edok-tl__dot{background:#0072c6;border-color:#0072c6;color:#fff;box-shadow:0 0 0 5px rgba(0,114,198,.2)}
+.edok-tl__name{display:block;margin-top:.45rem;font-size:.8rem;font-weight:600;line-height:1.25;color:#1d1d1d}
+.edok-tl__state{display:block;margin-top:.15rem;font-size:.72rem;font-weight:600}
+.edok-tl__item.is-done .edok-tl__state{color:#0f6b31}.edok-tl__item.is-uwagi .edok-tl__state{color:#8a4700}
+.edok-tl__item.is-rejected .edok-tl__state{color:#a20025}.edok-tl__item.is-current .edok-tl__state{color:#005a9e}
+.edok-tl__item.is-blocked .edok-tl__state{color:#595959;font-weight:400}
+.edok-tl__who{display:block;font-size:.7rem;color:#495057}
+.edok-tl__note{display:block;margin-top:.25rem;font-size:.7rem;background:#fff4e5;border-left:3px solid #b45f06;padding:.15rem .35rem;text-align:left}
+@media (max-width:767.98px){
+  .edok-tl{flex-direction:column;padding:.5rem .75rem}
+  .edok-tl__item{flex-direction:row;align-items:flex-start;text-align:left;gap:.6rem;padding:0 0 .9rem}
+  .edok-tl__item::before{top:-50%;left:1.0rem;width:4px;height:100%}
+  .edok-tl__dot{flex:0 0 2.25rem}
+  .edok-tl__name{margin-top:.1rem}
+}
+</style>
+<ol class="edok-tl" aria-label="Przebieg obiegu akceptacji">
   <?php $n = 0; foreach ($steps_config as $sk => $cfg): $n++;
     $s = $doc['steps'][$sk] ?? null;
     $decided = $s && in_array($s['status'], ['ok', 'uwagi', 'odrzucono'], true);
-    if (edok_is_papierowy($doc))                { $cls = 'is-done';     $icon = 'bi-file-earmark-text';  $state = 'Akceptacja papierowa — na oryginale rachunku'; }
+    if (edok_is_papierowy($doc))                { $cls = 'is-done';     $icon = 'bi-file-earmark-text';  $state = 'Akceptacja papierowa'; }
     elseif ($s && $s['status'] === 'ok')        { $cls = 'is-done';     $icon = 'bi-check-lg';           $state = 'Zaakceptowano'; }
-    elseif ($s && $s['status'] === 'odrzucono') { $cls = 'is-rejected'; $icon = 'bi-x-lg';               $state = 'Odrzucono — obieg zatrzymany'; }
+    elseif ($s && $s['status'] === 'odrzucono') { $cls = 'is-rejected'; $icon = 'bi-x-lg';               $state = 'Odrzucono, obieg zatrzymany'; }
     elseif ($s && $s['status'] === 'uwagi')     { $cls = 'is-uwagi';    $icon = 'bi-exclamation-lg';     $state = 'Zaakceptowano z uwagami'; }
     elseif ($doc['status'] === 'zaakceptowany') { $cls = 'is-done';     $icon = 'bi-check-lg';           $state = 'Zaakceptowano bez obiegu etapowego'; }
-    elseif ($sk === $current_key && !$is_terminal) { $cls = 'is-current'; $icon = (string)$n;            $state = 'Bieżący etap — oczekuje na decyzję'; }
-    else                                        { $cls = 'is-blocked';  $icon = (string)$n;              $state = $is_terminal ? 'Nie dotyczy' : 'Czeka na poprzednie etapy'; }
-    $who = $decided ? trim(($s['user_name'] ?? '') . ($s['decided_at'] ? ' · ' . date('d.m.Y H:i', strtotime($s['decided_at'])) : '')) : '';
+    elseif ($sk === $current_key && !$is_terminal) { $cls = 'is-current'; $icon = (string)$n;            $state = 'Teraz: czeka na decyzję'; }
+    else                                        { $cls = 'is-blocked';  $icon = (string)$n;              $state = $is_terminal ? 'Nie dotyczy' : 'Czeka'; }
+    $who = $decided ? trim(($s['user_name'] ?? '') . ($s['decided_at'] ? ', ' . date('d.m.Y H:i', strtotime($s['decided_at'])) : '')) : '';
   ?>
-  <li class="edok-stepper__item <?= $cls ?>"<?= $cls === 'is-current' ? ' aria-current="step"' : '' ?>>
-    <span class="edok-stepper__dot" aria-hidden="true"><?php if (str_starts_with($icon, 'bi-')): ?><i class="bi <?= $icon ?>"></i><?php else: ?><?= h($icon) ?><?php endif; ?></span>
+  <li class="edok-tl__item <?= $cls ?>"<?= $cls === 'is-current' ? ' aria-current="step"' : '' ?>>
+    <span class="edok-tl__dot" aria-hidden="true"><?php if (str_starts_with($icon, 'bi-')): ?><i class="bi <?= $icon ?>"></i><?php else: ?><?= h($icon) ?><?php endif; ?></span>
     <span>
-      <span class="edok-stepper__name">Etap <?= $n ?>: <?= h(edok_step_label($sk, $doc)) ?></span>
-      <span class="edok-stepper__state"><?= h($state) ?><?= $who !== '' ? ' — ' . h($who) : '' ?></span>
-      <?php if ($decided && trim((string)($s['notes'] ?? '')) !== ''): ?><span class="edok-stepper__note"><?= nl2br(h($s['notes'])) ?></span><?php endif; ?>
+      <span class="edok-tl__name"><span class="visually-hidden">Etap <?= $n ?>: </span><?= h(edok_step_label($sk, $doc)) ?></span>
+      <span class="edok-tl__state"><?= h($state) ?></span>
+      <?php if ($who !== ''): ?><span class="edok-tl__who"><?= h($who) ?></span><?php endif; ?>
+      <?php if ($decided && trim((string)($s['notes'] ?? '')) !== ''): ?><span class="edok-tl__note"><?= nl2br(h($s['notes'])) ?></span><?php endif; ?>
     </span>
   </li>
   <?php endforeach; ?>
