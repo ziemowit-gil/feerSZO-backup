@@ -375,7 +375,7 @@ function edok_xml_is_sales(string $xml): bool {
  * (edok_parse_invoice_xml($xml, 'Podmiot2') — kontrahent = nabywca). $rel = plik XML w uploads/.
  */
 function edok_create_sales_doc(array $d, string $rel, string $ref, string $creator, string $zrodlo = 'xml'): int {
-    $zPlik = $zrodlo === 'pdf' ? ' odczytana z pliku PDF (OCR) — sprawdź dane z dokumentem' : ' zaimportowana z pliku XML';
+    $zPlik = ' zaimportowana z pliku XML';
     if ($zw = edok_zawsze_wydatek((string)($d['kontrahent_nazwa'] ?? ''), (string)($d['kontrahent_nip'] ?? ''))) {
         throw new RuntimeException('kontrahent „' . $zw . '” to zawsze wydatek, faktura sprzedaży nie została założona');
     }
@@ -384,7 +384,9 @@ function edok_create_sales_doc(array $d, string $rel, string $ref, string $creat
     $now = date('Y-m-d H:i:s');
     $doc_id = db_insert('edok_documents', [
         'number' => edok_next_number(), 'title' => $d['nr_faktury'] ?: ($ref ?: 'faktura sprzedaży'), 'kierunek' => 'przychod', 'typ_dokumentu' => $typ,
-        'description' => ($d['description'] !== '' ? $d['description'] . '. ' : '') . 'Faktura sprzedaży' . ($ref !== '' ? ' pobrana z KSeF, nr ref.: ' . $ref : $zPlik),
+        // PDF (OCR): sam opis z faktury, bez dopisku o źródle (polecenie 2026-11-30) — źródło jest w historii dokumentu
+        'description' => $zrodlo === 'pdf' ? ($d['description'] !== '' ? $d['description'] : 'Faktura sprzedaży')
+            : (($d['description'] !== '' ? $d['description'] . '. ' : '') . 'Faktura sprzedaży' . ($ref !== '' ? ' pobrana z KSeF, nr ref.: ' . $ref : $zPlik)),
         'kontrahent_nazwa' => $nabywca, 'kontrahent_nip' => $d['kontrahent_nip'], 'zrodlo_przychodu' => $nabywca,
         'nr_faktury' => $d['nr_faktury'], 'data_wystawienia' => $d['data_wystawienia'] ?: null, 'data_sprzedazy' => $d['data_sprzedazy'] ?: null,
         'data_wplywu' => $d['data_wystawienia'] ?: date('Y-m-d'), 'kwota_netto' => $d['kwota_netto'], 'stawka_vat' => $d['stawka_vat'],

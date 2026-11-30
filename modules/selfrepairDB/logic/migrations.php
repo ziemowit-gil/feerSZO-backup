@@ -2793,4 +2793,24 @@ return [
             itPortalEdokImportApply(ITP_SZO_URL);
         },
     ],
+
+    // EODoK (2026-11-30, „nie dopisuj”): usunięcie dopisku o źródle z opisu dokumentów z importu PDF/XML i przeliczenie tytułu przelewu.
+    '2026-11_edok_opis_bez_dopisku_zrodla' => [
+        'desc' => 'EODoK: opis dokumentów z importu PDF bez dopisku „odczytana z pliku PDF (OCR)”',
+        'run'  => static function () use ($ROOT): void {
+            require_once $ROOT . '/includes/edok.php';
+            $tails = ['. Faktura sprzedaży odczytana z pliku PDF (OCR) — sprawdź dane z dokumentem', 'Faktura sprzedaży odczytana z pliku PDF (OCR) — sprawdź dane z dokumentem',
+                      '. Faktura zakupu odczytana z pliku PDF (OCR), sprawdź dane z dokumentem.', 'Faktura zakupu odczytana z pliku PDF (OCR), sprawdź dane z dokumentem.',
+                      '. Faktura zakupu z pliku XML.', 'Faktura zakupu z pliku XML.'];
+            foreach (db_all("SELECT * FROM edok_documents WHERE description LIKE '%odczytana z pliku PDF (OCR)%' OR description LIKE '%Faktura zakupu z pliku XML.%'") as $d) {
+                $opis = trim(str_replace($tails, '', (string)$d['description']));
+                if ($opis === '') $opis = ($d['kierunek'] ?? 'wydatek') === 'przychod' ? 'Faktura sprzedaży' : 'Faktura zakupu';
+                $tytul = (string)$d['tytul_przelewu'];
+                if ($tytul === '' || str_contains($tytul, 'odczytana z pliku') || str_contains($tytul, 'z pliku XML')) {
+                    try { $tytul = edok_generate_tytul_przelewu(['description' => $opis] + $d); } catch (\Throwable $e) {}
+                }
+                db_exec("UPDATE edok_documents SET description = ?, tytul_przelewu = ?, updated_at = datetime('now') WHERE id = ?", [$opis, $tytul, (int)$d['id']]);
+            }
+        },
+    ],
 ];

@@ -396,7 +396,7 @@ function edokImportCreatePurchaseDoc(array $d, string $rel, string $source, stri
     $zrodlo = $source === 'xml' ? 'z pliku XML' : 'odczytana z pliku PDF (OCR), sprawdź dane z dokumentem';
     $doc = [
         'number' => edok_next_number(), 'title' => $g('nr_faktury') ?: 'faktura zakupu', 'kierunek' => 'wydatek', 'typ_dokumentu' => $typ,
-        'description' => ($g('description') !== '' ? $g('description') . '. ' : '') . 'Faktura zakupu ' . $zrodlo . '.',
+        'description' => $g('description') !== '' ? $g('description') : 'Faktura zakupu',   // bez dopisku o źródle — jest w historii
         'kontrahent_nazwa' => $g('kontrahent_nazwa') ?: '(sprzedawca bez nazwy)', 'kontrahent_nip' => preg_replace('/\D/', '', $g('kontrahent_nip')),
         'nr_faktury' => $g('nr_faktury'), 'data_wystawienia' => $g('data_wystawienia') ?: null, 'data_sprzedazy' => $g('data_sprzedazy') ?: null,
         'data_wplywu' => date('Y-m-d'), 'kwota_netto' => $g('kwota_netto'), 'stawka_vat' => $g('stawka_vat'), 'kwota_vat' => $g('kwota_vat'),
@@ -408,7 +408,7 @@ function edokImportCreatePurchaseDoc(array $d, string $rel, string $source, stri
         'creator_name' => trim($creator) !== '' ? $creator . ' (import zakupu ' . ($source === 'xml' ? 'XML' : 'PDF') . ')' : 'Import zakupu (auto)',
         'created_at' => $now, 'updated_at' => $now,
     ];
-    try { $doc['tytul_przelewu'] = edok_generate_tytul_przelewu(['description' => $g('description')] + $doc); } catch (\Throwable $e) {}   // tytuł z opisu faktury, bez dopisku o źródle
+    try { $doc['tytul_przelewu'] = edok_generate_tytul_przelewu($doc); } catch (\Throwable $e) {}
     $id = db_insert('edok_documents', $doc);
     edok_log($id, 'submit', '', 'draft', 'w_obiegu', 'Import faktury zakupu ' . $zrodlo . '. Uzupełnij opis i dekretację przed kontrolą merytoryczną.');
     return $id;
