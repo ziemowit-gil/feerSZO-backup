@@ -55,7 +55,8 @@ function itPortalEdokImportArticles(string $app): array {
     return [
         'import-faktur' => ['Import faktur z KSeF i PDF z kontrolą duplikatów',
             'eodok, edok, import faktur, faktury sprzedaży, sprzedaż, faktury zakupu, ksef, pdf, ocr, claude, skan faktury, duplikat, duplikaty, podwójna faktura, '
-            . 'opis po kolei, opisywanie faktur, zapisz i następny, poczekalnia, księgowość, dokumenty księgowe', [
+            . 'opis po kolei, opisywanie faktur, zapisz i następny, poczekalnia, księgowość, dokumenty księgowe, okienko, edycja dokumentu, lista płac, wypłacono, '
+            . 'ten miesiąc, przychody za miesiąc, wydatki za miesiąc, suma, suma kwot, filtr miesiąca, miesiąc dokumentu', [
             $t('<p>Faktury z KSeF i z plików PDF możesz wgrać do EODoK hurtem. Najpierw trafiają na listę do sprawdzenia, '
                 . 'gdzie system pokazuje, które już są w EODoK. Importujesz tylko zaznaczone, a potem opisujesz je jedna po drugiej.</p>'
                 . '<p>Strona: ' . $imp . '. W SZO znajdziesz ją też na liście EODoK pod przyciskiem „Import”. '
@@ -92,7 +93,7 @@ function itPortalEdokImportArticles(string $app): array {
             ['type' => 'wizard', 'title' => 'Import i opis po kolei', 'intro' => '', 'steps' => [
                 $step('Zaimportuj', '<p>Kliknij „Importuj zaznaczone i opisuj po kolei”. Każda faktura dostaje numer EODoK i wchodzi do obiegu.</p>'
                     . '<p>„Tylko importuj” zakłada dokumenty i zostawia Cię na liście.</p>'),
-                $step('Opisz pierwszy dokument', '<p>Otworzy się karta pierwszego dokumentu z rozwiniętą edycją. Wpisz opis, wybierz rodzaj działalności i projekt.</p>'),
+                $step('Opisz pierwszy dokument', '<p>Otworzy się karta pierwszego dokumentu, a na niej okienko „Edytuj dane dokumentu”. Wpisz opis, wybierz rodzaj działalności i projekt.</p>'),
                 $step('Przejdź dalej', '<p>Kliknij „Zapisz i następny”. Na górze karty widzisz, który to dokument z ilu. '
                     . '„Pomiń, następny” przechodzi dalej bez zapisu, a „Zakończ” kończy opisywanie. Po ostatnim dokumencie wrócisz na listę EODoK.</p>'),
             ]],
@@ -102,6 +103,25 @@ function itPortalEdokImportArticles(string $app): array {
             $t('<h2>Duplikaty, które już są w EODoK</h2>'
                 . '<p>Na stronie importu kliknij „Duplikaty już w EODoK”. Zobaczysz grupy dokumentów, które wyglądają na tę samą fakturę, osobno dla sprzedaży i zakupów. '
                 . 'Zbędny dokument wycofaj na jego karcie.</p>'),
+
+            $t('<h2>Edycja w okienkach</h2>'
+                . '<p>Na karcie dokumentu przycisk „Edytuj dane dokumentu” otwiera okienko z formularzem. Przyciski „Anuluj” i „Zapisz” są zawsze na dole okienka, '
+                . 'nawet gdy formularz jest długi. Kursor od razu stoi w polu „Opis”.</p>'
+                . '<p>Przy przychodzie możesz zaznaczyć „Wpływ na podstawie umowy”. Wtedy okienko edycji na chwilę się chowa i otwiera się wybór umowy. '
+                . 'Po wybraniu umowy wracasz do edycji, a wpisane dane zostają.</p>'
+                . '<p>Na liście płac okienka otwierają przyciski pod tabelą wypłat: „Dodaj z rachunków do umów zlecenie” i „Dodaj pozycję ręcznie”. '
+                . 'Przycisk „Wypłacono” przy pozycji pokazuje osobę i kwotę. Możesz dopisać uwagi, na przykład z którego rachunku poszedł przelew, i potwierdzić.</p>'),
+
+            $t('<h2>Przychody i wydatki za miesiąc</h2>'
+                . '<p>Na liście EODoK, obok przycisków „Wszystkie”, „Wydatki” i „Przychody”, są skróty „Ten miesiąc: Przychody” i „Ten miesiąc: Wydatki”. '
+                . 'Pokazują dokumenty z bieżącego miesiąca. Kliknij zaznaczony skrót jeszcze raz, żeby wyłączyć filtr.</p>'
+                . '<p>Inny miesiąc wybierzesz w „Filtrach szczegółowych”, w polu „Miesiąc dokumentu”. '
+                . 'Miesiąc liczy się od daty wpływu, a gdy jej nie ma, od daty wystawienia.</p>'
+                . '<p>Przy filtrze miesiąca nad tabelą jest suma kwot brutto. Netto widać tylko wtedy, gdy mają je wszystkie dokumenty z listy. '
+                . 'Suma obejmuje wszystkie pasujące dokumenty, a nie tylko bieżącą stronę, i uwzględnia pozostałe filtry, na przykład zakładkę „Zaakceptowane”. '
+                . 'Każda waluta ma osobną sumę. Korekty wchodzą ze swoim znakiem.</p>'
+                . '<p>„Eksport listy (CSV)” w menu „Raporty i eksport” bierze te same filtry.</p>'),
+            $box('important', '<p>Do sumy nie wchodzą dokumenty odrzucone i wycofane.</p>'),
 
             $t('<h2>Coś nie działa</h2>'
                 . '<p>Przycisk „Sprawdź” zgłasza błąd KSeF albo pliki PDF się nie odczytują? Napisz do <a href="' . $hd . '">Helpdesku IT</a> i dołącz treść komunikatu.</p>'),

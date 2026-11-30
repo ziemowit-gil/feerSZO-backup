@@ -2683,4 +2683,14 @@ return [
             edok_bank_reject_zmiana_banku();
         },
     ],
+
+    // Artykuł eodok/import-faktur (2026-11-30): dopisane okienka edycji (karta dokumentu, lista płac) i suma przy filtrze miesiąca.
+    '2026-11_it_portal_edok_import_okienka_suma' => [
+        'desc' => 'Portal Usług IT: artykuł EODoK uzupełniony o okienka edycji i sumę kwot za miesiąc',
+        'run'  => static function () use ($ROOT): void {
+            require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
+            require_once $ROOT . '/modules/it_portal/lib/itPortalEdokImportSeed.php';
+            itPortalEdokImportApply(ITP_SZO_URL);   // to samo ręcznie: php cli/it_portal_edok_import_seed.php
+        },
+    ],
 ];
