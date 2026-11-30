@@ -322,3 +322,34 @@ function edokRozrachunekHtml(array $doc, bool $linki = true): string {
     }
     return $h . '</ul></div>';
 }
+
+/**
+ * Masowa reklasyfikacja (administrator, wyjątek): każdy zaznaczony dokument dostaje jedno działanie na całą kwotę.
+ * Jeden PIN (pierwszy dokument otwiera sesję PIN, kolejne idą w niej). Wynik w formacie akcji zbiorczych.
+ * @return array{error: ?string, done: list<string>, skipped: list<array{label:string,title:string,reason:string}>}
+ */
+function edokPodzialReklasyfikacjaMasowa(array $ids, string $dzialanie, int $uid, string $pin, string $powod): array {
+    $res = ['error' => null, 'done' => [], 'skipped' => []];
+    if (!is_admin()) { $res['error'] = 'Reklasyfikację wykonuje tylko administrator.'; return $res; }
+    [$r, $p] = array_pad(explode('|', $dzialanie, 2), 2, '');
+    if (!isset(EDOK_RODZAJ_DZIALALNOSCI[$r])) { $res['error'] = 'Wybierz działanie.'; return $res; }
+    if ($r === 'projekt' && trim($p) === '') { $res['error'] = 'Przy projekcie wybierz zadanie publiczne albo projekt.'; return $res; }
+    if (mb_strlen(trim($powod)) < 10) { $res['error'] = 'Wpisz powód reklasyfikacji (co najmniej 10 znaków).'; return $res; }
+    $docs = $ids ? db_all("SELECT * FROM edok_documents WHERE id IN (" . implode(',', array_map('intval', $ids)) . ") ORDER BY number") : [];
+    $pinOk = false;
+    foreach ($docs as $d) {
+        $line = ['label' => (string)$d['number'], 'title' => (string)($d['kontrahent_nazwa'] ?: $d['title'])];
+        if (in_array($d['status'], ['odrzucony', 'wycofany'], true)) { $res['skipped'][] = $line + ['reason' => 'dokument ' . ($d['status'] === 'odrzucony' ? 'odrzucony' : 'wycofany')]; continue; }
+        $brutto = _edok_kwota_float((string)$d['kwota_brutto']);
+        if (abs($brutto) < 0.005) { $res['skipped'][] = $line + ['reason' => 'dokument bez kwoty']; continue; }
+        if ($d['rodzaj_dzialalnosci'] === $r && trim((string)$d['projekt']) === trim($p) && !edokPodzialGet((int)$d['id'])) { $res['skipped'][] = $line + ['reason' => 'ma już to działanie']; continue; }
+        $err = edokPodzialReklasyfikacja((int)$d['id'], [['rodzaj' => $r, 'projekt' => trim($p), 'kwota' => $brutto]], $uid, $pinOk ? '' : $pin, $powod);
+        if ($err !== null) {
+            if (!$pinOk && edok_pin_session_until($uid) <= 0) { $res['error'] = $err; return $res; }   // błędny PIN — nic dalej
+            $res['skipped'][] = $line + ['reason' => $err]; continue;
+        }
+        $pinOk = true;
+        $res['done'][] = $d['number'] . ' ' . $line['title'] . ' → ' . edok_transfer_label_klasyfikacja($r, trim($p));
+    }
+    return $res;
+}

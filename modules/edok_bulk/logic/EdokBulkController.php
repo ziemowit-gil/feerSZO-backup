@@ -102,6 +102,17 @@ final class EdokBulkController
         return $this->back();
     }
 
+    /** Masowa reklasyfikacja (administrator, wyjątek): jedno działanie dla zaznaczonych, powód + PIN. */
+    public function reklas(): ?string {
+        if (!($ids = $this->ids())) return $this->back();
+        require_once dirname(__DIR__, 2) . '/edok_podzial/logic/edokPodzial.php';
+        $res = edokPodzialReklasyfikacjaMasowa($ids, (string)($_POST['dzialanie'][0] ?? $_POST['dzialanie'] ?? ''), $this->userId(), trim((string)($_POST['pin'] ?? '')), (string)($_POST['powod'] ?? ''));
+        if ($res['error'] !== null) { flash_set('danger', 'Nic nie zmieniono: ' . $res['error']); return $this->back(); }
+        unset($res['error']);
+        edokBulkRemember('Reklasyfikacja', $res);
+        return $this->back();
+    }
+
     public function withdraw(): ?string {
         if (!($ids = $this->ids())) return $this->back();
         $res = edokBulkWithdraw($ids, $this->userId(), (string)($_POST['reason'] ?? ''));

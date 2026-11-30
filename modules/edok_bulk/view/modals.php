@@ -63,6 +63,38 @@ $edbToday   = date('Y-m-d');
   <input type="hidden" name="back" value="<?= h((string)parse_url($edbBack, PHP_URL_PATH) . (parse_url($edbBack, PHP_URL_QUERY) ? '?' . parse_url($edbBack, PHP_URL_QUERY) : '')) ?>">
 </form>
 
+<?php if (is_admin()): require_once dirname(__DIR__, 2) . '/edok_podzial/logic/edokPodzial.php'; ?>
+<!-- Okno: masowa reklasyfikacja (administrator) -->
+<div class="modal fade edb-modal" id="edbReklasModal" tabindex="-1" aria-labelledby="edbReklasTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <form class="modal-content" method="post" action="<?= h(edokBulkUrl('/reklas')) ?>" data-edb-ids style="border-top:6px solid #a20025">
+      <div class="modal-header">
+        <h2 class="modal-title h6 mb-0" id="edbReklasTitle"><i class="bi bi-shield-exclamation me-2" style="color:#a20025" aria-hidden="true"></i>Reklasyfikacja zaznaczonych dokumentów</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Anuluj"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" name="_csrf" value="<?= h(csrf_token()) ?>">
+        <input type="hidden" name="back" value="<?= h($edbBack) ?>">
+        <div class="alert alert-warning small py-2">Wyjątek dla administratora: każdy zaznaczony dokument dostanie wybrane działanie na całą kwotę, także po zatwierdzonej dekretacji. Dotychczasowy podział zniknie. W historii każdego dokumentu i na wydruku karty będzie wpis z powodem.</div>
+        <label class="form-label">Nowe działanie</label>
+        <?= edokPodzialWidget('edbReklasW', 0, []) ?>
+        <label class="form-label mt-3" for="edbReklasPowod">Powód (trafi do historii każdego dokumentu)</label>
+        <textarea class="form-control form-control-sm" id="edbReklasPowod" name="powod" rows="2" minlength="10" maxlength="1000" required></textarea>
+        <?php if (edok_pin_session_until((int)(current_user()['id'] ?? 0)) <= 0): ?>
+        <label class="form-label mt-3" for="edbReklasPin">PIN EdEK</label>
+        <input type="password" class="form-control form-control-sm" id="edbReklasPin" name="pin" inputmode="numeric" pattern="\d{6}" maxlength="6" autocomplete="off" required style="max-width:10rem">
+        <?php endif; ?>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Anuluj</button>
+        <button type="submit" class="btn btn-danger">Reklasyfikuj</button>
+      </div>
+    </form>
+  </div>
+</div>
+<style>#edbReklasModal .epd-add, #edbReklasModal .epd-rest { display:none !important; }</style>
+<?php endif; ?>
+
 <!-- Okno: wycofanie zbiorcze -->
 <div class="modal fade edb-modal" id="edbWithdrawModal" tabindex="-1" aria-labelledby="edbWithdrawTitle" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
