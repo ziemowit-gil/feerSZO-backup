@@ -116,7 +116,6 @@ $done = fn(int $k) => in_array($kroki[$k][1], ['gotowe', 'zamknięty'], true);
       </div></div>
     </form>
     <p class="form-text mb-0" id="m_files_h">System sam rozpozna wyciąg i fakturę. Faktury bez duplikatu staną się dokumentami, a operacje z wyciągów połączą się z nimi automatycznie.<?= $ocrOn ? '' : ' Brak klucza Anthropic API, więc PDF-y nie zostaną odczytane.' ?></p>
-    <ol id="m_progress" class="small mt-2 mb-0 ps-3" aria-live="polite"></ol>
     <div class="d-flex flex-wrap gap-2 mt-3">
       <?php if ($ksefOn): ?>
       <form method="post" action="<?= h(route('edokMonth.ksef')) ?>" data-busy="Pobieram z KSeF, to może potrwać kilka minut…"><?= Router::csrfField() ?><input type="hidden" name="ym" value="<?= h($ym) ?>">
@@ -417,6 +416,16 @@ $done = fn(int $k) => in_array($kroki[$k][1], ['gotowe', 'zamknięty'], true);
 </nav>
 
 <script src="<?= APP_URL ?>/modules/edok_import/view/docPicker.js?v=1" data-url="<?= h(APP_URL . '/modules/edok_import/router.php?_route=/docs') ?>"></script>
+<div class="modal fade" id="mOcrModal" tabindex="-1" aria-labelledby="mOcrModalT" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
+ <div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content">
+  <div class="modal-header"><h5 class="modal-title" id="mOcrModalT">Odczyt plików</h5></div>
+  <div class="modal-body">
+    <div class="progress mb-2" style="height:1.4rem"><div class="progress-bar" id="mOcrModalBar" role="progressbar" aria-label="Postęp odczytu" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" style="width:0%">0%</div></div>
+    <p class="small mb-2" id="mOcrModalCount" aria-live="polite"></p>
+    <ol id="m_progress" class="small mb-0 ps-3"></ol>
+  </div>
+  <div class="modal-footer"><span id="mOcrModalSum" class="me-auto small" role="status"></span><button type="button" class="btn btn-primary" id="mOcrModalClose" disabled>Trwa odczyt…</button></div>
+ </div></div></div>
 <script>
 function strony(n) { return n === 1 ? 'strona' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'strony' : 'stron'); }
 var mPay = document.getElementById('mPay');
@@ -434,6 +443,18 @@ document.querySelectorAll('form[data-busy]').forEach(function (f) {
 (function () {
   var form = document.getElementById('mFiles');
   if (!form) return;
+  // Okienko postępu odczytu (polecenie 2026-11-30: „informacje o odczycie w okienku”)
+  function prog(mid) {
+    var m = document.getElementById(mid); if (!m) return null;
+    if (m.parentNode !== document.body) document.body.appendChild(m);
+    var inst = window.bootstrap ? bootstrap.Modal.getOrCreateInstance(m) : null;
+    var bar = document.getElementById(mid + 'Bar'), cnt = document.getElementById(mid + 'Count'), sum = document.getElementById(mid + 'Sum'), cls = document.getElementById(mid + 'Close');
+    return {
+      open: function (total) { if (inst) inst.show(); this.step(0, total); sum.textContent = ''; cls.disabled = true; cls.textContent = 'Trwa odczyt…'; },
+      step: function (done, total, what) { var p = total ? Math.round(done * 100 / total) : 0; bar.style.width = p + '%'; bar.textContent = p + '%'; bar.setAttribute('aria-valuenow', p); cnt.textContent = done + ' z ' + total + (what ? ': ' + what : ''); },
+      finish: function (text, label, onClose) { sum.textContent = text; cls.disabled = false; cls.textContent = label; cls.onclick = onClose; cls.focus(); }
+    };
+  }
   var url = <?= json_encode(route('edokMonth.file')) ?>, ocrUrl = <?= json_encode(route('edokImport.ocr')) ?>, csrf = <?= json_encode(Router::csrfToken()) ?>;
   async function post(u, fd) {
     var res = await fetch(u, { method: 'POST', body: fd, credentials: 'same-origin' });
@@ -447,13 +468,15 @@ document.querySelectorAll('form[data-busy]').forEach(function (f) {
     if (!files.length) return;
     var btn = document.getElementById('m_btn'), list = document.getElementById('m_progress');
     btn.disabled = true; list.innerHTML = '';
-    var okN = 0, bad = 0;
+    var okN = 0, bad = 0, pr = prog('mOcrModal');
+    if (pr) pr.open(files.length);
     // wyciągi najpierw: faktury założone potem dopasują się do już zapisanych operacji
     files.sort(function (a, b) { var s = /\.(sta|txt|mt940|exp|pli|csv)$/i; return (s.test(b.name) ? 1 : 0) - (s.test(a.name) ? 1 : 0); });
     for (var i = 0; i < files.length; i++) {
       var li = document.createElement('li');
       li.textContent = files[i].name + ': wczytuję…';
       list.appendChild(li);
+      if (pr) pr.step(i, files.length, files[i].name);
       var fd = new FormData();
       fd.append('_csrf', csrf); fd.append('file', files[i]); fd.append('split', document.getElementById('m_split').checked ? '1' : '0');
       try {
@@ -473,12 +496,12 @@ document.querySelectorAll('form[data-busy]').forEach(function (f) {
         }
       } catch (err) { li.textContent = files[i].name + ': błąd połączenia'; li.className = 'text-danger'; bad++; }
     }
-    var done = document.createElement('li');
     btn.disabled = false;
-    if (!okN) { done.textContent = 'Żaden plik się nie wczytał, nic nie zostało zapisane.'; list.appendChild(done); return; }
-    done.textContent = 'Zakładam dokumenty i dopasowuję wyciągi…' + (bad ? ' (pliki z błędem są wyżej na liście, wrzuć je jeszcze raz)' : '');
-    list.appendChild(done);
-    setTimeout(function () { document.getElementById('mCommit').submit(); }, bad ? 4000 : 300);
+    if (pr) pr.step(files.length, files.length);
+    if (!okN) { if (pr) pr.finish('Żaden plik się nie wczytał, nic nie zostało zapisane.', 'Zamknij', function () { bootstrap.Modal.getInstance(document.getElementById('mOcrModal')).hide(); }); return; }
+    var go = function () { document.getElementById('mCommit').submit(); };
+    if (pr) pr.finish('Wczytano ' + okN + ' z ' + files.length + (bad ? '. Pliki z błędem są na czerwono, wrzuć je jeszcze raz.' : '.') + ' Dalej system założy dokumenty i dopasuje wyciągi.', 'Załóż dokumenty i dopasuj', go);
+    else go();
   });
 })();
 </script>

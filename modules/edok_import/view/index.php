@@ -88,7 +88,6 @@ $fmtDate = fn($d) => preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', (string)$d, $m) ?
           </div></div>
         </form>
         <p class="form-text small mb-0 mt-2" id="pi_help">PDF i zdjęcia czyta Claude (kilkanaście sekund na plik), XML system odczytuje sam. Zakupy i sprzedaż stają się dokumentami do opisania.</p>
-        <ol id="pi_progress" class="small mt-2 mb-0 ps-3" aria-live="polite"></ol>
         <?php endif; ?>
       </div>
     </section>
@@ -184,6 +183,16 @@ $fmtDate = fn($d) => preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', (string)$d, $m) ?
   <?php endif; ?>
 </section>
 
+<div class="modal fade" id="ocrModal" tabindex="-1" aria-labelledby="ocrModalT" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
+ <div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content">
+  <div class="modal-header"><h5 class="modal-title" id="ocrModalT">Odczyt plików</h5></div>
+  <div class="modal-body">
+    <div class="progress mb-2" style="height:1.4rem"><div class="progress-bar" id="ocrModalBar" role="progressbar" aria-label="Postęp odczytu" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" style="width:0%">0%</div></div>
+    <p class="small mb-2" id="ocrModalCount" aria-live="polite"></p>
+    <ol id="pi_progress" class="small mb-0 ps-3"></ol>
+  </div>
+  <div class="modal-footer"><span id="ocrModalSum" class="me-auto small" role="status"></span><button type="button" class="btn btn-primary" id="ocrModalClose" disabled>Trwa odczyt…</button></div>
+ </div></div></div>
 <script>
 function strony(n) { return n === 1 ? 'strona' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'strony' : 'stron'); }
 (function () {
@@ -201,6 +210,18 @@ function strony(n) { return n === 1 ? 'strona' : (n % 10 >= 2 && n % 10 <= 4 && 
     if (dup.length && !confirm('Zaznaczono ' + dup.length + ' poz. oznaczonych jako duplikat lub możliwy duplikat. Zaimportować je mimo to?')) e.preventDefault();
   });
 
+  // Okienko postępu odczytu (polecenie 2026-11-30: „informacje o odczycie w okienku”)
+  function prog(mid) {
+    var m = document.getElementById(mid); if (!m) return null;
+    if (m.parentNode !== document.body) document.body.appendChild(m);
+    var inst = window.bootstrap ? bootstrap.Modal.getOrCreateInstance(m) : null;
+    var bar = document.getElementById(mid + 'Bar'), cnt = document.getElementById(mid + 'Count'), sum = document.getElementById(mid + 'Sum'), cls = document.getElementById(mid + 'Close');
+    return {
+      open: function (total) { if (inst) inst.show(); this.step(0, total); sum.textContent = ''; cls.disabled = true; cls.textContent = 'Trwa odczyt…'; },
+      step: function (done, total, what) { var p = total ? Math.round(done * 100 / total) : 0; bar.style.width = p + '%'; bar.textContent = p + '%'; bar.setAttribute('aria-valuenow', p); cnt.textContent = done + ' z ' + total + (what ? ': ' + what : ''); },
+      finish: function (text, label, onClose) { sum.textContent = text; cls.disabled = false; cls.textContent = label; cls.onclick = onClose; cls.focus(); }
+    };
+  }
   var csrf = <?= json_encode(Router::csrfToken()) ?>, ocrUrl = <?= json_encode(route('edokImport.ocr')) ?>;
   // Odczyt stron czekających w poczekalni (status „ocr”), jedna po drugiej. Zwraca liczbę błędów.
   async function ocrPending(ids, onStep) {
@@ -220,9 +241,13 @@ function strony(n) { return n === 1 ? 'strona' : (n % 10 >= 2 && n % 10 <= 4 && 
   waiting.forEach(function (id) { tries[id] = (tries[id] || 0) + 1; });
   try { sessionStorage.setItem('edokOcrTries', JSON.stringify(tries)); } catch (e) {}
   if (waiting.length) {
-    var lst = document.getElementById('pi_progress'), info = document.createElement('li');
+    var pw = prog('ocrModal'), lst = document.getElementById('pi_progress'), info = document.createElement('li');
+    if (pw) pw.open(waiting.length);
     if (lst) { lst.appendChild(info); }
-    ocrPending(waiting, function (k, n) { info.textContent = 'Odczytuję zaległe strony: ' + k + ' z ' + n + '…'; }).then(function () { location.reload(); });
+    ocrPending(waiting, function (k, n) { info.textContent = 'Odczytuję zaległe strony: ' + k + ' z ' + n + '…'; if (pw) pw.step(k - 1, n, 'zaległe strony'); }).then(function (bad) {
+      if (pw) { pw.step(waiting.length, waiting.length); pw.finish('Odczytano zaległe strony' + (bad ? ', z błędem: ' + bad : '') + '.', 'Zamknij i odśwież listę', function () { location.reload(); }); }
+      else location.reload();
+    });
   }
   var form = document.getElementById('pdfForm');
   if (!form) return;
@@ -233,11 +258,13 @@ function strony(n) { return n === 1 ? 'strona' : (n % 10 >= 2 && n % 10 <= 4 && 
     if (!files.length) return;
     var btn = document.getElementById('pi_btn'), list = document.getElementById('pi_progress');
     btn.disabled = true; list.innerHTML = '';
-    var ok = 0;
+    var ok = 0, pr = prog('ocrModal');
+    if (pr) pr.open(files.length);
     for (var i = 0; i < files.length; i++) {
       var li = document.createElement('li');
       li.textContent = files[i].name + ' — odczyt…';
       list.appendChild(li);
+      if (pr) pr.step(i, files.length, files[i].name);
       var fd = new FormData();
       fd.append('_csrf', csrf); fd.append('file', files[i]); fd.append('kierunek', document.getElementById('pi_kier').value);
       fd.append('split', document.getElementById('pi_split').checked ? '1' : '0');
@@ -255,10 +282,9 @@ function strony(n) { return n === 1 ? 'strona' : (n % 10 >= 2 && n % 10 <= 4 && 
         }
       } catch (err) { li.textContent = files[i].name + ': błąd połączenia'; li.className = 'text-danger'; }
     }
-    var done = document.createElement('li');
     btn.disabled = false;
-    if (ok === files.length) { done.textContent = 'Gotowe: ' + ok + ' z ' + files.length + '. Odświeżam listę…'; list.appendChild(done); setTimeout(function () { location.reload(); }, 800); }
-    else { done.innerHTML = 'Wczytano ' + ok + ' z ' + files.length + '. <a href="">Odśwież listę</a>'; list.appendChild(done); }
+    if (pr) { pr.step(files.length, files.length); pr.finish('Wczytano ' + ok + ' z ' + files.length + (ok < files.length ? '. Pliki z błędem są na liście na czerwono.' : '.'), 'Zamknij i odśwież listę', function () { location.reload(); }); }
+    else location.reload();
   });
 })();
 </script>
