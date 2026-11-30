@@ -47,6 +47,7 @@ if ($inline_money) $INLINE += ['kwota_netto' => [$locked_rachunkowa, 'money', 'N
 $ie = function (string $f, string $html) use ($INLINE, $inline_can, $doc): string {
     if (!$inline_can || !isset($INLINE[$f]) || $INLINE[$f][0]) return $html;
     return '<span class="edok-ie" role="button" tabindex="0" data-f="' . h($f) . '" data-t="' . h($INLINE[$f][1]) . '" data-v="' . h($f === 'dzialanie' ? (string)$doc['rodzaj_dzialalnosci'] . '|' . (string)$doc['projekt'] : (string)($doc[$f] ?? '')) . '"'
+        . ($f === 'dzialanie' && trim((string)$doc['rodzaj_dzialalnosci']) === '' && ($sg = (function ($d) { require_once dirname(__DIR__) . '/modules/edok_import/logic/edokChecks.php'; return edokDekretacjaPodpowiedz($d); })($doc)) ? ' data-s="' . h($sg['r'] . '|' . $sg['p']) . '" data-sw="' . h($sg['why']) . '"' : '')
         . ' aria-label="Edytuj: ' . h($INLINE[$f][2]) . '" title="Kliknij, żeby edytować">' . ($html !== '' ? $html : '<span class="edok-ie__empty">uzupełnij</span>')
         . '<i class="bi bi-pencil edok-ie__ico" aria-hidden="true"></i></span>';
 };
@@ -1482,7 +1483,7 @@ $current_review = $current_key ? edok_step_review_fields($current_key, $doc) : [
           <p class="tw-text-xs tw-text-slate-500 tw-mb-2"><i class="bi bi-info-circle"></i> Po wpisaniu PIN-u kolejne akceptacje przez <?= $pin_session_min ?> min nie będą go wymagać.</p>
           <?php endif; ?>
           <?php require_once __DIR__ . '/../includes/edok_bank.php';
-          if (!$is_terminal && edok_doc_looks_own_transfer($doc) && !array_filter($doc['steps'] ?? [], fn($st) => in_array($st['status'] ?? null, ['ok', 'uwagi', 'odrzucono'], true)) && (is_admin() || edok_has_role('upload') || edok_has_role('dekretacja'))): ?>
+          if (!$is_terminal && in_array($doc['status'], ['w_obiegu', 'draft'], true) && edok_doc_looks_own_transfer($doc) && (is_admin() || edok_has_role('upload') || edok_has_role('dekretacja'))): ?>
           <form method="post" class="tw-mb-3 tw-p-3 tw-border tw-border-solid tw-border-sky-300 tw-bg-sky-50" onsubmit="return confirm('Przenieść do przelewów własnych? Operacja z wyciągu trafi do rejestru przelewów własnych, a dokument zostanie wycofany z obiegu. Nie będzie akceptacji.');">
             <input type="hidden" name="_csrf" value="<?= csrf_token() ?>"><input type="hidden" name="action" value="to_own_transfer">
             <div class="tw-text-sm tw-font-semibold tw-mb-1"><i class="bi bi-arrow-left-right" aria-hidden="true"></i> To przelew własny Fundacji</div>
@@ -1968,7 +1969,7 @@ function edokViewSuggestTytul() {
     else if (t === 'dzialanie' && window.EDOK_DZ) {   // jeden wybór: rodzaj działalności albo działanie ze słownika (ustawia oba pola)
       inp = document.createElement('select'); inp.className = 'form-select form-select-sm';
       inp.add(new Option('(brak dekretacji)', '|'));
-      var R = <?= json_encode(EDOK_RODZAJ_DZIALALNOSCI, JSON_UNESCAPED_UNICODE) ?>, cur = v.toLowerCase(), hit = false;
+      var R = <?= json_encode(EDOK_RODZAJ_DZIALALNOSCI, JSON_UNESCAPED_UNICODE) ?>, cur = ((v === '|' || v === '') && el.dataset.s ? el.dataset.s : v).toLowerCase(), hit = false;
       ['nieodplatna', 'odplatna', 'pozostala', 'projekt'].forEach(function (g) {
         if (!R[g]) return;
         var og = document.createElement('optgroup'); og.label = g === 'projekt' ? 'Zadania publiczne / projekty' : R[g];
@@ -1977,6 +1978,7 @@ function edokViewSuggestTytul() {
         inp.appendChild(og);
       });
       if (!hit && v !== '|' && v !== '') inp.add(new Option(v.replace('|', ': ') + ' (spoza słownika)', v, true, true));
+      if (el.dataset.sw && (v === '|' || v === '')) setTimeout(function () { var m = box.querySelector('.edok-ie-msg'); if (m) { m.className = 'edok-ie-msg text-success'; m.textContent = 'Podpowiedź: ' + el.dataset.sw + '. Sprawdź i zapisz.'; } }, 0);
       setTimeout(function () { if (inp.showPicker) { try { inp.showPicker(); } catch (e) {} } }, 50);
     }
     else if (f === 'projekt' && window.EDOK_DZ) {   // słownik działań: wybór z listy (rodzaj ustawi się sam)

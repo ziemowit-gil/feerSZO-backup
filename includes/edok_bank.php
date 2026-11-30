@@ -667,8 +667,8 @@ function edok_bank_unlink_from_doc(int $tx_id, int $doc_id): ?string {
 function edok_doc_to_own_transfer(int $doc_id, int $user_id): array {
     $doc = edok_get($doc_id);
     if (!$doc) return ['', 'Nie ma takiego dokumentu.'];
-    if (!in_array($doc['status'], ['w_obiegu', 'draft'], true)) return ['', 'Przenieść można tylko dokument w obiegu.'];
-    foreach (($doc['steps'] ?? []) as $st) if (in_array($st['status'] ?? null, ['ok', 'uwagi', 'odrzucono'], true)) return ['', 'Dokument ma już decyzje na etapach.'];
+    // Także dokument z częścią decyzji (np. M, F, R zatwierdzone): decyzje zostają w historii, dokument wycofany z obiegu.
+    if (!in_array($doc['status'], ['w_obiegu', 'draft'], true)) return ['', 'Przenieść można tylko dokument w obiegu (nie zaakceptowany).'];
     $rej = 0; $bez = 0;
     foreach (db_all("SELECT * FROM edok_bank_tx WHERE doc_id = ?", [$doc_id]) as $tx) {
         edok_bank_unassign((int)$tx['id']);
@@ -685,6 +685,12 @@ function edok_doc_to_own_transfer(int $doc_id, int $user_id): array {
 /** Czy dokument wygląda na przelew własny (typ albo tytuł operacji z wyciągu: PRZELEW WŁASNY, zmiana konta/banku). */
 function edok_doc_looks_own_transfer(array $doc): bool {
     if (in_array((string)($doc['typ_dokumentu'] ?? ''), ['przelew_wlasny'], true)) return true;
+    // Kontrahentem jest sama Fundacja (jej NIP albo nazwa) — wpłata z własnego rachunku.
+    $own = preg_replace('/\D/', '', (string)(function_exists('org_setting') ? (org_setting('org_nip') ?: org_setting('kdok_ksef_nip')) : ''));
+    if ($own !== '' && preg_replace('/\D/', '', (string)($doc['kontrahent_nip'] ?? '')) === $own) return true;
+    $org = mb_strtoupper(trim(defined('ORG_NAME') ? ORG_NAME : ''));
+    $k = mb_strtoupper((string)($doc['kontrahent_nazwa'] ?? ''));
+    if ($k !== '' && (str_contains($k, 'FUNDACJA FEER') || ($org !== '' && str_contains($k, $org)))) return true;
     $txt = mb_strtoupper((string)($doc['title'] ?? '') . ' ' . (string)($doc['description'] ?? ''));
     if (preg_match('/PRZELEW\s*\.?\s*W[LŁ]ASNY|ZMIANA\s+(BANKU|KONTA)/u', $txt)) return true;
     try { foreach (db_all("SELECT tytul, kategoria FROM edok_bank_tx WHERE doc_id = ?", [(int)($doc['id'] ?? 0)]) as $t) {

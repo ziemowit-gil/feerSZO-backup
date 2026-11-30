@@ -329,3 +329,41 @@ function edokMonthUzupelnijDekretacje(int $docId, string $wybor, int $uid, strin
         . ($d['status'] === 'zaakceptowany' ? ' (dokument był zaakceptowany bez dekretacji; uzupełnienie potwierdzone PIN-em).' : '.'));
     return null;
 }
+
+/**
+ * Podpowiedź dekretacji (tylko odczyt, polecenie 2026-11-30 „podpowiadaj dekretację”). Kolejno:
+ * 1) ostatni zadekretowany dokument tego samego kontrahenta (NIP, potem nazwa) w tym samym kierunku,
+ * 2) działanie ze słownika z tą samą umową (contract_type/id albo numer umowy),
+ * 3) nazwa działania ze słownika w tytule lub opisie dokumentu,
+ * 4) odsetki bankowe → pozostała działalność.
+ * @return array{r:string, p:string, why:string}|null
+ */
+function edokDekretacjaPodpowiedz(array $d): ?array {
+    $kier = ($d['kierunek'] ?? 'wydatek') === 'przychod' ? 'przychod' : 'wydatek';
+    $id = (int)($d['id'] ?? 0);
+    $where = "id <> ? AND COALESCE(kierunek,'wydatek') = ? AND COALESCE(rodzaj_dzialalnosci,'') <> '' AND status NOT IN ('wycofany','odrzucony')";
+    $nip = preg_replace('/\D/', '', (string)($d['kontrahent_nip'] ?? ''));
+    $wz = strlen($nip) === 10 ? db_one("SELECT number, rodzaj_dzialalnosci, projekt FROM edok_documents WHERE {$where} AND REPLACE(REPLACE(kontrahent_nip,'-',''),' ','') = ? ORDER BY id DESC LIMIT 1", [$id, $kier, $nip]) : null;
+    $nazwa = trim((string)($d['kontrahent_nazwa'] ?? ''));
+    if (!$wz && $nazwa !== '' && !str_starts_with($nazwa, '(')) $wz = db_one("SELECT number, rodzaj_dzialalnosci, projekt FROM edok_documents WHERE {$where} AND LOWER(TRIM(kontrahent_nazwa)) = LOWER(TRIM(?)) ORDER BY id DESC LIMIT 1", [$id, $kier, $nazwa]);
+    if ($wz) return ['r' => (string)$wz['rodzaj_dzialalnosci'], 'p' => (string)$wz['projekt'], 'why' => 'jak w ' . $wz['number'] . ' (ten sam kontrahent)'];
+    try {
+        require_once dirname(__DIR__, 2) . '/edok_dzialania/logic/edokDzialania.php';
+        $all = edokDzAll();
+        foreach ($all as $a) {
+            $poUmowie = (!empty($a['contract_id']) && (string)$a['contract_type'] === (string)($d['contract_type'] ?? '') && (int)$a['contract_id'] === (int)($d['contract_id'] ?? 0))
+                || (trim((string)$a['numer_umowy']) !== '' && trim((string)$a['numer_umowy']) === trim((string)($d['umowa_numer'] ?? '')));
+            if ($poUmowie) return ['r' => $a['rodzaj'], 'p' => $a['nazwa'], 'why' => 'umowa ' . ($a['numer_umowy'] ?: ($d['umowa_numer'] ?? '')) . ' → ' . $a['kod']];
+        }
+        $txt = mb_strtolower((string)($d['title'] ?? '') . ' ' . (string)($d['description'] ?? ''));
+        $best = null; $bestN = 0;
+        foreach ($all as $a) {
+            $words = array_filter(preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($a['nazwa'])), fn($w) => mb_strlen($w) >= 5);
+            $n = 0; foreach ($words as $w) if (str_contains($txt, $w)) $n++;
+            if ($n > $bestN && $n >= min(2, count($words))) { $best = $a; $bestN = $n; }
+        }
+        if ($best) return ['r' => $best['rodzaj'], 'p' => $best['nazwa'], 'why' => 'nazwa działania ' . $best['kod'] . ' w opisie'];
+    } catch (\Throwable $e) {}
+    if ($kier === 'przychod' && preg_match('/odsetk/iu', (string)($d['title'] ?? '') . ' ' . (string)($d['description'] ?? ''))) return ['r' => 'pozostala', 'p' => '', 'why' => 'odsetki bankowe'];
+    return null;
+}

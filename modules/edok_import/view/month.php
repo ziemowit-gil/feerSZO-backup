@@ -104,7 +104,7 @@ $done = fn(int $k) => in_array($kroki[$k][1], ['gotowe', 'zamknięty'], true);
       <h3 class="h6" id="bezDekH"><i class="bi bi-exclamation-triangle-fill text-warning" aria-hidden="true"></i> Uzupełnij dekretację: <?= count($bezDek) ?> dok.</h3>
       <p class="small mb-2">Tych dokumentów nie da się przypisać do działania w raportach, w UEPIK ani w rozliczeniu projektów. Wybierz rodzaj działalności i działanie.<?= $pinNeed ? ' Przy dokumencie już zaakceptowanym potwierdzisz to PIN-em.' : '' ?></p>
       <ul class="list-unstyled mb-0">
-      <?php foreach ($bezDek as $i => $d): $akc = $d['status'] === 'zaakceptowany'; ?>
+      <?php foreach ($bezDek as $i => $d): $akc = $d['status'] === 'zaakceptowany'; $sug = edokDekretacjaPodpowiedz($d); $sugV = $sug ? $sug['r'] . '|' . $sug['p'] : ''; ?>
         <li class="py-2 border-top">
           <form method="post" action="<?= h(APP_URL . '/modules/edok_import/router.php?_route=/miesiac/dekretacja') ?>" class="d-flex flex-wrap gap-2 align-items-center">
             <input type="hidden" name="_csrf" value="<?= csrf_token() ?>"><input type="hidden" name="ym" value="<?= h($ym) ?>"><input type="hidden" name="doc_id" value="<?= (int)$d['id'] ?>">
@@ -114,13 +114,14 @@ $done = fn(int $k) => in_array($kroki[$k][1], ['gotowe', 'zamknięty'], true);
               <option value="">wybierz rodzaj i działanie</option>
               <?php foreach (['nieodplatna', 'odplatna', 'pozostala', 'projekt'] as $g): if (!isset(EDOK_RODZAJ_DZIALALNOSCI[$g])) continue; ?>
               <optgroup label="<?= h($g === 'projekt' ? 'Zadania publiczne / projekty' : EDOK_RODZAJ_DZIALALNOSCI[$g]) ?>">
-                <?php if ($g !== 'projekt'): ?><option value="<?= h($g) ?>|"><?= h(EDOK_RODZAJ_DZIALALNOSCI[$g]) ?> (bez subkategorii)</option><?php endif; ?>
-                <?php foreach ($dzOpts as $o): if ($o['rodzaj'] !== $g) continue; ?><option value="<?= h($g . '|' . $o['nazwa']) ?>"><?= h($o['kod'] . ' ' . $o['nazwa']) ?></option><?php endforeach; ?>
+                <?php if ($g !== 'projekt'): ?><option value="<?= h($g) ?>|"<?= $sugV === $g . '|' ? ' selected' : '' ?>><?= h(EDOK_RODZAJ_DZIALALNOSCI[$g]) ?> (bez subkategorii)</option><?php endif; ?>
+                <?php foreach ($dzOpts as $o): if ($o['rodzaj'] !== $g) continue; $ov = $g . '|' . $o['nazwa']; ?><option value="<?= h($ov) ?>"<?= mb_strtolower($sugV) === mb_strtolower($ov) ? ' selected' : '' ?>><?= h($o['kod'] . ' ' . $o['nazwa']) ?></option><?php endforeach; ?>
               </optgroup>
               <?php endforeach; ?>
             </select>
             <?php if ($akc && $pinNeed): ?><label class="visually-hidden" for="bdp_<?= $i ?>">PIN EdEK</label><input type="password" class="form-control form-control-sm" style="width:7rem" id="bdp_<?= $i ?>" name="pin" inputmode="numeric" pattern="\d{6}" maxlength="6" placeholder="PIN" autocomplete="off" required><?php endif; ?>
             <button type="submit" class="btn btn-sm btn-primary">Zapisz</button>
+            <?php if ($sug): ?><span class="small text-success"><i class="bi bi-lightbulb" aria-hidden="true"></i> Podpowiedź: <?= h(edok_transfer_label_klasyfikacja($sug['r'], $sug['p'])) ?> (<?= h($sug['why']) ?>)</span><?php endif; ?>
           </form>
         </li>
       <?php endforeach; ?>
