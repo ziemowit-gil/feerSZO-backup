@@ -2863,4 +2863,14 @@ return [
             itPortalEdokImportApply(ITP_SZO_URL);
         },
     ],
+
+    // Artykuł eodok/import-faktur (2026-11-30): słownik działań, kontrola UEPIK, widoki, zestawienie przychodów i wydatków.
+    '2026-11_it_portal_edok_uepik' => [
+        'desc' => 'Portal Usług IT: artykuł EdEK o słowniku działań, kontroli miesiąca z UEPIK, widokach i zestawieniu przychodów i wydatków',
+        'run'  => static function () use ($ROOT): void {
+            require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
+            require_once $ROOT . '/modules/it_portal/lib/itPortalEdokImportSeed.php';
+            itPortalEdokImportApply(ITP_SZO_URL);
+        },
+    ],
 ];

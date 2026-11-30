@@ -54,12 +54,12 @@ function itPortalEdokImportArticles(string $app): array {
     $step = static fn(string $title, string $h): array => ['title' => $title, 'html' => $h, 'images' => []];
 
     return [
-        'import-faktur' => ['EODoK: rozliczenie miesiąca, faktury i wyciągi',
+        'import-faktur' => ['EdEK (dawniej EODoK): rozliczenie miesiąca, faktury i wyciągi',
             'eodok, edok, import faktur, faktury sprzedaży, sprzedaż, faktury zakupu, ksef, pdf, ocr, claude, skan faktury, duplikat, duplikaty, podwójna faktura, '
             . 'opis po kolei, opisywanie faktur, zapisz i następny, poczekalnia, księgowość, dokumenty księgowe, okienko, edycja dokumentu, lista płac, wypłacono, '
             . 'ten miesiąc, przychody za miesiąc, wydatki za miesiąc, suma, suma kwot, filtr miesiąca, miesiąc dokumentu, '
             . 'wyciąg, wyciąg bankowy, mt940, elixir, elixir-0, import wyciągu, powiąż z dokumentem, podpowiedzi, nazwa kontrahenta, dopasowanie, inna kwota, pewne, odepnij, '
-            . 'biała lista, rachunek, zmiana konta, termin płatności, po terminie, darowizna, darczyńca, projekt, akceptacja zbiorcza, zamknij miesiąc, zamknięcie miesiąca, księgowa, podsumowanie, przelewy, plik przelewów, dekretacja podpowiedziana, powtórzona, wcześniej wycofany, przywróć, co zrobić, oryginał i kopia, rozlicz miesiąc, rozliczenie miesiąca, kreator, kreator rozliczenia, dodaj dokumenty, automat, pomiń, xml, wielostronicowy pdf, jedna strona jedna faktura, preliminarz, preliminarz płatności, do zapłaty, plik przelewów, nieukończone etapy, w obiegu, czeka na etap, akcje masowe, zmień parametry, wycofaj zbiorczo, umowa, mpk, zestawienie wydatków, działanie, wydruk, przeniesienie kosztu, przenieś koszt, rozliczenie umowy, wpływy i wydatki, k/p, koszt, czy zapłacone, zapłacone, dokument testowy, usuń dokument testowy, test, dotacja, niw, pozostało do wydania, edycja inline, szybka edycja, oś czasu, etapy, korekta bez kwot, korekta danych, fko, odpłatna, nieodpłatna, źródło finansowania, przeksięgowanie, okienko, potwierdzenie', [
+            . 'biała lista, rachunek, zmiana konta, termin płatności, po terminie, darowizna, darczyńca, projekt, akceptacja zbiorcza, zamknij miesiąc, zamknięcie miesiąca, księgowa, podsumowanie, przelewy, plik przelewów, dekretacja podpowiedziana, powtórzona, wcześniej wycofany, przywróć, co zrobić, oryginał i kopia, rozlicz miesiąc, rozliczenie miesiąca, kreator, kreator rozliczenia, dodaj dokumenty, automat, pomiń, xml, wielostronicowy pdf, jedna strona jedna faktura, preliminarz, preliminarz płatności, do zapłaty, plik przelewów, nieukończone etapy, w obiegu, czeka na etap, akcje masowe, zmień parametry, wycofaj zbiorczo, umowa, mpk, zestawienie wydatków, działanie, wydruk, przeniesienie kosztu, przenieś koszt, rozliczenie umowy, wpływy i wydatki, słownik działań, subkategoria, zadanie publiczne, kod działania, uepik, uepik ngo, wpisane do uepik, kontrola miesiąca, blokada zamknięcia, widoki, widok, zapisz widok, bilans działań, edek, edekretacja, k/p, koszt, czy zapłacone, zapłacone, dokument testowy, usuń dokument testowy, test, dotacja, niw, pozostało do wydania, edycja inline, szybka edycja, oś czasu, etapy, korekta bez kwot, korekta danych, fko, odpłatna, nieodpłatna, źródło finansowania, przeksięgowanie, okienko, potwierdzenie', [
             $t('<p>Cały miesiąc rozliczysz w kreatorze ' . $mies . ': wrzucasz wyciągi i faktury, a system zakłada dokumenty i łączy je z operacjami. '
                 . 'Pojedyncze faktury dodasz na stronie ' . $imp . '. Oba przyciski są na górze listy EODoK. Potrzebujesz roli EODoK „Może dodawać dokumenty”.</p>'
                 . '<p>Kreator ma sześć kroków. Na górze widać pasek kroków, a przy każdym jego stan, na przykład „3 do opisania” albo „gotowe”. '
@@ -253,11 +253,41 @@ function itPortalEdokImportArticles(string $app): array {
                 . 'W Excelu jest osobny arkusz „Przeniesienia kosztów”. PDF z rozliczenia miesiąca ma tę samą tabelę, a sumy według projektu liczy po przeniesieniach.</p>'),
             $box('important', '<p>Przenosić koszty może administrator albo osoba z rolą „Dekretacja” w EODoK.</p>'),
 
-            $t('<h2>Zestawienie wydatków wg działania</h2>'
-                . '<p>Zestawienie znajdziesz na liście EODoK w menu „Raporty i eksport”. Na górze jest podsumowanie: kwota każdego działania i jej udział w całości. '
-                . 'Pod nim lista dokumentów pogrupowana według działań, z sumą każdego działania i sumą końcową. Wydatki bez dekretacji są na końcu, w grupie „Bez działania”.</p>'
-                . '<p>Miesiąc zmieniasz strzałkami, a dowolny okres wpiszesz w polach dat. W polu „Dokumenty” wybierasz tylko zaakceptowane albo wszystkie, także te w obiegu. '
-                . 'Możesz też pokazać jedno działanie. Wydruk pobierzesz przyciskami „Drukuj”, „PDF” i „Excel”.</p>'),
+            $t('<h2>Zestawienie przychodów i wydatków wg działania</h2>'
+                . '<p>Zestawienie otworzysz z listy EdEK, z menu „Raporty i eksport”. Na górze jest bilans działań: przychody, wydatki i saldo każdego działania. '
+                . 'Niżej są dwie tabele, osobno przychody i wydatki, pogrupowane według działań, z sumami. Dokumenty bez dekretacji są na końcu, w grupie „Bez działania”.</p>'
+                . '<p>W polu „Pokaż” wybierzesz same wydatki albo same przychody. Miesiąc zmieniasz strzałkami, a dowolny okres wpiszesz w polach dat. '
+                . 'W polu „Dokumenty” wybierasz tylko zaakceptowane albo wszystkie, także te w obiegu. Możesz też pokazać jedno działanie. '
+                . 'Wydruk pobierzesz przyciskami „Drukuj”, „PDF” i „Excel”. Excel ma osobne arkusze bilansu, przychodów i wydatków.</p>'),
+
+            $t('<h2>Słownik działań</h2>'
+                . '<p>Działania w EdEK mają ten sam podział co w UEPIK NGO. Słownik otworzysz z menu „Raporty i eksport”, pozycją „Słownik działań (jak w UEPIK)”.</p>'
+                . '<p>Rodzaj działalności to kategoria: działalność nieodpłatna, odpłatna, pozostała działalność albo projekt. Pod nieodpłatną i odpłatną są subkategorie z kodem, na przykład N-002 „Darowizny” albo O-001 „Szkolenia tyfloinformatyka PFRON”. '
+                . 'Zadania publiczne mają kod z UEPIK, numer umowy, okres realizacji i stan, na przykład 19A-GMK-ADNGO-1 „Akademia Dostępności w NGO”.</p>'
+                . '<p>W dekretacji dokumentu pole projektu jest listą ze słownika. Wybór działania sam ustawia rodzaj działalności. Kod działania widać w raportach, w Preliminarzu i na karcie dokumentu.</p>'
+                . '<p>Nazwy z dokumentów, których nie ma w słowniku, są na górze strony słownika. Przy każdej wybierzesz „przypnij do” działania ze słownika albo „dopisz jako nowe działanie”. '
+                . 'Dwa działania, które oznaczają to samo, połączysz przyciskiem „Scal z…”. Zmiana nazwy działania przepisuje ją we wszystkich jego dokumentach, a każda zmiana trafia do historii dokumentu.</p>'),
+            $box('important', '<p>Słownik zmienia administrator albo osoba z rolą „Dekretacja”. Pozostali widzą go bez możliwości zmian.</p>'),
+
+            $t('<h2>Kontrola miesiąca: UEPIK i wyciągi</h2>'
+                . '<p>Każdy zaakceptowany dokument trzeba wpisać do UEPIK NGO. Po wpisaniu kliknij na karcie dokumentu „Wpisane do UEPIK”. Kilka dokumentów naraz oznaczysz na liście: zaznacz je i kliknij „Wpisane do UEPIK” na pasku na dole.</p>'
+                . '<p>Na liście jest kolumna UEPIK. „Nie” na czerwono oznacza dokument zaakceptowany, ale niewpisany. Pod nagłówkiem listy widać, ile takich dokumentów zostało, a ta sama liczba jest w porannym e-mailu.</p>'
+                . '<p>Stronę „Kontrola miesiąca: UEPIK i wyciągi” otworzysz z menu „Raporty i eksport”. Pokazuje, co blokuje zamknięcie miesiąca i co warto sprawdzić. Przy każdej pozycji jest przyczyna i podpowiedź, co zrobić. '
+                . 'Przykłady: operacja z wyciągu nie ma dokumentu, ale kwotą pasuje dokument X; dokument na tę kwotę ma już inną operację, więc to może być podwójna płatność; na wyciągu jest inna kwota niż w dokumencie; dokument ma status „Opłacony”, a na wyciągu nie ma płatności.</p>'),
+            ['type' => 'wizard', 'title' => 'Sprawdzenie wydrukiem z UEPIK', 'intro' => '', 'steps' => [
+                $step('Pobierz wydruk', '<p>W UEPIK NGO wydrukuj do PDF ewidencję za miesiąc. Może to też być zdjęcie wydruku.</p>'),
+                $step('Wgraj go w EdEK', '<p>Na stronie „Kontrola miesiąca” wybierz plik w ramce „Sprawdź wydrukiem z UEPIK” i kliknij „Odczytaj i porównaj”. Claude czyta wydruk do 2 minut.</p>'),
+                $step('Sprawdź wynik', '<p>Zobaczysz trzy listy: pozycje znalezione w EdEK, pozycje tylko w UEPIK i zaakceptowane dokumenty, których brakuje w UEPIK. '
+                    . 'Przy znalezionych system pokazuje, czy dopasował je po numerze, czy tylko po kwocie i dacie, oraz czy kategoria w UEPIK różni się od dekretacji.</p>'),
+                $step('Oznacz', '<p>Odznacz pozycje, co do których masz wątpliwość, i kliknij „Oznacz zaznaczone jako wpisane do UEPIK”.</p>'),
+            ]],
+            $box('warn', '<p>Miesiąca nie zamkniesz, dopóki są dokumenty niewpisane do UEPIK, niedokończone akceptacje albo operacje z wyciągu bez dokumentu. '
+                . 'Administrator może zamknąć miesiąc mimo braków, ale musi wpisać powód. Powód trafia do dziennika zamknięcia.</p>'),
+
+            $t('<h2>Własne widoki listy</h2>'
+                . '<p>Nad tabelą dokumentów jest pasek „Widoki”. Ustaw filtry, na przykład zakładkę „Zaakceptowane” i „Wydatki”, i kliknij „Nowy widok”. '
+                . 'Wpisz nazwę i odznacz kolumny, których nie potrzebujesz. Widok możesz ustawić jako domyślny, wtedy lista otwiera się od razu z nim. Administrator może udostępnić widok wszystkim.</p>'
+                . '<p>„Standardowy” wraca do zwykłej listy. Gdy zmienisz filtry w otwartym widoku, pod paskiem pojawi się informacja o zmianie. Zmiany zapiszesz przyciskiem „Zapisz widok”, a widok usuniesz w tym samym okienku.</p>'),
 
             $t('<h2>Rozliczenie umowy: wpływy i wydatki</h2>'
                 . '<p>Przy umowie, z której przyszedł wpływ, na przykład dotacji na projekt, porównasz wpływy z wydatkami. Otwórz menu „Raporty i eksport” i wybierz „Rozliczenie umowy: wpływy i wydatki”.</p>'
