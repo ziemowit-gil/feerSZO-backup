@@ -51,7 +51,7 @@ $open = count($st['tx_open']);
     <ol id="m_progress" class="small mt-2 mb-0 ps-3" aria-live="polite"></ol>
     <div class="d-flex flex-wrap gap-2 mt-3">
       <?php if ($ksefOn): ?>
-      <form method="post" action="<?= h(route('edokMonth.ksef')) ?>"><?= Router::csrfField() ?><input type="hidden" name="ym" value="<?= h($ym) ?>">
+      <form method="post" action="<?= h(route('edokMonth.ksef')) ?>" data-busy="Pobieram z KSeF, to może potrwać kilka minut…"><?= Router::csrfField() ?><input type="hidden" name="ym" value="<?= h($ym) ?>">
         <button class="btn btn-sm btn-outline-primary"><i class="bi bi-cloud-download" aria-hidden="true"></i> Pobierz faktury z KSeF za <?= h(edokMonthLabel($ym)) ?></button></form>
       <?php endif; ?>
       <?php if ($st['staging']): ?>
@@ -170,6 +170,12 @@ $open = count($st['tx_open']);
 
 <script src="<?= APP_URL ?>/modules/edok_import/view/docPicker.js?v=1" data-url="<?= h(APP_URL . '/modules/edok_import/router.php?_route=/docs') ?>"></script>
 <script>
+document.querySelectorAll('form[data-busy]').forEach(function (f) {
+  f.addEventListener('submit', function () {
+    var b = f.querySelector('button');
+    if (b) { b.disabled = true; b.textContent = f.dataset.busy; }
+  });
+});
 (function () {
   var form = document.getElementById('mFiles');
   if (!form) return;

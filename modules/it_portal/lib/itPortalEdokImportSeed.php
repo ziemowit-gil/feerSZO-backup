@@ -45,7 +45,8 @@ function itPortalEdokImportApply(string $app, bool $dryRun = false): array {
 /** Artykuły: slug => [tytuł, słowa kluczowe, bloki]. */
 function itPortalEdokImportArticles(string $app): array {
     $app  = rtrim($app, '/');
-    $imp  = '<a href="' . $app . '/modules/edok_import/router.php">Import z kontrolą duplikatów</a>';
+    $imp  = '<a href="' . $app . '/modules/edok_import/router.php">Dodaj dokumenty</a>';
+    $mies = '<a href="' . $app . '/modules/edok_import/router.php?_route=/miesiac">Rozlicz miesiąc</a>';
     $hd   = $app . '/helpdesk/new.php';
     $t    = static fn(string $h): array => ['type' => 'text', 'html' => $h];
     $box  = static fn(string $kind, string $h): array => ['type' => 'callout', 'kind' => $kind, 'html' => $h];
@@ -53,15 +54,31 @@ function itPortalEdokImportArticles(string $app): array {
     $step = static fn(string $title, string $h): array => ['title' => $title, 'html' => $h, 'images' => []];
 
     return [
-        'import-faktur' => ['Import faktur z KSeF i PDF z kontrolą duplikatów',
+        'import-faktur' => ['EODoK: rozliczenie miesiąca, faktury i wyciągi',
             'eodok, edok, import faktur, faktury sprzedaży, sprzedaż, faktury zakupu, ksef, pdf, ocr, claude, skan faktury, duplikat, duplikaty, podwójna faktura, '
             . 'opis po kolei, opisywanie faktur, zapisz i następny, poczekalnia, księgowość, dokumenty księgowe, okienko, edycja dokumentu, lista płac, wypłacono, '
             . 'ten miesiąc, przychody za miesiąc, wydatki za miesiąc, suma, suma kwot, filtr miesiąca, miesiąc dokumentu, '
-            . 'wyciąg, wyciąg bankowy, mt940, elixir, elixir-0, import wyciągu, powiąż z dokumentem, podpowiedzi, nazwa kontrahenta, dopasowanie, inna kwota, pewne, odepnij', [
-            $t('<p>Faktury z KSeF i z plików PDF możesz wgrać do EODoK hurtem. Najpierw trafiają na listę do sprawdzenia, '
-                . 'gdzie system pokazuje, które już są w EODoK. Importujesz tylko zaznaczone, a potem opisujesz je jedna po drugiej.</p>'
-                . '<p>Strona: ' . $imp . '. W SZO znajdziesz ją też na liście EODoK pod przyciskiem „Import”. '
-                . 'Potrzebujesz roli EODoK „Może dodawać dokumenty”.</p>'),
+            . 'wyciąg, wyciąg bankowy, mt940, elixir, elixir-0, import wyciągu, powiąż z dokumentem, podpowiedzi, nazwa kontrahenta, dopasowanie, inna kwota, pewne, odepnij, '
+            . 'rozlicz miesiąc, rozliczenie miesiąca, dodaj dokumenty, automat, pomiń, xml', [
+            $t('<p>Cały miesiąc rozliczysz na stronie ' . $mies . ': wrzucasz wyciągi i faktury, a system zakłada dokumenty i łączy je z operacjami. '
+                . 'Pojedyncze faktury dodasz na stronie ' . $imp . '. Oba przyciski są na górze listy EODoK. Potrzebujesz roli EODoK „Może dodawać dokumenty”.</p>'),
+
+            ['type' => 'wizard', 'title' => 'Rozlicz miesiąc', 'intro' => '', 'steps' => [
+                $step('Wybierz miesiąc', '<p>Na górze strony zmienisz miesiąc strzałkami albo w polu miesiąca. Do 15. dnia otwiera się poprzedni miesiąc, potem bieżący.</p>'),
+                $step('Wrzuć wszystkie pliki', '<p>W polu „Wrzuć pliki za miesiąc” zaznacz naraz wyciągi (MT940, Elixir) i faktury (PDF, zdjęcia, XML), potem kliknij „Wgraj i rozlicz”. '
+                    . 'System sam rozpozna, co jest wyciągiem, a co fakturą. Nie zamykaj strony, dopóki nie skończy.</p>'),
+                $step('Sprawdź, co zrobił system', '<p>Faktury bez duplikatu są już dokumentami EODoK, a operacje z wyciągów połączone z nimi tam, gdzie dopasowanie było pewne. '
+                    . 'Podejrzane duplikaty czekają pod przyciskiem „Do sprawdzenia w poczekalni”.</p>'),
+                $step('Dopasuj resztę operacji', '<p>W kroku 3 przy każdej operacji bez dokumentu kliknij przycisk przy właściwej podpowiedzi, wyszukaj dokument albo kliknij „Pomiń”, '
+                    . 'gdy operacja nie wymaga dokumentu, na przykład przelew między kontami Fundacji.</p>'),
+                $step('Sprawdź braki', '<p>Krok 4 pokazuje dokumenty z miesiąca, do których nie ma operacji z wyciągu. Wydatek zwykle czeka na zapłatę w Preliminarzu, '
+                    . 'przychód na wpłatę. Na górze strony widać sumy przychodów i wydatków oraz ile operacji jest rozliczonych.</p>'),
+            ]],
+            $box('info', '<p>Faktury z KSeF z ostatnich 30 dni system pobiera sam co 3 godziny. Przycisk „Pobierz faktury z KSeF za …” na stronie miesiąca pobierze je od razu.</p>'),
+
+            $t('<h2>Dodaj dokumenty</h2>'
+                . '<p>Na stronie ' . $imp . ' faktury najpierw trafiają na listę do sprawdzenia, gdzie system pokazuje, które już są w EODoK. '
+                . 'Importujesz tylko zaznaczone, a potem opisujesz je jedna po drugiej.</p>'),
 
             ['type' => 'wizard', 'title' => 'Faktury z KSeF', 'intro' => '', 'steps' => [
                 $step('Wybierz rodzaj i daty', '<p>W ramce „Pobierz z KSeF” wybierz „sprzedaży” albo „zakupowe”, wpisz daty wystawienia i kliknij „Sprawdź”.</p>'),
@@ -69,8 +86,8 @@ function itPortalEdokImportArticles(string $app): array {
                     . 'i podaje tylko ich liczbę.</p>'),
             ]],
 
-            ['type' => 'wizard', 'title' => 'Faktury z plików PDF', 'intro' => '', 'steps' => [
-                $step('Wybierz pliki', '<p>W ramce „Pliki PDF” wybierz pliki. Możesz zaznaczyć wiele naraz. Działają też zdjęcia JPG i PNG.</p>'),
+            ['type' => 'wizard', 'title' => 'Faktury z plików', 'intro' => '', 'steps' => [
+                $step('Wybierz pliki', '<p>W ramce „Pliki: PDF, zdjęcia, XML” wybierz pliki. Możesz zaznaczyć wiele naraz. Pliki XML system odczytuje sam, bez Claude.</p>'),
                 $step('Wskaż rodzaj', '<p>W polu „To są faktury” zostaw „rozpoznaj po NIP”. System sprawdzi, czy sprzedawcą albo nabywcą jest Fundacja. '
                     . 'Jeśli wszystkie pliki to sprzedaż, możesz od razu wybrać „sprzedaży”.</p>'),
                 $step('Kliknij „Odczytaj”', '<p>Claude czyta pliki po kolei, kilkanaście sekund każdy. Pod przyciskiem widać, który plik jest gotowy. '
@@ -99,7 +116,7 @@ function itPortalEdokImportArticles(string $app): array {
                     . '„Pomiń, następny” przechodzi dalej bez zapisu, a „Zakończ” kończy opisywanie. Po ostatnim dokumencie wrócisz na listę EODoK.</p>'),
             ]],
             $t('<p>Jeśli przerwiesz, wróć na stronę importu. Przy dokumentach zaimportowanych w ostatnich dwóch dniach jest przycisk „Opisz je po kolei”.</p>'
-                . '<p>Opis po kolei otwiera się też po „Pobierz sprzedaż z KSeF” i „Import sprzedaży z plików XML” w menu „Import” na liście EODoK.</p>'),
+),
 
             $t('<h2>Duplikaty, które już są w EODoK</h2>'
                 . '<p>Na stronie importu kliknij „Duplikaty już w EODoK”. Zobaczysz grupy dokumentów, które wyglądają na tę samą fakturę, osobno dla sprzedaży i zakupów. '
@@ -125,7 +142,7 @@ function itPortalEdokImportArticles(string $app): array {
             $box('important', '<p>Do sumy nie wchodzą dokumenty odrzucone i wycofane.</p>'),
 
             $t('<h2>Wyciąg bankowy: podpowiedzi po nazwie</h2>'
-                . '<p>Wyciąg wgrywasz przez „Import” → „Import wyciągu (MT940 i Elixir)” na liście EODoK. Przy każdej operacji jest pole „Powiąż z dokumentem” z podpowiedziami. '
+                . '<p>Wyciąg wgrywasz na stronie „Rozlicz miesiąc” albo przez „Bank i płatności” → „Import wyciągu (MT940 i Elixir)” na liście EODoK. Przy każdej operacji jest pole „Powiąż z dokumentem” z podpowiedziami. '
                 . 'System szuka dokumentów po kwocie, po nazwie kontrahenta, po numerze EODoK albo numerze faktury w tytule przelewu, po rachunku, po NIP i po dacie. '
                 . 'Przy każdej podpowiedzi w nawiasie widać, co się zgadza.</p>'
                 . '<p>Podpowiedź z dopiskiem „inna kwota” pasuje tylko po nazwie. Tak bywa, gdy ktoś zapłacił część faktury albo kilka faktur jednym przelewem. '

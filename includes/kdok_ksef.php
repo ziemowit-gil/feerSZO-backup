@@ -29,6 +29,8 @@ use N1ebieski\KSEFClient\ValueObjects\Requests\Invoices\DateRangeTo;
 use N1ebieski\KSEFClient\DTOs\Requests\Invoices\DateRange;
 use N1ebieski\KSEFClient\DTOs\Requests\Invoices\Exports\Filters as ExportFilters;
 use N1ebieski\KSEFClient\Requests\Invoices\Query\Metadata\MetadataRequest;
+use N1ebieski\KSEFClient\ValueObjects\Requests\Invoices\PageSize;
+use N1ebieski\KSEFClient\ValueObjects\Requests\PageOffset;
 use N1ebieski\KSEFClient\Requests\Invoices\Download\DownloadRequest;
 use N1ebieski\KSEFClient\Requests\Invoices\Exports\Init\InitRequest as ExportInitRequest;
 use N1ebieski\KSEFClient\Requests\Invoices\Exports\Status\StatusRequest as ExportStatusRequest;
@@ -74,7 +76,16 @@ function kdok_ksef_setting_save(string $key, string $value): void {
  * @throws \Throwable gdy autoryzacja się nie powiedzie
  */
 function kdok_ksef_client(): \N1ebieski\KSEFClient\Resources\ClientResource {
+    // Jeden zalogowany klient na żądanie / przebieg CRON (do 10 min): build() loguje się do KSeF, a logowanie ma niskie
+    // limity — nowy klient przy każdym zapytaniu i każdej fakturze dawał „429 Too Many Requests” (naprawione 2026-11-30).
+    static $cache = null;
     $env_id = kdok_ksef_env_id();
+    if ($cache && $cache['env'] === $env_id && time() - $cache['at'] < 600) return $cache['client'];
+    $cache = ['env' => $env_id, 'at' => time(), 'client' => kdok_ksef_client_build($env_id)];
+    return $cache['client'];
+}
+
+function kdok_ksef_client_build(string $env_id): \N1ebieski\KSEFClient\Resources\ClientResource {
     $mode   = Mode::from($env_id);
     $nip    = org_setting('kdok_ksef_nip');
 
@@ -291,25 +302,37 @@ function kdok_ksef_query_by_date(mixed $jwt_unused, string $date_from, string $d
     $client      = kdok_ksef_client();
     $subjectType = $role === 'seller' ? SubjectType::Subject1 : SubjectType::Subject3;
     $dateType    = DateType::from($date_type_val);
-
-    $response = $client->invoices()->query()->metadata(
-        new MetadataRequest(
+    $refs = [];
+    // Stronicowanie (hasMore): strony po 250, najwyżej 40 stron. Przy 429 (limit zapytań KSeF) jedna ponowna próba po 5 s.
+    for ($page = 0; $page < 40; $page++) {
+        $req = new MetadataRequest(
             subjectType: $subjectType,
             dateRange: new DateRange(
                 dateType: $dateType,
                 from: DateRangeFrom::from($date_from . 'T00:00:00Z'),
                 to:   DateRangeTo::from($date_to   . 'T23:59:59Z'),
-            )
-        )
-    );
-
-    $body = json_decode($response->body(), true);
-    $list = $body['invoices'] ?? $body['list'] ?? [];
-
-    return array_values(array_filter(array_map(
-        fn($item) => $item['ksefReferenceNumber'] ?? $item['referenceNumber'] ?? '',
-        $list
-    )));
+            ),
+            pageSize: PageSize::from(250),
+            pageOffset: PageOffset::from($page),
+        );
+        try { $response = $client->invoices()->query()->metadata($req); }
+        catch (\Throwable $e) {
+            if (!str_contains($e->getMessage(), '429')) throw $e;
+            sleep(5);
+            $response = $client->invoices()->query()->metadata($req);
+        }
+        $body = json_decode($response->body(), true);
+        $list = $body['invoices'] ?? $body['list'] ?? [];
+        // KSeF 2.0 (metadata) zwraca numer w „ksefNumber”; starsze nazwy zostają na wszelki wypadek. Bez tego każda faktura
+        // miała pusty numer i znikała z wyniku (pobieranie zawsze dawało 0) — naprawione 2026-11-30.
+        $before = count($refs);
+        foreach ($list as $item) {
+            $n = (string)($item['ksefNumber'] ?? $item['ksefReferenceNumber'] ?? $item['referenceNumber'] ?? '');
+            if ($n !== '') $refs[$n] = true;
+        }
+        if (empty($body['hasMore']) || count($refs) === $before) break;
+    }
+    return array_keys($refs);
 }
 
 /**

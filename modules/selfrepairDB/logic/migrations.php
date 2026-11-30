@@ -2713,4 +2713,14 @@ return [
             itPortalEdokImportApply(ITP_SZO_URL);
         },
     ],
+
+    // Artykuł eodok/import-faktur (2026-11-30): „Rozlicz miesiąc”, automat KSeF, nowe nazwy („Dodaj dokumenty”, bez menu Import).
+    '2026-11_it_portal_edok_rozlicz_miesiac' => [
+        'desc' => 'Portal Usług IT: artykuł EODoK „rozliczenie miesiąca, faktury i wyciągi”',
+        'run'  => static function () use ($ROOT): void {
+            require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
+            require_once $ROOT . '/modules/it_portal/lib/itPortalEdokImportSeed.php';
+            itPortalEdokImportApply(ITP_SZO_URL);
+        },
+    ],
 ];

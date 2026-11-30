@@ -40,7 +40,7 @@ $fmtDate = fn($d) => preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', (string)$d, $m) ?
         <?php if (!$ksefOn): ?>
         <p class="small mb-0">Integracja KSeF jest wyłączona. Włącz ją w <a href="<?= APP_URL ?>/admin/kdok_ksef_settings.php">ustawieniach KSeF</a>.</p>
         <?php else: ?>
-        <form method="post" action="<?= h(route('edokImport.ksef')) ?>" class="row g-2 align-items-end" id="ksefForm">
+        <form method="post" action="<?= h(route('edokImport.ksef')) ?>" class="row g-2 align-items-end" id="ksefForm" onsubmit="var b=this.querySelector('button');b.disabled=true;b.textContent='Pobieram…';">
           <?= Router::csrfField() ?>
           <div class="col-sm-4">
             <label class="form-label small mb-1" for="ki_kier">Faktury</label>
