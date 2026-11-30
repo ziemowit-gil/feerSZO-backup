@@ -20,6 +20,55 @@ function tasksCalendarMigrate(): void
         created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
         last_used_at TEXT
     )");
+    try { db()->exec("ALTER TABLE task_ical_tokens ADD COLUMN nc_uid TEXT NOT NULL DEFAULT ''"); } catch (\Throwable $e) {}   // konto w chmurze z subskrypcją
+}
+
+// ── Subskrypcja w Nextcloudzie (Atlas) ──────────────────────────────────────
+// Polecenie 2026-11-30 „dodaj sensowne połączenia między zadaniami a NC”: jednym przyciskiem kalendarz „Zadania SZO” na koncie
+// osoby w chmurze (subskrypcja prywatnego kanału iCal, odświeżana co godzinę). Nowy link = podmiana adresu, wyłączenie = usunięcie.
+const TASKS_CAL_NC_URI = 'zadania-szo';
+
+/** Login osoby w chmurze ('' = brak konta). */
+function tasksCalendarCloudUid(int $uid): string
+{
+    try {
+        $r = db_one("SELECT cloud_uid FROM sso_accounts WHERE user_id = ? AND COALESCE(cloud_uid, '') <> '' LIMIT 1", [$uid]);
+        return (string)($r['cloud_uid'] ?? '');
+    } catch (\Throwable $e) { return ''; }
+}
+
+/** Czy subskrypcja w chmurze jest możliwa (Nextcloud z narzędziem NcPim). */
+function tasksCalendarNcAvailable(): bool
+{
+    try {
+        require_once dirname(__DIR__, 2) . '/modules/sso_logto/lib/SsoConfig.php';
+        require_once dirname(__DIR__, 2) . '/modules/cloudDav/lib/NcPim.php';
+        return SsoConfig::cloudConfigured() && SsoConfig::cloudKind() === 'nextcloud' && NcPim::available();
+    } catch (\Throwable $e) { return false; }
+}
+
+/** Login w chmurze, na którym jest subskrypcja ('' = brak). */
+function tasksCalendarNcUid(int $uid): string
+{
+    tasksCalendarMigrate();
+    return (string)(db_one("SELECT nc_uid FROM task_ical_tokens WHERE user_id=?", [$uid])['nc_uid'] ?? '');
+}
+
+/** Zakłada albo podmienia subskrypcję „Zadania SZO” (adres $url) na koncie w chmurze; $url null = usuwa. Wyjątek przy błędzie. */
+function tasksCalendarNcSync(int $uid, ?string $url, string $ncUid = ''): void
+{
+    require_once dirname(__DIR__, 2) . '/modules/cloudDav/lib/NcPim.php';
+    $ncUid = $ncUid !== '' ? $ncUid : tasksCalendarCloudUid($uid);
+    if ($ncUid === '') throw new RuntimeException('Nie masz jeszcze konta w chmurze plików.');
+    $targets = NcPim::targets();
+    NcPim::use($targets[0] ?? null);   // główna chmura (Atlas)
+    try {
+        if ($url === null) NcPim::removeSubscription($ncUid, TASKS_CAL_NC_URI);
+        else NcPim::ensureSubscription($ncUid, TASKS_CAL_NC_URI, 'Zadania SZO', $url, '#0E7490');
+    } finally {
+        NcPim::use(null);
+    }
+    if ($url !== null) db()->prepare("UPDATE task_ical_tokens SET nc_uid=? WHERE user_id=?")->execute([$ncUid, $uid]);
 }
 
 /**

@@ -26,22 +26,49 @@ final class CalendarController
         $workspaces = tasksPlusWorkspaces($uid);
         $token = tasksCalendarToken($uid);
         $icalUrl = $token ? route('cal.feed', ['token' => $token . '.ics']) : null;
+        $nc = ['available' => tasksCalendarNcAvailable(), 'account' => tasksCalendarCloudUid($uid) !== '', 'subscribed' => $token ? tasksCalendarNcUid($uid) !== '' : false];
 
         $body = Router::view(dirname(__DIR__) . '/view/calendar.php',
-            compact('view', 'year', 'month', 'f', 'weeks', 'items', 'workspaces', 'icalUrl'));
+            compact('view', 'year', 'month', 'f', 'weeks', 'items', 'workspaces', 'icalUrl', 'nc'));
         return tasksPlusPage('Kalendarz zadań', $body, $f['ws'], tasksCalendarMonthName($month) . ' ' . $year);
+    }
+
+    /** Kalendarz „Zadania SZO” w Nextcloudzie jednym przyciskiem (link iCal powstaje, gdy go nie ma). */
+    public function ncSubscribe(): ?string
+    {
+        $uid = (int)current_user()['id'];
+        $token = tasksCalendarToken($uid, true);
+        try {
+            tasksCalendarNcSync($uid, route('cal.feed', ['token' => $token . '.ics']));
+            flash_set('success', 'Kalendarz „Zadania SZO” jest w Twoim kalendarzu w chmurze. Nextcloud odświeża go co godzinę.');
+        } catch (\Throwable $e) {
+            error_log('[tasks] subskrypcja w chmurze: ' . $e->getMessage());
+            flash_set('danger', 'Nie udało się dodać kalendarza w chmurze: ' . $e->getMessage());
+        }
+        return Router::redirect(route('cal.index') . '#ical');
     }
 
     public function regenerate(): ?string
     {
-        tasksCalendarRegenerate((int)current_user()['id']);
-        flash_set('success', 'Wygenerowano nowy prywatny link do kalendarza. Poprzedni link przestał działać.');
+        $uid = (int)current_user()['id'];
+        $ncUid = tasksCalendarNcUid($uid);
+        $token = tasksCalendarRegenerate($uid);
+        if ($ncUid !== '') {
+            try { tasksCalendarNcSync($uid, route('cal.feed', ['token' => $token . '.ics']), $ncUid); }
+            catch (\Throwable $e) { error_log('[tasks] nowy link w chmurze: ' . $e->getMessage()); flash_set('warning', 'Nowy link działa, ale nie udało się go podmienić w chmurze: ' . $e->getMessage()); return Router::redirect(route('cal.index') . '#ical'); }
+        }
+        flash_set('success', 'Wygenerowano nowy prywatny link do kalendarza. Poprzedni link przestał działać.' . ($ncUid !== '' ? ' Kalendarz w chmurze używa już nowego linku.' : ''));
         return Router::redirect(route('cal.index') . '#ical');
     }
 
     public function revoke(): ?string
     {
-        tasksCalendarRevoke((int)current_user()['id']);
+        $uid = (int)current_user()['id'];
+        $ncUid = tasksCalendarNcUid($uid);
+        if ($ncUid !== '') {
+            try { tasksCalendarNcSync($uid, null, $ncUid); } catch (\Throwable $e) { error_log('[tasks] usunięcie subskrypcji: ' . $e->getMessage()); }
+        }
+        tasksCalendarRevoke($uid);
         flash_set('success', 'Link do kalendarza został wyłączony.');
         return Router::redirect(route('cal.index') . '#ical');
     }

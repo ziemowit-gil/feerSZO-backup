@@ -5,6 +5,7 @@
  * Adresy (…/tasks/router.php?_route=/…, tryb query); stare /modules/tasks_plus/router.php/… → alias w .htaccess:
  *   /kalendarz            — kalendarz terminów (miesiąc / lista), filtry ?ws, ?mine, ?done, ?m=RRRR-MM
  *   /kalendarz/ical       — POST: nowy prywatny link iCal; /kalendarz/ical/wylacz — POST: wyłączenie
+ *   /kalendarz/nextcloud  — POST: kalendarz „Zadania SZO” w Nextcloudzie (subskrypcja linku iCal)
  *   /ical/{token}.ics     — publiczny kanał iCal (autoryzacja tokenem)
  *   /sla                  — SLA i eskalacje (liderzy obszarów); POST /sla/zasady, POST /sla/sprawdz
  *   /obciazenie           — obciążenie zespołu (lider: wykonawcy jego obszarów, inni: własne); /obciazenie.csv
@@ -42,6 +43,7 @@ $r->group(['tasks'], function (Router $r) {
     $r->get('/kalendarz', [CalendarController::class, 'index'])->name('cal.index');
     $r->post('/kalendarz/ical', [CalendarController::class, 'regenerate'])->name('cal.token');
     $r->post('/kalendarz/ical/wylacz', [CalendarController::class, 'revoke'])->name('cal.revoke');
+    $r->post('/kalendarz/nextcloud', [CalendarController::class, 'ncSubscribe'])->name('cal.nc');
     $r->get('/sla', [SlaController::class, 'index'])->name('sla.index');
     $r->post('/sla/zasady', [SlaController::class, 'save'])->name('sla.save');
     $r->post('/sla/sprawdz', [SlaController::class, 'runNow'])->name('sla.run');

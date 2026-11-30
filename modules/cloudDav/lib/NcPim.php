@@ -133,6 +133,28 @@ final class NcPim
         return ['id' => (int)($j['id'] ?? 0), 'created' => !empty($j['created'])];
     }
 
+    /**
+     * Subskrypcja kalendarza z odnośnika (kalendarz tylko do odczytu, Nextcloud odświeża go sam). Adres idzie plikiem
+     * tymczasowym (przez scp przy chmurze zdalnej), nie w argumentach polecenia. @return array{id:int, created:bool}
+     */
+    public static function ensureSubscription(string $uid, string $uri, string $name, string $url, string $color = ''): array
+    {
+        $tmp = tempnam(sys_get_temp_dir(), 'szo-sub');
+        file_put_contents($tmp, $url);
+        chmod($tmp, 0600);
+        try {
+            $j = self::tool(['ensure-subscription', $uid, $uri, $name, $tmp, $color]);
+        } finally {
+            @unlink($tmp);
+        }
+        return ['id' => (int)($j['id'] ?? 0), 'created' => !empty($j['created'])];
+    }
+
+    public static function removeSubscription(string $uid, string $uri): bool
+    {
+        return !empty(self::tool(['remove-subscription', $uid, $uri])['removed']);
+    }
+
     /** @return array{created:int, updated:int, failed:int, errors:list<string>} */
     public static function importVcards(string $uid, string $uri, string $file): array
     {
@@ -157,6 +179,7 @@ final class NcPim
     {
         if (self::ssh()) {
             if (in_array($args[0] ?? '', ['import-vcards'], true)) $args[3] = self::push((string)$args[3]);
+            if (($args[0] ?? '') === 'ensure-subscription') $args[4] = self::push((string)$args[4]);
             $script = self::push(self::script());
         } else {
             $script = self::script();

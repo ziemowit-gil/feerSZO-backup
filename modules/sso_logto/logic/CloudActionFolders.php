@@ -55,7 +55,16 @@ final class CloudActionFolders
             db()->rollBack();
             throw $e;
         }
+        if (!$row) {
+            // pierwsze podpięcie: Readme.md z linkami do karty działania i tablicy projektu
+            $app = rtrim(APP_URL, '/');
+            $actionId = (int)(db_one("SELECT action_id FROM task_workspaces WHERE id = ?", [$wsId])['action_id'] ?? 0);
+            WsCloud::readme($mount, "# " . basename($mount) . "\n\nFolder projektu z modułu Działania w SZO. Widzą go koordynator i wolontariusze działania.\n\n"
+                . "- [Karta działania](" . $app . '/dzialania/' . $actionId . ")\n- [Tablica projektu w Zadaniach](" . $app . '/tasks/index.php?ws=' . $wsId . ")\n\n"
+                . "Pliki zadań są w podfolderze Zadania.\n");
+        }
     }
+
 
     public static function root(): string
     {

@@ -2,7 +2,7 @@
 /**
  * tasks/view/calendar.php — Kalendarz zadań (Metro).
  * Wejście: $view (month|agenda), $year, $month, $f (ws, mine, done), $weeks, $items (Y-m-d => zadania),
- * $workspaces, $icalUrl (null = link wyłączony).
+ * $workspaces, $icalUrl (null = link wyłączony), $nc (available, account, subscribed: kalendarz „Zadania SZO” w chmurze).
  */
 $q = fn(array $over = []) => route('cal.index', array_filter(array_merge([
     'view' => $view, 'm' => sprintf('%04d-%02d', $year, $month),
@@ -151,7 +151,18 @@ try {
 <h2 class="tp-section" id="ical">Kalendarz w Nextcloudzie i w telefonie (iCal)</h2>
 <div class="tp-group">
   <p class="tp-muted" style="margin-top:0">Prywatny link pokazuje nieukończone zadania z terminem, które są <strong>przypisane do Ciebie</strong>.</p>
-  <p class="tp-muted">W Nextcloudzie otwórz Kalendarz, kliknij „+ Nowy kalendarz” i wybierz „Nowa subskrypcja z odnośnika”. Wklej link i zapisz.
+  <?php if (!empty($nc['available']) && !empty($nc['account'])): ?>
+  <div class="tp-group" style="border-left:4px solid #0E7490;margin:.6rem 0">
+    <?php if (!empty($nc['subscribed'])): ?>
+    <p style="margin:0 0 .4rem"><i class="bi bi-check-circle" aria-hidden="true"></i> Twoje zadania są w kalendarzu „Zadania SZO” w chmurze plików. Nextcloud odświeża go co godzinę.</p>
+    <?php else: ?>
+    <p style="margin:0 0 .4rem">Dodaj swoje zadania z terminem do kalendarza w chmurze plików. Zobaczysz je w Nextcloudzie i w telefonie, jeśli masz w nim kalendarz z chmury.</p>
+    <form method="post" action="<?= h(route('cal.nc')) ?>"><?= Router::csrfField() ?>
+      <button class="tp-btn" type="submit"><i class="bi bi-calendar-plus" aria-hidden="true"></i>Dodaj do kalendarza w chmurze</button></form>
+    <?php endif; ?>
+  </div>
+  <?php endif; ?>
+  <p class="tp-muted">Ręcznie: w Nextcloudzie otwórz Kalendarz, kliknij „+ Nowy kalendarz” i wybierz „Nowa subskrypcja z odnośnika”. Wklej link i zapisz.
     Ten sam link dodasz w Thunderbirdzie (Nowy kalendarz → W sieci) i na iPhonie (Ustawienia → Kalendarz → Konta → Dodaj subskrypcję).
     Kalendarz pobiera zmiany co jakiś czas, więc nowe zadanie może pojawić się w nim z opóźnieniem.</p>
   <p class="tp-muted">Nie udostępniaj linku. Kto go zna, zobaczy Twoje terminy.</p>

@@ -9,6 +9,10 @@
  *   php84 -d apc.enable_cli=1 szoNcPim.php <katalog Nextclouda> ensure-calendar    <uid> <uri> <nazwa> [kolor]
  *   php84 -d apc.enable_cli=1 szoNcPim.php <katalog Nextclouda> ensure-addressbook <uid> <uri> <nazwa>
  *   php84 -d apc.enable_cli=1 szoNcPim.php <katalog Nextclouda> import-vcards      <uid> <uri> <plik.vcf>
+ *   php84 -d apc.enable_cli=1 szoNcPim.php <katalog Nextclouda> ensure-subscription <uid> <uri> <nazwa> <plik z adresem> [kolor]
+ *   php84 -d apc.enable_cli=1 szoNcPim.php <katalog Nextclouda> remove-subscription <uid> <uri>
+ * Subskrypcja = kalendarz z odnośnika (np. prywatny kanał iCal Zadań SZO); adres w pliku, nie w argumentach (token nie trafia
+ * na listę procesów). Istniejąca subskrypcja z innym adresem jest zakładana od nowa (nowy link po „Wygeneruj nowy link”).
  *
  * Wynik: jedna linia JSON na stdout ({"ok":true,...} albo {"ok":false,"error":"..."}), kod wyjścia 0 albo różny od 0.
  * Karty: adres = UID karty + „.vcf” (UID „outlook-<sha1>” z PimVcard), istniejąca karta jest nadpisywana (bez duplikatów).
@@ -21,7 +25,7 @@ $say = static function (array $a, int $code = 0): never {
 };
 [, $root, $cmd, $uid] = $argv + [null, '', '', ''];
 if (!is_string($root) || !is_file(rtrim($root, '/') . '/lib/base.php')) $say(['ok' => false, 'error' => 'brak Nextclouda w ' . $root], 2);
-if (!in_array($cmd, ['ensure-calendar', 'ensure-addressbook', 'import-vcards'], true)) $say(['ok' => false, 'error' => 'nieznane polecenie'], 2);
+if (!in_array($cmd, ['ensure-calendar', 'ensure-addressbook', 'import-vcards', 'ensure-subscription', 'remove-subscription'], true)) $say(['ok' => false, 'error' => 'nieznane polecenie'], 2);
 if (!preg_match('/^[A-Za-z0-9._@+\-]{1,128}$/', (string)$uid)) $say(['ok' => false, 'error' => 'nieprawidłowy login'], 2);
 $uri = (string)($argv[4] ?? '');
 if (!preg_match('/^[a-z0-9][a-z0-9\-]{0,99}$/', $uri)) $say(['ok' => false, 'error' => 'nieprawidłowy adres kolekcji'], 2);
@@ -41,6 +45,28 @@ try {
         if (preg_match('/^#[0-9A-Fa-f]{6}$/', $color)) $props['{http://apple.com/ns/ical/}calendar-color'] = $color;
         $id = $cal->createCalendar($principal, $uri, $props);
         $say(['ok' => true, 'id' => (int)$id, 'created' => true]);
+    }
+
+    if ($cmd === 'ensure-subscription' || $cmd === 'remove-subscription') {
+        $cal = \OCP\Server::get(\OCA\DAV\CalDAV\CalDavBackend::class);
+        $ex = null;
+        foreach ($cal->getSubscriptionsForUser($principal) as $sub) if ($sub['uri'] === $uri) $ex = $sub;
+        if ($cmd === 'remove-subscription') {
+            if ($ex) $cal->deleteSubscription((int)$ex['id']);
+            $say(['ok' => true, 'removed' => (bool)$ex]);
+        }
+        $file = (string)($argv[6] ?? '');
+        $source = is_file($file) ? trim((string)file_get_contents($file)) : '';
+        if (!preg_match('#^https://[^\s]+$#', $source)) $say(['ok' => false, 'error' => 'nieprawidłowy adres subskrypcji'], 4);
+        if ($ex && ($ex['source'] ?? '') === $source) $say(['ok' => true, 'id' => (int)$ex['id'], 'created' => false]);
+        if ($ex) $cal->deleteSubscription((int)$ex['id']);
+        $props = ['{http://calendarserver.org/ns/}source' => new \Sabre\DAV\Xml\Property\Href($source),
+                  '{DAV:}displayname' => mb_substr((string)($argv[5] ?? $uri), 0, 200),
+                  '{http://calendarserver.org/ns/}refreshrate' => 'PT1H'];
+        $color = (string)($argv[7] ?? '');
+        if (preg_match('/^#[0-9A-Fa-f]{6}$/', $color)) $props['{http://apple.com/ns/ical/}calendar-color'] = $color;
+        $id = $cal->createSubscription($principal, $uri, $props);
+        $say(['ok' => true, 'id' => (int)$id, 'created' => true, 'replaced' => (bool)$ex]);
     }
 
     $card = \OCP\Server::get(\OCA\DAV\CardDAV\CardDavBackend::class);

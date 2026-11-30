@@ -617,6 +617,10 @@ function ws_cloud_create_task_folder(int $task_id, ?int $user_id = null): ?array
             'drive_id'         => WsCloud::api()->apiUid(),
             'created_by'       => $user_id ?? (current_user()['id'] ?? null),
         ]);
+        $taskUrl = rtrim(APP_URL, '/') . '/tasks/index.php?ws=' . $ws_id . '&task=' . $task_id;
+        WsCloud::readme($nc['path'], "# " . trim((string)$task['title']) . "\n\nPliki zadania ZAD-" . $task_id . " z modułu Zadania w SZO.\n\n"
+            . "- [Otwórz zadanie w SZO](" . $taskUrl . ")\n- [Tablica obszaru](" . rtrim(APP_URL, '/') . '/tasks/index.php?ws=' . $ws_id . ")\n\n"
+            . "Pliki dodane tutaj nie pojawią się same na liście plików zadania w SZO. Żeby je tam mieć, dodaj je w oknie zadania.\n");
         WsCloud::syncQuiet($ws_id);
         return db_one("SELECT * FROM ws_folders WHERE id = ?", [$fid]);
     } catch (\Throwable $e) {

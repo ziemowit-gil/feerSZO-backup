@@ -295,6 +295,24 @@ final class WsCloud
         return $res;
     }
 
+    /**
+     * Readme.md w folderze (Nextcloud pokazuje go nad listą plików) — tylko gdy go nie ma, więc zmiany osób zostają.
+     * Polecenie 2026-11-30 „dodaj sensowne połączenia między zadaniami a NC”: z folderu w chmurze wracasz linkiem do SZO.
+     */
+    public static function readme(string $folderPath, string $markdown): void
+    {
+        try {
+            $api = self::api();
+            $path = rtrim($folderPath, '/') . '/Readme.md';
+            if ($api->ownStat($path) !== null) return;
+            $tmp = tempnam(sys_get_temp_dir(), 'szo-readme');
+            file_put_contents($tmp, $markdown);
+            try { $api->ownPut($path, $tmp); } finally { @unlink($tmp); }
+        } catch (\Throwable $e) {
+            error_log('[WsCloud] Readme.md w ' . $folderPath . ': ' . $e->getMessage());
+        }
+    }
+
     /** Obszar Zadań działania (task_workspaces.action_id, tasks/lib/tasksActionWorkspaces.php). */
     public static function isActionWorkspace(int $wsId): bool
     {
