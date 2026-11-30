@@ -182,6 +182,7 @@ function edokMonthByProject(string $ym): array {
     $alok = edokPrzAlokacjaMany(array_column($docs, null, 'id'));   // podział dekretacji i przeniesienia (wydatki i przychody)
     $g = [];
     $add = function (string $k, string $r, string $p, float $kw) use (&$g) {
+        if ($r === 'rozrachunek') return;   // składowa rachunków — nie koszt
         $key = $k . '|' . $r . '|' . trim($p);
         $g[$key] ??= ['kierunek' => $k, 'rodzaj' => EDOK_RODZAJ_DZIALALNOSCI[$r] ?? ($r !== '' ? $r : 'bez dekretacji'), 'projekt' => trim($p), 'suma' => 0.0, 'n' => 0];
         $g[$key]['suma'] += $kw;

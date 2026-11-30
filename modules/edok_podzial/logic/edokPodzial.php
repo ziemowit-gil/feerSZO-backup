@@ -95,7 +95,7 @@ function edokPodzialFromPost(array $dz, array $kw, float $brutto): array {
         $k = trim((string)($kw[$i] ?? ''));
         if ($v === '' && $k === '') continue;
         [$r, $p] = array_pad(explode('|', $v, 2), 2, '');
-        if (!isset(EDOK_RODZAJ_DZIALALNOSCI[$r])) return [[], 'Wybierz działanie w każdym wierszu podziału.'];
+        if (!isset(EDOK_RODZAJ_DZIALALNOSCI[$r]) && $r !== 'rozrachunek') return [[], 'Wybierz działanie w każdym wierszu podziału.'];
         if ($r === 'projekt' && trim($p) === '') return [[], 'Przy projekcie wybierz zadanie publiczne albo projekt.'];
         $kwota = $k === '' ? null : round((float)str_replace([' ', "\u{00A0}", ','], ['', '', '.'], $k), 2);
         $rows[] = ['rodzaj' => $r, 'projekt' => trim($p), 'kwota' => $kwota];
@@ -133,8 +133,11 @@ function edokPodzialSave(int $docId, array $rows, int $uid, string $pin = '', bo
             if ($err = edokPrzCheckPin($uid, $pin, $docId)) return $err;
         }
     }
-    $glowna = $rows[0];
+    // Główna dekretacja = największa część kosztowa; część „rozrachunek” (składowa rachunków) nie jest działaniem.
+    $koszt = array_values(array_filter($rows, fn($r) => $r['rodzaj'] !== 'rozrachunek'));
+    $glowna = $koszt[0] ?? ['rodzaj' => '', 'projekt' => ''];
     db_exec("UPDATE edok_documents SET rodzaj_dzialalnosci = ?, projekt = ?, updated_at = datetime('now') WHERE id = ?", [$glowna['rodzaj'], $glowna['projekt'], $docId]);
+    if (!$koszt) db_exec("UPDATE edok_documents SET rozrachunek = 1 WHERE id = ?", [$docId]);
     db_exec("DELETE FROM edok_podzial WHERE doc_id = ?", [$docId]);
     if (count($rows) > 1) {
         foreach ($rows as $r) db_insert('edok_podzial', ['doc_id' => $docId, 'rodzaj' => $r['rodzaj'], 'projekt' => $r['projekt'], 'kwota' => $r['kwota'], 'created_at' => date('Y-m-d H:i:s')]);
@@ -168,6 +171,7 @@ function edokPodzialWidget(string $id, float $brutto, array $rows, string $name 
             foreach ($opts as $o) if ($o['rodzaj'] === $g) { $ov = $g . '|' . $o['nazwa']; $h .= '<option value="' . h($ov) . '"' . (mb_strtolower($v) === mb_strtolower($ov) ? ' selected' : '') . '>' . h($o['kod'] . ' ' . $o['nazwa']) . '</option>'; }
             $h .= '</optgroup>';
         }
+        $h .= '<optgroup label="Rozrachunek"><option value="rozrachunek|"' . ($v === 'rozrachunek|' ? ' selected' : '') . '>Rozrachunek: składowa rachunków (nie koszt)</option></optgroup>';
         return $h . '</select>';
     };
     if (!$rows) $rows = [['rodzaj' => '', 'projekt' => '', 'kwota' => null]];
@@ -245,10 +249,17 @@ function edokPodzialZusUs(array $doc): ?array {
     $exp = edok_zus_us_oczekiwane($okres);
     if (!$exp['pozycje']) return null;
     require_once dirname(__DIR__, 2) . '/edok_przeniesienia/logic/edokPrzeniesienia.php';
-    $w = []; $bez = 0; $n = 0;
+    $w = []; $bez = 0; $n = 0; $prac = 0.0;
+    $st = function_exists('edok_zus_us_stawki') ? edok_zus_us_stawki() : ['org_zus' => 0];
     foreach ($exp['pozycje'] as $p) {
         $waga = (float)$p[$co];
         if ($waga <= 0) continue;
+        if ($co === 'zus') {   // składka Fundacji (koszt) i pracownika (składowa rachunku — rozrachunek)
+            $fund = round((float)$p['brutto'] * (float)$st['org_zus'], 2);
+            $prac += max(0.0, $waga - $fund);
+            $waga = $fund;
+            if ($waga <= 0) continue;
+        }
         $d = db_one("SELECT * FROM edok_documents WHERE nr_faktury = ? AND status NOT IN ('odrzucony','wycofany') ORDER BY id DESC LIMIT 1", [$p['rachunek']]);
         if (!$d) { try { $wy = db_one("SELECT doc_id FROM edok_wyplaty WHERE rachunek = ? ORDER BY id DESC LIMIT 1", [$p['rachunek']]); if ($wy) $d = db_one("SELECT * FROM edok_documents WHERE id = ? AND status NOT IN ('odrzucony','wycofany')", [(int)$wy['doc_id']]); } catch (\Throwable $e) {} }
         $alok = $d ? edokPrzAlokacja($d) : [];
@@ -257,6 +268,7 @@ function edokPodzialZusUs(array $doc): ?array {
         $n++;
         foreach ($alok as $k => $v) if ($k !== '|' && $v > 0) $w[$k] = ($w[$k] ?? 0) + $waga * $v / $tot;
     }
+    if ($prac > 0) $w['rozrachunek|'] = $prac;
     if (!$w) return null;
     $brutto = abs(_edok_kwota_float((string)($doc['kwota_brutto'] ?? '0')));
     $suma = array_sum($w);
@@ -264,7 +276,7 @@ function edokPodzialZusUs(array $doc): ?array {
     $rows = [];
     foreach ($w as $k => $v) { [$r, $pr] = edokPrzSplitKey($k); $rows[] = ['rodzaj' => $r, 'projekt' => $pr, 'kwota' => $brutto > 0 ? round($brutto * $v / $suma, 2) : null]; }
     if ($brutto > 0) { $diff = round($brutto - array_sum(array_column($rows, 'kwota')), 2); $rows[0]['kwota'] = round($rows[0]['kwota'] + $diff, 2); }
-    $why = 'według ' . ($co === 'zus' ? 'składek ZUS' : 'zaliczek PIT') . ' z ' . $n . ' rachunków za ' . edok_okres_label($okres) . ($bez ? '; ' . $bez . ' rachunków bez dekretacji pominięto' : '');
+    $why = 'według ' . ($co === 'zus' ? 'składek ZUS (część Fundacji: koszt wg dekretacji rachunków; część pracownika: rozrachunek)' : 'zaliczek PIT') . ' z ' . $n . ' rachunków za ' . edok_okres_label($okres) . ($bez ? '; ' . $bez . ' rachunków bez dekretacji pominięto' : '');
     return ['rows' => $rows, 'why' => $why];
 }
 

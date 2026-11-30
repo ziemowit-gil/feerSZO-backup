@@ -65,6 +65,7 @@ foreach ($rows as $d) {
     if (!$al || $d['_brutto'] == 0.0 || (count($al) === 1 && array_key_first($al) === edokPrzKey((string)$d['rodzaj_dzialalnosci'], (string)$d['projekt']))) { $d['_grp'] = zw_dzialanie($d); $parts[] = $d; continue; }
     foreach ($zw_alok[(int)$d['id']] as $key => $kw) {
         [$rz, $pz] = edokPrzSplitKey($key);
+        if ($rz === 'rozrachunek') continue;   // składowa rachunków — nie koszt
         $c = $d; $f = $kw / $d['_brutto'];
         $c['_grp'] = zw_dzialanie(['rodzaj_dzialalnosci' => $rz, 'projekt' => $pz]);
         $c['_netto'] = round($d['_netto'] * $f, 2); $c['_vat'] = round($kw - $c['_netto'], 2); $c['_brutto'] = $kw;
@@ -107,7 +108,7 @@ if ($pokazP) {
         $czesci = [];
         $al = $alokP[(int)$d0['id']] ?? [];
         if (count($al) > 1 && $d0['_brutto'] != 0.0) {
-            foreach ($al as $key => $kw) { [$rz, $pz] = edokPrzSplitKey($key); $c = $d0; $f = $kw / $d0['_brutto'];
+            foreach ($al as $key => $kw) { [$rz, $pz] = edokPrzSplitKey($key); if ($rz === 'rozrachunek') continue; $c = $d0; $f = $kw / $d0['_brutto'];
                 $c['_grp'] = zw_dzialanie(['rodzaj_dzialalnosci' => $rz, 'projekt' => $pz]); $c['_brutto'] = $kw; $c['_netto'] = round($d0['_netto'] * $f, 2); $c['_vat'] = round($kw - $c['_netto'], 2); $c['_czesc'] = true; $czesci[] = $c; }
         } else { $d0['_grp'] = zw_dzialanie($d0); $czesci[] = $d0; }
         foreach ($czesci as $d) {

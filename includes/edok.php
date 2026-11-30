@@ -1334,6 +1334,7 @@ function edok_transfer_add(array $d, int $user_id): int {
 
 function edok_transfer_label_klasyfikacja(string $rodzaj, string $projekt): string {
     if ($rodzaj === '') return '—';
+    if ($rodzaj === 'rozrachunek') return 'Rozrachunek (składowa rachunków, nie koszt)';
     $label = EDOK_RODZAJ_DZIALALNOSCI[$rodzaj] ?? $rodzaj;
     if (trim($projekt) === '') return $label;
     // Działanie ze słownika z kodem (modules/edok_dzialania); przy projekcie sam projekt, przy pozostałych rodzaj + subkategoria.

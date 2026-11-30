@@ -61,6 +61,7 @@ function edokPrzSplitKey(string $key): array {
 function edokPrzLabel(string $rodzaj, string $projekt): string {
     $projekt = trim($projekt);
     if ($rodzaj === '' && $projekt === '') return 'Bez działania (do dekretacji)';
+    if ($rodzaj === 'rozrachunek') return 'Rozrachunek (składowa rachunków, nie koszt)';
     if ($projekt !== '') {   // kod ze słownika działań, np. „P-001 Forum Dostępności”
         require_once dirname(__DIR__, 2) . '/edok_dzialania/logic/edokDzialania.php';
         try { $projekt = edokDzLabel($projekt, $rodzaj); } catch (\Throwable $e) {}
