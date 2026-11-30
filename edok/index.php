@@ -136,6 +136,23 @@ $docs = db_all(
     . ($is_csv ? '' : " LIMIT {$per_page} OFFSET " . (($page - 1) * $per_page)),
     $params
 );
+// Suma kwot przy filtrze miesiąca: wszystkie pasujące dokumenty (nie tylko strona), per waluta, bez odrzuconych
+// i wycofanych; korekty wchodzą ze swoim znakiem. Kwoty w bazie to tekst („1 234,56”) — liczone w PHP.
+$mies_suma = [];
+$mies_suma_n = 0;
+if ($filter_mies !== '' && !$is_csv) {
+    foreach (db_all("SELECT kwota_netto, kwota_brutto, waluta FROM edok_documents WHERE " . implode(' AND ', $where) . " AND status NOT IN ('odrzucony','wycofany')", $params) as $r) {
+        $w = trim((string)$r['waluta']) ?: 'PLN';
+        $mies_suma[$w] ??= ['brutto' => 0.0, 'netto' => 0.0, 'bez_netto' => 0];
+        $mies_suma[$w]['brutto'] += _edok_kwota_float((string)$r['kwota_brutto']);
+        if (trim((string)$r['kwota_netto']) === '') $mies_suma[$w]['bez_netto']++;
+        else $mies_suma[$w]['netto'] += _edok_kwota_float((string)$r['kwota_netto']);
+        $mies_suma_n++;
+    }
+    ksort($mies_suma);
+    if (isset($mies_suma['PLN'])) $mies_suma = ['PLN' => $mies_suma['PLN']] + $mies_suma;
+}
+$kwota_fmt = fn(float $v): string => number_format(round($v, 2), 2, ',', "\u{00A0}");
 $page_url = fn(int $n): string => APP_URL . '/edok/index.php?' . http_build_query(array_merge(array_diff_key($_GET, ['export' => 1]), ['page' => $n]));
 foreach ($docs as &$d) {
     $d['steps'] = [];
@@ -257,6 +274,10 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
 .edl-seg a { @apply tw-px-3 tw-py-1.5 tw-text-sm tw-text-neutral-800 tw-no-underline hover:tw-bg-neutral-200; }
 .edl-seg a + a { @apply tw-border-0 tw-border-l tw-border-solid tw-border-neutral-400; }
 .edl-seg a[aria-current="true"] { @apply tw-bg-neutral-900 tw-text-white; }
+.edl-sum { @apply tw-flex tw-flex-wrap tw-items-baseline tw-gap-x-4 tw-gap-y-1 tw-mb-2 tw-px-3 tw-py-2 tw-bg-white tw-border tw-border-solid tw-border-neutral-300 tw-text-sm tw-text-neutral-800; }
+.edl-sum__t { @apply tw-font-semibold; }
+.edl-sum__v b { @apply tw-text-base tw-tabular-nums; }
+.edl-sum__n { @apply tw-text-neutral-600 tw-text-xs; }
 .edl-seg__lbl { @apply tw-px-2 tw-py-1.5 tw-text-sm tw-text-neutral-700 tw-bg-neutral-100 tw-border-0 tw-border-r tw-border-solid tw-border-neutral-400; }
 .edl-adv { @apply tw-bg-neutral-100 tw-border-0 tw-border-l-[6px] tw-border-solid tw-border-[#0072c6] tw-mb-3; }
 .edl-adv > summary { @apply tw-cursor-pointer tw-px-4 tw-py-2 tw-text-sm tw-font-semibold tw-text-neutral-900; }
@@ -500,6 +521,18 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
 <?php include __DIR__ . '/../modules/edok_bulk/view/result.php'; ?>
 
 <?php $from_n = $total_docs ? ($page - 1) * $per_page + 1 : 0; $to_n = min($page * $per_page, $total_docs); ?>
+<?php if ($filter_mies !== ''): ?>
+<div class="edl-sum" role="status" aria-label="Suma kwot za <?= h($mies_label($filter_mies)) ?>">
+  <span class="edl-sum__t">Suma <?= h($filter_kierunek === 'przychod' ? 'przychodów' : ($filter_kierunek === 'wydatek' ? 'wydatków' : 'dokumentów')) ?>, <?= h($mies_label($filter_mies)) ?>:</span>
+  <?php if (!$mies_suma): ?>
+  <span>brak dokumentów</span>
+  <?php else: foreach ($mies_suma as $w => $x): ?>
+  <span class="edl-sum__v"><b><?= h($kwota_fmt($x['brutto'])) ?>&nbsp;<?= h($w) ?></b> brutto<?php if ($x['bez_netto'] === 0): ?>, netto <?= h($kwota_fmt($x['netto'])) ?>&nbsp;<?= h($w) ?><?php endif; ?></span>
+  <?php endforeach; ?>
+  <span class="edl-sum__n"><?= $mies_suma_n ?> dok., bez odrzuconych i wycofanych</span>
+  <?php endif; ?>
+</div>
+<?php endif; ?>
 <div class="edl-meta">
   <span role="status">Dokumenty <strong><?= $from_n ?>–<?= $to_n ?></strong> z <strong><?= $total_docs ?></strong><?= $filter_mies !== '' ? ': ' . h(($filter_kierunek === 'przychod' ? 'przychody' : ($filter_kierunek === 'wydatek' ? 'wydatki' : 'wszystkie')) . ', ' . $mies_label($filter_mies)) : '' ?><?= $filters_any ? ' (po filtrach)' : '' ?></span>
   <span>Zaznacz dokumenty, żeby użyć akcji zbiorczych (pasek na dole)<?= $can_export ? ' lub wyeksportować przelewy zaakceptowanych, nieopłaconych wydatków' : '' ?>.<?php if ($pages > 1): ?> · Strona <?= $page ?> z <?= $pages ?><?php endif; ?></span>
