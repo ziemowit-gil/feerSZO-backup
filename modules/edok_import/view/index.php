@@ -13,7 +13,8 @@ $fmtDate = fn($d) => preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', (string)$d, $m) ?
 <div class="d-flex align-items-center flex-wrap mb-3 gap-2">
   <a href="<?= APP_URL ?>/edok/index.php" class="btn btn-sm btn-outline-secondary" aria-label="Wróć do listy EODoK"><i class="bi bi-arrow-left" aria-hidden="true"></i></a>
   <h1 class="h4 mb-0"><i class="bi bi-inboxes" aria-hidden="true"></i> Import faktur z kontrolą duplikatów</h1>
-  <a href="<?= h(route('edokImport.dups')) ?>" class="btn btn-sm btn-outline-danger ms-auto"><i class="bi bi-files" aria-hidden="true"></i> Duplikaty już w EODoK</a>
+  <a href="<?= APP_URL ?>/uslugi-it/uslugi/eodok/import-faktur" class="btn btn-sm btn-outline-secondary ms-auto" target="_blank" rel="noopener"><i class="bi bi-question-circle" aria-hidden="true"></i> Instrukcja<span class="visually-hidden"> (otwiera się w nowej karcie)</span></a>
+  <a href="<?= h(route('edokImport.dups')) ?>" class="btn btn-sm btn-outline-danger"><i class="bi bi-files" aria-hidden="true"></i> Duplikaty już w EODoK</a>
 </div>
 
 <?= flash_html() ?>
