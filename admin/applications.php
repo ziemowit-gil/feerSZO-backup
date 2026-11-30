@@ -135,7 +135,7 @@ include dirname(__DIR__) . '/includes/header.php';
       <tr<?= $app['status'] === 'nowy' ? ' class="fw-semibold"' : '' ?>>
         <td>
           <i class="bi <?= h($app['type_icon'] ?? 'bi-file-text') ?> text-primary me-1" aria-hidden="true"></i>
-          <a href="<?= h($url) ?>" class="text-decoration-none"><?= h($app['tytul']) ?></a>
+          <a href="<?= h($url) ?>" class="text-decoration-none"><?= h($app['tytul']) ?></a><?php if (trim((string)($app['ex_officio_by'] ?? '')) !== ''): ?> <span class="badge text-bg-dark" title="Złożony z urzędu przez <?= h($app['ex_officio_by']) ?>">z urzędu</span><?php endif; ?>
           <?php if (!empty($app['doc_number'])): ?><div class="small text-muted fw-normal font-monospace"><?= h($app['doc_number']) ?></div><?php endif; ?>
         </td>
         <td><?= h($app['user_name']) ?><div class="small text-muted fw-normal"><?= h($app['user_email']) ?></div></td>

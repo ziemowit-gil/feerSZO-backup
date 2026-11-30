@@ -1102,6 +1102,8 @@ require_once dirname(dirname(__DIR__)) . '/modules/contractIt/logic/ContractIt.p
 <!-- ═══════════════════ TAB 3 — DOKUMENTY ═══════════════════ -->
 <div class="tab-pane fade<?php if($_tab==='docs') echo ' show active'; ?>" id="tab-docs" role="tabpanel">
 
+  <?php require_once dirname(__DIR__, 2) . '/modules/application_documents/view/contractApplications.php'; echo appDocsContractPanelHtml('zlecenie', (int)$id, (string)($row['email'] ?? '')); ?>
+
   <div class="card shadow-sm mb-3">
   <div class="card-header fw-semibold d-flex justify-content-between align-items-center">
     <span><i class="bi bi-envelope-paper"></i> Pisma</span>

@@ -90,7 +90,8 @@ include dirname(__DIR__) . '/includes/header.php';
     <i class="bi <?= h($app['type_icon'] ?? 'bi-file-text') ?> text-primary fs-4" aria-hidden="true"></i>
   </div>
   <div class="flex-grow-1">
-    <h1 class="h4 mb-1"><?= h($app['tytul']) ?> <span class="badge bg-<?= $st['class'] ?> align-middle fs-6"><?= $st['label'] ?></span></h1>
+    <h1 class="h4 mb-1"><?= h($app['tytul']) ?> <span class="badge bg-<?= $st['class'] ?> align-middle fs-6"><?= $st['label'] ?></span><?php if (trim((string)($app['ex_officio_by'] ?? '')) !== ''): ?> <span class="badge text-bg-dark align-middle fs-6">z urzędu</span><?php endif; ?></h1>
+    <?php if (trim((string)($app['ex_officio_by'] ?? '')) !== ''): ?><p class="small text-muted mb-1">Złożony z urzędu przez administratora <?= h($app['ex_officio_by']) ?>. Osoba, której dotyczy, go nie składała.</p><?php endif; ?>
     <div class="text-muted small d-flex flex-wrap gap-2 align-items-center">
       <span><?= h($app['type_label'] ?? '—') ?></span>
       <span class="opacity-50">·</span>

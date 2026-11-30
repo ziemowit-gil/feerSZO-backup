@@ -1970,6 +1970,8 @@ $_active_tab = ($_tab !== 'all' && isset($_tabs_def[$_tab])) ? $_tab : array_key
 
   <?= katwer_banner_html($TYPE, $id) ?>
 
+  <?php require_once dirname(__DIR__, 2) . '/modules/application_documents/view/contractApplications.php'; echo appDocsContractPanelHtml('wolontariat', (int)$id, (string)($row['email'] ?? '')); ?>
+
   <!-- ── Dokumenty umowy ─────────────────────────────────────────────────── -->
   <?php $_cte_templates = cte_list($TYPE); // wzory dokumentów dostępne dla tego typu umowy ?>
   <div class="cv-section">
