@@ -155,7 +155,7 @@ function _edok_bank_name_score(string $doc_name, string $haystack): int {
  * Wypływ (D) → wydatki, wpływ (C) → przychody i korekty. Numer EODoK w tytule (tytuł przelewu z Preliminarza
  * zaczyna się od niego) to najsilniejszy sygnał.
  */
-function edok_bank_candidates(array $tx, int $limit = 5): array {
+function edok_bank_candidates(array $tx, int $limit = 5, bool $withNameOnly = false): array {
     $kierunek = $tx['znak'] === 'C' ? 'przychod' : 'wydatek';
     $docs = db_all(
         "SELECT d.* FROM edok_documents d
@@ -197,10 +197,38 @@ function edok_bank_candidates(array $tx, int $limit = 5): array {
         $nm = _edok_bank_name_score((string)$d['kontrahent_nazwa'], $name . ' ' . mb_strtoupper((string)$tx['tytul']));
         if ($nm === 2) { $score += 40; $why[] = 'nazwa kontrahenta (pełna)'; }
         elseif ($nm === 1) { $score += 15; $why[] = 'nazwa kontrahenta (część)'; }
-        if ($score >= 50 && ($amount_ok || $score >= 100)) $out[] = ['doc' => $d, 'score' => $score, 'reasons' => array_values(array_unique($why)), 'amount_ok' => $amount_ok];
+        $keep = ($score >= 50 && ($amount_ok || $score >= 100)) || ($withNameOnly && $nm > 0);
+        if (!$keep) continue;
+        if (!$amount_ok) $why[] = 'inna kwota';
+        $out[] = ['doc' => $d, 'score' => $score, 'reasons' => array_values(array_unique($why)), 'amount_ok' => $amount_ok, 'name' => $nm];
     }
     usort($out, fn($a, $b) => $b['score'] <=> $a['score']);
     return array_slice($out, 0, $limit);
+}
+
+/**
+ * Dokument do powiązania bez pytania (podgląd importu i edok_bank_auto_match()) albo null. Reguła (polecenie 2026-11-30:
+ * „po nazwie, kwocie i całej reszcie, mocno automatyzuj”): najlepszy kandydat ma zgodną kwotę i
+ *   – jeszcze co najmniej jeden mocny sygnał (nazwa kontrahenta, numer EODoK/dokumentu, rachunek, NIP, bramka, faktura zapłacona
+ *     z góry; sama bliska data to za mało, bo przy wpływach często płaci ktoś inny tego samego dnia), albo
+ *   – jest jedynym dokumentem z tą kwotą, a jego data (wystawienia/wpływu/zapłaty) leży od 7 dni po do 120 dni przed operacją.
+ * Remis z innym kandydatem ze zgodną kwotą = brak wyboru (decyduje człowiek).
+ * @param array $cands wynik edok_bank_candidates() (najlepiej z większym limitem)
+ */
+function edok_bank_pick(array $cands, array $tx): ?array {
+    $withAmount = array_values(array_filter($cands, fn($c) => $c['amount_ok']));
+    if (!$withAmount) return null;
+    $top = $withAmount[0];
+    if (isset($withAmount[1]) && $withAmount[1]['score'] >= $top['score']) return null;
+    $strong = ['numer EODoK w tytule', 'nr dokumentu w tytule', 'rachunek kontrahenta', 'NIP w tytule', 'nr transakcji bramki', 'zapłacona z góry', 'nazwa kontrahenta (pełna)', 'nazwa kontrahenta (część)'];
+    if (array_intersect($top['reasons'], $strong)) return $top;
+    if (count($withAmount) !== 1) return null;
+    $d = $top['doc'];
+    $ref = (string)(($d['data_zaplaty'] ?? '') ?: (($d['data_wystawienia'] ?? '') ?: ($d['data_wplywu'] ?? '')));
+    $txd = (string)($tx['data_waluty'] ?? '');
+    if ($ref === '' || $txd === '') return null;
+    $days = (strtotime($txd) - strtotime($ref)) / 86400;
+    return $days >= -7 && $days <= 120 ? $top : null;
 }
 
 /** Przypisuje transakcję do dokumentu. Zwraca komunikat błędu albo null. */
@@ -525,16 +553,9 @@ function edok_bank_auto_create_docs(array $tx_ids, int $user_id): int {
 /** Przypisuje automatycznie transakcje z jednoznacznym kandydatem (numer EODoK w tytule + kwota albo kwota + pełna nazwa kontrahenta). */
 function edok_bank_auto_match(): int {
     $n = 0;
-    foreach (db_all("SELECT * FROM edok_bank_tx WHERE doc_id IS NULL AND ignored = 0") as $tx) {
-        $c = edok_bank_candidates($tx, 2);
-        if (!$c || !$c[0]['amount_ok']) continue;
-        // pewne: numer EODoK w tytule (score ≥ 150) albo zgodna kwota + pełna nazwa kontrahenta
-        $by_name = in_array('nazwa kontrahenta (pełna)', $c[0]['reasons'], true) && $c[0]['score'] >= 90;
-        // faktura zapłacona z góry przez bramkę: kwota + data zapłaty w oknie ±3 dni + jedyny taki kandydat
-        $by_paid = in_array('zapłacona z góry', $c[0]['reasons'], true) && in_array('data zgodna z zapłatą', $c[0]['reasons'], true);
-        if ($c[0]['score'] < 150 && !$by_name && !$by_paid) continue;
-        if (isset($c[1]) && $c[1]['score'] >= $c[0]['score']) continue; // niejednoznaczne
-        if (edok_bank_assign((int)$tx['id'], (int)$c[0]['doc']['id'], 'auto') === null) $n++;
+    foreach (db_all("SELECT * FROM edok_bank_tx WHERE doc_id IS NULL AND ignored = 0 AND COALESCE(transfer_id,0) = 0") as $tx) {
+        $pick = edok_bank_pick(edok_bank_candidates($tx, 10), $tx);
+        if ($pick && edok_bank_assign((int)$tx['id'], (int)$pick['doc']['id'], 'auto') === null) $n++;
     }
     return $n;
 }

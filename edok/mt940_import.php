@@ -188,13 +188,22 @@ require_once __DIR__ . '/../includes/header.php';
           <td class="small"><?= h($t['tytul'] ?: '—') ?></td>
           <td class="font-monospace small"><?= h($t['referencja'] ?: $t['numer_operacji']) ?></td>
           <td style="min-width:260px">
-            <?php $cands = edok_bank_candidates($t + ['id' => 0, 'waluta' => 'PLN'], 4); ?>
-            <select name="link[<?= $i ?>]" class="form-select form-select-sm" aria-label="Dokument EODoK do powiązania z operacją">
+            <?php
+              // Podpowiedzi po kwocie, nazwie kontrahenta, numerach, rachunku, NIP i dacie; pewne dopasowanie zaznaczone od razu (edok_bank_pick).
+              $txc   = $t + ['id' => 0, 'waluta' => 'PLN'];
+              $cands = edok_bank_candidates($txc, 10, true);
+              $pick  = edok_bank_pick($cands, $txc);
+              $cands = array_slice($cands, 0, 6);
+              if ($pick && !in_array((int)$pick['doc']['id'], array_map(fn($c) => (int)$c['doc']['id'], $cands), true)) array_unshift($cands, $pick);
+              $pick_id = $pick ? (int)$pick['doc']['id'] : 0;
+            ?>
+            <select name="link[<?= $i ?>]" class="form-select form-select-sm<?= $pick_id ? ' border-success' : '' ?>" aria-label="Dokument EODoK do powiązania z operacją">
               <option value="">— nie —</option>
-              <?php foreach ($cands as $k => $c): $d = $c['doc']; ?>
-              <option value="<?= (int)$d['id'] ?>"<?= $k === 0 && $c['amount_ok'] && $c['score'] >= 90 ? ' selected' : '' ?>><?= h($d['number'] . ' · ' . mb_substr((string)$d['kontrahent_nazwa'], 0, 24) . ' · ' . $d['kwota_brutto']) ?> (<?= h(implode(', ', $c['reasons'])) ?>)</option>
+              <?php foreach ($cands as $c): $d = $c['doc']; ?>
+              <option value="<?= (int)$d['id'] ?>"<?= (int)$d['id'] === $pick_id ? ' selected' : '' ?>><?= h(((int)$d['id'] === $pick_id ? '✓ ' : '') . $d['number'] . ' · ' . mb_substr((string)$d['kontrahent_nazwa'], 0, 24) . ' · ' . $d['kwota_brutto']) ?> (<?= h(implode(', ', $c['reasons'])) ?>)</option>
               <?php endforeach; ?>
             </select>
+            <?php if ($pick_id): ?><div class="small text-success mt-1">Dopasowano automatycznie: <?= h(implode(', ', $pick['reasons'])) ?></div><?php elseif ($cands): ?><div class="small text-muted mt-1">Podpowiedzi: <?= count($cands) ?>, wybierz właściwą</div><?php endif; ?>
             <input name="link_num[<?= $i ?>]" class="form-control form-control-sm mt-1" placeholder="lub nr EODoK" aria-label="Numer dokumentu EODoK">
           </td>
           <td>

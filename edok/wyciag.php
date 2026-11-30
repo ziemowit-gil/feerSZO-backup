@@ -188,13 +188,13 @@ require_once __DIR__ . '/../includes/header.php';
         <?php if ($can_edit): ?><form method="post" class="d-inline"><input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
           <input type="hidden" name="action" value="unignore"><input type="hidden" name="tx_id" value="<?= (int)$t['id'] ?>">
           <button class="btn btn-sm btn-link p-0 ms-2">przywróć</button></form><?php endif; ?>
-      <?php elseif ($can_edit): $cands = edok_bank_candidates($t, 4); ?>
+      <?php elseif ($can_edit): $cands = edok_bank_candidates($t, 10, true); $pick = edok_bank_pick($cands, $t); $cands = array_slice($cands, 0, 6); ?>
         <?php foreach ($cands as $c): ?>
         <form method="post" class="d-flex align-items-center gap-2 mb-1"><input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
           <input type="hidden" name="action" value="assign"><input type="hidden" name="tx_id" value="<?= (int)$t['id'] ?>"><input type="hidden" name="doc_id" value="<?= (int)$c['doc']['id'] ?>">
           <button class="btn btn-sm btn-outline-success py-0" title="Przypisz"><i class="bi bi-link-45deg"></i></button>
           <span class="small"><strong><?= h($c['doc']['number']) ?></strong> · <?= h($c['doc']['kontrahent_nazwa']) ?> · <?= h($c['doc']['kwota_brutto']) ?>
-            <span class="text-muted">(<?= h(implode(', ', $c['reasons'])) ?>)</span></span>
+            <span class="text-muted">(<?= h(implode(', ', $c['reasons'])) ?>)</span><?= $pick && (int)$pick['doc']['id'] === (int)$c['doc']['id'] ? ' <span class="badge text-bg-success">pewne</span>' : '' ?></span>
         </form>
         <?php endforeach; ?>
         <form method="post" class="d-flex gap-1 mt-1"><input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
