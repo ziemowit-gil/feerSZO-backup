@@ -60,7 +60,7 @@ function node(array $u, array $kids, array $people): string
     $head = array_values(array_filter($u['members'], fn($m) => $m['head']))[0] ?? null;
     $o = '<li><a class="oc-node" href="#j' . $u['id'] . '" data-unit="' . $u['id'] . '">'
        . '<span class="oc-name">' . h($u['name']) . '</span>'
-       . ($head ? '<span class="oc-head">' . avatar((int)$head['id'], $head['name'], $people, 'av-s') . h($head['name']) . '</span>' : '')
+       . ($head ? '<span class="oc-head">' . avatar((int)($head['id'] ?? 0), $head['name'], $people, 'av-s') . h($head['name']) . '</span>' : '')
        . '<span class="oc-meta">' . count($u['members']) . ' os.' . ($u['teams'] ? ' · ' . count($u['teams']) . ' zesp.' : '') . '</span></a>';
     if (!empty($kids[$u['id']])) {
         $o .= '<ul>';
@@ -77,7 +77,7 @@ function team(array $t, array $people): string
     if ($t['goal'] !== '') $o .= '<p class="goal">' . h($t['goal']) . '</p>';
     if ($t['members']) {
         $o .= '<ul class="people-grid">';
-        foreach ($t['members'] as $m) $o .= '<li>' . person((int)$m['id'], $m['name'], $m['role'], $people) . '</li>';
+        foreach ($t['members'] as $m) $o .= '<li>' . person((int)($m['id'] ?? 0), $m['name'], $m['role'], $people) . '</li>';
         $o .= '</ul>';
     } else {
         $o .= '<p class="muted goal">Zespół nie ma jeszcze członków.</p>';
@@ -165,7 +165,7 @@ function crumbs(array $u, array $byId): string
               <ul class="people-grid">
                 <?php foreach ($u['members'] as $m):
                   $sub = trim($m['position'] . (isset(ORG_STATUS[$m['status']]) ? ' · ' . ORG_STATUS[$m['status']] : ''), ' ·'); ?>
-                  <li><?= person((int)$m['id'], $m['name'], $sub, $people, $m['head']) ?></li>
+                  <li><?= person((int)($m['id'] ?? 0), $m['name'], $sub, $people, $m['head']) ?></li>
                 <?php endforeach; ?>
               </ul>
             <?php else: ?><p class="muted">Nikt nie jest przypisany do tej jednostki.</p><?php endif; ?>
