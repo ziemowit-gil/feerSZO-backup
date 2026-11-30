@@ -2643,4 +2643,13 @@ return [
         },
     ],
 
+    // Biurko FEER (2026-11-30): usługa „Biurko FEER” z instrukcjami (jak zacząć, aplikacje, aktywacja Microsoft 365 z biurka).
+    '2026-11_it_portal_biurko' => [
+        'desc' => 'Portal Usług IT: usługa „Biurko FEER” (jak zacząć, aplikacje i logowanie, aktywacja Microsoft 365)',
+        'run'  => static function () use ($ROOT): void {
+            require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
+            require_once $ROOT . '/modules/it_portal/lib/itPortalBiurkoSeed.php';
+            itPortalBiurkoApply(ITP_SZO_URL);
+        },
+    ],
 ];
