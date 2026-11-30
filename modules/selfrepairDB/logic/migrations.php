@@ -2662,4 +2662,14 @@ return [
             itPortalBiurkoApply(ITP_SZO_URL);
         },
     ],
+
+    // EODoK (2026-11-30): usługa „EODoK (dokumenty księgowe)” i artykuł o imporcie faktur z KSeF/PDF z kontrolą duplikatów (modules/edok_import).
+    '2026-11_it_portal_edok_import' => [
+        'desc' => 'Portal Usług IT: usługa „EODoK” z artykułem „Import faktur z KSeF i PDF z kontrolą duplikatów”',
+        'run'  => static function () use ($ROOT): void {
+            require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
+            require_once $ROOT . '/modules/it_portal/lib/itPortalEdokImportSeed.php';
+            itPortalEdokImportApply(ITP_SZO_URL);   // to samo ręcznie: php cli/it_portal_edok_import_seed.php [--dry-run]
+        },
+    ],
 ];
