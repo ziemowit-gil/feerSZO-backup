@@ -1,6 +1,7 @@
 <?php
 /**
- * edok/zestawienie_wydatkow.php — wydruk „Zestawienie wydatków” wg działania (EODoK).
+ * edok/zestawienie_wydatkow.php — wydruk „Zestawienie przychodów i wydatków” wg działania (EODoK), z bilansem działań;
+ * ?rodzaj=wydatki|przychody zawęża do jednej strony.
  * Wydatki z okresu pogrupowane wg działania (rodzaj działalności + projekt), lista dokumentów
  * z sumami częściowymi i sumą końcową. Ekran z wydrukiem (window.print), PDF (mPDF) i XLSX.
  * Data dokumentu jak w liście i kreatorze miesiąca: wpływ, potem wystawienie, potem dodanie.
@@ -26,6 +27,10 @@ if (preg_match('/^\d{4}-\d{2}$/', (string)($_GET['ym'] ?? ''))) {
 if ($data_do < $data_od) [$data_od, $data_do] = [$data_do, $data_od];
 $zakres    = ($_GET['zakres'] ?? 'zaakceptowane') === 'wszystkie' ? 'wszystkie' : 'zaakceptowane';
 $dzialanie = trim((string)($_GET['dzialanie'] ?? ''));
+// Co pokazać: wydatki i przychody z saldem działania (domyślnie), same wydatki albo same przychody.
+$rodzaj    = in_array($_GET['rodzaj'] ?? '', ['wydatki', 'przychody'], true) ? $_GET['rodzaj'] : 'oba';
+$pokazW    = $rodzaj !== 'przychody';
+$pokazP    = $rodzaj !== 'wydatki';
 
 const ZW_BEZ = 'Bez działania (do dekretacji)';
 
@@ -85,6 +90,30 @@ $total = ['netto' => 0.0, 'vat' => 0.0, 'brutto' => 0.0, 'n' => 0];
 $zw_ids = [];
 foreach ($groups as $g) { foreach (['netto', 'vat', 'brutto'] as $k) $total[$k] += $g[$k]; foreach ($g['docs'] as $d) $zw_ids[(int)$d['id']] = 1; }
 $total['n'] = count($zw_ids);   // dokument podzielony przeniesieniem liczy się raz
+
+// Przychody okresu wg działania (bez przeniesień — przenosi się tylko koszty).
+$groupsP = []; $totalP = ['netto' => 0.0, 'vat' => 0.0, 'brutto' => 0.0, 'n' => 0];
+if ($pokazP) {
+    $whereP = ["COALESCE(kierunek,'wydatek') = 'przychod'", "{$dataExpr} BETWEEN ? AND ?",
+               $zakres === 'zaakceptowane' ? "status = 'zaakceptowany'" : "status NOT IN ('odrzucony','wycofany')"];
+    foreach (db_all("SELECT id, number, typ_dokumentu, title, description, kontrahent_nazwa, kontrahent_nip, nr_faktury, zrodlo_przychodu,
+                            data_wystawienia, data_wplywu, created_at, kwota_netto, kwota_vat, kwota_brutto, waluta,
+                            rodzaj_dzialalnosci, projekt, mpk, umowa_numer, status, status_platnosci, data_zaplaty, {$dataExpr} AS data_dok
+                       FROM edok_documents WHERE " . implode(' AND ', $whereP) . " ORDER BY data_dok, id", [$data_od, $data_do]) as $d) {
+        $g = zw_dzialanie($d);
+        if (!in_array($g, $all_labels, true)) $all_labels[] = $g;
+        if ($dzialanie !== '' && $g !== $dzialanie) continue;
+        $d['_netto'] = _edok_kwota_float((string)$d['kwota_netto']); $d['_vat'] = _edok_kwota_float((string)$d['kwota_vat']); $d['_brutto'] = _edok_kwota_float((string)$d['kwota_brutto']);
+        if ($d['_netto'] == 0.0 && $d['_vat'] == 0.0) $d['_netto'] = $d['_brutto'];
+        if ((string)$d['kontrahent_nazwa'] === '' && (string)$d['zrodlo_przychodu'] !== '') $d['kontrahent_nazwa'] = $d['zrodlo_przychodu'];
+        $groupsP[$g] ??= ['label' => $g, 'docs' => [], 'netto' => 0.0, 'vat' => 0.0, 'brutto' => 0.0];
+        $groupsP[$g]['docs'][] = $d;
+        foreach (['netto', 'vat', 'brutto'] as $k) { $groupsP[$g][$k] += $d['_' . $k]; $totalP[$k] += $d['_' . $k]; }
+        $totalP['n']++;
+    }
+    uksort($groupsP, fn($a, $b) => [$a === ZW_BEZ, mb_strtolower($a)] <=> [$b === ZW_BEZ, mb_strtolower($b)]);
+}
+if (!$pokazW) { $groups = []; $total = ['netto' => 0.0, 'vat' => 0.0, 'brutto' => 0.0, 'n' => 0]; }
 sort($all_labels);
 
 $fmt = fn(float $v) => number_format($v, 2, ',', ' ');
@@ -97,12 +126,12 @@ $platnosc = function (array $d) use ($dpl): string {
     return mb_strtolower(EDOK_STATUS_PLATNOSCI[$s]['label'] ?? $s);
 };
 $opis = fn(array $d) => trim((string)($d['title'] ?: $d['description'])) . ($d['umowa_numer'] ? ' (umowa ' . $d['umowa_numer'] . ')' : '') . (!empty($d['_czesc']) ? ' [część kosztu po przeniesieniu]' : '');
-$fname = 'Zestawienie_wydatkow_' . $data_od . '_' . $data_do;
+$fname = 'Zestawienie_' . $rodzaj . '_' . $data_od . '_' . $data_do;
 
 /** Tabela zestawienia (ta sama na ekranie, w wydruku i w PDF). */
-$tableHtml = function () use ($groups, $total, $fmt, $dpl, $platnosc, $opis): string {
+$tableHtml = function (array $groups, array $total, bool $przych = false) use ($fmt, $dpl, $platnosc, $opis): string {
     $h = '<table class="zw-table"><thead><tr><th class="lp">Lp.</th><th>Data</th><th>Nr EODoK</th><th>Kontrahent</th><th>Nr faktury</th><th>Opis</th>'
-       . '<th class="num">Netto</th><th class="num">VAT</th><th class="num">Brutto</th><th>Zapłata</th></tr></thead>';
+       . '<th class="num">Netto</th><th class="num">VAT</th><th class="num">Brutto</th><th>' . ($przych ? 'Stan' : 'Zapłata') . '</th></tr></thead>';
     $lp = 0;
     foreach ($groups as $g) {
         $h .= '<tbody><tr class="grp"><th colspan="10" scope="colgroup">' . h($g['label']) . ' <span class="cnt">(' . count($g['docs']) . ')</span></th></tr>';
@@ -112,11 +141,11 @@ $tableHtml = function () use ($groups, $total, $fmt, $dpl, $platnosc, $opis): st
                 . '<td>' . h((string)$d['kontrahent_nazwa']) . ($d['kontrahent_nip'] ? '<br><small>NIP ' . h($d['kontrahent_nip']) . '</small>' : '') . '</td>'
                 . '<td>' . h((string)$d['nr_faktury']) . '</td><td>' . h($opis($d)) . '</td>'
                 . '<td class="num">' . $fmt($d['_netto']) . '</td><td class="num">' . $fmt($d['_vat']) . '</td><td class="num"><strong>' . $fmt($d['_brutto']) . '</strong></td>'
-                . '<td class="nw">' . h($platnosc($d)) . '</td></tr>';
+                . '<td class="nw">' . h($przych ? (EDOK_STATUSES[$d['status']]['label'] ?? $d['status']) : $platnosc($d)) . '</td></tr>';
         }
         $h .= '<tr class="sub"><td colspan="6">Razem: ' . h($g['label']) . '</td><td class="num">' . $fmt($g['netto']) . '</td><td class="num">' . $fmt($g['vat']) . '</td><td class="num">' . $fmt($g['brutto']) . '</td><td></td></tr></tbody>';
     }
-    $h .= '<tfoot><tr class="tot"><td colspan="6">RAZEM WYDATKI (' . $total['n'] . ' dok.)</td><td class="num">' . $fmt($total['netto']) . '</td><td class="num">' . $fmt($total['vat']) . '</td><td class="num">' . $fmt($total['brutto']) . '</td><td></td></tr></tfoot></table>';
+    $h .= '<tfoot><tr class="tot"><td colspan="6">' . ($przych ? 'RAZEM PRZYCHODY' : 'RAZEM WYDATKI') . ' (' . $total['n'] . ' dok.)</td><td class="num">' . $fmt($total['netto']) . '</td><td class="num">' . $fmt($total['vat']) . '</td><td class="num">' . $fmt($total['brutto']) . '</td><td></td></tr></tfoot></table>';
     return $h;
 };
 /** Podsumowanie wg działania (krótka tabela nad listą). */
@@ -128,8 +157,30 @@ $summaryHtml = function () use ($groups, $total, $fmt): string {
     }
     return $h . '</tbody><tfoot><tr class="tot"><td>Razem</td><td class="num">' . $total['n'] . '</td><td class="num">' . $fmt($total['netto']) . '</td><td class="num">' . $fmt($total['vat']) . '</td><td class="num">' . $fmt($total['brutto']) . '</td><td class="num">100%</td></tr></tfoot></table>';
 };
+/** Bilans działań: przychody, wydatki i saldo każdego działania. */
+$bilansHtml = function () use ($groups, $groupsP, $total, $totalP, $fmt): string {
+    $labels = array_unique(array_merge(array_keys($groupsP), array_keys($groups)));
+    usort($labels, fn($a, $b) => [$a === ZW_BEZ, mb_strtolower($a)] <=> [$b === ZW_BEZ, mb_strtolower($b)]);
+    $h = '<table class="zw-table zw-sum"><thead><tr><th>Działanie</th><th class="num">Przychody</th><th class="num">Wydatki</th><th class="num">Saldo</th></tr></thead><tbody>';
+    foreach ($labels as $l) {
+        $p = $groupsP[$l]['brutto'] ?? 0.0; $w = $groups[$l]['brutto'] ?? 0.0; $sd = $p - $w;
+        $h .= '<tr><td>' . h($l) . '</td><td class="num">' . $fmt($p) . '</td><td class="num">' . $fmt($w) . '</td><td class="num" style="color:' . ($sd < -0.004 ? '#a20025' : '#0f6b31') . '"><strong>' . ($sd > 0.004 ? '+' : '') . $fmt($sd) . '</strong></td></tr>';
+    }
+    $sd = $totalP['brutto'] - $total['brutto'];
+    return $h . '</tbody><tfoot><tr class="tot"><td>Razem</td><td class="num">' . $fmt($totalP['brutto']) . '</td><td class="num">' . $fmt($total['brutto']) . '</td><td class="num">' . ($sd > 0.004 ? '+' : '') . $fmt($sd) . '</td></tr></tfoot></table>';
+};
+$tytul = match ($rodzaj) { 'wydatki' => 'Zestawienie wydatków wg działania', 'przychody' => 'Zestawienie przychodów wg działania', default => 'Zestawienie przychodów i wydatków wg działania' };
+$bodyHtml = function () use ($rodzaj, $groups, $groupsP, $total, $totalP, $tableHtml, $summaryHtml, $bilansHtml): string {
+    if (!$groups && !$groupsP) return '';
+    $h = '';
+    if ($rodzaj === 'oba') $h .= '<h2>Bilans działań (brutto)</h2>' . $bilansHtml();
+    if ($rodzaj === 'wydatki' && $groups) $h .= '<h2>Podsumowanie</h2>' . $summaryHtml();
+    if ($groupsP) $h .= '<h2>Przychody</h2>' . $tableHtml($groupsP, $totalP, true);
+    if ($groups) $h .= '<h2>Wydatki</h2>' . $tableHtml($groups, $total);
+    return $h;
+};
 $org = defined('ORG_NAME') ? ORG_NAME : '';
-$headHtml = '<h1>' . h($org ? $org . ': ' : '') . 'Zestawienie wydatków wg działania</h1>'
+$headHtml = '<h1>' . h($org ? $org . ': ' : '') . h($tytul) . '</h1>'
     . '<div class="zw-meta">Okres: ' . h($okres_label) . ' · ' . h($zakres_label) . ($dzialanie !== '' ? ' · działanie: ' . h($dzialanie) : '')
     . ' · wygenerowano ' . date('d.m.Y H:i') . ' przez ' . h(current_user()['name'] ?? '') . '</div>';
 
@@ -140,14 +191,14 @@ if (($_GET['export'] ?? '') === 'pdf') {
     if (!is_dir($tmp_dir)) @mkdir($tmp_dir, 0755, true);
     $mpdf = new \Mpdf\Mpdf(['mode' => 'utf-8', 'format' => 'A4-L', 'margin_left' => 8, 'margin_right' => 8, 'margin_top' => 10, 'margin_bottom' => 12,
                              'default_font' => 'dejavusans', 'tempDir' => $tmp_dir]);
-    $mpdf->SetTitle('Zestawienie wydatków wg działania ' . $okres_label);
-    $mpdf->SetFooter('Zestawienie wydatków wg działania · ' . $okres_label . '||strona {PAGENO} z {nbpg}');
+    $mpdf->SetTitle($tytul . ' ' . $okres_label);
+    $mpdf->SetFooter($tytul . ' · ' . $okres_label . '||strona {PAGENO} z {nbpg}');
     $css = '<style>body{font-family:dejavusans;font-size:8.5pt;color:#000} h1{font-size:13pt;margin:0 0 2pt} h2{font-size:10pt;margin:10pt 0 4pt}
       .zw-meta{font-size:8pt;color:#333;margin-bottom:8pt} table{width:100%;border-collapse:collapse} th,td{border:0.5pt solid #888;padding:2.5pt 4pt;vertical-align:top}
       thead th{background:#e8e8e8;font-size:7.5pt;text-align:left} .num{text-align:right;white-space:nowrap} .nw{white-space:nowrap} .lp{text-align:right;width:18pt}
       tr.grp th{background:#dbe7ff;text-align:left;font-size:9pt} tr.sub td{background:#f3f3f3;font-weight:bold} tr.tot td{background:#d9d9d9;font-weight:bold;font-size:9pt}
       a{color:#000;text-decoration:none} small{font-size:7pt;color:#444} .cnt{font-weight:normal}</style>';
-    $mpdf->WriteHTML($css . $headHtml . ($groups ? '<h2>Podsumowanie</h2>' . $summaryHtml() . '<h2>Dokumenty</h2>' . $tableHtml() : '<p>Brak wydatków w tym okresie.</p>'));
+    $mpdf->WriteHTML($css . $headHtml . ($bodyHtml() ?: '<p>Brak dokumentów w tym okresie.</p>'));
     $mpdf->Output($fname . '.pdf', \Mpdf\Output\Destination::INLINE);
     exit;
 }
@@ -156,8 +207,29 @@ if (($_GET['export'] ?? '') === 'pdf') {
 if (($_GET['export'] ?? '') === 'xlsx') {
     require_once __DIR__ . '/../includes/xlsx.php';
     $x = new XlsxWriter();
+    if ($rodzaj === 'oba') {
+        $x->addSheet('Bilans działań');
+        $x->writeRow([$tytul, 'Okres: ' . $okres_label, $zakres_label]);
+        $x->writeRow([]);
+        $x->writeRow(['Działanie', 'Przychody', 'Wydatki', 'Saldo'], ['header']);
+        $labels = array_unique(array_merge(array_keys($groupsP), array_keys($groups)));
+        foreach ($labels as $l) { $pp = $groupsP[$l]['brutto'] ?? 0.0; $ww = $groups[$l]['brutto'] ?? 0.0; $x->writeRow([$l, (float)$pp, (float)$ww, (float)($pp - $ww)]); }
+        $x->writeRow(['Razem', (float)$totalP['brutto'], (float)$total['brutto'], (float)($totalP['brutto'] - $total['brutto'])], ['header']);
+    }
+    if ($groupsP) {
+        $x->addSheet('Przychody wg działania');
+        $x->writeRow(['Działanie', 'Lp.', 'Data', 'Nr EODoK', 'Źródło / kontrahent', 'NIP', 'Nr dokumentu', 'Opis', 'Netto', 'VAT', 'Brutto', 'Stan'], ['header']);
+        $lp = 0;
+        foreach ($groupsP as $g) {
+            foreach ($g['docs'] as $d) $x->writeRow([$g['label'], ++$lp, $dpl($d['data_dok']), $d['number'], (string)$d['kontrahent_nazwa'], (string)$d['kontrahent_nip'], (string)$d['nr_faktury'], $opis($d),
+                (float)$d['_netto'], (float)$d['_vat'], (float)$d['_brutto'], EDOK_STATUSES[$d['status']]['label'] ?? $d['status']]);
+            $x->writeRow(['Razem: ' . $g['label'], '', '', '', '', '', '', '', (float)$g['netto'], (float)$g['vat'], (float)$g['brutto'], ''], ['header']);
+        }
+        $x->writeRow(['RAZEM PRZYCHODY', $totalP['n'], '', '', '', '', '', '', (float)$totalP['netto'], (float)$totalP['vat'], (float)$totalP['brutto'], ''], ['header']);
+    }
+    if ($pokazW) {
     $x->addSheet('Wydatki wg działania');
-    $x->writeRow(['Zestawienie wydatków wg działania', 'Okres: ' . $okres_label, $zakres_label]);
+    $x->writeRow([$tytul, 'Okres: ' . $okres_label, $zakres_label]);
     $x->writeRow([]);
     $x->writeRow(['Działanie', 'Lp.', 'Data', 'Nr EODoK', 'Kontrahent', 'NIP', 'Nr faktury', 'Opis', 'Netto', 'VAT', 'Brutto', 'Zapłata'], ['header']);
     $lp = 0;
@@ -169,18 +241,19 @@ if (($_GET['export'] ?? '') === 'xlsx') {
         $x->writeRow(['Razem: ' . $g['label'], '', '', '', '', '', '', '', (float)$g['netto'], (float)$g['vat'], (float)$g['brutto'], ''], ['header']);
     }
     $x->writeRow(['RAZEM WYDATKI', $total['n'], '', '', '', '', '', '', (float)$total['netto'], (float)$total['vat'], (float)$total['brutto'], ''], ['header']);
+    }
     $x->output($fname . '.xlsx');
     exit;
 }
 
 // ── Ekran + wydruk ──────────────────────────────────────────────────────────
-$q = fn(array $over) => APP_URL . '/edok/zestawienie_wydatkow.php?' . http_build_query(array_merge(['data_od' => $data_od, 'data_do' => $data_do, 'zakres' => $zakres, 'dzialanie' => $dzialanie], $over));
+$q = fn(array $over) => APP_URL . '/edok/zestawienie_wydatkow.php?' . http_build_query(array_merge(['data_od' => $data_od, 'data_do' => $data_do, 'zakres' => $zakres, 'dzialanie' => $dzialanie, 'rodzaj' => $rodzaj], $over));
 $ym = substr($data_od, 0, 7);
 $prev = date('Y-m', strtotime($ym . '-01 -1 month'));
 $next = date('Y-m', strtotime($ym . '-01 +1 month'));
-$monthQ = fn(string $m) => APP_URL . '/edok/zestawienie_wydatkow.php?' . http_build_query(['ym' => $m, 'zakres' => $zakres, 'dzialanie' => $dzialanie]);
+$monthQ = fn(string $m) => APP_URL . '/edok/zestawienie_wydatkow.php?' . http_build_query(['ym' => $m, 'zakres' => $zakres, 'dzialanie' => $dzialanie, 'rodzaj' => $rodzaj]);
 
-$PAGE_TITLE = 'Zestawienie wydatków wg działania — EODoK';
+$PAGE_TITLE = $tytul . ' — EODoK';
 require_once __DIR__ . '/../includes/header.php';
 ?>
 <style>
@@ -210,7 +283,7 @@ require_once __DIR__ . '/../includes/header.php';
 <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2 d-print-none">
   <div class="d-flex align-items-center gap-2">
     <a href="<?= APP_URL ?>/edok/index.php" class="btn btn-sm btn-outline-secondary" aria-label="Wróć do listy EODoK"><i class="bi bi-arrow-left" aria-hidden="true"></i></a>
-    <h1 class="h4 mb-0"><i class="bi bi-printer" aria-hidden="true"></i> Zestawienie wydatków wg działania</h1>
+    <h1 class="h4 mb-0"><i class="bi bi-printer" aria-hidden="true"></i> <?= h($tytul) ?></h1>
   </div>
   <div class="d-flex gap-2">
     <button type="button" class="btn btn-sm btn-primary" onclick="window.print()"><i class="bi bi-printer" aria-hidden="true"></i> Drukuj</button>
@@ -231,6 +304,14 @@ require_once __DIR__ . '/../includes/header.php';
   <div class="col-auto"><label class="form-label small mb-1" for="zw_od">Od</label><input type="date" id="zw_od" name="data_od" class="form-control form-control-sm" value="<?= h($data_od) ?>"></div>
   <div class="col-auto"><label class="form-label small mb-1" for="zw_do">Do</label><input type="date" id="zw_do" name="data_do" class="form-control form-control-sm" value="<?= h($data_do) ?>"></div>
   <div class="col-auto">
+    <label class="form-label small mb-1" for="zw_rodzaj">Pokaż</label>
+    <select id="zw_rodzaj" name="rodzaj" class="form-select form-select-sm">
+      <option value="oba" <?= $rodzaj === 'oba' ? 'selected' : '' ?>>Przychody i wydatki</option>
+      <option value="wydatki" <?= $rodzaj === 'wydatki' ? 'selected' : '' ?>>Tylko wydatki</option>
+      <option value="przychody" <?= $rodzaj === 'przychody' ? 'selected' : '' ?>>Tylko przychody</option>
+    </select>
+  </div>
+  <div class="col-auto">
     <label class="form-label small mb-1" for="zw_zakres">Dokumenty</label>
     <select id="zw_zakres" name="zakres" class="form-select form-select-sm">
       <option value="zaakceptowane" <?= $zakres === 'zaakceptowane' ? 'selected' : '' ?>>Zaakceptowane</option>
@@ -249,13 +330,10 @@ require_once __DIR__ . '/../includes/header.php';
 
 <div class="zw-print">
   <?= $headHtml ?>
-  <?php if (!$groups): ?>
-    <p class="text-muted">Brak wydatków w tym okresie<?= $zakres === 'zaakceptowane' ? ' wśród zaakceptowanych dokumentów. Wybierz „Wszystkie (też w obiegu)”, żeby zobaczyć dokumenty przed akceptacją' : '' ?>.</p>
+  <?php if (!$groups && !$groupsP): ?>
+    <p class="text-muted">Brak dokumentów w tym okresie<?= $zakres === 'zaakceptowane' ? ' wśród zaakceptowanych dokumentów. Wybierz „Wszystkie (też w obiegu)”, żeby zobaczyć dokumenty przed akceptacją' : '' ?>.</p>
   <?php else: ?>
-    <h2>Podsumowanie</h2>
-    <?= $summaryHtml() ?>
-    <h2>Dokumenty</h2>
-    <?= $tableHtml() ?>
+    <?= $bodyHtml() ?>
   <?php endif; ?>
 </div>
 
