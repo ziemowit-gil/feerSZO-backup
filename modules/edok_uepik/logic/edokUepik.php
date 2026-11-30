@@ -19,9 +19,19 @@ function edokUepikMigrate(): void {
     }
 }
 
-/** Czy dokument powinien być w UEPIK: zaakceptowany, nie testowy, nie proforma. */
+/** Od tego miesiąca (wg daty wpływu, wystawienia albo dodania) dokumenty muszą być w UEPIK (decyzja 2026-11-30). */
+const EDOK_UEPIK_OD = '2026-10';
+
+/** Miesiąc dokumentu RRRR-MM (data wpływu, potem wystawienia, potem dodania). */
+function edokUepikMiesiac(array $d): string {
+    foreach (['data_wplywu', 'data_wystawienia', 'created_at'] as $k) if (!empty($d[$k])) return substr((string)$d[$k], 0, 7);
+    return date('Y-m');
+}
+
+/** Czy dokument powinien być w UEPIK: zaakceptowany, od października 2026, nie testowy, nie proforma. */
 function edokUepikWymagany(array $d): bool {
-    return ($d['status'] ?? '') === 'zaakceptowany' && ($d['typ_dokumentu'] ?? '') !== 'proforma' && !edok_is_test_number((string)($d['number'] ?? ''));
+    return ($d['status'] ?? '') === 'zaakceptowany' && ($d['typ_dokumentu'] ?? '') !== 'proforma' && !edok_is_test_number((string)($d['number'] ?? ''))
+        && edokUepikMiesiac($d) >= EDOK_UEPIK_OD;
 }
 
 /** Oznacz / odznacz „wpisane do UEPIK” dla dokumentów. Zwraca liczbę zmienionych. */

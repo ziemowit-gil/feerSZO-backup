@@ -702,7 +702,7 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
           <?php endif; ?>
         </td>
         <td class="tw-whitespace-nowrap" title="Dodano <?= h(date('d.m.Y H:i', strtotime((string)$doc['created_at']))) ?><?= !empty($doc['creator_name']) ? ' — ' . h($doc['creator_name']) : '' ?>"><?= date_pl($doc['created_at']) ?></td>
-        <td><?php if (!empty($doc['uepik_at'])): ?><span class="edl-paid edl-paid--tak" title="Wpisane do UEPIK <?= h(date('d.m.Y', strtotime((string)$doc['uepik_at']))) ?> (<?= h((string)$doc['uepik_name']) ?>)">Tak</span><?php elseif ($doc['status'] === 'zaakceptowany' && !edok_is_test_number((string)$doc['number']) && $doc['typ_dokumentu'] !== 'proforma'): ?><span class="edl-paid edl-paid--po" title="Zaakceptowany, nie wpisany do UEPIK">Nie</span><?php else: ?><span class="tw-text-neutral-400" aria-label="nie dotyczy">—</span><?php endif; ?></td>
+        <td><?php if (!empty($doc['uepik_at'])): ?><span class="edl-paid edl-paid--tak" title="Wpisane do UEPIK <?= h(date('d.m.Y', strtotime((string)$doc['uepik_at']))) ?> (<?= h((string)$doc['uepik_name']) ?>)">Tak</span><?php elseif (edokUepikWymagany($doc)): ?><span class="edl-paid edl-paid--po" title="Zaakceptowany, nie wpisany do UEPIK">Nie</span><?php else: ?><span class="tw-text-neutral-400" aria-label="nie dotyczy">—</span><?php endif; ?></td>
         <td><a href="<?= h($view_url) ?>" class="edl-open" title="Otwórz dokument" aria-label="Otwórz dokument <?= h($doc['number']) ?>"><i class="bi bi-arrow-right" aria-hidden="true"></i></a></td>
       </tr>
       <?php endforeach; ?>

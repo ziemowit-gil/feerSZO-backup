@@ -23,6 +23,7 @@ $grp = function (array $lista): array { $g = []; foreach ($lista as $p) $g[$p['k
   </div>
 </div>
 <?= flash_html() ?>
+<p class="small text-muted">Wpisanie do UEPIK sprawdzam dla dokumentów od <?= h(date('m.Y', strtotime(EDOK_UEPIK_OD . '-01'))) ?>.</p>
 
 <div class="p-3 mb-3 border-start border-5 bg-white <?= $blok ? 'border-danger' : 'border-success' ?>" role="status">
   <?php if ($blok): ?>
