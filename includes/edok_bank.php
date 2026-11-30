@@ -345,6 +345,8 @@ const EDOK_BANK_KATEGORIE = [
     'przelew_wlasny'    => ['label' => 'Przelew własny fundacji', 'class' => 'text-bg-info', 'zatwierdzanie' => false],
     // „ZMIANA BANKU” w tytule lub nazwie (przeniesienie środków przy zmianie banku): odrzucana, bez dokumentu (polecenie 2026-11-30).
     'zmiana_banku'      => ['label' => 'Zmiana banku',        'class' => 'text-bg-secondary', 'zatwierdzanie' => false],
+    // „DAROWIZNA” w tytule wpływu: dokument „Darowizna” + rejestr darowizn CRM (modules/edok_import/logic/edokChecks.php).
+    'darowizna'         => ['label' => 'Darowizna',           'class' => 'text-bg-success', 'zatwierdzanie' => true],
 ];
 
 /** Adnotacja przy operacji odrzuconej jako „Zmiana banku”. */
@@ -454,6 +456,9 @@ function edok_bank_kategoria(array $tx): ?array {
     if ($znak === 'C' && (edok_bank_wzorzec_match('odsetki_bankowe', $tytul) || edok_bank_wzorzec_match('oplata_bankowa', $tytul))) {
         return ['kod' => 'odsetki_bankowe'] + EDOK_BANK_KATEGORIE['odsetki_bankowe'];
     }
+    if ($znak === 'C' && !preg_match('/\bFSP[\s\/-]*[0-9]/u', $up) && preg_match('/DAROWIZN/u', $up)) {
+        return ['kod' => 'darowizna'] + EDOK_BANK_KATEGORIE['darowizna'];
+    }
     if ($znak === 'C' && preg_match('/\bFSP[\s\/-]*([0-9][0-9\/.\-]*)/u', $up, $m)) {
         return ['kod' => 'faktura_sprzedazy', 'nr_faktury' => 'FSP/' . ltrim(str_replace(' ', '', $m[1]), '/')] + EDOK_BANK_KATEGORIE['faktura_sprzedazy'];
     }
@@ -515,6 +520,10 @@ function edok_bank_apply_kategoria(int $tx_id): void {
     db_exec("UPDATE edok_bank_tx SET kategoria=? WHERE id=?", [$kat['kod'] ?? '', $tx_id]);
     if (!$kat) return;
     switch ($kat['kod']) {
+        case 'darowizna':
+            require_once dirname(__DIR__) . '/modules/edok_import/logic/edokChecks.php';
+            edokDonationFromTx($tx, (int)(current_user()['id'] ?? 0));
+            break;
         case 'zmiana_banku':
             db_exec("UPDATE edok_bank_tx SET ignored=1, ignore_note=? WHERE id=?", [EDOK_BANK_ZMIANA_BANKU_NOTE, $tx_id]); break;
         case 'zus':

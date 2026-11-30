@@ -181,6 +181,7 @@ $bank_pin_ok = edok_pin_is_set((int)current_user()['id']);   // zaznaczanie z li
 // Akcje zbiorcze (modules/edok_bulk): jedno pole wyboru w każdym wierszu; eksport przelewów i operacje banku
 // biorą z zaznaczenia tylko pasujące dokumenty (data-export / data-bank).
 require_once __DIR__ . '/../modules/edok_bulk/logic/edokBulk.php';
+require_once __DIR__ . '/../modules/edok_import/logic/edokChecks.php';   // plakietka terminu płatności (edokDueBadge)
 $can_pay = edokBulkCanPay();
 
 if (!empty($_GET['export']) && $_GET['export'] === 'csv') {
@@ -603,6 +604,7 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
             <?php if ($kier === 'przychod'): ?><span class="edl-pill edl-pill--in"><i class="bi bi-arrow-down-left" aria-hidden="true"></i> Przychód</span>
             <?php else: ?><span class="edl-pill edl-pill--out"><i class="bi bi-arrow-up-right" aria-hidden="true"></i> Wydatek</span><?php endif; ?>
             <?php if (edok_is_test_number($doc['number'])): ?><span class="edl-pill edl-pill--warn">TEST</span><?php endif; ?>
+            <?= edokDueBadge($doc) ?>
             <?php if (edok_zaplata_do_zwrotu($doc)): ?><span class="edl-pill edl-pill--warn" title="<?= h(edok_zaplata_opis($doc)) ?>"><i class="bi bi-person-check" aria-hidden="true"></i> do zwrotu</span>
             <?php elseif (!empty($doc['zaplacono_przed'])): ?><span class="edl-pill edl-pill--ok" title="Zapłacona przed akceptacją: <?= h(edok_zaplata_opis($doc)) ?>"><i class="bi bi-cash-coin" aria-hidden="true"></i> zapłacona</span><?php endif; ?>
             <?php if ($doc['typ_dokumentu'] === 'proforma'): ?><span class="edl-pill edl-pill--info" title="<?= isset($proforma_z_faktura[$doc['id']]) ? 'Rozliczona fakturą końcową' : 'Czeka na fakturę końcową' ?>">proforma<?= isset($proforma_z_faktura[$doc['id']]) ? ' ✓' : ' · bez faktury' ?></span><?php endif; ?>

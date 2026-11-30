@@ -6,6 +6,7 @@ require_once __DIR__ . '/../includes/bootstrap.php';
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/edok.php';
 require_once __DIR__ . '/../modules/edok_import/logic/edokImport.php';
+require_once __DIR__ . '/../modules/edok_import/logic/edokChecks.php';
 
 edok_require_access();
 edok_migrate();
@@ -393,6 +394,9 @@ $pin_session_min   = edok_pin_session_minutes();
 $PAGE_TITLE = $doc['number'] . ' — EODoK';
 require_once __DIR__ . '/../includes/header.php';
 $edokSeq = edokImportSeqState($id);
+// Biała lista VAT i zmiana konta — tylko dla wydatków jeszcze niezapłaconych (edokPayChecks)
+$payChecks = !in_array($doc['status'], ['wycofany', 'odrzucony'], true) && ($doc['status_platnosci'] ?? '') !== 'oplacony' && empty($doc['zaplacono_przed']) ? edokPayChecks($doc) : [];
+foreach ($payChecks as $pc) echo '<div class="alert alert-' . ($pc['level'] === 'ok' ? 'success' : ($pc['level'] === 'danger' ? 'danger' : 'warning')) . ' py-2 mb-2 small" role="' . ($pc['level'] === 'danger' ? 'alert' : 'status') . '"><i class="bi bi-' . ($pc['level'] === 'ok' ? 'shield-check' : 'exclamation-octagon') . '" aria-hidden="true"></i> ' . h($pc['msg']) . '</div>';
 if ($edokSeq) include __DIR__ . '/../modules/edok_import/view/seqBar.php';
 
 $jest_przychod = ($doc['kierunek'] ?? 'wydatek') === 'przychod';

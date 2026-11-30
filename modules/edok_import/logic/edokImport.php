@@ -40,6 +40,9 @@ function edokImportMigrate(): void {
         created_at     TEXT    NOT NULL DEFAULT ''
     )");
     try { db()->exec("CREATE INDEX IF NOT EXISTS ix_edok_import_staging_user ON edok_import_staging(created_by, status)"); } catch (\Throwable $e) {}
+    // Biała lista VAT: wynik sprawdzenia rachunku na dzień (edokWhitelistCheck).
+    db()->exec("CREATE TABLE IF NOT EXISTS edok_wl (nip TEXT NOT NULL, nrb TEXT NOT NULL, day TEXT NOT NULL, result TEXT NOT NULL DEFAULT '',
+        msg TEXT NOT NULL DEFAULT '', request_id TEXT NOT NULL DEFAULT '', checked_at TEXT NOT NULL DEFAULT '', PRIMARY KEY (nip, nrb, day))");
     // Zamknięcie miesiąca (kreator rozliczenia, krok 6): kto i kiedy, podsumowanie, PDF, wysyłka do księgowej.
     db()->exec("CREATE TABLE IF NOT EXISTS edok_month_close (
         ym           TEXT    PRIMARY KEY,
@@ -544,7 +547,10 @@ function edokImportAutoRun(int $dni = 30, bool $dry = false, ?string $from = nul
     $from = $from ?: date('Y-m-d', strtotime('-' . max(1, $dni) . ' days')); $to = $to ?: date('Y-m-d');
     $before = (int)(db_one("SELECT COALESCE(MAX(id),0) AS m FROM edok_import_staging")['m'] ?? 0);
     if ($dry) { $out['lines'][] = "Podgląd: pobrałbym faktury {$from} – {$to} (sprzedaż i zakupy)."; return $out; }
+    $first = true;
     foreach (['przychod' => 'sprzedaż', 'wydatek' => 'zakupy'] as $kier => $lbl) {
+        if (!$first) sleep(5);   // limit zapytań KSeF na minutę
+        $first = false;
         try {
             $r = edokImportKsefFetch($from, $to, $kier);
             $out['lines'][] = "KSeF {$lbl} {$from} – {$to}: nowych {$r['staged']}, już w EODoK {$r['known']}, w poczekalni {$r['pending']}"
@@ -567,6 +573,25 @@ function edokImportAutoRun(int $dni = 30, bool $dry = false, ?string $from = nul
     $out['matched'] = edok_bank_auto_match();
     $out['lines'][] = "Założono dokumentów: {$out['docs']}, czeka w poczekalni (możliwy duplikat): {$out['waiting']}, dopasowano operacji z wyciągów: {$out['matched']}.";
     return $out;
+}
+
+/**
+ * Pobieranie wstecz („sprawdzaj do tyłu”, 2026-11-30): przy każdym przebiegu agenta jeden miesiąc od
+ * edok_ksef_backfill_od (domyślnie 2026-09, start EODoK; wcześniejsze faktury są w KDOK) do miesiąca sprzed okna
+ * bieżącego. Kursor w edok_ksef_backfill_kursor; po dojściu do końca nic nie robi.
+ * @return list<string>
+ */
+function edokImportKsefBackfillStep(int $dni = 30): array {
+    $start = (string)org_setting('edok_ksef_backfill_od') ?: '2026-09';
+    $cur = (string)org_setting('edok_ksef_backfill_kursor') ?: $start;
+    $limit = date('Y-m', strtotime('-' . max(1, $dni) . ' days'));   // okno bieżące obejmuje już ten miesiąc częściowo
+    if (!preg_match('/^\d{4}-\d{2}$/', $cur) || $cur > $limit) return ['Pobieranie wstecz zakończone (od ' . $start . ').'];
+    $from = $cur . '-01'; $to = date('Y-m-t', strtotime($from));
+    sleep(5);
+    $res = edokImportAutoRun(0, false, $from, $to);
+    $ok = !array_filter($res['lines'], fn($l) => str_contains($l, 'błędy:') || str_contains($l, '429'));
+    if ($ok) org_setting_set('edok_ksef_backfill_kursor', date('Y-m', strtotime($from . ' +1 month')));
+    return array_merge(['Pobieranie wstecz: ' . $cur . ($ok ? '' : ' (do powtórzenia w następnym przebiegu)')], $res['lines']);
 }
 
 // ── Opis po kolei ──────────────────────────────────────────────────────────

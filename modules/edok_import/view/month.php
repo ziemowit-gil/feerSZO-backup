@@ -8,6 +8,7 @@
  * @var bool   $ksefOn
  * @var bool   $ocrOn
  */
+require_once __DIR__ . '/../logic/edokChecks.php';
 $prev = date('Y-m', strtotime($ym . '-01 -1 month'));
 $next = date('Y-m', strtotime($ym . '-01 +1 month'));
 $fmt = fn(float $v) => number_format(round($v, 2), 2, ',', "\u{00A0}");
@@ -44,6 +45,7 @@ $done = fn(int $k) => in_array($kroki[$k][1], ['gotowe', 'zamknięty'], true);
 </div>
 
 <?= flash_html() ?>
+<?php include dirname(__DIR__, 2) . '/edok_bulk/view/result.php'; // wynik akceptacji zbiorczej z kroku 6 ?>
 <?php if (($zamTop = edokMonthClosed($ym)) && $krok !== 6): ?>
 <div class="alert alert-secondary py-2"><i class="bi bi-lock" aria-hidden="true"></i> <?= h(edokMonthLabel($ym)) ?> jest zamknięty (<?= h(date('d.m.Y', strtotime($zamTop['closed_at']))) ?><?= $zamTop['closed_name'] !== '' ? ', ' . h($zamTop['closed_name']) : '' ?>). Zmiany w dokumentach z tego miesiąca uzgodnij z księgowością.</div>
 <?php endif; ?>
@@ -78,6 +80,19 @@ $done = fn(int $k) => in_array($kroki[$k][1], ['gotowe', 'zamknięty'], true);
       <li class="col-6 col-lg-3"><div class="border rounded p-2 h-100"><span class="h4 d-block mb-0"><?= (int)$st['tx_done'] ?> / <?= (int)$st['tx'] ?></span>operacji z wyciągów rozliczonych</div></li>
       <li class="col-6 col-lg-3"><div class="border rounded p-2 h-100"><span class="h4 d-block mb-0"><?= (int)$st['in_flow'] ?></span>dokumentów w obiegu</div></li>
     </ul>
+    <?php $proj = edokMonthByProject($ym); if ($proj): ?>
+    <h3 class="h6 mt-3">Według rodzaju działalności i projektu</h3>
+    <div class="table-responsive"><table class="table table-sm small mb-0" style="max-width:52rem">
+      <caption class="visually-hidden">Sumy miesiąca według rodzaju działalności i projektu</caption>
+      <thead class="table-light"><tr><th scope="col">Kierunek</th><th scope="col">Rodzaj działalności</th><th scope="col">Projekt</th><th scope="col" class="text-end">Dok.</th><th scope="col" class="text-end">Suma brutto</th></tr></thead>
+      <tbody>
+      <?php foreach ($proj as $p): $in = $p['kierunek'] === 'przychod'; ?>
+        <tr><td><?= $in ? 'przychody' : 'wydatki' ?></td><td><?= h($p['rodzaj']) ?></td><td><?= h($p['projekt'] ?: '—') ?></td><td class="text-end"><?= (int)$p['n'] ?></td>
+          <td class="text-end text-nowrap fw-semibold <?= $in ? 'text-success' : 'text-danger' ?>"><?= $in ? '+' : '−' ?><?= h($fmt($p['suma'])) ?> zł</td></tr>
+      <?php endforeach; ?>
+      </tbody>
+    </table></div>
+    <?php endif; ?>
   </div>
 </section>
 
@@ -250,7 +265,10 @@ $done = fn(int $k) => in_array($kroki[$k][1], ['gotowe', 'zamknięty'], true);
           <td><?= h($hint['kontrahent']) ?></td>
           <td class="text-nowrap"><?= h($hint['data']) ?></td>
           <td class="text-end text-nowrap fw-semibold <?= $in ? 'text-success' : 'text-danger' ?>"><?= $in ? '+' : '−' ?><?= h($hint['kwota']) ?></td>
-          <td><?= h($hint['status']) ?></td>
+          <td><?= h($hint['status']) ?>
+            <?php if ($pay): foreach (edokPayChecks($d) as $pc): ?>
+            <div class="<?= $pc['level'] === 'ok' ? 'text-success' : ($pc['level'] === 'danger' ? 'text-danger fw-semibold' : 'text-warning-emphasis') ?>"><i class="bi bi-<?= $pc['level'] === 'ok' ? 'shield-check' : 'exclamation-octagon' ?>" aria-hidden="true"></i> <?= h($pc['msg']) ?></div>
+            <?php endforeach; endif; ?></td>
         </tr>
       <?php endforeach; ?>
       </tbody>
@@ -272,6 +290,31 @@ $done = fn(int $k) => in_array($kroki[$k][1], ['gotowe', 'zamknięty'], true);
       <li>Zapłać zaakceptowane wydatki: plik przelewów utworzysz w <a href="<?= h($stepUrl(5)) ?>">kroku 5</a> albo w <a href="<?= APP_URL ?>/edok/preliminarz.php">Preliminarzu</a> (tam też ZUS).</li>
       <li>Zamknij miesiąc i wyślij podsumowanie księgowej.</li>
     </ol>
+    <?php
+      $uid = (int)(current_user()['id'] ?? 0);
+      $mine = [];
+      foreach (edok_pending_for_user($uid) as $sk => $list) foreach ($list as $pd) if (edokMonthOfDoc($pd) === $ym) $mine[(int)$pd['id']] = ['doc' => $pd, 'step' => $sk];
+      $pinOk = edok_pin_is_set($uid);
+    ?>
+    <?php if ($mine): ?>
+    <form method="post" action="<?= APP_URL ?>/modules/edok_bulk/router.php?_route=/sign" class="border rounded p-2 mb-3" style="max-width:52rem">
+      <input type="hidden" name="_csrf" value="<?= csrf_token() ?>"><input type="hidden" name="back" value="<?= h($stepUrl(6)) ?>">
+      <div class="fw-semibold mb-1">Czeka na Twój podpis (<?= count($mine) ?>)</div>
+      <?php foreach ($mine as $mid => $m): $hint = edok_bank_doc_hint($m['doc']); ?>
+      <div class="form-check"><input type="checkbox" class="form-check-input" name="ids[]" value="<?= $mid ?>" id="acc_<?= $mid ?>" checked>
+        <label class="form-check-label" for="acc_<?= $mid ?>"><a href="<?= h($hint['url']) ?>" target="_blank" rel="noopener" data-doc-tip title="<?= h(edok_bank_doc_title($hint)) ?>"><?= h($hint['number']) ?></a> · <?= h($hint['kontrahent']) ?> · <?= h($hint['kwota']) ?> · etap: <?= h(edok_step_label($m['step'], $m['doc'])) ?></label></div>
+      <?php endforeach; ?>
+      <?php if ($pinOk): ?>
+      <div class="d-flex flex-wrap gap-2 align-items-end mt-2">
+        <div><label class="form-label small mb-1" for="acc_pin">PIN</label><input type="password" id="acc_pin" name="pin" class="form-control form-control-sm" inputmode="numeric" pattern="\d{6}" maxlength="6" autocomplete="one-time-code" required style="width:8rem"></div>
+        <div class="form-check mb-1"><input type="checkbox" class="form-check-input" id="acc_conf" name="confirm" value="1" required><label class="form-check-label" for="acc_conf">Zweryfikowałem każdy zaznaczony dokument</label></div>
+        <button class="btn btn-sm btn-success"><i class="bi bi-pen" aria-hidden="true"></i> Zaakceptuj zaznaczone</button>
+      </div>
+      <?php else: ?>
+      <p class="mb-0 mt-2">Do akceptacji potrzebny jest PIN: <a href="<?= APP_URL ?>/edok/ustaw_pin.php">ustaw PIN</a>.</p>
+      <?php endif; ?>
+    </form>
+    <?php endif; ?>
     <p>Stan miesiąca: <?= (int)$st['docs'] ?> dokumentów, <span class="text-success fw-semibold">+<?= h($fmt($st['in'])) ?> zł</span>, <span class="text-danger fw-semibold">−<?= h($fmt($st['out'])) ?> zł</span>, operacje z wyciągów rozliczone <?= (int)$st['tx_done'] ?> z <?= (int)$st['tx'] ?>.</p>
 
     <?php if (!$zam): ?>

@@ -30,6 +30,8 @@ function edokBulkBackUrl(string $back): string {
     $list  = rtrim(APP_URL, '/') . '/edok/index.php';
     $path  = (string)parse_url($back, PHP_URL_PATH);
     $query = (string)parse_url($back, PHP_URL_QUERY);
+    // kreator rozliczenia miesiąca (akceptacja zbiorcza z kroku 6) — powrót do niego
+    if (str_ends_with($path, '/modules/edok_import/router.php')) return rtrim(APP_URL, '/') . '/modules/edok_import/router.php' . ($query !== '' ? '?' . $query : '');
     if (!str_ends_with($path, '/edok/index.php')) return $list;
     return $list . ($query !== '' ? '?' . $query : '');
 }

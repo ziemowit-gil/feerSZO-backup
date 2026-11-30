@@ -1,0 +1,189 @@
+<?php
+/**
+ * modules/edok_import/logic/edokChecks.php — kontrole i automaty EODoK (polecenie 2026-11-30, „zrób wszystko”):
+ *   • biała lista VAT (API Ministerstwa Finansów) i zmiana numeru konta kontrahenta,
+ *   • terminy płatności (do zapłaty w ciągu 3 dni albo po terminie),
+ *   • darowizny z wyciągu → dokument „Darowizna” + rejestr darowizn w CRM,
+ *   • zestawienie miesiąca według rodzaju działalności i projektu.
+ */
+
+require_once dirname(__DIR__, 3) . '/includes/edok.php';
+
+// ── Biała lista VAT i zmiana konta ─────────────────────────────────────────
+
+/**
+ * Czy rachunek jest na białej liście podatnika VAT (wl-api.mf.gov.pl, metoda check). Wynik zapamiętany na dzień
+ * w edok_wl, żeby nie pytać przy każdym wejściu. @return array{status:string, msg:string, request_id:string}
+ *   status: tak | nie | blad | brak (brak NIP/rachunku — nie sprawdzano)
+ */
+function edokWhitelistCheck(string $nip, string $nrb, bool $remote = true): array {
+    $nip = preg_replace('/\D/', '', $nip);
+    $nrb = preg_replace('/\D/', '', $nrb);
+    if (strlen($nip) !== 10 || strlen($nrb) !== 26) return ['status' => 'brak', 'msg' => '', 'request_id' => ''];
+    $day = date('Y-m-d');
+    try {
+        $c = db_one("SELECT * FROM edok_wl WHERE nip = ? AND nrb = ? AND day = ?", [$nip, $nrb, $day]);
+        if ($c) return ['status' => $c['result'], 'msg' => $c['msg'], 'request_id' => $c['request_id']];
+    } catch (\Throwable $e) { return ['status' => 'blad', 'msg' => 'brak tabeli kontroli', 'request_id' => '']; }
+    if (!$remote) return ['status' => 'brak', 'msg' => '', 'request_id' => ''];
+    $ctx = stream_context_create(['http' => ['timeout' => 6, 'ignore_errors' => true, 'header' => "Accept: application/json\r\nUser-Agent: SZO-EODoK\r\n"]]);
+    $resp = @file_get_contents('https://wl-api.mf.gov.pl/api/check/nip/' . $nip . '/bank-account/' . $nrb . '?date=' . $day, false, $ctx);
+    $j = $resp !== false ? json_decode($resp, true) : null;
+    $res = $j['result'] ?? null;
+    if (is_array($res) && isset($res['accountAssigned'])) {
+        $out = ['status' => $res['accountAssigned'] === 'TAK' ? 'tak' : 'nie', 'msg' => '', 'request_id' => (string)($res['requestId'] ?? '')];
+    } else {
+        $out = ['status' => 'blad', 'msg' => (string)($j['message'] ?? 'brak odpowiedzi serwisu MF'), 'request_id' => ''];
+    }
+    if ($out['status'] !== 'blad') {
+        try { db_exec("INSERT OR REPLACE INTO edok_wl (nip, nrb, day, result, msg, request_id, checked_at) VALUES (?,?,?,?,?,?,?)", [$nip, $nrb, $day, $out['status'], $out['msg'], $out['request_id'], date('Y-m-d H:i:s')]); } catch (\Throwable $e) {}
+    }
+    return $out;
+}
+
+/** Inny numer konta niż na poprzednich dokumentach tego kontrahenta (po NIP). Zwraca [prev_nrb, number] albo null. */
+function edokAccountChanged(array $doc): ?array {
+    $nip = preg_replace('/\D/', '', (string)($doc['kontrahent_nip'] ?? ''));
+    $nrb = preg_replace('/\D/', '', (string)($doc['rachunek_bankowy'] ?? ''));
+    if (strlen($nip) !== 10 || strlen($nrb) !== 26) return null;
+    $p = db_one("SELECT number, rachunek_bankowy FROM edok_documents WHERE id <> ? AND COALESCE(kierunek,'wydatek') = 'wydatek'
+        AND REPLACE(REPLACE(kontrahent_nip,'-',''),' ','') = ? AND LENGTH(rachunek_bankowy) >= 26 AND status NOT IN ('wycofany','odrzucony')
+        ORDER BY id DESC LIMIT 1", [(int)($doc['id'] ?? 0), $nip]);
+    if (!$p) return null;
+    $prev = preg_replace('/\D/', '', (string)$p['rachunek_bankowy']);
+    return $prev !== $nrb ? ['prev' => $prev, 'number' => (string)$p['number']] : null;
+}
+
+/**
+ * Kontrole płatności dla wydatku z numerem konta: biała lista i zmiana konta.
+ * @return list<array{level:string, msg:string}> level: ok | warning | danger
+ */
+function edokPayChecks(array $doc, bool $remote = true): array {
+    if (($doc['kierunek'] ?? 'wydatek') !== 'wydatek' || strlen(preg_replace('/\D/', '', (string)($doc['rachunek_bankowy'] ?? ''))) !== 26) return [];
+    $out = [];
+    $wl = edokWhitelistCheck((string)$doc['kontrahent_nip'], (string)$doc['rachunek_bankowy'], $remote);
+    if ($wl['status'] === 'tak') $out[] = ['level' => 'ok', 'msg' => 'Rachunek jest na białej liście VAT (sprawdzono dziś' . ($wl['request_id'] ? ', id ' . $wl['request_id'] : '') . ').'];
+    elseif ($wl['status'] === 'nie') $out[] = ['level' => 'danger', 'msg' => 'Rachunku NIE ma na białej liście VAT tego NIP-u. Przed zapłatą potwierdź numer u kontrahenta (przelew powyżej 15 000 zł na rachunek spoza listy grozi utratą kosztu i solidarną odpowiedzialnością za VAT).'];
+    elseif ($wl['status'] === 'blad') $out[] = ['level' => 'warning', 'msg' => 'Nie udało się sprawdzić białej listy VAT: ' . $wl['msg'] . '.'];
+    if ($ch = edokAccountChanged($doc)) {
+        $out[] = ['level' => 'danger', 'msg' => 'Kontrahent podał inny numer konta niż na ' . $ch['number'] . ' (…' . substr($ch['prev'], -4) . ' → …'
+            . substr(preg_replace('/\D/', '', (string)$doc['rachunek_bankowy']), -4) . '). Zmianę potwierdź telefonicznie, nie e-mailem, bo to częsty sposób oszustwa.'];
+    }
+    return $out;
+}
+
+// ── Terminy płatności ──────────────────────────────────────────────────────
+
+/** Niezapłacone wydatki z terminem w ciągu $dni dni albo po terminie (najpilniejsze pierwsze). */
+function edokDueSoon(int $dni = 3, int $limit = 50): array {
+    return db_all("SELECT * FROM edok_documents WHERE COALESCE(kierunek,'wydatek') = 'wydatek' AND status IN ('w_obiegu','zaakceptowany')
+        AND COALESCE(status_platnosci,'nowy') NOT IN ('oplacony','anulowany') AND COALESCE(zaplacono_przed,0) = 0
+        AND COALESCE(termin_platnosci,'') <> '' AND UPPER(number) NOT LIKE 'EODOK-TEST%' AND termin_platnosci <= ? ORDER BY termin_platnosci LIMIT " . (int)$limit, [date('Y-m-d', strtotime('+' . $dni . ' days'))]);
+}
+
+/** Plakietka terminu dla listy (HTML) albo ''. */
+function edokDueBadge(array $d): string {
+    if (($d['kierunek'] ?? 'wydatek') !== 'wydatek' || !in_array($d['status'] ?? '', ['w_obiegu', 'zaakceptowany'], true) || stripos((string)$d['number'], 'EODOK-TEST') === 0) return '';
+    if (in_array($d['status_platnosci'] ?? '', ['oplacony', 'anulowany'], true) || !empty($d['zaplacono_przed'])) return '';
+    $t = (string)($d['termin_platnosci'] ?? '');
+    if ($t === '' || $t > date('Y-m-d', strtotime('+3 days'))) return '';
+    $po = $t < date('Y-m-d');
+    $lbl = $po ? 'po terminie ' . date('d.m', strtotime($t)) : 'termin ' . date('d.m', strtotime($t));
+    return '<span class="edl-pill" style="background:' . ($po ? '#b4232a' : '#8a4b00') . ';color:#fff" title="Termin płatności ' . h(date('d.m.Y', strtotime($t))) . '"><i class="bi bi-alarm" aria-hidden="true"></i> ' . h($lbl) . '</span>';
+}
+
+// ── Darowizny z wyciągu ────────────────────────────────────────────────────
+
+/** Nazwa z wyciągu → [imię i nazwisko, adres] (adres zaczyna się od kodu pocztowego). */
+function edokDonorSplit(string $s): array {
+    $s = trim(preg_replace('/\s+/u', ' ', $s));
+    if (preg_match('/^(.*?)\s+(\d{2}-\d{3}\b.*)$/u', $s, $m)) return [trim($m[1]), trim($m[2])];
+    return [$s, ''];
+}
+
+/** Karta darczyńcy w CRM: dokładnie jedna osoba, której imię i nazwisko są w nazwie z wyciągu; inaczej null. */
+function edokDonorContact(string $name): ?int {
+    static $all = null;
+    if ($all === null) {
+        $all = [];
+        try {
+            foreach (crm_db()->query("SELECT id, imie, nazwisko FROM crm_contacts WHERE type = 'osoba' AND anonymized_at IS NULL AND COALESCE(nazwisko,'') <> '' AND COALESCE(imie,'') <> ''")->fetchAll() as $c) $all[] = $c;
+        } catch (\Throwable $e) { return null; }
+    }
+    $u = ' ' . mb_strtoupper($name) . ' ';
+    $hit = [];
+    foreach ($all as $c) {
+        if (str_contains($u, ' ' . mb_strtoupper(trim($c['imie'])) . ' ') && str_contains($u, ' ' . mb_strtoupper(trim($c['nazwisko'])) . ' ')) $hit[] = (int)$c['id'];
+        if (count($hit) > 1) return null;
+    }
+    return $hit[0] ?? null;
+}
+
+/**
+ * Wpływ z wyciągu z „darowizna” w tytule: dokument przychodowy „Darowizna” (jeśli operacja nie ma dokumentu) i wpis
+ * w rejestrze darowizn CRM (jeśli jeszcze go nie ma — po numerze operacji). Zwraca ['doc_id'=>?int, 'donation_id'=>?int].
+ */
+function edokDonationFromTx(array $tx, int $userId = 0): array {
+    $out = ['doc_id' => $tx['doc_id'] ? (int)$tx['doc_id'] : null, 'donation_id' => null];
+    if (($tx['znak'] ?? '') !== 'C') return $out;
+    [$name, $addr] = edokDonorSplit((string)$tx['kontrahent_nazwa']);
+    $name = $name !== '' ? $name : 'Darczyńca z wyciągu';
+    $kw = number_format((float)$tx['kwota'], 2, ',', '');
+    if (!$out['doc_id']) {
+        $now = date('Y-m-d H:i:s');
+        $doc = ['number' => edok_next_number(), 'title' => 'Darowizna: ' . mb_substr($name, 0, 60), 'kierunek' => 'przychod', 'typ_dokumentu' => 'darowizna',
+            'description' => trim((string)$tx['tytul']) ?: 'Darowizna pieniężna na rachunek', 'kontrahent_nazwa' => $name, 'zrodlo_przychodu' => $name,
+            'data_wystawienia' => $tx['data_waluty'], 'data_wplywu' => $tx['data_waluty'], 'kwota_netto' => $kw, 'kwota_vat' => '0,00', 'kwota_brutto' => $kw,
+            'waluta' => 'PLN', 'rodzaj_dzialalnosci' => 'nieodplatna', 'status' => 'w_obiegu', 'created_by' => $userId ?: null,
+            'creator_name' => 'Wyciąg bankowy (darowizna, auto)', 'created_at' => $now, 'updated_at' => $now];
+        $out['doc_id'] = db_insert('edok_documents', $doc);
+        edok_log($out['doc_id'], 'submit', '', 'draft', 'w_obiegu', 'Darowizna rozpoznana na wyciągu (tytuł: ' . mb_substr((string)$tx['tytul'], 0, 80) . '). Dekretacja: działalność statutowa nieodpłatna, sprawdź.');
+        if (function_exists('edok_bank_assign')) edok_bank_assign((int)$tx['id'], $out['doc_id'], 'auto');
+    }
+    // rejestr darowizn CRM (moduł darowizn)
+    try {
+        require_once dirname(__DIR__, 3) . '/includes/crm.php';
+        require_once dirname(__DIR__, 3) . '/includes/donations.php';
+        $ref = trim((string)($tx['numer_operacji'] ?? '')) ?: ('tx' . (int)$tx['id']);
+        $ex = crm_one("SELECT id FROM donations WHERE bank_ref = ? AND deleted_at IS NULL", [$ref])
+            ?: crm_one("SELECT id FROM donations WHERE donation_date = ? AND ABS(amount - ?) < 0.01 AND deleted_at IS NULL", [$tx['data_waluty'], (float)$tx['kwota']]);   // np. wpisana wcześniej ręcznie
+        if ($ex) { $out['donation_id'] = (int)$ex['id']; return $out; }
+        $out['donation_id'] = donation_add(['contact_id' => edokDonorContact($name), 'donor_name' => $name, 'donor_address' => $addr, 'kind' => 'pieniezna',
+            'amount' => (float)$tx['kwota'], 'currency' => 'PLN', 'donation_date' => $tx['data_waluty'], 'channel' => 'przelew',
+            'purpose' => mb_substr((string)$tx['tytul'], 0, 200), 'bank_account' => (string)$tx['kontrahent_konto'], 'bank_ref' => $ref,
+            'note' => 'Z wyciągu bankowego, EODoK ' . (db_one("SELECT number FROM edok_documents WHERE id = ?", [$out['doc_id']])['number'] ?? ''),
+            'ext_source' => 'edok:' . $out['doc_id']], $userId) ?: null;
+    } catch (\Throwable $e) { error_log('[edok darowizna] ' . $e->getMessage()); }
+    return $out;
+}
+
+/** Wstecz: wszystkie dotychczasowe wpływy z „darowizna” w tytule (bez wycofanych) → dokument i rejestr. Zwraca liczby. */
+function edokDonationsBackfill(): array {
+    $n = ['docs' => 0, 'donations' => 0];
+    foreach (db_all("SELECT * FROM edok_bank_tx WHERE znak = 'C' AND ignored = 0 AND (tytul LIKE '%arowizn%' OR tytul LIKE '%AROWIZN%')") as $tx) {
+        if ($tx['doc_id'] && ($d = db_one("SELECT kierunek, status FROM edok_documents WHERE id = ?", [(int)$tx['doc_id']])) && ($d['kierunek'] !== 'przychod' || in_array($d['status'], ['wycofany', 'odrzucony'], true))) continue;
+        $had = (bool)$tx['doc_id'];
+        db_exec("UPDATE edok_bank_tx SET kategoria = 'darowizna' WHERE id = ? AND COALESCE(kategoria,'') = ''", [(int)$tx['id']]);
+        $r = edokDonationFromTx($tx);
+        if (!$had && $r['doc_id']) $n['docs']++;
+        if ($r['donation_id']) $n['donations']++;
+    }
+    return $n;
+}
+
+// ── Zestawienie według projektów ───────────────────────────────────────────
+
+/** Sumy miesiąca według kierunku, rodzaju działalności i projektu (bez wycofanych i odrzuconych). */
+function edokMonthByProject(string $ym): array {
+    $rows = db_all("SELECT COALESCE(kierunek,'wydatek') k, rodzaj_dzialalnosci r, projekt p, kwota_brutto b FROM edok_documents
+        WHERE substr(COALESCE(NULLIF(data_wplywu,''), NULLIF(data_wystawienia,''), created_at), 1, 7) = ? AND status NOT IN ('wycofany','odrzucony')", [$ym]);
+    $g = [];
+    foreach ($rows as $r) {
+        $key = $r['k'] . '|' . $r['r'] . '|' . trim((string)$r['p']);
+        $g[$key] ??= ['kierunek' => $r['k'], 'rodzaj' => EDOK_RODZAJ_DZIALALNOSCI[$r['r']] ?? ($r['r'] !== '' ? $r['r'] : 'bez dekretacji'), 'projekt' => trim((string)$r['p']), 'suma' => 0.0, 'n' => 0];
+        $g[$key]['suma'] += _edok_kwota_float((string)$r['b']);
+        $g[$key]['n']++;
+    }
+    usort($g, fn($a, $b) => [$a['kierunek'], $a['rodzaj'], $a['projekt']] <=> [$b['kierunek'], $b['rodzaj'], $b['projekt']]);   // przychody, potem wydatki
+    return $g;
+}

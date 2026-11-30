@@ -59,7 +59,7 @@ function itPortalEdokImportArticles(string $app): array {
             . 'opis po kolei, opisywanie faktur, zapisz i następny, poczekalnia, księgowość, dokumenty księgowe, okienko, edycja dokumentu, lista płac, wypłacono, '
             . 'ten miesiąc, przychody za miesiąc, wydatki za miesiąc, suma, suma kwot, filtr miesiąca, miesiąc dokumentu, '
             . 'wyciąg, wyciąg bankowy, mt940, elixir, elixir-0, import wyciągu, powiąż z dokumentem, podpowiedzi, nazwa kontrahenta, dopasowanie, inna kwota, pewne, odepnij, '
-            . 'zamknij miesiąc, zamknięcie miesiąca, księgowa, podsumowanie, przelewy, plik przelewów, dekretacja podpowiedziana, powtórzona, wcześniej wycofany, przywróć, co zrobić, oryginał i kopia, rozlicz miesiąc, rozliczenie miesiąca, kreator, kreator rozliczenia, dodaj dokumenty, automat, pomiń, xml, wielostronicowy pdf, jedna strona jedna faktura', [
+            . 'biała lista, rachunek, zmiana konta, termin płatności, po terminie, darowizna, darczyńca, projekt, akceptacja zbiorcza, zamknij miesiąc, zamknięcie miesiąca, księgowa, podsumowanie, przelewy, plik przelewów, dekretacja podpowiedziana, powtórzona, wcześniej wycofany, przywróć, co zrobić, oryginał i kopia, rozlicz miesiąc, rozliczenie miesiąca, kreator, kreator rozliczenia, dodaj dokumenty, automat, pomiń, xml, wielostronicowy pdf, jedna strona jedna faktura', [
             $t('<p>Cały miesiąc rozliczysz w kreatorze ' . $mies . ': wrzucasz wyciągi i faktury, a system zakłada dokumenty i łączy je z operacjami. '
                 . 'Pojedyncze faktury dodasz na stronie ' . $imp . '. Oba przyciski są na górze listy EODoK. Potrzebujesz roli EODoK „Może dodawać dokumenty”.</p>'
                 . '<p>Kreator ma sześć kroków. Na górze widać pasek kroków, a przy każdym jego stan, na przykład „3 do opisania” albo „gotowe”. '
@@ -142,6 +142,17 @@ function itPortalEdokImportArticles(string $app): array {
             $t('<h2>Duplikaty, które już są w EODoK</h2>'
                 . '<p>Na stronie importu kliknij „Duplikaty już w EODoK”. Zobaczysz grupy dokumentów, które wyglądają na tę samą fakturę, osobno dla sprzedaży i zakupów. '
                 . 'Zbędny dokument wycofaj na jego karcie.</p>'),
+
+            $t('<h2>Kontrola konta, terminy i darowizny</h2>'
+                . '<p>Przy wydatku z numerem konta system sprawdza, czy rachunek jest na białej liście podatników VAT, i porównuje go z kontem z poprzednich faktur '
+                . 'tego kontrahenta. Wynik widać na karcie dokumentu i w kroku 5 kreatora. Czerwony komunikat o innym numerze konta potwierdź telefonicznie, nie e-mailem.</p>'
+                . '<p>Wydatek, którego termin płatności mija w ciągu 3 dni albo już minął, ma na liście EODoK plakietkę z datą. Te same dokumenty są w porannym podsumowaniu.</p>'
+                . '<p>Wpłata z „darowizna” w tytule przelewu staje się dokumentem „Darowizna” i trafia do rejestru darowizn w CRM. Jeśli w CRM jest karta osoby '
+                . 'o tym imieniu i nazwisku, wpis zostaje do niej dopięty. Kartę nowego darczyńcy zakładasz w rejestrze sam.</p>'
+                . '<p>W pierwszym kroku kreatora widać sumy przychodów i wydatków według rodzaju działalności i projektu. To samo zestawienie jest w PDF dla księgowej. '
+                . 'W ostatnim kroku są dokumenty z miesiąca czekające na Twój podpis: zaakceptujesz je razem jednym PIN-em.</p>'
+                . '<p>Faktury z KSeF system pobiera też wstecz, od września 2026 r., po jednym miesiącu przy każdym przebiegu. '
+                . 'Wynik ostatniego pobrania widać na stronie „Dodaj dokumenty”.</p>'),
 
             $t('<h2>Edycja w okienkach</h2>'
                 . '<p>Na karcie dokumentu przycisk „Edytuj dane dokumentu” otwiera okienko z formularzem. Przyciski „Anuluj” i „Zapisz” są zawsze na dole okienka, '

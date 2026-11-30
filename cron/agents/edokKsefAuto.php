@@ -34,5 +34,9 @@ $ts = fn() => '[' . date('Y-m-d H:i:s') . ']';
 echo $ts() . ' Start: edok_ksef_auto' . ($dry ? ' (podgląd)' : '') . "\n";
 @set_time_limit(900);
 $res = edokImportAutoRun($dni, $dry);
-foreach ($res['lines'] as $line) echo $ts() . ' ' . $line . "\n";
+$all = $res['lines'];
+if (!$dry && org_setting('kdok_ksef_enabled') === '1') $all = array_merge($all, edokImportKsefBackfillStep($dni));
+foreach ($all as $line) echo $ts() . ' ' . $line . "\n";
+// wynik ostatniego przebiegu w ustawieniach (na serwerze bez LOG_PATH dispatcher pisze log do /dev/null) — pokazuje go „Dodaj dokumenty”
+if (!$dry) org_setting_set('edok_ksef_auto_last', date('Y-m-d H:i') . "\n" . implode("\n", $all));
 echo $ts() . " Koniec.\n";

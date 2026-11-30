@@ -54,6 +54,9 @@ $fmtDate = fn($d) => preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', (string)$d, $m) ?
           <div class="col-sm-2"><button class="btn btn-sm btn-primary w-100"><i class="bi bi-search" aria-hidden="true"></i> Sprawdź</button></div>
         </form>
         <p class="form-text small mb-0 mt-2">Faktury, których numer KSeF już jest w EODoK, nie są pobierane drugi raz.</p>
+        <?php $ksefLast = (string)org_setting('edok_ksef_auto_last'); if ($ksefLast !== ''): [$kt, $kb] = array_pad(explode("\n", $ksefLast, 2), 2, ''); ?>
+        <details class="small mt-2"><summary>Ostatnie automatyczne pobranie z KSeF: <?= h($kt) ?></summary><pre class="small mb-0" style="white-space:pre-wrap"><?= h($kb) ?></pre></details>
+        <?php endif; ?>
         <?php endif; ?>
       </div>
     </section>

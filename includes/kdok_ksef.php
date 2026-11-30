@@ -294,6 +294,17 @@ function kdok_ksef_session_terminate(mixed $jwt): void {
  * @param string $role        'buyer' (nabywca) lub 'seller' (sprzedawca)
  * @return array              Tablica numerów referencyjnych KSeF
  */
+/** Wywołanie API KSeF z ponowieniem przy 429 (limit zapytań): po 5, 20 i 45 s. */
+function kdok_ksef_retry(callable $fn) {
+    foreach ([5, 20, 45, null] as $wait) {
+        try { return $fn(); }
+        catch (\Throwable $e) {
+            if ($wait === null || !str_contains($e->getMessage(), '429')) throw $e;
+            sleep($wait);
+        }
+    }
+}
+
 function kdok_ksef_query_invoices(mixed $jwt_unused, string $date_from, string $date_to, string $role = 'buyer'): array {
     return kdok_ksef_query_by_date(null, $date_from, $date_to, 'Issue', $role);
 }
@@ -303,7 +314,7 @@ function kdok_ksef_query_by_date(mixed $jwt_unused, string $date_from, string $d
     $subjectType = $role === 'seller' ? SubjectType::Subject1 : SubjectType::Subject3;
     $dateType    = DateType::from($date_type_val);
     $refs = [];
-    // Stronicowanie (hasMore): strony po 250, najwyżej 40 stron. Przy 429 (limit zapytań KSeF) jedna ponowna próba po 5 s.
+    // Stronicowanie (hasMore): strony po 250, najwyżej 40 stron. Przy 429 (limit zapytań KSeF) ponowienia: kdok_ksef_retry().
     for ($page = 0; $page < 40; $page++) {
         $req = new MetadataRequest(
             subjectType: $subjectType,
@@ -315,12 +326,7 @@ function kdok_ksef_query_by_date(mixed $jwt_unused, string $date_from, string $d
             pageSize: PageSize::from(250),
             pageOffset: PageOffset::from($page),
         );
-        try { $response = $client->invoices()->query()->metadata($req); }
-        catch (\Throwable $e) {
-            if (!str_contains($e->getMessage(), '429')) throw $e;
-            sleep(5);
-            $response = $client->invoices()->query()->metadata($req);
-        }
+        $response = kdok_ksef_retry(fn() => $client->invoices()->query()->metadata($req));
         $body = json_decode($response->body(), true);
         $list = $body['invoices'] ?? $body['list'] ?? [];
         // KSeF 2.0 (metadata) zwraca numer w „ksefNumber”; starsze nazwy zostają na wszelki wypadek. Bez tego każda faktura
@@ -345,9 +351,9 @@ function kdok_ksef_query_by_date(mixed $jwt_unused, string $date_from, string $d
 function kdok_ksef_get_invoice_xml(mixed $jwt_unused, string $reference_number): string {
     $client = kdok_ksef_client();
 
-    $response = $client->invoices()->download(
+    $response = kdok_ksef_retry(fn() => $client->invoices()->download(
         new DownloadRequest(ksefNumber: KsefNumber::from($reference_number))
-    );
+    ));
 
     $body = $response->body();
     if (empty($body)) {

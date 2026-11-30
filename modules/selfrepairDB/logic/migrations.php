@@ -2765,4 +2765,32 @@ return [
             itPortalEdokImportApply(ITP_SZO_URL);
         },
     ],
+
+    // EODoK „sprawdzaj do tyłu” (2026-11-30): darowizny z dotychczasowych wyciągów → dokument + rejestr darowizn CRM;
+    // dekretacja z historii kontrahenta dla dokumentów w obiegu bez dekretacji.
+    '2026-11_edok_backfill_darowizny_dekretacja' => [
+        'desc' => 'EODoK: darowizny z dotychczasowych wyciągów do rejestru i podpowiedź dekretacji dla dokumentów w obiegu',
+        'run'  => static function () use ($ROOT): void {
+            require_once $ROOT . '/includes/edok.php';
+            require_once $ROOT . '/includes/edok_bank.php';
+            require_once $ROOT . '/modules/edok_import/logic/edokImport.php';
+            require_once $ROOT . '/modules/edok_import/logic/edokChecks.php';
+            edokImportMigrate();
+            $n = edokDonationsBackfill();
+            $d = 0;
+            foreach (db_all("SELECT id FROM edok_documents WHERE status = 'w_obiegu' AND rodzaj_dzialalnosci = ''") as $r) if (edokImportSuggestDekretacja((int)$r['id'])) $d++;
+            error_log('[edok backfill] darowizny: dokumentów ' . $n['docs'] . ', w rejestrze ' . $n['donations'] . '; dekretacja podpowiedziana: ' . $d);
+            org_setting_set('edok_backfill_wynik', date('Y-m-d H:i') . ': darowizny — nowe dokumenty ' . $n['docs'] . ', wpisy w rejestrze ' . $n['donations'] . '; dekretacja podpowiedziana dla ' . $d . ' dok.');
+        },
+    ],
+
+    // Artykuł eodok/import-faktur (2026-11-30): biała lista, zmiana konta, terminy, darowizny, projekty, akceptacja zbiorcza, KSeF wstecz.
+    '2026-11_it_portal_edok_kontrole' => [
+        'desc' => 'Portal Usług IT: artykuł EODoK o kontroli konta, terminach, darowiznach i akceptacji zbiorczej',
+        'run'  => static function () use ($ROOT): void {
+            require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
+            require_once $ROOT . '/modules/it_portal/lib/itPortalEdokImportSeed.php';
+            itPortalEdokImportApply(ITP_SZO_URL);
+        },
+    ],
 ];

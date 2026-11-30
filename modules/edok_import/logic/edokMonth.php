@@ -171,6 +171,12 @@ function edokMonthPdf(string $ym, string $who = ''): string {
         . '<p class="m">' . $e(ORG_NAME) . ' · wygenerowano ' . date('d.m.Y H:i') . ($who !== '' ? ' · ' . $e($who) : '') . '</p>'
         . '<p>Dokumentów: <b>' . $st['docs'] . '</b> · przychody: <b>' . $f($st['in']) . ' zł</b> · wydatki: <b>' . $f($st['out']) . ' zł</b> · operacje z wyciągów rozliczone: <b>' . $st['tx_done'] . ' z ' . $st['tx'] . '</b>'
         . ' · w obiegu: <b>' . $st['in_flow'] . '</b> · bez operacji z wyciągu: <b>' . count($st['docs_open']) . '</b></p>'
+        . (function () use ($ym, $e, $f) {
+            require_once __DIR__ . '/edokChecks.php';
+            $r = '';
+            foreach (edokMonthByProject($ym) as $p) $r .= '<tr><td>' . ($p['kierunek'] === 'przychod' ? 'przychody' : 'wydatki') . '</td><td>' . $e($p['rodzaj']) . '</td><td>' . $e($p['projekt'] ?: '—') . '</td><td class="r">' . $p['n'] . '</td><td class="r">' . $f($p['suma']) . ' zł</td></tr>';
+            return '<h2>Według rodzaju działalności i projektu</h2><table><thead><tr><th>Kierunek</th><th>Rodzaj działalności</th><th>Projekt</th><th>Dok.</th><th>Suma brutto</th></tr></thead><tbody>' . ($r ?: '<tr><td colspan="5">brak</td></tr>') . '</tbody></table>';
+        })()
         . '<h2>Dokumenty</h2><table><thead><tr><th>Numer</th><th>Rodzaj</th><th>Kontrahent</th><th>Nr faktury</th><th>Brutto</th><th>Status</th><th>Zapłata z wyciągu</th></tr></thead><tbody>' . ($rows ?: '<tr><td colspan="7">brak</td></tr>') . '</tbody></table>'
         . '<h2>Operacje z wyciągów bez dokumentu (' . count($st['tx_open']) . ')</h2><table><thead><tr><th>Data</th><th>Kwota</th><th>Kontrahent</th><th>Tytuł</th></tr></thead><tbody>' . ($txRows ?: '<tr><td colspan="4">brak</td></tr>') . '</tbody></table>';
     $mp = new \Mpdf\Mpdf(['mode' => 'utf-8', 'format' => 'A4-L', 'margin_left' => 10, 'margin_right' => 10, 'margin_top' => 10, 'margin_bottom' => 10, 'tempDir' => rtrim(UPLOAD_DIR, '/') . '/mpdf_tmp']);
@@ -214,9 +220,14 @@ function edokDigest(): array {
     $tx = function_exists('edok_bank_unassigned_count') ? edok_bank_unassigned_count() : 0;
     $staging = 0; try { $staging = $n("SELECT COUNT(*) n FROM edok_import_staging WHERE status IN ('nowy','blad','ocr')"); } catch (\Throwable $e) {}
     $queue = function_exists('edok_queue_count') ? edok_queue_count() : 0;
-    $lines = ["Nowe dokumenty w ostatniej dobie: {$new}", "Do opisania (bez dekretacji): {$opis}", "W obiegu akceptacji: {$obieg}",
-              "Operacje z wyciągów bez dokumentu: {$tx}", "W poczekalni importu: {$staging}", "Skany w kolejce do opisu: {$queue}"];
-    return ['lines' => $lines, 'any' => ($new + $opis + $tx + $staging + $queue) > 0];
+    require_once __DIR__ . '/edokChecks.php';
+    $due = edokDueSoon(3, 10);
+    $po = count(array_filter($due, fn($d) => $d['termin_platnosci'] < date('Y-m-d')));
+    $lines = ["Do zapłaty w ciągu 3 dni albo po terminie: " . count($due) . ($po ? " (po terminie: {$po})" : '')];
+    foreach ($due as $d) $lines[] = '  • ' . $d['number'] . ' · ' . mb_substr((string)$d['kontrahent_nazwa'], 0, 40) . ' · ' . $d['kwota_brutto'] . ' ' . ($d['waluta'] ?: 'PLN') . ' · termin ' . date('d.m', strtotime($d['termin_platnosci']));
+    $lines = array_merge($lines, ["Nowe dokumenty w ostatniej dobie: {$new}", "Do opisania (bez dekretacji): {$opis}", "W obiegu akceptacji: {$obieg}",
+              "Operacje z wyciągów bez dokumentu: {$tx}", "W poczekalni importu: {$staging}", "Skany w kolejce do opisu: {$queue}"]);
+    return ['lines' => $lines, 'any' => ($new + $opis + $tx + $staging + $queue + count($due)) > 0];
 }
 
 /** Treść e-maila do księgowej (pokazywana w kreatorze przed wysłaniem). */
