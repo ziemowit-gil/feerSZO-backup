@@ -2693,4 +2693,14 @@ return [
             itPortalEdokImportApply(ITP_SZO_URL);   // to samo ręcznie: php cli/it_portal_edok_import_seed.php
         },
     ],
+
+    // Artykuł eodok/import-faktur (2026-11-30): dopisane podpowiedzi z wyciągu po nazwie i automatyczne wiązanie.
+    '2026-11_it_portal_edok_import_wyciag_nazwa' => [
+        'desc' => 'Portal Usług IT: artykuł EODoK uzupełniony o podpowiedzi z wyciągu bankowego po nazwie kontrahenta',
+        'run'  => static function () use ($ROOT): void {
+            require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
+            require_once $ROOT . '/modules/it_portal/lib/itPortalEdokImportSeed.php';
+            itPortalEdokImportApply(ITP_SZO_URL);   // to samo ręcznie: php cli/it_portal_edok_import_seed.php
+        },
+    ],
 ];
