@@ -164,7 +164,7 @@ require_once __DIR__ . '/../includes/header.php';
   <?php foreach ($rows as $t): $wplyw = $t['znak'] === 'C'; ?>
     <tr>
       <td class="text-nowrap small"><?= h(date_pl($t['data_waluty'])) ?></td>
-      <td class="text-end font-monospace text-nowrap <?= $wplyw ? 'text-success' : '' ?>"><?= $wplyw ? '+' : '−' ?><?= h(number_format((float)$t['kwota'], 2, ',', ' ')) ?></td>
+      <td class="text-end font-monospace text-nowrap fw-semibold <?= $wplyw ? 'text-success' : 'text-danger' ?>"><?= $wplyw ? '+' : '−' ?><?= h(number_format((float)$t['kwota'], 2, ',', ' ')) ?></td>
       <td class="small"><div class="fw-semibold"><?= h($t['kontrahent_nazwa'] ?: '—') ?> <?= edok_bank_kategoria_badge((string)($t['kategoria'] ?? '')) ?></div><div class="text-muted"><?= h($t['tytul'] ?: '—') ?></div>
         <div class="text-muted font-monospace" style="font-size:.75rem">wyciąg <?= h($t['statement_no'] ?: '—') ?> · <?= h($t['numer_operacji']) ?></div>
         <?php foreach (($bank_files[(int)$t['id']] ?? []) as $bf): ?>
@@ -193,15 +193,21 @@ require_once __DIR__ . '/../includes/header.php';
         <form method="post" class="d-flex align-items-center gap-2 mb-1"><input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
           <input type="hidden" name="action" value="assign"><input type="hidden" name="tx_id" value="<?= (int)$t['id'] ?>"><input type="hidden" name="doc_id" value="<?= (int)$c['doc']['id'] ?>">
           <button class="btn btn-sm btn-outline-success py-0" title="Przypisz"><i class="bi bi-link-45deg"></i></button>
-          <span class="small"><strong><?= h($c['doc']['number']) ?></strong> · <?= h($c['doc']['kontrahent_nazwa']) ?> · <?= h($c['doc']['kwota_brutto']) ?>
+          <?php $hint = edok_bank_doc_hint($c['doc']); ?>
+          <span class="small"><a href="<?= h($hint['url']) ?>" target="_blank" rel="noopener" data-doc-tip title="<?= h(edok_bank_doc_title($hint)) ?>"><strong><?= h($c['doc']['number']) ?></strong></a> · <?= h($c['doc']['kontrahent_nazwa']) ?> · <?= h($c['doc']['kwota_brutto']) ?>
             <span class="text-muted">(<?= h(implode(', ', $c['reasons'])) ?>)</span><?= $pick && (int)$pick['doc']['id'] === (int)$c['doc']['id'] ? ' <span class="badge text-bg-success">pewne</span>' : '' ?></span>
         </form>
         <?php endforeach; ?>
+        <div data-doc-picker data-kierunek="<?= $t['znak'] === 'C' ? 'przychod' : 'wydatek' ?>" style="max-width:26rem">
+        <input type="search" class="form-control form-control-sm mt-1 doc-picker-q" placeholder="Szukaj: numer, kontrahent, nr faktury, kwota" aria-label="Szukaj dokumentu EODoK do przypisania" autocomplete="off">
+        <div class="list-group doc-picker-res mt-1"></div>
         <form method="post" class="d-flex gap-1 mt-1"><input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
           <input type="hidden" name="action" value="assign"><input type="hidden" name="tx_id" value="<?= (int)$t['id'] ?>">
-          <input type="text" name="doc_number" class="form-control form-control-sm" placeholder="Nr EODoK, np. EODoK/0012/2026" style="max-width:220px">
+          <input type="text" name="doc_number" data-doc-fill class="form-control form-control-sm" placeholder="Nr EODoK, np. EODoK/0012/2026" style="max-width:220px" aria-label="Numer dokumentu EODoK">
           <button class="btn btn-sm btn-outline-primary">Przypisz</button>
         </form>
+        <div class="doc-picker-card border rounded px-2 py-1 mt-1 bg-light" hidden aria-live="polite"></div>
+        </div>
         <form method="post" class="d-flex gap-1 mt-1 flex-wrap"><input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
           <input type="hidden" name="action" value="own"><input type="hidden" name="tx_id" value="<?= (int)$t['id'] ?>">
           <select name="counter_nrb" class="form-select form-select-sm" style="max-width:220px" required aria-label="Przelew własny fundacji — rachunek drugiej strony">
@@ -236,4 +242,5 @@ require_once __DIR__ . '/../includes/header.php';
 </table>
 </div>
 <?php endif; ?>
+<script src="<?= APP_URL ?>/modules/edok_import/view/docPicker.js?v=1" data-url="<?= h(APP_URL . '/modules/edok_import/router.php?_route=/docs') ?>"></script>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

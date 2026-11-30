@@ -3361,14 +3361,27 @@ function edok_przelewy_nazwa_pliku(array $plik, string $rachunek_zlecen_nrb, str
 
 const EDOK_MT940_EMPTY = "\x02EMPTY\x02";
 
+/**
+ * Plik z banku (MT940, Elixir-0) → UTF-8. iPKO zapisuje polskie litery w różnych stronach kodowych (CP852, CP1250,
+ * ISO-8859-2), a pomyłka daje „FR¤CZEK”, „KRAK ŕW” albo znika „Ł”. Próbujemy każdej i bierzemy tę, która daje
+ * najwięcej polskich liter i najmniej znaków typowych dla złego dekodowania (¤ ¨ ŕ ˘ ˝ ´ ¸ ť i kody sterujące 0x80–0x9F).
+ */
+function edok_bank_text_decode(string $raw, array $encodings = ['CP852', 'CP1250', 'ISO-8859-2']): string {
+    if (mb_check_encoding($raw, 'UTF-8')) return $raw;
+    $best = null; $bestScore = null;
+    foreach ($encodings as $enc) {
+        $c = @iconv($enc, 'UTF-8//IGNORE', $raw);
+        if ($c === false || $c === '') continue;
+        $score = preg_match_all('/[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/u', $c) - 5 * preg_match_all('/[\x{80}-\x{9F}¤¨ŕ˘˝´¸ťĺ˙ţ]/u', $c);
+        if ($bestScore === null || $score > $bestScore) { $best = $c; $bestScore = $score; }
+    }
+    return $best ?? $raw;
+}
+
 /** Normalizuje kodowanie pliku MT940 do UTF-8, chroniąc marker "pole puste" (ASCII 255) przed konwersją. */
 function edok_mt940_normalize(string $raw): string {
     $raw = str_replace("\xFF", EDOK_MT940_EMPTY, $raw);
-    if (!mb_check_encoding($raw, 'UTF-8')) {
-        $conv = @iconv('ISO-8859-2', 'UTF-8//TRANSLIT', $raw);
-        if ($conv !== false) $raw = $conv;
-    }
-    return $raw;
+    return edok_bank_text_decode($raw);
 }
 
 /** Saldo (:60F:/:62F:/:64:): znak D/C + data RRMMDD + waluta + kwota (przecinek dziesiętny). */

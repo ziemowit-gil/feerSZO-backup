@@ -59,10 +59,7 @@ function edok_bank_import(array $parsed, int $user_id): array {
  * pozostałe = uznanie (C) — kierunek sprawdź na ekranie podglądu przed zapisem.
  */
 function edok_elixir_parse(string $raw): array {
-    if (!mb_check_encoding($raw, 'UTF-8')) {
-        $conv = @iconv('CP1250', 'UTF-8//TRANSLIT', $raw);
-        if ($conv !== false) $raw = $conv;
-    }
+    $raw = edok_bank_text_decode($raw, ['CP1250', 'CP852', 'ISO-8859-2']);   // remis → CP1250 (dotychczasowe zachowanie)
     $out = ['account_nrb' => '', 'statement_no' => '', 'opening' => null, 'closing' => null, 'statements' => [], 'transactions' => []];
     foreach (preg_split('/\r\n|\r|\n/', $raw) as $line) {
         if (trim($line) === '') continue;
@@ -204,6 +201,60 @@ function edok_bank_candidates(array $tx, int $limit = 5, bool $withNameOnly = fa
     }
     usort($out, fn($a, $b) => $b['score'] <=> $a['score']);
     return array_slice($out, 0, $limit);
+}
+
+/** Dane dokumentu do etykietki i karty przy podpowiedziach (podgląd importu, wyciągi, wyszukiwarka). */
+function edok_bank_doc_hint(array $d): array {
+    $fmt = fn($v) => preg_match('/^(\d{4})-(\d{2})-(\d{2})/', (string)$v, $m) ? "{$m[3]}.{$m[2]}.{$m[1]}" : '';
+    $linked = (bool)db_one("SELECT 1 FROM edok_bank_tx WHERE doc_id = ? LIMIT 1", [(int)$d['id']]);
+    return [
+        'id' => (int)$d['id'], 'number' => (string)$d['number'],
+        'kierunek' => ($d['kierunek'] ?? 'wydatek') === 'przychod' ? 'przychód' : 'wydatek',
+        'typ' => (string)(EDOK_TYPES[$d['typ_dokumentu'] ?? ''] ?? ($d['typ_dokumentu'] ?? '')),
+        'kontrahent' => (string)($d['kontrahent_nazwa'] ?? ''), 'nip' => (string)($d['kontrahent_nip'] ?? ''),
+        'nr_faktury' => (string)($d['nr_faktury'] ?? ''), 'data' => $fmt($d['data_wystawienia'] ?? '') ?: $fmt($d['data_wplywu'] ?? ''),
+        'kwota' => trim((string)($d['kwota_brutto'] ?? '') . ' ' . ((string)($d['waluta'] ?? '') ?: 'PLN')),
+        'status' => edok_status_label($d), 'opis' => mb_substr(trim((string)($d['description'] ?? '')), 0, 160),
+        'url' => APP_URL . '/edok/view.php?id=' . (int)$d['id'], 'ma_wplate' => $linked,
+    ];
+}
+
+/** Treść etykietki (atrybut title) z danych edok_bank_doc_hint(); wiersze rozdzielone znakiem nowej linii. */
+function edok_bank_doc_title(array $h): string {
+    $l = [$h['number'] . ' · ' . $h['status'], $h['kontrahent'] . ($h['nip'] !== '' ? ' (NIP ' . $h['nip'] . ')' : '')];
+    $l[] = trim(($h['typ'] !== '' ? $h['typ'] : 'Dokument') . ($h['nr_faktury'] !== '' ? ' nr ' . $h['nr_faktury'] : '') . ($h['data'] !== '' ? ' z ' . $h['data'] : '')) . ' · ' . $h['kwota'];
+    if ($h['opis'] !== '') $l[] = $h['opis'];
+    if ($h['ma_wplate']) $l[] = 'Ma już powiązaną operację z wyciągu.';
+    return implode("\n", array_filter($l, fn($x) => trim($x) !== ''));
+}
+
+/**
+ * Wyszukiwarka dokumentów do powiązania: numer EODoK, nr faktury, kontrahent, NIP, tytuł, opis (bez względu na wielkość
+ * i polskie litery w zapytaniu) albo kwota („1 234,56”, „1234.56”). Bez odrzuconych i wycofanych; kierunek opcjonalny.
+ * @return list<array> edok_bank_doc_hint() + 'title'
+ */
+function edok_bank_doc_search(string $q, string $kierunek = '', int $limit = 12): array {
+    $q = trim($q);
+    if (mb_strlen($q) < 2) return [];
+    $amount = preg_match('/^-?[\d\s]+([.,]\d{1,2})?$/u', $q) && preg_match('/\d/', $q) ? round(_edok_kwota_float($q), 2) : null;
+    $tokens = array_values(array_filter(preg_split('/\s+/u', mb_strtolower($q))));
+    $where = "status NOT IN ('odrzucony','wycofany')"; $params = [];
+    if (in_array($kierunek, ['przychod', 'wydatek'], true)) { $where .= " AND COALESCE(kierunek,'wydatek') = ?"; $params[] = $kierunek; }
+    $out = [];
+    foreach (db_all("SELECT * FROM edok_documents WHERE {$where} ORDER BY id DESC LIMIT 3000", $params) as $d) {
+        $hit = false;
+        if ($amount !== null && abs(abs(_edok_kwota_float((string)$d['kwota_brutto'])) - abs($amount)) < 0.01) $hit = true;
+        if (!$hit) {
+            $hay = mb_strtolower(implode(' ', [$d['number'], $d['nr_faktury'], $d['kontrahent_nazwa'], $d['kontrahent_nip'], $d['title'], $d['description'], $d['kwota_brutto']]));
+            $hit = true;
+            foreach ($tokens as $t) if (!str_contains($hay, $t)) { $hit = false; break; }
+        }
+        if (!$hit) continue;
+        $h = edok_bank_doc_hint($d);
+        $out[] = $h + ['title' => edok_bank_doc_title($h)];
+        if (count($out) >= $limit) break;
+    }
+    return $out;
 }
 
 /**

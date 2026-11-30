@@ -178,17 +178,18 @@ require_once __DIR__ . '/../includes/header.php';
       </thead>
       <tbody>
         <?php foreach ($parsed['transactions'] as $i => $t): $jest_wplyw = $t['znak'] === 'C'; ?>
-        <tr class="<?= $jest_wplyw ? '' : 'text-muted' ?>">
+        <tr>
           <td><?php if ($jest_wplyw): ?><input type="checkbox" name="idx[]" value="<?= $i ?>" class="mt940-check" checked><?php endif; ?></td>
           <td><?= h(date_pl($t['data_waluty'])) ?></td>
           <?php $t_acc = (string)($t['account_nrb'] ?? '') !== '' ? (string)$t['account_nrb'] : (string)$parsed['account_nrb']; ?>
           <?php if ($wiele_rachunkow): ?><td class="font-monospace small">…<?= h(substr(_edok_nrb_digits($t_acc), -4)) ?><?= ($t['statement_no'] ?? '') !== '' ? ' <span class="text-muted">/ ' . h($t['statement_no']) . '</span>' : '' ?></td><?php endif; ?>
-          <td><?= $jest_wplyw ? '<span class="badge bg-success">Wpływ</span>' : '<span class="badge bg-secondary">Wypływ</span>' ?><?php $kat_p = edok_bank_kategoria($t); ?><?= $kat_p ? ' ' . edok_bank_kategoria_badge($kat_p['kod']) : '' ?></td>
-          <td class="text-end font-monospace"><?= h(number_format((float)$t['kwota'], 2, ',', ' ')) ?></td>
+          <td><?= $jest_wplyw ? '<span class="badge bg-success">Wpływ</span>' : '<span class="badge bg-danger">Wypływ</span>' ?><?php $kat_p = edok_bank_kategoria($t); ?><?= $kat_p ? ' ' . edok_bank_kategoria_badge($kat_p['kod']) : '' ?></td>
+          <td class="text-end font-monospace text-nowrap fw-semibold <?= $jest_wplyw ? 'text-success' : 'text-danger' ?>"><?= $jest_wplyw ? '+' : '−' ?><?= h(number_format((float)$t['kwota'], 2, ',', ' ')) ?></td>
           <td><?= h($t['kontrahent_nazwa'] ?: '—') ?></td>
           <td class="small"><?= h($t['tytul'] ?: '—') ?></td>
           <td class="font-monospace small"><?= h($t['referencja'] ?: $t['numer_operacji']) ?></td>
           <td style="min-width:260px">
+            <div data-doc-picker data-kierunek="<?= $jest_wplyw ? 'przychod' : 'wydatek' ?>">
             <?php
               // Podpowiedzi po kwocie, nazwie kontrahenta, numerach, rachunku, NIP i dacie; pewne dopasowanie zaznaczone od razu (edok_bank_pick).
               $txc   = $t + ['id' => 0, 'waluta' => 'PLN'];
@@ -200,12 +201,15 @@ require_once __DIR__ . '/../includes/header.php';
             ?>
             <select name="link[<?= $i ?>]" class="form-select form-select-sm<?= $pick_id ? ' border-success' : '' ?>" aria-label="Dokument EODoK do powiązania z operacją">
               <option value="">— nie —</option>
-              <?php foreach ($cands as $c): $d = $c['doc']; ?>
-              <option value="<?= (int)$d['id'] ?>"<?= (int)$d['id'] === $pick_id ? ' selected' : '' ?>><?= h(((int)$d['id'] === $pick_id ? '✓ ' : '') . $d['number'] . ' · ' . mb_substr((string)$d['kontrahent_nazwa'], 0, 24) . ' · ' . $d['kwota_brutto']) ?> (<?= h(implode(', ', $c['reasons'])) ?>)</option>
+              <?php foreach ($cands as $c): $d = $c['doc']; $hint = edok_bank_doc_hint($d); $hint['title'] = edok_bank_doc_title($hint); ?>
+              <option value="<?= (int)$d['id'] ?>"<?= (int)$d['id'] === $pick_id ? ' selected' : '' ?> title="<?= h($hint['title']) ?>" data-hint="<?= h(json_encode($hint, JSON_UNESCAPED_UNICODE)) ?>"><?= h(((int)$d['id'] === $pick_id ? '✓ ' : '') . $d['number'] . ' · ' . mb_substr((string)$d['kontrahent_nazwa'], 0, 24) . ' · ' . $d['kwota_brutto']) ?> (<?= h(implode(', ', $c['reasons'])) ?>)</option>
               <?php endforeach; ?>
             </select>
             <?php if ($pick_id): ?><div class="small text-success mt-1">Dopasowano automatycznie: <?= h(implode(', ', $pick['reasons'])) ?></div><?php elseif ($cands): ?><div class="small text-muted mt-1">Podpowiedzi: <?= count($cands) ?>, wybierz właściwą</div><?php endif; ?>
-            <input name="link_num[<?= $i ?>]" class="form-control form-control-sm mt-1" placeholder="lub nr EODoK" aria-label="Numer dokumentu EODoK">
+            <div class="doc-picker-card border rounded px-2 py-1 mt-1 bg-light" hidden aria-live="polite"></div>
+            <input type="search" class="form-control form-control-sm mt-1 doc-picker-q" placeholder="Szukaj: numer, kontrahent, nr faktury, kwota" aria-label="Szukaj dokumentu EODoK do powiązania" autocomplete="off">
+            <div class="list-group doc-picker-res mt-1"></div>
+            </div>
           </td>
           <td>
             <?php $det = edok_bank_detect_own_counter(['account_nrb' => $t_acc] + $t); ?>
@@ -246,4 +250,5 @@ document.getElementById('mt940-select-all').addEventListener('change', function 
 </script>
 <?php endif; ?>
 
+<script src="<?= APP_URL ?>/modules/edok_import/view/docPicker.js?v=1" data-url="<?= h(APP_URL . '/modules/edok_import/router.php?_route=/docs') ?>"></script>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

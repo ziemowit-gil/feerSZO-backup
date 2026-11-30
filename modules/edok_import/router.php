@@ -4,7 +4,8 @@
  *
  * Adresy: …/router.php?_route=/ (poczekalnia), /ksef (POST: pobierz z KSeF), /pdf (POST AJAX: jeden plik + OCR),
  * /commit (POST: importuj zaznaczone), /discard (POST: usuń z poczekalni), /dups (GET: duplikaty już w EODoK),
- * /seq/start (POST: opis po kolei dla wskazanych dokumentów), /seq/end (POST).
+ * /seq/start (POST: opis po kolei dla wskazanych dokumentów), /seq/end (POST),
+ * /docs (GET JSON: wyszukiwarka dokumentów do powiązania z operacją z wyciągu; wystarczy dostęp do EODoK).
  * Wymaga roli EODoK „upload” (jak synchronizacja KSeF i kolejka do opisu).
  */
 require_once dirname(__DIR__, 2) . '/config.php';
@@ -30,6 +31,14 @@ $r->group(['auth', 'edokUpload'], function (Router $r) {
     $r->post('/commit', [EdokImportController::class, 'commit'])->name('edokImport.commit');
     $r->post('/discard', [EdokImportController::class, 'discard'])->name('edokImport.discard');
     $r->post('/seq/start', [EdokImportController::class, 'seqStart'])->name('edokImport.seqStart');
+});
+// Wyszukiwarka dokumentów do powiązania z operacją z wyciągu (podgląd importu, strona wyciągów) — JSON.
+$r->aliasMiddleware('edokAccess', function () { edok_require_access(); edok_migrate(); });
+$r->group(['auth', 'edokAccess'], function (Router $r) {
+    $r->get('/docs', function () {
+        require_once dirname(__DIR__, 2) . '/includes/edok_bank.php';
+        return ['ok' => true, 'items' => edok_bank_doc_search((string)($_GET['q'] ?? ''), (string)($_GET['kierunek'] ?? ''))];
+    })->name('edokImport.docs');
 });
 // Zakończenie serii — każdy, kto ją prowadzi (pasek na karcie dokumentu).
 $r->group(['auth'], function (Router $r) {

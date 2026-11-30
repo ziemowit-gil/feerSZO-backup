@@ -306,6 +306,8 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
 .edl-titlecell { @apply tw-text-neutral-800 tw-leading-snug tw-line-clamp-2; }
 .edl-amount { @apply tw-text-right tw-whitespace-nowrap tw-tabular-nums; }
 .edl-amount b { @apply tw-font-semibold tw-text-neutral-900; }
+.edl-amount--in b { @apply tw-text-green-700; }   /* przychód: zielony (kontrast ≥ 4,5:1) */
+.edl-amount--out b { @apply tw-text-red-700; }    /* wydatek: czerwony */
 .edl-amount small { @apply tw-text-xs tw-text-neutral-600 tw-ml-1; }
 .edl-status { @apply tw-inline-flex tw-items-center tw-px-2 tw-py-0.5 tw-text-xs tw-font-semibold tw-whitespace-nowrap; }
 .edl-status--draft         { @apply tw-bg-neutral-300 tw-text-neutral-900; }
@@ -323,6 +325,13 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
 .edl-open { @apply tw-inline-flex tw-items-center tw-justify-center tw-w-8 tw-h-8 tw-text-[#0072c6] tw-no-underline tw-border-2 tw-border-solid tw-border-[#0072c6] hover:tw-bg-[#0072c6] hover:tw-text-white; }
 .edl-legend { @apply tw-flex tw-flex-wrap tw-gap-x-4 tw-gap-y-1 tw-text-xs tw-text-neutral-600 tw-mt-2 tw-mb-0; }
 .edl-empty { @apply tw-text-center tw-text-neutral-600 tw-py-10; }
+.edl-howto { @apply tw-mb-4 tw-bg-white tw-border tw-border-solid tw-border-neutral-300; }
+.edl-howto > summary { @apply tw-cursor-pointer tw-px-3 tw-py-2 tw-font-semibold tw-text-neutral-900; }
+.edl-howto > summary:focus-visible { @apply tw-outline tw-outline-2 tw-outline-[#0072c6]; }
+.edl-howto[open] > summary { @apply tw-border-0 tw-border-b tw-border-solid tw-border-neutral-300; }
+.edl-howto ol { @apply tw-m-0 tw-px-8 tw-py-3 tw-text-sm tw-leading-relaxed; }
+.edl-howto ol li { @apply tw-mb-1; }
+.edl-howto__more { @apply tw-px-3 tw-pb-3 tw-mb-0 tw-text-sm tw-text-neutral-700; }
 </style>
 
 <div class="edl-page">
@@ -339,14 +348,13 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
     <div class="dropdown">
       <button class="btn btn-outline-secondary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i> Import</button>
       <ul class="dropdown-menu dropdown-menu-end">
+        <li><h6 class="dropdown-header">Faktury</h6></li>
         <li><a class="dropdown-item" href="<?= APP_URL ?>/modules/edok_import/router.php"><i class="bi bi-inboxes" aria-hidden="true"></i> Import z kontrolą duplikatów (KSeF, PDF)</a></li>
         <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/mailbox.php"><i class="bi bi-envelope-paper" aria-hidden="true"></i> Skrzynka faktur</a></li>
-        <?php if ($ksef_on): ?>
-        <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#salesSyncModal"><i class="bi bi-cloud-download" aria-hidden="true"></i> Pobierz sprzedaż z KSeF</button></li>
-        <?php endif; ?>
         <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#salesXmlModal"><i class="bi bi-file-earmark-code" aria-hidden="true"></i> Import sprzedaży z plików XML</button></li>
         <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/ksef_sync.php"><i class="bi bi-cloud-arrow-down" aria-hidden="true"></i> Synchronizacja KSeF (zakupy)</a></li>
-        <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/mt940_import.php"><i class="bi bi-upload" aria-hidden="true"></i> Import wyciągu (MT940 i Elixir)</a></li>
+        <li><hr class="dropdown-divider"></li>
+        <li><h6 class="dropdown-header">Inne</h6></li>
         <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/szablony.php"><i class="bi bi-file-earmark-richtext" aria-hidden="true"></i> Szablony</a></li>
       </ul>
     </div>
@@ -356,8 +364,12 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
       <button class="btn btn-outline-secondary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-bank2" aria-hidden="true"></i> Bank i płatności<?php if ($bank_open): ?> <span class="badge bg-warning text-dark"><?= $bank_open ?></span><?php endif; ?></button>
       <ul class="dropdown-menu dropdown-menu-end">
         <?php if ($can_upload): ?>
+        <li><h6 class="dropdown-header">Bank</h6></li>
+        <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/mt940_import.php"><i class="bi bi-upload" aria-hidden="true"></i> Import wyciągu (MT940 i Elixir)</a></li>
         <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/wyciag.php"><i class="bi bi-bank2" aria-hidden="true"></i> Wyciągi bankowe<?php if ($bank_open): ?> <span class="badge bg-warning text-dark"><?= $bank_open ?></span><?php endif; ?></a></li>
+        <li><hr class="dropdown-divider"></li>
         <?php endif; ?>
+        <li><h6 class="dropdown-header">Płatności</h6></li>
         <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/preliminarz.php"><i class="bi bi-calendar-check" aria-hidden="true"></i> Preliminarz płatności</a></li>
         <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/transfers.php"><i class="bi bi-arrow-left-right" aria-hidden="true"></i> Przelewy własne fundacji</a></li>
         <?php if ($can_fin): ?>
@@ -369,11 +381,13 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
     <div class="dropdown">
       <button class="btn btn-outline-secondary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false"><i class="bi bi-file-earmark-bar-graph" aria-hidden="true"></i> Raporty i eksport</button>
       <ul class="dropdown-menu dropdown-menu-end" style="min-width:19rem">
+        <li><h6 class="dropdown-header">Raporty</h6></li>
         <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/index.php?<?= h(http_build_query(array_merge($_GET, ['export' => 'csv']))) ?>"><i class="bi bi-filetype-csv" aria-hidden="true"></i> Eksport listy (CSV)</a></li>
         <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/dla_ksiegowego.php"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i> Dla księgowego (PDF/Excel)</a></li>
         <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/raport_analityczny.php"><i class="bi bi-bar-chart-line" aria-hidden="true"></i> Tabela analityczna</a></li>
         <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/archiwum.php"><i class="bi bi-archive" aria-hidden="true"></i> Archiwum miesięczne</a></li>
         <li><hr class="dropdown-divider"></li>
+        <li><h6 class="dropdown-header">Za miesiąc</h6></li>
         <li>
           <form method="get" action="<?= APP_URL ?>/edok/monthly_pdf.php" class="px-3 py-1">
             <?php $months_pl = ['', 'Styczeń', 'Luty', 'Marzec', 'Kwiecień', 'Maj', 'Czerwiec', 'Lipiec', 'Sierpień', 'Wrzesień', 'Październik', 'Listopad', 'Grudzień']; ?>
@@ -439,6 +453,23 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
     <i class="bi bi-x-circle edl-tile__i" aria-hidden="true"></i><span class="edl-tile__n"><?= $status_counts['odrzucony'] ?></span><span class="edl-tile__l">Odrzucone</span></a></li>
   <?php endif; ?>
 </ul>
+
+<details class="edl-howto" id="jak-rozliczyc">
+  <summary><i class="bi bi-signpost-split" aria-hidden="true"></i> Jak rozliczyć miesiąc</summary>
+  <ol>
+    <?php if ($can_upload): ?>
+    <li>Pobierz faktury: <a href="<?= APP_URL ?>/modules/edok_import/router.php">Import z kontrolą duplikatów</a> (KSeF i PDF). Duplikatów nie importuj, resztę opisz po kolei.</li>
+    <li>Opisz skany z <a href="<?= APP_URL ?>/edok/queue.php">kolejki do opisu</a>.</li>
+    <li>Wgraj wyciągi za miesiąc: <a href="<?= APP_URL ?>/edok/mt940_import.php">Import wyciągu (MT940 i Elixir)</a>. Pewne dopasowania system powiąże sam, resztę wybierz z podpowiedzi albo wyszukaj.</li>
+    <li>Przypisz albo pomiń pozostałe <a href="<?= APP_URL ?>/edok/wyciag.php">operacje z wyciągu bez dokumentu</a>, aż licznik pokaże 0.</li>
+    <?php endif; ?>
+    <li>Doprowadź dokumenty do akceptacji: <a href="<?= APP_URL ?>/edok/pending.php">czeka na Twoją akceptację</a> i zakładka „W obiegu”. Kilka dokumentów zaakceptujesz naraz jednym PIN-em z paska pod listą.</li>
+    <li>Sprawdź miesiąc: <a href="<?= h($list_url(['mies' => date('Y-m'), 'kierunek' => 'przychod'])) ?>">przychody</a> i <a href="<?= h($list_url(['mies' => date('Y-m'), 'kierunek' => 'wydatek'])) ?>">wydatki</a> za ten miesiąc z sumą nad tabelą. Inny miesiąc wybierzesz w „Filtrach szczegółowych”.</li>
+    <li>Zapłać zaakceptowane wydatki z <a href="<?= APP_URL ?>/edok/preliminarz.php">Preliminarza płatności</a>, tam też przelew do ZUS.</li>
+    <li>Przekaż księgowości: <a href="<?= APP_URL ?>/edok/dla_ksiegowego.php">Dla księgowego (PDF/Excel)</a> albo „PDF ze wszystkimi dokumentami z miesiąca” w menu „Raporty i eksport”.</li>
+  </ol>
+  <p class="edl-howto__more">Więcej: <a href="<?= APP_URL ?>/uslugi-it/uslugi/eodok/import-faktur" target="_blank" rel="noopener">instrukcja EODoK w Pomocy IT<span class="visually-hidden"> (otwiera się w nowej karcie)</span></a>.</p>
+</details>
 
 <nav aria-label="Status dokumentów">
   <div class="edl-tabs">
@@ -585,7 +616,7 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
         </td>
         <td><span class="edl-party"><?= h($doc['kontrahent_nazwa']) ?></span><?php if (!empty($doc['kontrahent_nip'])): ?><span class="edl-sub">NIP <?= h($doc['kontrahent_nip']) ?></span><?php endif; ?></td>
         <td><span class="edl-titlecell" title="<?= h($doc['title']) ?>"><?= h($doc['title']) ?></span></td>
-        <td class="edl-amount"><b><?= h($doc['kwota_brutto']) ?></b><small><?= h($doc['waluta'] ?: 'PLN') ?></small></td>
+        <td class="edl-amount <?= ($doc['kierunek'] ?? 'wydatek') === 'przychod' ? 'edl-amount--in' : 'edl-amount--out' ?>"><b><?= h($doc['kwota_brutto']) ?></b><small><?= h($doc['waluta'] ?: 'PLN') ?></small></td>
         <td>
           <span class="edl-status edl-status--<?= h($doc['status']) ?>" title="<?= h(edok_status_label($doc)) ?>"><?= h($status_short[$doc['status']] ?? $doc['status']) ?></span>
           <?php if ($doc['status'] === 'zaakceptowany' && $kier === 'wydatek' && $pl !== '' && $pl !== 'nowy' && isset(EDOK_STATUS_PLATNOSCI[$pl])): ?>
@@ -673,24 +704,6 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
 </script>
 <?php $edbBack = $_SERVER['REQUEST_URI'] ?? ''; if ($docs) include __DIR__ . '/../modules/edok_bulk/view/modals.php'; ?>
 
-<?php if ((is_admin() || edok_has_role('upload')) && org_setting('kdok_ksef_enabled') === '1'): ?>
-<div class="modal fade" id="salesSyncModal" tabindex="-1" aria-labelledby="salesSyncLabel" aria-hidden="true">
-  <div class="modal-dialog"><form method="post" action="<?= APP_URL ?>/edok/ksef_sync.php" class="modal-content">
-    <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
-    <input type="hidden" name="action" value="sync_sales">
-    <input type="hidden" name="return" value="index">
-    <div class="modal-header"><h5 class="modal-title" id="salesSyncLabel">Pobierz faktury sprzedaży z KSeF</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zamknij"></button></div>
-    <div class="modal-body">
-      <p class="small text-muted">Faktury wystawione przez organizację (sprzedawca) i ich korekty. Powstają jako dokumenty przychodowe EODoK; już pobrane są pomijane.</p>
-      <div class="row g-2">
-        <div class="col-6"><label class="form-label small mb-1" for="ss_from">Od</label><input type="date" id="ss_from" name="sales_from" class="form-control" value="<?= date('Y-m-01') ?>"></div>
-        <div class="col-6"><label class="form-label small mb-1" for="ss_to">Do</label><input type="date" id="ss_to" name="sales_to" class="form-control" value="<?= date('Y-m-d') ?>"></div>
-      </div>
-    </div>
-    <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Anuluj</button><button class="btn btn-primary"><i class="bi bi-cloud-download"></i> Pobierz</button></div>
-  </form></div>
-</div>
-<?php endif; ?>
 <?php if (is_admin() || edok_has_role('upload')): ?>
 <div class="modal fade" id="salesXmlModal" tabindex="-1" aria-labelledby="salesXmlLabel" aria-hidden="true">
   <div class="modal-dialog"><form method="post" action="<?= APP_URL ?>/edok/ksef_sync.php" enctype="multipart/form-data" class="modal-content">
