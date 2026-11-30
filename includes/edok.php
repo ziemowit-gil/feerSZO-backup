@@ -87,6 +87,11 @@ function edok_przychod_prosty_kwoty(array $doc, string $netto, string $vat, stri
 /** Faktura korygująca (kosztowa lub sprzedaży) — kwoty mogą być ujemne. */
 function edok_typ_korekta(string $typ): bool { return in_array($typ, ['faktura_korygujaca', 'korekta_sprzedazy'], true); }
 
+/** Korekta danych (merytoryczna, bez kwot): faktura korygująca z kwotą brutto 0 albo pustą, np. zmiana numeru umowy czy nazwy. */
+function edok_korekta_danych(array $d): bool {
+    return edok_typ_korekta((string)($d['typ_dokumentu'] ?? '')) && abs((float)str_replace([' ', ','], ['', '.'], (string)($d['kwota_brutto'] ?? ''))) < 0.005;
+}
+
 // Daty graniczne wprowadzenia EODoK dla dokumentów historycznych — faktury
 // i rachunki wystawione przed tymi datami idą dotychczasowym obiegiem (KDOK),
 // nie przez EODoK (patrz edok_typ_data_graniczna(), sprawdzane w edok/add.php).
@@ -910,9 +915,10 @@ function edok_step_validation_errors(array $doc, string $step_key): array {
         // przypisana w edok_bank_tx), więc skanu nie wymagamy (decyzja użytkownika 2026-11-02).
         if (trim((string)($doc['file_path']   ?? '')) === '' && edok_doc_wymaga_skanu($doc)) $errors[] = 'Kontrola merytoryczna: dołącz skan dokumentu źródłowego.';
         $brutto = (float) str_replace(',', '.', str_replace(' ', '', (string)($doc['kwota_brutto'] ?? '')));
-        // Faktura korygująca może mieć kwotę ujemną (obniżenie) — wymagamy tylko, by była niezerowa.
-        if (edok_typ_korekta((string)($doc['typ_dokumentu'] ?? '')) ? abs($brutto) < 0.005 : $brutto <= 0) {
-            $errors[] = 'Kontrola merytoryczna: podaj ' . (edok_typ_korekta((string)($doc['typ_dokumentu'] ?? '')) ? 'niezerową kwotę korekty brutto (ujemną przy obniżeniu).' : 'kwotę brutto większą od zera.');
+        // Faktura korygująca: kwota ujemna (obniżenie), dodatnia albo zero / brak, gdy to korekta danych bez kwot
+        // (np. zmiana numeru umowy) — decyzja użytkownika 2026-11-30. Pozostałe dokumenty: kwota większa od zera.
+        if (!edok_typ_korekta((string)($doc['typ_dokumentu'] ?? '')) && $brutto <= 0) {
+            $errors[] = 'Kontrola merytoryczna: podaj kwotę brutto większą od zera.';
         }
     }
 

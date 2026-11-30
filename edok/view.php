@@ -438,7 +438,7 @@ function edok_step_review_fields(string $step_key, array $doc): array {
         case 'meryt':
             return [
                 ['Opis', $doc['description'] !== '' ? nl2br(h($doc['description'])) : '—'],
-                ['Kwota brutto', h($doc['kwota_brutto']) . ' ' . h($doc['waluta'])],
+                ['Kwota brutto', edok_korekta_danych($doc) ? 'bez zmiany kwot (korekta danych)' : h($doc['kwota_brutto']) . ' ' . h($doc['waluta'])],
                 ['Dokument źródłowy', $doc['file_path']
                     ? '<span class="tw-text-emerald-600"><i class="bi bi-check-circle-fill"></i> dołączony</span>'
                     : '<span class="tw-text-red-600"><i class="bi bi-x-circle-fill"></i> brak</span>'],
@@ -478,7 +478,7 @@ function edok_step_review_fields(string $step_key, array $doc): array {
             }
             return array_merge($zap, [
                 ['Kontrahent', h($doc['kontrahent_nazwa']) ?: '—'],
-                ['Kwota brutto', h($doc['kwota_brutto']) . ' ' . h($doc['waluta'])],
+                ['Kwota brutto', edok_korekta_danych($doc) ? 'bez zmiany kwot (korekta danych)' : h($doc['kwota_brutto']) . ' ' . h($doc['waluta'])],
             ], $doc['kierunek'] === 'przychod' ? [] : [['Tytuł przelewu', $doc['tytul_przelewu'] !== '' ? h($doc['tytul_przelewu']) : '—']]);
         default:
             return [];
@@ -796,7 +796,7 @@ $current_review = $current_key ? edok_step_review_fields($current_key, $doc) : [
               <tr><td>Netto</td><td class="tw-text-right tw-font-mono"><?= h($doc['kwota_netto']) ?></td></tr>
               <tr><td>VAT</td><td class="tw-text-right tw-font-mono"><?= h($doc['kwota_vat']) ?></td></tr>
               <?php endif; ?>
-              <tr class="total"><td><?= edok_przychod_prosty($doc) ? 'Kwota' : 'Brutto' ?></td><td class="tw-text-right tw-font-mono"><?= h($doc['kwota_brutto']) ?> <?= h($doc['waluta']) ?></td></tr>
+              <tr class="total"><td><?= edok_przychod_prosty($doc) ? 'Kwota' : 'Brutto' ?></td><td class="tw-text-right tw-font-mono"><?= edok_korekta_danych($doc) ? '<span class="tw-font-sans tw-text-sm">bez zmiany kwot (korekta danych)</span>' : h($doc['kwota_brutto']) . ' ' . h($doc['waluta']) ?></td></tr>
             </tbody>
           </table>
         </div>

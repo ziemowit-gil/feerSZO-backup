@@ -140,8 +140,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $tryb === 'dokument') {
         }
     }
     $brutto_num = (float) str_replace([' ', ','], ['', '.'], $kwota_brutto);
-    if (edok_typ_korekta($typ_dokumentu) ? abs($brutto_num) < 0.005 : $brutto_num <= 0) {
-        $errors[] = edok_typ_korekta($typ_dokumentu) ? 'Podaj niezerową kwotę korekty brutto (ujemną, jeśli korekta obniża należność).' : 'Podaj kwotę brutto większą od zera.';
+    // Korekta może być bez kwot (korekta danych, np. numeru umowy): wtedy kwota 0 albo puste pole.
+    if (!edok_typ_korekta($typ_dokumentu) && $brutto_num <= 0) {
+        $errors[] = 'Podaj kwotę brutto większą od zera.';
     }
 
     // Dokument źródłowy: albo ręczny upload, albo XML pobrany z KSeF (edok/ksef_fetch.php)
