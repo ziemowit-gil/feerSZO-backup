@@ -14,12 +14,15 @@ function edok_ocr_model(): string {
     return 'claude-opus-4-8';
 }
 
+// includes/edok.php ma tę samą funkcję — moduł importu ładuje oba pliki.
+if (!function_exists('edok_nip_valid')) {
 function edok_nip_valid(string $nip): bool {
     $n = preg_replace('/\D/', '', $nip);
     if (strlen($n) !== 10) return false;
     $w = [6, 5, 7, 2, 3, 4, 5, 6, 7]; $s = 0;
     for ($i = 0; $i < 9; $i++) $s += $w[$i] * (int)$n[$i];
     return $s % 11 === (int)$n[9];
+}
 }
 
 /** Liczba z tekstu modelu ("1 234,56" / "1234.56") → float. */
@@ -46,12 +49,12 @@ function edok_invoice_ocr(string $abs_path): array {
 
     $str = ['type' => 'string'];
     $props = ['typ' => ['type' => 'string', 'enum' => ['faktura_vat', 'faktura_korygujaca', 'rachunek', 'nota_ksiegowa', 'proforma', 'inny']],
-        'nr_faktury' => $str, 'sprzedawca_nazwa' => $str, 'sprzedawca_nip' => $str, 'data_wystawienia' => $str, 'data_sprzedazy' => $str,
+        'nr_faktury' => $str, 'sprzedawca_nazwa' => $str, 'sprzedawca_nip' => $str, 'nabywca_nazwa' => $str, 'nabywca_nip' => $str, 'data_wystawienia' => $str, 'data_sprzedazy' => $str,
         'netto' => $str, 'vat' => $str, 'brutto' => $str, 'stawka_vat' => ['type' => 'string', 'enum' => ['23', '8', '5', '0', 'zw', 'np', 'rozne', '']],
         'waluta' => $str, 'termin_platnosci' => $str, 'rachunek_bankowy' => $str, 'opis' => $str, 'nr_transakcji_bramki' => $str];
     $schema = ['type' => 'object', 'properties' => $props, 'required' => array_keys($props), 'additionalProperties' => false];
 
-    $system = 'Odczytujesz dane z polskiej faktury/rachunku (skan, zdjęcie lub PDF). Sprzedawca (wystawca) to strona, która wystawiła dokument. '
+    $system = 'Odczytujesz dane z polskiej faktury/rachunku (skan, zdjęcie lub PDF). Sprzedawca (wystawca) to strona, która wystawiła dokument, nabywca to strona, na którą go wystawiono. '
         . 'Daty zwracaj jako RRRR-MM-DD. Kwoty jako liczby z kropką dziesiętną, bez spacji i bez waluty (np. 1234.56); przy fakturze korygującej zachowaj znak. '
         . 'NIP i rachunek bankowy tylko cyfry. stawka_vat: jedna stawka (23, 8, 5, 0, zw, np) albo „rozne" gdy kilka; pusta gdy nie dotyczy. '
         . 'nr_transakcji_bramki: numer transakcji z bramki płatności (DotPay, PayU, Przelewy24, PayPal…), jeśli widnieje na dokumencie; inaczej pusty. '
@@ -92,6 +95,7 @@ function edok_invoice_ocr(string $abs_path): array {
     return ['ok' => true, 'warnings' => $warn, 'data' => [
         'typ_dokumentu' => $o['typ'] ?: 'faktura_vat', 'nr_faktury' => trim((string)$o['nr_faktury']),
         'kontrahent_nazwa' => trim((string)$o['sprzedawca_nazwa']), 'kontrahent_nip' => $nip,
+        'nabywca_nazwa' => trim((string)$o['nabywca_nazwa']), 'nabywca_nip' => preg_replace('/\D/', '', (string)$o['nabywca_nip']),
         'data_wystawienia' => $o['data_wystawienia'], 'data_sprzedazy' => $o['data_sprzedazy'],
         'kwota_netto' => $money((string)$o['netto']), 'stawka_vat' => $o['stawka_vat'], 'kwota_vat' => $money((string)$o['vat']),
         'kwota_brutto' => $money((string)$o['brutto']), 'waluta' => strtoupper(trim((string)$o['waluta'])) ?: 'PLN',

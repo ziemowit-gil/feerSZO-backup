@@ -1,0 +1,201 @@
+<?php
+/**
+ * Poczekalnia importu faktur: pobranie z KSeF, PDF-y z OCR, wynik kontroli duplikatów, import zaznaczonych.
+ * @var array $rows    edokImportPending()
+ * @var bool  $ksefOn
+ * @var bool  $ocrOn
+ * @var array $recent  dokumenty zaimportowane przez użytkownika w ostatnich 2 dniach
+ */
+$kierLabel = ['przychod' => 'Sprzedaż', 'wydatek' => 'Zakup'];
+$srcLabel = ['ksef' => 'KSeF', 'pdf' => 'PDF (OCR)'];
+$fmtDate = fn($d) => preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', (string)$d, $m) ? "{$m[3]}.{$m[2]}.{$m[1]}" : (string)$d;
+?>
+<div class="d-flex align-items-center flex-wrap mb-3 gap-2">
+  <a href="<?= APP_URL ?>/edok/index.php" class="btn btn-sm btn-outline-secondary" aria-label="Wróć do listy EODoK"><i class="bi bi-arrow-left" aria-hidden="true"></i></a>
+  <h1 class="h4 mb-0"><i class="bi bi-inboxes" aria-hidden="true"></i> Import faktur z kontrolą duplikatów</h1>
+  <a href="<?= h(route('edokImport.dups')) ?>" class="btn btn-sm btn-outline-danger ms-auto"><i class="bi bi-files" aria-hidden="true"></i> Duplikaty już w EODoK</a>
+</div>
+
+<?= flash_html() ?>
+
+<p class="text-muted small mb-3">Faktury najpierw trafiają tutaj. System sprawdza, czy nie ma ich już w EODoK (ten sam numer KSeF, ten sam numer faktury albo ten sam kontrahent, data i kwota). Zaznaczasz, co zaimportować, a potem opisujesz dokumenty jeden po drugim.</p>
+
+<?php if ($recent): ?>
+<div class="alert alert-info d-flex flex-wrap align-items-center gap-2 py-2">
+  <span>Ostatnio zaimportowane przez Ciebie: <strong><?= count($recent) ?></strong> dok.</span>
+  <form method="post" action="<?= h(route('edokImport.seqStart')) ?>" class="ms-auto">
+    <?= Router::csrfField() ?><input type="hidden" name="label" value="Ostatni import">
+    <?php foreach ($recent as $d): ?><input type="hidden" name="ids[]" value="<?= (int)$d['doc_id'] ?>"><?php endforeach; ?>
+    <button class="btn btn-sm btn-primary"><i class="bi bi-play-fill" aria-hidden="true"></i> Opisz je po kolei</button>
+  </form>
+</div>
+<?php endif; ?>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-6">
+    <section class="card shadow-sm h-100" aria-labelledby="ksefHd">
+      <div class="card-header py-2"><h2 class="h6 mb-0" id="ksefHd"><i class="bi bi-cloud-download" aria-hidden="true"></i> Pobierz z KSeF</h2></div>
+      <div class="card-body">
+        <?php if (!$ksefOn): ?>
+        <p class="small mb-0">Integracja KSeF jest wyłączona. Włącz ją w <a href="<?= APP_URL ?>/admin/kdok_ksef_settings.php">ustawieniach KSeF</a>.</p>
+        <?php else: ?>
+        <form method="post" action="<?= h(route('edokImport.ksef')) ?>" class="row g-2 align-items-end" id="ksefForm">
+          <?= Router::csrfField() ?>
+          <div class="col-sm-4">
+            <label class="form-label small mb-1" for="ki_kier">Faktury</label>
+            <select id="ki_kier" name="kierunek" class="form-select form-select-sm">
+              <option value="przychod" selected>sprzedaży</option>
+              <option value="wydatek">zakupowe</option>
+            </select>
+          </div>
+          <div class="col-sm-3"><label class="form-label small mb-1" for="ki_from">Od</label><input type="date" id="ki_from" name="from" class="form-control form-control-sm" value="<?= date('Y-m-01') ?>" required></div>
+          <div class="col-sm-3"><label class="form-label small mb-1" for="ki_to">Do</label><input type="date" id="ki_to" name="to" class="form-control form-control-sm" value="<?= date('Y-m-d') ?>" required></div>
+          <div class="col-sm-2"><button class="btn btn-sm btn-primary w-100"><i class="bi bi-search" aria-hidden="true"></i> Sprawdź</button></div>
+        </form>
+        <p class="form-text small mb-0 mt-2">Faktury, których numer KSeF już jest w EODoK, nie są pobierane drugi raz.</p>
+        <?php endif; ?>
+      </div>
+    </section>
+  </div>
+  <div class="col-lg-6">
+    <section class="card shadow-sm h-100" aria-labelledby="pdfHd">
+      <div class="card-header py-2"><h2 class="h6 mb-0" id="pdfHd"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> Pliki PDF — odczyt przez Claude</h2></div>
+      <div class="card-body">
+        <?php if (!$ocrOn): ?>
+        <p class="small mb-0">Brak klucza Anthropic API (Admin → Ustawienia AI), więc odczyt PDF jest niedostępny.</p>
+        <?php else: ?>
+        <form id="pdfForm" class="row g-2 align-items-end">
+          <div class="col-sm-6">
+            <label class="form-label small mb-1" for="pi_files">Pliki (PDF, JPG, PNG)</label>
+            <input type="file" id="pi_files" class="form-control form-control-sm" accept=".pdf,.jpg,.jpeg,.png" multiple required aria-describedby="pi_help">
+          </div>
+          <div class="col-sm-4">
+            <label class="form-label small mb-1" for="pi_kier">To są faktury</label>
+            <select id="pi_kier" class="form-select form-select-sm">
+              <option value="auto" selected>rozpoznaj po NIP</option>
+              <option value="przychod">sprzedaży</option>
+              <option value="wydatek">zakupowe</option>
+            </select>
+          </div>
+          <div class="col-sm-2"><button class="btn btn-sm btn-primary w-100" id="pi_btn"><i class="bi bi-magic" aria-hidden="true"></i> Odczytaj</button></div>
+        </form>
+        <p class="form-text small mb-0 mt-2" id="pi_help">Każdy plik czyta Claude (kilkanaście sekund na plik). Odczytane dane sprawdzisz przy opisie. Zakupy z PDF trafią do kolejki do opisu.</p>
+        <ol id="pi_progress" class="small mt-2 mb-0 ps-3" aria-live="polite"></ol>
+        <?php endif; ?>
+      </div>
+    </section>
+  </div>
+</div>
+
+<section class="card shadow-sm" aria-labelledby="stHd">
+  <div class="card-header py-2 d-flex align-items-center gap-2">
+    <h2 class="h6 mb-0" id="stHd">Do sprawdzenia i importu</h2>
+    <span class="badge bg-secondary"><?= count($rows) ?></span>
+  </div>
+  <?php if (!$rows): ?>
+  <p class="text-muted small m-3">Poczekalnia jest pusta. Pobierz faktury z KSeF albo dodaj pliki PDF.</p>
+  <?php else: ?>
+  <form method="post" action="<?= h(route('edokImport.commit')) ?>" id="stForm">
+    <?= Router::csrfField() ?>
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0 small">
+        <caption class="visually-hidden">Faktury czekające na import, z wynikiem kontroli duplikatów</caption>
+        <thead class="table-light">
+          <tr>
+            <th scope="col"><input type="checkbox" class="form-check-input" id="stAll" aria-label="Zaznacz wszystkie bez duplikatów"></th>
+            <th scope="col">Źródło</th><th scope="col">Rodzaj</th><th scope="col">Nr faktury</th><th scope="col">Kontrahent</th>
+            <th scope="col">Wystawiona</th><th scope="col" class="text-end">Brutto</th><th scope="col">Kontrola</th>
+          </tr>
+        </thead>
+        <tbody>
+        <?php foreach ($rows as $r):
+            $d = $r['data'];
+            $pewny = array_filter($r['dups'], fn($x) => $x['level'] === 'pewny');
+            $blocked = $r['status'] === 'blad';
+            $clean = !$blocked && !$r['dups'] && !$r['batch_dup'];
+            $cbId = 'st_' . (int)$r['id'];
+        ?>
+          <tr class="<?= $blocked ? 'table-secondary' : ($pewny ? 'table-danger' : ($r['dups'] || $r['batch_dup'] ? 'table-warning' : '')) ?>">
+            <td><input type="checkbox" class="form-check-input st-sel" name="ids[]" value="<?= (int)$r['id'] ?>" id="<?= $cbId ?>"
+                       data-clean="<?= $clean ? 1 : 0 ?>" <?= $clean ? 'checked' : '' ?>
+                       aria-label="Importuj <?= h(($d['nr_faktury'] ?? '') ?: $r['orig_name']) ?>"></td>
+            <td><?= h($srcLabel[$r['source']] ?? $r['source']) ?><?php if ($r['source'] === 'pdf'): ?><br><span class="text-muted text-break"><?= h($r['orig_name']) ?></span><?php endif; ?></td>
+            <td><?= h($kierLabel[$r['kierunek']] ?? $r['kierunek']) ?><?= ($d['typ_dokumentu'] ?? '') === 'faktura_korygujaca' ? '<br><span class="text-muted">korekta</span>' : '' ?></td>
+            <td class="font-monospace"><label for="<?= $cbId ?>" class="mb-0"><?= h($d['nr_faktury'] ?? '') ?: '<span class="text-muted">—</span>' ?></label></td>
+            <td><?= h($d['kontrahent_nazwa'] ?? '') ?><?php if (!empty($d['kontrahent_nip'])): ?><br><span class="text-muted">NIP <?= h($d['kontrahent_nip']) ?></span><?php endif; ?></td>
+            <td class="text-nowrap"><?= h($fmtDate($d['data_wystawienia'] ?? '')) ?></td>
+            <td class="text-end font-monospace text-nowrap"><?= h($d['kwota_brutto'] ?? '') ?> <?= h($d['waluta'] ?? '') ?></td>
+            <td>
+              <?php if ($blocked): ?>
+                <span class="badge bg-secondary">Błąd odczytu</span> <?= h($r['error']) ?>
+              <?php elseif ($clean): ?>
+                <span class="badge bg-success">Nowa</span>
+              <?php endif; ?>
+              <?php foreach ($r['dups'] as $x): ?>
+                <div><span class="badge <?= $x['level'] === 'pewny' ? 'bg-danger' : 'bg-warning text-dark' ?>"><?= $x['level'] === 'pewny' ? 'Duplikat' : 'Możliwy duplikat' ?></span>
+                  <a href="<?= APP_URL ?>/edok/view.php?id=<?= $x['id'] ?>" target="_blank" rel="noopener"><?= h($x['number']) ?><span class="visually-hidden"> (otwiera się w nowej karcie)</span></a>
+                  <span class="text-muted">— <?= h($x['reason']) ?><?= $x['status'] === 'wycofany' ? ', wycofany' : '' ?></span></div>
+              <?php endforeach; ?>
+              <?php if ($r['batch_dup']): ?><div><span class="badge bg-warning text-dark">Powtórzona</span> <span class="text-muted">ta sama faktura jest wyżej na tej liście</span></div><?php endif; ?>
+              <?php foreach ($r['warnings'] as $w): ?><div class="text-warning-emphasis"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> <?= h($w) ?></div><?php endforeach; ?>
+            </td>
+          </tr>
+        <?php endforeach; ?>
+        </tbody>
+      </table>
+    </div>
+    <div class="card-footer d-flex flex-wrap gap-2 align-items-center">
+      <button class="btn btn-primary btn-sm" name="seq" value="1"><i class="bi bi-play-fill" aria-hidden="true"></i> Importuj zaznaczone i opisuj po kolei</button>
+      <button class="btn btn-outline-primary btn-sm"><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i> Tylko importuj</button>
+      <button class="btn btn-outline-danger btn-sm ms-auto" formaction="<?= h(route('edokImport.discard')) ?>"
+              onclick="return confirm('Usunąć zaznaczone z poczekalni? Nie trafią do EODoK.');"><i class="bi bi-trash" aria-hidden="true"></i> Usuń zaznaczone z poczekalni</button>
+    </div>
+  </form>
+  <?php endif; ?>
+</section>
+
+<script>
+(function () {
+  var all = document.getElementById('stAll');
+  if (all) all.addEventListener('change', function () {
+    document.querySelectorAll('.st-sel').forEach(function (c) { c.checked = all.checked && c.dataset.clean === '1'; });
+  });
+  var st = document.getElementById('stForm');
+  if (st) st.addEventListener('submit', function (e) {
+    var sub = e.submitter;
+    if (sub && sub.getAttribute('formaction')) return;
+    var dup = Array.prototype.filter.call(document.querySelectorAll('.st-sel:checked'), function (c) { return c.dataset.clean !== '1'; });
+    if (!document.querySelector('.st-sel:checked')) { e.preventDefault(); alert('Zaznacz przynajmniej jedną fakturę.'); return; }
+    if (dup.length && !confirm('Zaznaczono ' + dup.length + ' poz. oznaczonych jako duplikat lub możliwy duplikat. Zaimportować je mimo to?')) e.preventDefault();
+  });
+
+  var form = document.getElementById('pdfForm');
+  if (!form) return;
+  var url = <?= json_encode(route('edokImport.pdf')) ?>, csrf = <?= json_encode(Router::csrfToken()) ?>;
+  form.addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var files = Array.prototype.slice.call(document.getElementById('pi_files').files);
+    if (!files.length) return;
+    var btn = document.getElementById('pi_btn'), list = document.getElementById('pi_progress');
+    btn.disabled = true; list.innerHTML = '';
+    var ok = 0;
+    for (var i = 0; i < files.length; i++) {
+      var li = document.createElement('li');
+      li.textContent = files[i].name + ' — odczyt…';
+      list.appendChild(li);
+      var fd = new FormData();
+      fd.append('_csrf', csrf); fd.append('file', files[i]); fd.append('kierunek', document.getElementById('pi_kier').value);
+      try {
+        var res = await fetch(url, { method: 'POST', body: fd, credentials: 'same-origin' });
+        var j = await res.json();
+        li.textContent = files[i].name + (j.ok ? ' — odczytano' : ' — błąd: ' + (j.error || 'nieznany'));
+        if (j.ok) ok++;
+      } catch (err) { li.textContent = files[i].name + ' — błąd połączenia'; }
+    }
+    var done = document.createElement('li');
+    done.textContent = 'Gotowe: ' + ok + ' z ' + files.length + '. Odświeżam listę…';
+    list.appendChild(done);
+    setTimeout(function () { location.reload(); }, 800);
+  });
+})();
+</script>

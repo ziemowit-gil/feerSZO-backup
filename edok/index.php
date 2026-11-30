@@ -308,6 +308,7 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
     <div class="dropdown">
       <button class="btn btn-outline-secondary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i> Import</button>
       <ul class="dropdown-menu dropdown-menu-end">
+        <li><a class="dropdown-item" href="<?= APP_URL ?>/modules/edok_import/router.php"><i class="bi bi-inboxes" aria-hidden="true"></i> Import z kontrolą duplikatów (KSeF, PDF)</a></li>
         <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/mailbox.php"><i class="bi bi-envelope-paper" aria-hidden="true"></i> Skrzynka faktur</a></li>
         <?php if ($ksef_on): ?>
         <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#salesSyncModal"><i class="bi bi-cloud-download" aria-hidden="true"></i> Pobierz sprzedaż z KSeF</button></li>

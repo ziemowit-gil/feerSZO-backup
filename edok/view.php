@@ -5,6 +5,7 @@ require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../includes/bootstrap.php';
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/edok.php';
+require_once __DIR__ . '/../modules/edok_import/logic/edokImport.php';
 
 edok_require_access();
 edok_migrate();
@@ -197,6 +198,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             . ($zmiana_zaplaty ? ' Zapłacono przed akceptacją: ' . (edok_zaplata_opis($nowa_zaplata) ?: 'nie') . '.' : '')
             . ($zaplata['dowod_zaplaty_path'] !== (string)$doc['dowod_zaplaty_path'] ? ' Dołączono dowód zapłaty.' : ''));
         flash_set('success', 'Dane zaktualizowane.');
+        if (!empty($_POST['_seq_next'])) { header('Location: ' . edokImportSeqAfterSave($id)); exit; }
         header('Location: ' . APP_URL . '/edok/view.php?id=' . $id);
         exit;
     }
@@ -390,6 +392,8 @@ $pin_session_until = edok_pin_session_until((int)$user['id']);
 $pin_session_min   = edok_pin_session_minutes();
 $PAGE_TITLE = $doc['number'] . ' — EODoK';
 require_once __DIR__ . '/../includes/header.php';
+$edokSeq = edokImportSeqState($id);
+if ($edokSeq) include __DIR__ . '/../modules/edok_import/view/seqBar.php';
 
 $jest_przychod = ($doc['kierunek'] ?? 'wydatek') === 'przychod';
 $steps_config = [
@@ -822,7 +826,7 @@ $current_review = $current_key ? edok_step_review_fields($current_key, $doc) : [
     <button class="edok-btn edok-btn-ghost tw-mb-4" type="button" data-bs-toggle="collapse" data-bs-target="#metaForm">
       <i class="bi bi-pencil"></i> Edytuj dane dokumentu
     </button>
-    <div class="collapse" id="metaForm">
+    <div class="collapse<?= $edokSeq ? ' show' : '' ?>" id="metaForm">
       <form method="post" class="edok-card" enctype="multipart/form-data">
         <div class="edok-card__bd">
         <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
@@ -830,7 +834,7 @@ $current_review = $current_key ? edok_step_review_fields($current_key, $doc) : [
 
         <div class="tw-mb-2">
           <label class="tw-block tw-text-xs tw-font-semibold tw-text-slate-600 tw-mb-1">Opis <?= $locked_meryt ? '<i class="bi bi-lock-fill tw-text-slate-400"></i>' : '' ?></label>
-          <textarea name="description" class="form-control form-control-sm" rows="2" <?= $locked_meryt ? 'readonly' : '' ?>><?= h($doc['description']) ?></textarea>
+          <textarea name="description" class="form-control form-control-sm" rows="2" <?= $locked_meryt ? 'readonly' : ($edokSeq ? 'autofocus' : '') ?>><?= h($doc['description']) ?></textarea>
         </div>
         <div class="row g-2 mb-2">
           <div class="col-sm-8">
@@ -939,7 +943,12 @@ $current_review = $current_key ? edok_step_review_fields($current_key, $doc) : [
             <button type="button" class="btn btn-outline-secondary btn-sm" onclick="edokViewSuggestTytul()"><i class="bi bi-magic"></i> Generuj</button>
           </div>
         </div>
+        <?php if ($edokSeq): ?>
+        <button type="submit" name="_seq_next" value="1" class="edok-btn edok-btn-primary"><i class="bi bi-save"></i> <?= $edokSeq['next'] ? 'Zapisz i następny' : 'Zapisz i zakończ' ?></button>
+        <button type="submit" class="edok-btn edok-btn-ghost">Zapisz</button>
+        <?php else: ?>
         <button type="submit" class="edok-btn edok-btn-primary"><i class="bi bi-save"></i> Zapisz</button>
+        <?php endif; ?>
         </div>
       </form>
     </div>

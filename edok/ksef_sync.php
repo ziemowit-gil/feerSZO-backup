@@ -13,6 +13,7 @@ require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/edok.php';
 require_once __DIR__ . '/../includes/kdok_ksef.php';
 require_once __DIR__ . '/../includes/edok_queue.php';
+require_once __DIR__ . '/../modules/edok_import/logic/edokImport.php';
 
 edok_require_role('upload');
 edok_migrate();
@@ -82,6 +83,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $r = edok_sales_xml_import($_FILES['xml_files'] ?? []);
         $msg = "Import sprzedaży z XML: zaimportowano {$r['imported']}, pominięto (już w systemie) {$r['skipped']}.";
         flash_set($r['errors'] ? 'warning' : ($r['imported'] ? 'success' : 'info'), $msg . ($r['errors'] ? ' Odrzucono: ' . implode('; ', array_slice($r['errors'], 0, 4)) : ''));
+        if (!empty($r['new_doc_ids'])) { edokImportSeqStart($r['new_doc_ids'], 'Import sprzedaży z XML'); header('Location: ' . edokImportSeqUrl((int)$r['new_doc_ids'][0])); exit; }
         header('Location: ' . APP_URL . (($_POST['return'] ?? '') === 'index' ? '/edok/index.php' : '/edok/ksef_sync.php'));
         exit;
     }
@@ -99,6 +101,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $r = edok_ksef_sales_sync($from, $to);
                     $msg = "Faktury sprzedaży {$from} – {$to}: zaimportowano {$r['imported']}, pominięto (już w systemie) {$r['skipped']}.";
                     flash_set($r['errors'] ? 'warning' : 'success', $msg . ($r['errors'] ? ' Błędy: ' . count($r['errors']) . ' — ' . implode('; ', array_slice($r['errors'], 0, 3)) : ''));
+                    if (!empty($r['new_doc_ids'])) { edokImportSeqStart($r['new_doc_ids'], 'Sprzedaż z KSeF ' . $from . ' – ' . $to); header('Location: ' . edokImportSeqUrl((int)$r['new_doc_ids'][0])); exit; }
                 } catch (\Throwable $e) { flash_set('error', 'Błąd KSeF: ' . $e->getMessage()); }
             }
         }
@@ -185,6 +188,7 @@ require_once __DIR__ . '/../includes/header.php';
     <div class="card shadow-sm mb-3">
       <div class="card-header py-2"><strong>Pobierz przychodowe — faktury sprzedaży i korekty</strong></div>
       <div class="card-body">
+        <p class="small mb-2"><a href="<?= APP_URL ?>/modules/edok_import/router.php"><i class="bi bi-inboxes" aria-hidden="true"></i> Import z podglądem i kontrolą duplikatów</a> — najpierw lista do sprawdzenia, potem import zaznaczonych.</p>
         <p class="small text-muted mb-2">Faktury wystawione przez organizację (sprzedawca) oraz ich korekty. Powstają jako dokumenty przychodowe EODoK („Faktura sprzedaży” / „Faktura korygująca sprzedaży”) z XML z KSeF jako dokumentem źródłowym.</p>
         <form method="post" class="row g-2 align-items-end">
           <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">

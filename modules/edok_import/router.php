@@ -1,0 +1,39 @@
+<?php
+/**
+ * modules/edok_import/router.php — import faktur do EODoK z kontrolą duplikatów i opisem po kolei.
+ *
+ * Adresy: …/router.php?_route=/ (poczekalnia), /ksef (POST: pobierz z KSeF), /pdf (POST AJAX: jeden plik + OCR),
+ * /commit (POST: importuj zaznaczone), /discard (POST: usuń z poczekalni), /dups (GET: duplikaty już w EODoK),
+ * /seq/start (POST: opis po kolei dla wskazanych dokumentów), /seq/end (POST).
+ * Wymaga roli EODoK „upload” (jak synchronizacja KSeF i kolejka do opisu).
+ */
+require_once dirname(__DIR__, 2) . '/config.php';
+require_once dirname(__DIR__, 2) . '/includes/db.php';
+require_once dirname(__DIR__, 2) . '/includes/functions.php';
+require_once dirname(__DIR__, 2) . '/includes/bootstrap.php';
+require_once dirname(__DIR__, 2) . '/includes/auth.php';
+require_once dirname(__DIR__) . '/router/lib/Router.php';
+require_once __DIR__ . '/logic/EdokImportController.php';
+
+$r = new Router('/modules/edok_import/router.php', 'query');
+
+$r->aliasMiddleware('edokUpload', function () {
+    edok_require_role('upload');
+    edokImportMigrate();
+});
+
+$r->group(['auth', 'edokUpload'], function (Router $r) {
+    $r->get('/', [EdokImportController::class, 'index'])->name('edokImport.index');
+    $r->get('/dups', [EdokImportController::class, 'dups'])->name('edokImport.dups');
+    $r->post('/ksef', [EdokImportController::class, 'ksef'])->name('edokImport.ksef');
+    $r->post('/pdf', [EdokImportController::class, 'pdf'])->name('edokImport.pdf');
+    $r->post('/commit', [EdokImportController::class, 'commit'])->name('edokImport.commit');
+    $r->post('/discard', [EdokImportController::class, 'discard'])->name('edokImport.discard');
+    $r->post('/seq/start', [EdokImportController::class, 'seqStart'])->name('edokImport.seqStart');
+});
+// Zakończenie serii — każdy, kto ją prowadzi (pasek na karcie dokumentu).
+$r->group(['auth'], function (Router $r) {
+    $r->post('/seq/end', [EdokImportController::class, 'seqEnd'])->name('edokImport.seqEnd');
+});
+
+$r->dispatch();
