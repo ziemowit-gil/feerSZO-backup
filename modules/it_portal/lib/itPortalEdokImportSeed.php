@@ -59,7 +59,7 @@ function itPortalEdokImportArticles(string $app): array {
             . 'opis po kolei, opisywanie faktur, zapisz i następny, poczekalnia, księgowość, dokumenty księgowe, okienko, edycja dokumentu, lista płac, wypłacono, '
             . 'ten miesiąc, przychody za miesiąc, wydatki za miesiąc, suma, suma kwot, filtr miesiąca, miesiąc dokumentu, '
             . 'wyciąg, wyciąg bankowy, mt940, elixir, elixir-0, import wyciągu, powiąż z dokumentem, podpowiedzi, nazwa kontrahenta, dopasowanie, inna kwota, pewne, odepnij, '
-            . 'biała lista, rachunek, zmiana konta, termin płatności, po terminie, darowizna, darczyńca, projekt, akceptacja zbiorcza, zamknij miesiąc, zamknięcie miesiąca, księgowa, podsumowanie, przelewy, plik przelewów, dekretacja podpowiedziana, powtórzona, wcześniej wycofany, przywróć, co zrobić, oryginał i kopia, rozlicz miesiąc, rozliczenie miesiąca, kreator, kreator rozliczenia, dodaj dokumenty, automat, pomiń, xml, wielostronicowy pdf, jedna strona jedna faktura', [
+            . 'biała lista, rachunek, zmiana konta, termin płatności, po terminie, darowizna, darczyńca, projekt, akceptacja zbiorcza, zamknij miesiąc, zamknięcie miesiąca, księgowa, podsumowanie, przelewy, plik przelewów, dekretacja podpowiedziana, powtórzona, wcześniej wycofany, przywróć, co zrobić, oryginał i kopia, rozlicz miesiąc, rozliczenie miesiąca, kreator, kreator rozliczenia, dodaj dokumenty, automat, pomiń, xml, wielostronicowy pdf, jedna strona jedna faktura, preliminarz, preliminarz płatności, do zapłaty, plik przelewów, nieukończone etapy, w obiegu, czeka na etap, akcje masowe, zmień parametry, wycofaj zbiorczo, umowa, mpk, zestawienie wydatków, działanie, wydruk, okienko, potwierdzenie', [
             $t('<p>Cały miesiąc rozliczysz w kreatorze ' . $mies . ': wrzucasz wyciągi i faktury, a system zakłada dokumenty i łączy je z operacjami. '
                 . 'Pojedyncze faktury dodasz na stronie ' . $imp . '. Oba przyciski są na górze listy EODoK. Potrzebujesz roli EODoK „Może dodawać dokumenty”.</p>'
                 . '<p>Kreator ma sześć kroków. Na górze widać pasek kroków, a przy każdym jego stan, na przykład „3 do opisania” albo „gotowe”. '
@@ -184,6 +184,42 @@ function itPortalEdokImportArticles(string $app): array {
                 . 'Gdy dwa dokumenty pasują tak samo dobrze, nic nie jest wybrane.</p>'
                 . '<p>Po zapisie wyciągu system wiąże w ten sam sposób resztę operacji. Operacje bez dokumentu znajdziesz na liście EODoK w menu „Bank i płatności” → „Wyciągi bankowe”. Pewna podpowiedź ma tam plakietkę „pewne”.</p>'),
             $box('tip', '<p>Złe powiązanie odepniesz na karcie dokumentu, przyciskiem „odepnij” przy wpłacie z wyciągu.</p>'),
+
+            $t('<h2>Preliminarz płatności</h2>'
+                . '<p>Preliminarz otworzysz z listy EODoK, z menu „Bank i płatności”, albo z menu Finanse. Pokazuje zaakceptowane wydatki, które trzeba zapłacić.</p>'
+                . '<p>Na górze są kafle: „Do zapłaty razem”, „Po terminie”, „Termin w ciągu 7 dni”, „Termin później”, „Bez terminu” i „Zlecone do banku”. '
+                . 'Każdy pokazuje liczbę dokumentów i kwotę. Kliknięcie kafla przewija stronę do tej grupy.</p>'
+                . '<p>Pod filtrami dokumenty są pogrupowane w tej samej kolejności, od najpilniejszych. Każda grupa ma swoją sumę. '
+                . 'Przy dokumencie widać termin i ile dni zostało albo minęło, odbiorcę z NIP, tytuł przelewu z przyciskiem kopiowania, kwotę, status płatności i rachunek, z którego pójdzie przelew.</p>'
+                . '<p>Dokumenty bez terminu płatności też są na liście, w grupie „Bez terminu płatności”. Opłacone są ukryte. Pokażesz je, wybierając w polu „Pokaż” opcję „Wszystkie, także opłacone”.</p>'),
+            ['type' => 'wizard', 'title' => 'Plik przelewów z Preliminarza', 'intro' => '', 'steps' => [
+                $step('Zaznacz dokumenty', '<p>Zaznacz pola przy dokumentach. Pole w nagłówku grupy zaznacza całą grupę. Na dole ekranu pojawi się pasek z liczbą zaznaczonych i ich sumą.</p>'),
+                $step('Wybierz rachunek i format', '<p>Na pasku wybierz rachunek Fundacji i format pliku. Rachunek możesz też zmienić przy pojedynczym dokumencie, w kolumnie „Z rachunku”.</p>'),
+                $step('Kliknij „Eksportuj przelewy”', '<p>Przy pierwszym przelewie do kontrahenta otworzy się okienko z jego NIP i numerem konta. Porównaj je z fakturą i potwierdź. '
+                    . 'Plik wgraj w bankowości. Dokumenty przejdą do grupy „Zlecone do banku”, a po realizacji przelewu ustaw im status „Opłacony”.</p>'),
+            ]],
+            $t('<p>Przycisk „Pokaż nieukończone etapy” w nagłówku Preliminarza otwiera listę wydatków, które są jeszcze w obiegu. '
+                . 'Przy każdym widać pasek postępu, liczbę zakończonych etapów z pięciu i etap, na który dokument czeka, na przykład „czeka: merytoryczna”. '
+                . 'Dokument skierowany do poprawy ma plakietkę „z uwagami”. Przycisk „Zamknij” chowa tę listę.</p>'
+                . '<p>Kontrola składek ZUS i zaliczek PIT za trzy poprzednie miesiące jest na dole strony. Gdy brakuje przelewu, otwiera się sama, a na górze pojawia się czerwony komunikat.</p>'),
+
+            $t('<h2>Akcje na wielu dokumentach</h2>'
+                . '<p>Na liście EODoK zaznacz dokumenty polami po lewej. Na dole pojawi się pasek z przyciskami „Akceptuj (PIN)”, „Pobierz PDF-y (ZIP)”, „Oznacz jako opłacone”, „Zmień parametry” i „Wycofaj”.</p>'
+                . '<p>„Zmień parametry” otwiera okienko. Zaznacz tylko to, co chcesz zmienić: rodzaj działalności, projekt, MPK albo umowę. '
+                . 'Umowę wybierasz z Rejestru Umów, a „usuń powiązanie z umową” ją odpina. Opcja „Data wpływu = data wystawienia” przenosi dokumenty do miesiąca, w którym je wystawiono.</p>'
+                . '<p>„Wycofaj” wymaga powodu, który trafi do historii każdego dokumentu. Wycofać może autor dokumentu albo administrator.</p>'
+                . '<p>Po akcji otwiera się okienko z wynikiem: co zrobiono i co pominięto, z powodem przy każdym pominiętym dokumencie.</p>'),
+            $box('important', '<p>System pomija dokumenty zaakceptowane, wycofane i odrzucone. Rodzaju działalności, projektu i MPK nie zmieni, gdy dekretacja jest już zatwierdzona, a umowy, gdy zatwierdzono kontrolę formalną.</p>'),
+
+            $t('<h2>Zestawienie wydatków wg działania</h2>'
+                . '<p>Zestawienie znajdziesz na liście EODoK w menu „Raporty i eksport”. Na górze jest podsumowanie: kwota każdego działania i jej udział w całości. '
+                . 'Pod nim lista dokumentów pogrupowana według działań, z sumą każdego działania i sumą końcową. Wydatki bez dekretacji są na końcu, w grupie „Bez działania”.</p>'
+                . '<p>Miesiąc zmieniasz strzałkami, a dowolny okres wpiszesz w polach dat. W polu „Dokumenty” wybierasz tylko zaakceptowane albo wszystkie, także te w obiegu. '
+                . 'Możesz też pokazać jedno działanie. Wydruk pobierzesz przyciskami „Drukuj”, „PDF” i „Excel”.</p>'),
+
+            $t('<h2>Okienka z potwierdzeniem</h2>'
+                . '<p>W całym EODoK komunikaty po zapisie, błędy i pytania „Czy na pewno?” pokazują się w okienku na środku ekranu. Zamkniesz je przyciskiem „OK”. '
+                . 'Przy pytaniu wybierasz „Anuluj” albo „Tak”. Przy usuwaniu i wycofaniu przycisk „Tak” jest czerwony.</p>'),
 
             $t('<h2>Coś nie działa</h2>'
                 . '<p>Przycisk „Sprawdź” zgłasza błąd KSeF albo pliki PDF się nie odczytują? Napisz do <a href="' . $hd . '">Helpdesku IT</a> i dołącz treść komunikatu.</p>'),

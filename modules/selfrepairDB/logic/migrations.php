@@ -2823,4 +2823,14 @@ return [
             db_exec("UPDATE edok_documents SET tytul_przelewu = '' WHERE kierunek = 'przychod' AND tytul_przelewu <> ''");
         },
     ],
+
+    // Artykuł eodok/import-faktur (2026-11-30): nowy Preliminarz, nieukończone etapy, akcje masowe, zestawienie wydatków, okienka.
+    '2026-11_it_portal_edok_preliminarz' => [
+        'desc' => 'Portal Usług IT: artykuł EODoK o Preliminarzu, akcjach masowych, zestawieniu wydatków i okienkach',
+        'run'  => static function () use ($ROOT): void {
+            require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
+            require_once $ROOT . '/modules/it_portal/lib/itPortalEdokImportSeed.php';
+            itPortalEdokImportApply(ITP_SZO_URL);
+        },
+    ],
 ];
