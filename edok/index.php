@@ -9,6 +9,17 @@ require_once __DIR__ . '/../includes/edok.php';
 edok_require_access();
 edok_migrate();
 
+// Zapisane widoki listy (modules/edok_views): ?v=ID — filtry i kolumny widoku; bez parametrów — domyślny widok użytkownika; ?v=0 — lista standardowa.
+require_once dirname(__DIR__) . '/modules/edok_views/logic/edokViews.php';
+$edokUid = (int)(current_user()['id'] ?? 0);
+if (($_SERVER['QUERY_STRING'] ?? '') === '' && $_SERVER['REQUEST_METHOD'] === 'GET' && ($edokDef = edokViewDefault($edokUid))) {
+    header('Location: ' . edokViewUrl($edokDef));
+    exit;
+}
+$edokView = (int)($_GET['v'] ?? 0) > 0 ? edokViewGet((int)$_GET['v'], $edokUid) : null;
+$edokViews = edokViewsFor($edokUid);
+$edokViewHidden = edokViewHidden($edokView);
+
 // Masowe przeliczenie tytułów przelewów do aktualnego formatu (Uchwała 5/2026 §2
 // pkt 8-9) — tylko dla dokumentów jeszcze niezaakceptowanych (zaakceptowany ma już
 // wygenerowany dokument końcowy z kartą akceptacji, w którym tytuł się nie zmienia).
@@ -505,7 +516,10 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
   </div>
 </nav>
 
+<?php include dirname(__DIR__) . '/modules/edok_views/view/bar.php'; ?>
+<?= edokViewCss($edokViewHidden) ?>
 <form id="colFilters" method="get" action="<?= APP_URL ?>/edok/index.php" role="search" aria-label="Filtrowanie dokumentów">
+  <?php if ($edokView): ?><input type="hidden" name="v" value="<?= (int)$edokView['id'] ?>"><?php endif; ?>
   <?php if ($filter_status !== '' && isset(EDOK_STATUSES[$filter_status])): ?><input type="hidden" name="status" value="<?= h($filter_status) ?>"><?php endif; ?>
   <?php if ($filter_kierunek !== ''): ?><input type="hidden" name="kierunek" value="<?= h($filter_kierunek) ?>"><?php endif; ?>
   <div class="edl-filters">
@@ -537,7 +551,7 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
       <input type="checkbox" class="form-check-input" name="proformy_bez_faktury" id="f_proformy" value="1" <?= $filter_proformy ? 'checked' : '' ?> onchange="this.form.submit()">
       <label class="form-check-label small" for="f_proformy">Proformy bez faktury końcowej</label>
     </div>
-    <?php if ($filters_any): ?><a href="<?= APP_URL ?>/edok/index.php" class="btn btn-link btn-sm"><i class="bi bi-x-lg" aria-hidden="true"></i> Wyczyść filtry</a><?php endif; ?>
+    <?php if ($filters_any): ?><a href="<?= h($edokView ? edokViewUrl($edokView) : APP_URL . '/edok/index.php?v=0') ?>" class="btn btn-link btn-sm"><i class="bi bi-x-lg" aria-hidden="true"></i> <?= $edokView ? 'Przywróć filtry widoku' : 'Wyczyść filtry' ?></a><?php endif; ?>
   </div>
   <details class="edl-adv"<?= $adv_active ? ' open' : '' ?>>
     <summary>Filtry szczegółowe<?= $adv_active ? ' (włączone)' : '' ?></summary>
