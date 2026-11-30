@@ -48,26 +48,43 @@ $rows = db_all("SELECT id, number, typ_dokumentu, title, description, kontrahent
                        {$dataExpr} AS data_dok
                   FROM edok_documents WHERE " . implode(' AND ', $where) . " ORDER BY data_dok, id", [$data_od, $data_do]);
 
-$groups = [];
+// Przeniesienia kosztu (modules/edok_przeniesienia): dokument z przeniesieniami dzieli się na części — każda
+// w swoim działaniu, z kwotą brutto z przeniesień, a netto i VAT proporcjonalnie.
+require_once dirname(__DIR__) . '/modules/edok_przeniesienia/logic/edokPrzeniesienia.php';
+$zw_alok = edokPrzAlokacjaMany(array_column(db_all("SELECT * FROM edok_documents WHERE id IN (" . (implode(',', array_map(fn($r) => (int)$r['id'], $rows)) ?: '0') . ")"), null, 'id'));
+$parts = [];
 foreach ($rows as $d) {
-    $g = zw_dzialanie($d);
-    $groups[$g] ??= ['label' => $g, 'docs' => [], 'netto' => 0.0, 'vat' => 0.0, 'brutto' => 0.0];
-}
-$all_labels = array_keys($groups);
-uksort($groups, fn($a, $b) => [$a === ZW_BEZ, mb_strtolower($a)] <=> [$b === ZW_BEZ, mb_strtolower($b)]);
-foreach ($rows as $d) {
-    $g = zw_dzialanie($d);
-    if ($dzialanie !== '' && $g !== $dzialanie) continue;
     $d['_netto']  = _edok_kwota_float((string)$d['kwota_netto']);
     $d['_vat']    = _edok_kwota_float((string)$d['kwota_vat']);
     $d['_brutto'] = _edok_kwota_float((string)$d['kwota_brutto']);
     if ($d['_netto'] == 0.0 && $d['_vat'] == 0.0) $d['_netto'] = $d['_brutto'];   // dokument bez VAT
+    $al = $zw_alok[(int)$d['id']] ?? [];
+    if (!$al || $d['_brutto'] == 0.0 || (count($al) === 1 && array_key_first($al) === edokPrzKey((string)$d['rodzaj_dzialalnosci'], (string)$d['projekt']))) { $d['_grp'] = zw_dzialanie($d); $parts[] = $d; continue; }
+    foreach ($zw_alok[(int)$d['id']] as $key => $kw) {
+        [$rz, $pz] = edokPrzSplitKey($key);
+        $c = $d; $f = $kw / $d['_brutto'];
+        $c['_grp'] = zw_dzialanie(['rodzaj_dzialalnosci' => $rz, 'projekt' => $pz]);
+        $c['_netto'] = round($d['_netto'] * $f, 2); $c['_vat'] = round($kw - $c['_netto'], 2); $c['_brutto'] = $kw;
+        if ($d['_vat'] == 0.0) { $c['_netto'] = $kw; $c['_vat'] = 0.0; }
+        $c['_czesc'] = true;
+        $parts[] = $c;
+    }
+}
+$groups = [];
+foreach ($parts as $d) $groups[$d['_grp']] ??= ['label' => $d['_grp'], 'docs' => [], 'netto' => 0.0, 'vat' => 0.0, 'brutto' => 0.0];
+$all_labels = array_keys($groups);
+uksort($groups, fn($a, $b) => [$a === ZW_BEZ, mb_strtolower($a)] <=> [$b === ZW_BEZ, mb_strtolower($b)]);
+foreach ($parts as $d) {
+    $g = $d['_grp'];
+    if ($dzialanie !== '' && $g !== $dzialanie) continue;
     $groups[$g]['docs'][] = $d;
     foreach (['netto', 'vat', 'brutto'] as $k) $groups[$g][$k] += $d['_' . $k];
 }
 $groups = array_filter($groups, fn($g) => $g['docs']);
 $total = ['netto' => 0.0, 'vat' => 0.0, 'brutto' => 0.0, 'n' => 0];
-foreach ($groups as $g) { foreach (['netto', 'vat', 'brutto'] as $k) $total[$k] += $g[$k]; $total['n'] += count($g['docs']); }
+$zw_ids = [];
+foreach ($groups as $g) { foreach (['netto', 'vat', 'brutto'] as $k) $total[$k] += $g[$k]; foreach ($g['docs'] as $d) $zw_ids[(int)$d['id']] = 1; }
+$total['n'] = count($zw_ids);   // dokument podzielony przeniesieniem liczy się raz
 sort($all_labels);
 
 $fmt = fn(float $v) => number_format($v, 2, ',', ' ');
@@ -79,7 +96,7 @@ $platnosc = function (array $d) use ($dpl): string {
     if ($s === 'oplacony') return 'opłacono' . ($d['data_zaplaty'] ? ' ' . $dpl($d['data_zaplaty']) : '');
     return mb_strtolower(EDOK_STATUS_PLATNOSCI[$s]['label'] ?? $s);
 };
-$opis = fn(array $d) => trim((string)($d['title'] ?: $d['description'])) . ($d['umowa_numer'] ? ' (umowa ' . $d['umowa_numer'] . ')' : '');
+$opis = fn(array $d) => trim((string)($d['title'] ?: $d['description'])) . ($d['umowa_numer'] ? ' (umowa ' . $d['umowa_numer'] . ')' : '') . (!empty($d['_czesc']) ? ' [część kosztu po przeniesieniu]' : '');
 $fname = 'Zestawienie_wydatkow_' . $data_od . '_' . $data_do;
 
 /** Tabela zestawienia (ta sama na ekranie, w wydruku i w PDF). */

@@ -831,6 +831,9 @@ $current_review = $current_key ? edok_step_review_fields($current_key, $doc) : [
       </div>
     </div>
 
+    <?php // Przeniesienia kosztu między działalnością odpłatną, nieodpłatną i projektami (modules/edok_przeniesienia)
+    include __DIR__ . '/../modules/edok_przeniesienia/view/docCard.php'; ?>
+
     <?php if (!$is_terminal && (is_admin() || edok_has_role('upload') || edok_has_role('dekretacja'))): ?>
     <button class="edok-btn edok-btn-ghost tw-mb-4" type="button" data-bs-toggle="modal" data-bs-target="#metaModal">
       <i class="bi bi-pencil" aria-hidden="true"></i> Edytuj dane dokumentu
