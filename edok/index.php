@@ -163,6 +163,24 @@ foreach ($docs as &$d) {
     }
 }
 unset($d);
+// Kolumna „Zapłacone” przy kosztach: operacja z wyciągu przypięta do dokumentu (data obciążenia) — jedno zapytanie na stronę.
+$zaplata_bank = [];
+$k_ids = array_map('intval', array_column(array_filter($docs, fn($d) => ($d['kierunek'] ?? 'wydatek') !== 'przychod'), 'id'));
+if ($k_ids) {
+    try { foreach (db_all("SELECT doc_id, MAX(data_waluty) AS d FROM edok_bank_tx WHERE doc_id IN (" . implode(',', $k_ids) . ") GROUP BY doc_id") as $r) $zaplata_bank[(int)$r['doc_id']] = (string)$r['d']; } catch (\Throwable $e) {}
+}
+/** Stan zapłaty kosztu: [klasa, tekst krótki, opis]. */
+$zaplata_stan = function (array $d) use ($zaplata_bank): array {
+    $dt = fn($x) => $x ? date('d.m.Y', strtotime(substr((string)$x, 0, 10))) : '';
+    if (edok_korekta_bez_doplaty($d)) return ['na', 'nie dotyczy', 'Korekta bez dopłaty'];
+    if (isset($zaplata_bank[(int)$d['id']])) return ['tak', 'Tak', 'Zapłacono, operacja z wyciągu ' . $dt($zaplata_bank[(int)$d['id']])];
+    if (($d['status_platnosci'] ?? '') === 'oplacony') return ['tak', 'Tak', 'Opłacony' . (!empty($d['data_zaplaty']) ? ' ' . $dt($d['data_zaplaty']) : '')];
+    if (edok_zaplata_do_zwrotu($d)) return ['zwrot', 'Do zwrotu', 'Zapłacone prywatnie: ' . edok_zaplata_opis($d)];
+    if (!empty($d['zaplacono_przed'])) return ['tak', 'Tak', 'Zapłacono przed akceptacją: ' . edok_zaplata_opis($d)];
+    if (($d['status_platnosci'] ?? '') === 'zlecony') return ['zlec', 'Zlecone', 'Przelew zlecony w banku, czeka na realizację'];
+    $po = !empty($d['termin_platnosci']) && substr((string)$d['termin_platnosci'], 0, 10) < date('Y-m-d');
+    return [$po ? 'po' : 'nie', 'Nie', 'Niezapłacone' . (!empty($d['termin_platnosci']) ? ', termin ' . $dt($d['termin_platnosci']) . ($po ? ' (po terminie)' : '') : '')];
+};
 // Proformy z listy, które mają już fakturę końcową (znaczek „proforma ✓”).
 $proforma_z_faktura = [];
 $pf_ids = array_column(array_filter($docs, fn($d) => $d['typ_dokumentu'] === 'proforma'), 'id');
@@ -296,6 +314,13 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
 .edl-table tbody tr:last-child td { @apply tw-border-b-0; }
 .edl-num { @apply tw-font-mono tw-font-semibold tw-text-[#0072c6] tw-no-underline tw-whitespace-nowrap hover:tw-underline; }
 .edl-tags { @apply tw-flex tw-flex-wrap tw-gap-1 tw-mt-1; }
+.edl-paid { display:inline-block; padding:.1rem .45rem; font-size:.75rem; font-weight:700; white-space:nowrap; }
+.edl-paid--tak { background:#e3f2e6; color:#0f6b31; }
+.edl-paid--nie { background:#eeeeee; color:#3d3d3d; }
+.edl-paid--po { background:#fde8ea; color:#a20025; }
+.edl-paid--zlec { background:#dcebf7; color:#00497f; }
+.edl-paid--zwrot { background:#fbe9d7; color:#7a3f03; }
+.edl-paid--na { background:transparent; color:#595959; font-weight:400; }
 .edl-kp { display:inline-flex; align-items:center; justify-content:center; width:1.6rem; height:1.6rem; font-weight:700; font-size:.85rem; }
 .edl-kp--k { background:#fde8ea; color:#a20025; }
 .edl-kp--p { background:#e3f2e6; color:#0f6b31; }
@@ -588,6 +613,7 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
         <th scope="col">Kontrahent</th>
         <th scope="col">Tytuł</th>
         <th scope="col" class="tw-text-right">Kwota brutto</th>
+        <th scope="col" title="Czy koszt jest zapłacony (przy przychodach nie dotyczy)">Zapłacone</th>
         <th scope="col">Status</th>
         <th scope="col" title="Etapy akceptacji: M — merytoryczny, F — formalny, R — rachunkowy, D — dekretacja, Z — zatwierdzenie">Etapy M·F·R·D·Z</th>
         <th scope="col">Dodano</th>
@@ -596,7 +622,7 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
     </thead>
     <tbody>
       <?php if (!$docs): ?>
-      <tr><td colspan="10" class="edl-empty"><i class="bi bi-inbox tw-text-3xl tw-block tw-mb-2" aria-hidden="true"></i>Brak dokumentów<?= $filters_any ? ' dla wybranych filtrów' : '' ?>.</td></tr>
+      <tr><td colspan="11" class="edl-empty"><i class="bi bi-inbox tw-text-3xl tw-block tw-mb-2" aria-hidden="true"></i>Brak dokumentów<?= $filters_any ? ' dla wybranych filtrów' : '' ?>.</td></tr>
       <?php endif; ?>
       <?php foreach ($docs as $doc):
         $kier = ($doc['kierunek'] ?? 'wydatek') === 'przychod' ? 'przychod' : 'wydatek';
@@ -619,13 +645,14 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
             <?php if (edok_is_test_number($doc['number'])): ?><span class="edl-pill edl-pill--warn">TEST</span><?php endif; ?>
             <?= edokDueBadge($doc) ?>
             <?php if (edok_zaplata_do_zwrotu($doc)): ?><span class="edl-pill edl-pill--warn" title="<?= h(edok_zaplata_opis($doc)) ?>"><i class="bi bi-person-check" aria-hidden="true"></i> do zwrotu</span>
-            <?php elseif (!empty($doc['zaplacono_przed'])): ?><span class="edl-pill edl-pill--ok" title="Zapłacona przed akceptacją: <?= h(edok_zaplata_opis($doc)) ?>"><i class="bi bi-cash-coin" aria-hidden="true"></i> zapłacona</span><?php endif; ?>
+            <?php endif; ?>
             <?php if ($doc['typ_dokumentu'] === 'proforma'): ?><span class="edl-pill edl-pill--info" title="<?= isset($proforma_z_faktura[$doc['id']]) ? 'Rozliczona fakturą końcową' : 'Czeka na fakturę końcową' ?>">proforma<?= isset($proforma_z_faktura[$doc['id']]) ? ' ✓' : ' · bez faktury' ?></span><?php endif; ?>
           </div>
         </td>
         <td><span class="edl-party"><?= h($doc['kontrahent_nazwa']) ?></span><?php if (!empty($doc['kontrahent_nip'])): ?><span class="edl-sub">NIP <?= h($doc['kontrahent_nip']) ?></span><?php endif; ?></td>
         <td><span class="edl-titlecell" title="<?= h($doc['title']) ?>"><?= h($doc['title']) ?></span></td>
         <td class="edl-amount <?= ($doc['kierunek'] ?? 'wydatek') === 'przychod' ? 'edl-amount--in' : 'edl-amount--out' ?>"><b><?= h($doc['kwota_brutto']) ?></b><small><?= h($doc['waluta'] ?: 'PLN') ?></small></td>
+        <td><?php if ($kier === 'wydatek'): [$zc, $zt, $zo] = $zaplata_stan($doc); ?><span class="edl-paid edl-paid--<?= $zc ?>" title="<?= h($zo) ?>"><?= h($zt) ?></span><span class="visually-hidden">: <?= h($zo) ?></span><?php else: ?><span class="tw-text-neutral-400" aria-label="nie dotyczy">—</span><?php endif; ?></td>
         <td>
           <span class="edl-status edl-status--<?= h($doc['status']) ?>" title="<?= h(edok_status_label($doc)) ?>"><?= h($status_short[$doc['status']] ?? $doc['status']) ?></span>
           <?php if ($doc['status'] === 'zaakceptowany' && $kier === 'wydatek' && $pl !== '' && $pl !== 'nowy' && isset(EDOK_STATUS_PLATNOSCI[$pl])): ?>
@@ -661,6 +688,7 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
 </div>
 <p class="edl-legend">
   <span><strong>K/P:</strong> K — koszt (wydatek), P — przychód.</span>
+  <span><strong>Zapłacone</strong> (tylko koszty): Tak, Nie (na czerwono po terminie), Zlecone w banku, Do zwrotu osobie, która zapłaciła.</span>
   <span><strong>Etapy:</strong> M — merytoryczny, F — formalny, R — rachunkowy, D — dekretacja, Z — zatwierdzenie do zapłaty.</span>
   <span>✓ zielony — zatwierdzone, ! pomarańczowy — z uwagami, ✗ czerwony — odrzucone, niebieska ramka — bieżący etap, szara ramka — oczekuje.</span>
 </p>
