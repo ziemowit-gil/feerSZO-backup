@@ -24,6 +24,7 @@ declare(strict_types=1);
  */
 require_once dirname(__DIR__) . '/lib/SsoConfig.php';
 require_once dirname(__DIR__) . '/lib/CloudGroups.php';
+require_once __DIR__ . '/CloudActionFolders.php';
 
 final class CloudTeamsSync
 {
@@ -191,9 +192,11 @@ final class CloudTeamsSync
      */
     public static function run(bool $dry = false, ?CloudGroups $groups = null): array
     {
-        $res = ['teams' => [], 'error' => ''];
+        $res = ['teams' => [], 'folders' => ['rows' => [], 'error' => ''], 'error' => ''];
+        $api = null;
         try {
-            $groups = $groups ?? new CloudGroups(SsoConfig::cloud());
+            $api = $groups ? null : SsoConfig::cloud();   // z atrapą grup (testy) bez folderów
+            $groups = $groups ?? new CloudGroups($api);
             $existing = [];
             foreach (self::KINDS as $prefix => $_) $existing[$prefix] = $groups->listByPrefix($prefix);   // wszystkie listy przed pierwszą zmianą
         } catch (\Throwable $e) {
@@ -204,6 +207,9 @@ final class CloudTeamsSync
         foreach (self::KINDS as $prefix => [$kind, $orphan, $label]) {
             array_push($res['teams'], ...self::syncKind($groups, $prefix, $kind, $orphan, $label, $sources[$prefix], $existing[$prefix], $dry));
         }
+        // foldery „Projekty/{działanie}” dla grup działań, które są (albo w podglądzie będą) w chmurze
+        $actionGroups = array_column(array_filter($res['teams'], fn($r) => $r['kind'] === 'działanie' && in_array($r['group'], ['jest', 'utworzona', 'do utworzenia'], true)), 'gid');
+        $res['folders'] = $api ? CloudActionFolders::run($api, $sources[self::ACTION_PREFIX], $actionGroups, $dry) : ['rows' => [], 'error' => ''];
         if (!$dry) self::audit($res);
         return $res;
     }
@@ -265,18 +271,32 @@ final class CloudTeamsSync
         $rem = array_sum(array_map(fn($r) => count($r['removed']), $res['teams']));
         $err = count(array_filter($res['teams'], fn($r) => $r['error'] !== ''));
         return 'zespołów: ' . $count('zespół') . ', obszarów: ' . $count('obszar') . ', działań: ' . $count('działanie') . ', jednostek: ' . $count('jednostka')
-             . ', nowe grupy: ' . $made . ', dopisani: ' . $add . ', wypisani: ' . $rem . ($err ? ', błędy: ' . $err : '');
+             . ', nowe grupy: ' . $made . ', dopisani: ' . $add . ', wypisani: ' . $rem . ($err ? ', błędy: ' . $err : '')
+             . self::foldersSummary($res['folders'] ?? []);
+    }
+
+    /** Dopisek o folderach działań: nowe, zmienione nazwy, błędy. */
+    private static function foldersSummary(array $f): string
+    {
+        $rows = $f['rows'] ?? [];
+        $n = fn(array $st) => count(array_filter($rows, fn($r) => in_array($r['state'], $st, true)));
+        $err = count(array_filter($rows, fn($r) => $r['error'] !== ''));
+        $out = '; foldery działań: ' . count($rows) . ', nowe: ' . $n(['utworzony', 'do utworzenia']) . ', nowe nazwy: ' . $n(['nowa nazwa', 'do zmiany nazwy']);
+        if ($err) $out .= ', błędy: ' . $err;
+        if (($f['error'] ?? '') !== '') $out .= ' (foldery: ' . $f['error'] . ')';
+        return $out;
     }
 
     private static function audit(array $res): void
     {
         $changed = array_values(array_filter($res['teams'], fn($r) => $r['added'] || $r['removed'] || $r['group'] === 'utworzona' || $r['renamed'] || $r['error'] !== ''));
-        if (!$changed) return;
+        $fChanged = array_values(array_filter($res['folders']['rows'] ?? [], fn($r) => $r['state'] !== 'jest' && $r['state'] !== 'zakończone' || $r['error'] !== ''));
+        if (!$changed && !$fChanged) return;
         try {
             if (!function_exists('audit_log')) require_once dirname(__DIR__, 2) . '/audit_logs/logic/audit_logs.php';
             audit_log('sso.cloud_teams_sync', ['podsumowanie' => self::summary($res), 'zmiany' => array_map(fn($r) => [
                 'rodzaj' => $r['kind'], 'nazwa' => $r['name'], 'grupa' => $r['gid'], 'stan' => $r['group'], 'dopisani' => $r['added'], 'wypisani' => $r['removed'], 'blad' => $r['error'],
-            ], $changed)]);
+            ], $changed), 'foldery' => array_map(fn($r) => ['dzialanie' => $r['name'], 'folder' => $r['mount'], 'stan' => $r['state'], 'blad' => $r['error']], $fChanged)]);
         } catch (\Throwable $e) { error_log('[sso] audit grup w chmurze: ' . $e->getMessage()); }
     }
 }

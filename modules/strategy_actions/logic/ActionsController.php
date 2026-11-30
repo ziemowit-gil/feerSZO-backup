@@ -59,6 +59,7 @@ final class ActionsController
             'budgets'      => ActionsGrants::budgets(),
             'ezdOn'        => ActionsEzd::enabled(),
             'ezdCases'     => ActionsEzd::cases($id),
+            'cloudFolder'  => self::cloudFolder($id),
             'users'        => ActionsService::coordinators(),
         ]);
     }
@@ -403,6 +404,15 @@ final class ActionsController
     {
         http_response_code($code);
         return ['ok' => false, 'error' => $msg];
+    }
+
+    /** Folder działania w chmurze „Projekty/{nazwa}” (modules/sso_logto/logic/CloudActionFolders.php) albo null. */
+    private static function cloudFolder(int $id): ?array
+    {
+        $f = dirname(__DIR__, 2) . '/sso_logto/logic/CloudActionFolders.php';
+        if (!is_file($f)) return null;
+        require_once $f;
+        return CloudActionFolders::forAction($id);
     }
 
     private function form(array $row, ?int $id, array $errors): string

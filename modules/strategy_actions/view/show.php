@@ -2,7 +2,7 @@
 /**
  * modules/strategy_actions/view/show.php — karta działania (Metro): szczegóły, harmonogram, finansowanie,
  * wskaźniki, etapy i historia, uczestnicy CRM. Zmienne: $a (ActionsService::find), $v (kształt ekranu z flagami),
- * $crmOn, $participants, $candidates, $canDelete, $journal, $users, $budgets, $ezdOn, $ezdCases.
+ * $crmOn, $participants, $candidates, $canDelete, $journal, $users, $budgets, $ezdOn, $ezdCases, $cloudFolder.
  */
 $navActive = '';
 $id    = (int)$a['id'];
@@ -134,6 +134,13 @@ include __DIR__ . '/_head.php';
       <dt>Cykliczne</dt><dd><?= $a['cykliczne'] ? 'tak' . (!empty($a['czestotliwosc']) ? ' — ' . h(mb_strtolower(ActionsService::FREQS[$a['czestotliwosc']] ?? $a['czestotliwosc'])) : '') : 'nie' ?></dd>
     </dl>
     <p class="dz-muted small mt-2">Dodano <?= h(date_pl($a['created_at'])) ?> · zmieniono <?= h(date_pl($a['updated_at'])) ?></p>
+    <h2 class="dz-head">Pliki w chmurze</h2>
+    <?php if (!empty($cloudFolder)): ?>
+    <p class="mb-1"><a href="<?= h($cloudFolder['url']) ?>" target="_blank" rel="noopener"><i class="bi bi-folder2-open" aria-hidden="true"></i> <?= h($cloudFolder['mount']) ?><span class="visually-hidden"> (otwiera się w nowej karcie)</span></a></p>
+    <p class="dz-muted small">Folder na Atlasie widzą koordynator i wolontariusze z aktywnymi umowami w tym działaniu.</p>
+    <?php else: ?>
+    <p class="dz-muted small">Folder w chmurze powstanie sam, gdy koordynator albo wolontariusz tego działania będzie miał konto w chmurze.</p>
+    <?php endif; ?>
     <?php if ($ezdOn) include __DIR__ . '/_ezd.php'; ?>
     <div x-data="dzShow()">
       <?php $jTag = 'h2'; $jClass = 'dz-head'; include __DIR__ . '/_journal.php'; ?>

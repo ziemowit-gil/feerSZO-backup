@@ -332,8 +332,8 @@ final class CloudApi
         $this->ocsAt('DELETE', '/ocs/v2.php/apps/files_sharing/api/v1/shares/' . $id);
     }
 
-    /** OCS spoza /cloud/ (np. files_sharing) — te same zasady błędów co ocs(). */
-    private function ocsAt(string $method, string $endpoint, array $params = []): array
+    /** OCS spoza /cloud/ (np. files_sharing, groupfolders) — te same zasady błędów co ocs(). */
+    public function ocsAt(string $method, string $endpoint, array $params = []): array
     {
         $url = $this->base . $endpoint;
         $body = null;

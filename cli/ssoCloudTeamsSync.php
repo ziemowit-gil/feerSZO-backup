@@ -3,7 +3,7 @@
  * cli/ssoCloudTeamsSync.php — grupy z SZO w chmurze plików (Nextcloud / ownCloud): zespoły i obszary Zadań, Działania i jednostki
  * organizacyjne („szo-zespol-”, „szo-obszar-”, „szo-dzialanie-”, „szo-jednostka-” + numer; logic/CloudTeamsSync.php). Ten sam przebieg
  * co /ssoadmin#zespoly i agent CRON sso_cloud_teams (co 2 min). Ruszamy tylko grupy z tymi przedrostkami; grupa wyłączonej albo
- * usuniętej pozycji zostaje, ale bez członków.
+ * usuniętej pozycji zostaje, ale bez członków. Działania dostają też foldery zespołowe „Projekty/{nazwa}” (logic/CloudActionFolders.php).
  *
  * Użycie:
  *   php cli/ssoCloudTeamsSync.php --dry-run   # pokaż, co się zmieni
@@ -29,5 +29,9 @@ foreach ($res['teams'] as $r) {
     if ($r['without']) echo '    bez konta w chmurze: ' . implode(', ', $r['without']) . "\n";
     if ($r['error'] !== '') echo '    BŁĄD: ' . $r['error'] . "\n";
 }
+$f = $res['folders'] ?? ['rows' => [], 'error' => ''];
+if ($f['rows'] || $f['error'] !== '') echo "\nFoldery działań w chmurze (" . CloudActionFolders::root() . "/…):\n";
+foreach ($f['rows'] as $r) echo '• ' . $r['mount'] . ' (' . $r['state'] . ')' . ($r['error'] !== '' ? ' BŁĄD: ' . $r['error'] : '') . "\n";
+if ($f['error'] !== '') echo '  foldery pominięte: ' . $f['error'] . "\n";
 echo "\n" . CloudTeamsSync::summary($res) . "\n";
 if ($dry) echo "Nic nie zmieniono. Uruchom bez --dry-run, żeby zapisać.\n";
