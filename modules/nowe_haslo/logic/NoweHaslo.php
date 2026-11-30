@@ -8,6 +8,9 @@ declare(strict_types=1);
  *  • logowanie jednokrotne (Logto) + chmura plików (Nextcloud) — JEDNO wspólne hasło (SsoAccounts::setPassword; bez Logto —
  *    samo konto w chmurze, tryb samej chmury);
  *  • poczta — ZAWSZE INNE hasło (DhostingApi::changeMailboxPassword + DhostingCopy::passwordChanged dla kopiowania w tle).
+ *  • konto Microsoft 365 (Office) — target 'm365' (polecenie 2026-11-30): własne albo losowe hasło przez Microsoft Graph, z aktywacją
+ *    wyłączonego konta, gdy umowa na to pozwala (lib/NoweHasloM365.php). W M365 Fundacji są aplikacje Office, POCZTY tam nie ma.
+ *    Hasło M365 musi być inne niż hasło poczty i logowania jednokrotnego. Konta administratorów (tylko Microsoft) — bez samoobsługi.
  *  • wyjątek „jedno hasło do wszystkiego” (target 'all', polecenie 2026-11-27, tylko zalogowany do SZO, potrójne potwierdzenie
  *    w kontrolerze): to samo hasło w logowaniu jednokrotnym, chmurze, poczcie i w koncie SZO (users.password) — changeAll().
  * Własne hasło sprawdzamy w drugim systemie (NoweHasloCheck) i odrzucamy takie samo; gdy sprawdzić się nie da — też odrzucamy
@@ -23,6 +26,7 @@ require_once dirname(__DIR__) . '/lib/NoweHasloCheck.php';
 require_once dirname(__DIR__) . '/lib/NoweHasloHelpdesk.php';
 require_once dirname(__DIR__) . '/lib/NoweHasloLimit.php';
 require_once dirname(__DIR__) . '/lib/NoweHasloInitial.php';
+require_once dirname(__DIR__) . '/lib/NoweHasloM365.php';
 require_once dirname(__DIR__, 2) . '/sso_logto/logic/SsoAccounts.php';
 
 final class NoweHaslo
@@ -32,6 +36,9 @@ final class NoweHaslo
     public const MAX_LEN = 64;
     /** Od kiedy jedno hasło logowania jednokrotnego działa we wszystkich aplikacjach Fundacji (polecenie 2026-11-13). */
     public const ONE_PASSWORD_FROM = '1 grudnia';
+    /** Uwaga przy koncie Microsoft 365 (polecenie 2026-11-30): aplikacje Office tak, poczty nie. */
+    public const M365_NOTE = 'W Microsoft 365 Fundacji masz Word, Excel, PowerPoint, Teams i OneDrive. Poczty tam nie ma: poczta @feer.org.pl działa na poczta.feer.org.pl i ma osobne hasło.';
+    public const M365_ADMIN = 'Konto administratora loguje się do SZO przez Microsoft, więc jego hasła Microsoft 365 nie zmienisz na tej stronie. Zmień je na myaccount.microsoft.com (Hasło) albo napisz do Helpdesku IT.';
 
     /** Atrapy w testach: fn($to, $name, $subject, $html, $text): bool oraz fn($phone, $message, $kind): bool. */
     public static ?\Closure $sendMail = null;
@@ -72,6 +79,10 @@ final class NoweHaslo
             'cloud'    => $acc && !empty($acc['cloud_uid']),
             'cloudUid' => $acc ? (string)($acc['cloud_uid'] ?? '') : '',
             'mailbox'  => (string)($p['mailbox'] ?? ''),
+            // Microsoft 365 (Office): bez łączenia z Microsoft — samo „czy usługa włączona” i login znany z SZO
+            'm365'      => NoweHasloM365::enabled(),
+            'm365Login' => self::safe(fn() => NoweHasloM365::knownLogin($p), ''),
+            'm365Admin' => self::safe(fn() => NoweHasloM365::adminOnly($p), false),
         ];
     }
 
@@ -84,7 +95,7 @@ final class NoweHaslo
      */
     public static function change(array $p, string $target, string $mode, string $pw1, string $pw2, string $by, string $confirm = 'kod SMS'): string
     {
-        if (!in_array($target, ['sso', 'mail', 'all'], true)) throw new RuntimeException('Wybierz, które hasło zmieniasz.');
+        if (!in_array($target, ['sso', 'mail', 'all', 'm365'], true)) throw new RuntimeException('Wybierz, które hasło zmieniasz.');
         if (!in_array($mode, ['own', 'random'], true)) throw new RuntimeException('Wybierz: własne hasło albo losowe SMS-em.');
         if ($mode === 'random' && (string)($p['phone'] ?? '') === '') {
             throw new RuntimeException('Nie mamy Twojego numeru komórkowego, a hasła nie wysyłamy e-mailem. Ustaw własne hasło.');
@@ -98,6 +109,7 @@ final class NoweHaslo
             'sso'  => self::changeSso($p, $own, $pw1, $by),
             'mail' => self::changeMail($p, $own, $pw1, $by),
             'all'  => self::changeAll($p, $own, $pw1, $by),
+            'm365' => self::changeM365($p, $own, $pw1, $by),
         };
         NoweHasloLimit::hit('chg:' . $p['key']);
         // Zmiana przez samą osobę (także hasło losowe na jej prośbę) — hasło przestaje być startowe
@@ -105,15 +117,17 @@ final class NoweHaslo
         if ($target === 'all') {
             if (empty($res['keepInitial'])) NoweHasloInitial::clear('sso', (string)$res['login']);
             if (!empty($res['mailOk'])) NoweHasloInitial::clear('poczta', (string)$res['mailbox']);
-        } elseif (empty($res['keepInitial'])) NoweHasloInitial::clear($target === 'sso' ? 'sso' : 'poczta', (string)$res['login']);
+        } elseif ($target !== 'm365' && empty($res['keepInitial'])) NoweHasloInitial::clear($target === 'sso' ? 'sso' : 'poczta', (string)$res['login']);
 
         // SMS: losowe hasło albo informacja o zmianie (bez hasła)
         $smsNote = self::smsAfter($p, $res, $own);
         $mailNote = self::mailAfter($p, $res, $own, $smsNote === 'wysłany');
         $how = $target === 'all' ? ($own ? 'własne, JEDNO DO WSZYSTKIEGO (potwierdzone 3 razy)' : 'losowe, JEDNO DO WSZYSTKIEGO (potwierdzone 3 razy)')
-             : ($own ? 'własne (sprawdzone: ' . ($target === 'sso' ? 'inne niż do poczty' : 'inne niż logowania jednokrotnego i chmury') . ')' : 'losowe');
+             : ($own ? 'własne (sprawdzone: ' . match ($target) { 'sso' => 'inne niż do poczty', 'm365' => 'inne niż do poczty i logowania jednokrotnego',
+                                                                    default => 'inne niż logowania jednokrotnego i chmury' } . ')' : 'losowe');
         $who = ($p['via'] ?? '') === 'szo' ? 'zalogowany do SZO + ' . $confirm
-             : 'bez logowania: ' . (($p['via'] ?? '') === 'pesel' ? 'PESEL' : 'prywatny e-mail') . ' + adres służbowy + ' . $confirm;
+             : (($p['via'] ?? '') === 'biurko' ? 'biurko.feer.org.pl + ' . $confirm
+             : 'bez logowania: ' . (($p['via'] ?? '') === 'pesel' ? 'PESEL' : 'prywatny e-mail') . ' + adres służbowy + ' . $confirm);
         NoweHasloHelpdesk::event($p, 'Zmiana hasła na /nowehaslo (' . $who . '): ' . $res['what'] . '. ' . $res['detail']
             . ' Hasło: ' . $how . '. SMS: ' . $smsNote . ((string)$p['phone'] !== '' ? ' (' . DhostingMigrator::maskPhone((string)$p['phone']) . ')' : '') . '. E-mail o zmianie: ' . $mailNote . '.'
             . ($res['warn'] !== '' ? ' DO SPRAWDZENIA: ' . $res['warn'] : ''));
@@ -123,6 +137,7 @@ final class NoweHaslo
         $msg = 'Gotowe. Zmieniliśmy hasło ' . $res['whatTo'] . '.';
         if (!$own) $msg .= $smsNote === 'wysłany' ? ' Nowe hasło wysłaliśmy SMS-em.' : ' SMS z hasłem nie wyszedł — zamów kod i zmień hasło jeszcze raz albo napisz do Helpdesku IT.';
         if ($res['warn'] !== '') $msg .= ' ' . $res['warnUser'];
+        if ($target === 'm365') $msg .= ' ' . self::M365_NOTE;
         return $msg;
     }
 
@@ -299,6 +314,39 @@ final class NoweHaslo
                 'site' => $sso['site']];
     }
 
+    /**
+     * Konto Microsoft 365 (Office): znajdź konto (bez zakładania), sprawdź różnicę haseł, włącz wyłączone konto (gdy umowa pozwala),
+     * ustaw hasło przez Graph. Sukces dopiero po set_password; wyjątek = hasło niezmienione.
+     */
+    private static function changeM365(array $p, bool $own, string $pw, string $by): array
+    {
+        if (NoweHasloM365::adminOnly($p)) throw new RuntimeException(self::M365_ADMIN);
+        $acc = NoweHasloM365::find($p);
+        if ($own) {
+            if ((string)($p['mailbox'] ?? '') !== '') {
+                $same = NoweHasloCheck::sameAsMail((string)$p['mailbox'], $pw);
+                if ($same === true) throw new RuntimeException('To hasło jest takie samo jak hasło do poczty. Hasło do Microsoft 365 musi być inne, wpisz inne hasło.');
+                if ($same === null) throw new RuntimeException(self::cantCheck('poczty'));
+            }
+            $sso = self::ssoAccount($p, true);
+            if ($sso) {
+                $same = NoweHasloCheck::sameAsSso($sso, $pw);
+                if ($same === true) throw new RuntimeException('To hasło jest takie samo jak hasło logowania jednokrotnego. Hasło do Microsoft 365 musi być inne, wpisz inne hasło.');
+                if ($same === null) throw new RuntimeException(self::cantCheck('logowania jednokrotnego'));
+            }
+        } else {
+            $pw = M365Graph::generate_password(16);
+        }
+        $activated = NoweHasloM365::activate($acc);   // wyjątek = konto wyłączone i nie wolno go włączyć — hasło bez zmian
+        NoweHasloM365::setPassword($acc, $pw, $own);
+        $warn = $acc['licensed'] ? '' : 'konto ' . $acc['upn'] . ' nie ma licencji Microsoft 365 (aplikacje Office nie zadziałają)';
+        return ['what' => 'konto Microsoft 365 (Office) ' . $acc['upn'],
+                'whatTo' => 'do konta Microsoft 365 (Office) ' . $acc['upn'] . ($activated ? ' i włączyliśmy to konto' : ''),
+                'detail' => 'Microsoft 365 ' . $acc['upn'] . ': nowe hasło' . ($activated ? '; konto WŁĄCZONE (było wyłączone, umowa aktywna)' : ''),
+                'warn' => $warn, 'warnUser' => $warn !== '' ? 'Twoje konto nie ma jeszcze licencji na aplikacje Office. Helpdesk IT już o tym wie.' : '',
+                'password' => $pw, 'login' => $acc['upn'], 'target' => 'm365', 'cloudUid' => '', 'site' => NoweHasloM365::OFFICE_URL];
+    }
+
     private static function cantCheck(string $other): string
     {
         return NoweHasloCheck::$why === 'busy'
@@ -323,7 +371,7 @@ final class NoweHaslo
             $alt = (string)($res['cloudUid'] ?? '') !== '' ? ' (w chmurze tez ' . $res['cloudUid'] . ')' : '';
             $msg = $org . ': nowe haslo - ' . ($res['target'] === 'all' ? 'jedno do wszystkiego (SSO, chmura, poczta, SZO)' : $res['what'])
                  . '. Login: ' . $res['login'] . $alt . ' Haslo: ' . $res['password']
-                 . ($res['target'] === 'all' ? '' : ' (inne niz do poczty)') . '. Obowiazuje od ' . $when . ($host !== '' ? '. Strona: ' . $host : '');
+                 . ($res['target'] === 'all' ? '' : ($res['target'] === 'm365' ? ' (bez poczty - poczta na poczta.feer.org.pl)' : ' (inne niz do poczty)')) . '. Obowiazuje od ' . $when . ($host !== '' ? '. Strona: ' . $host : '');
             $kind = 'access_data';
         } else {
             $msg = $org . ': zmieniono haslo - ' . ($res['target'] === 'all' ? 'jedno do wszystkiego' : $res['what']) . ' (' . $when . '). Jesli to nie Ty, napisz od razu do Helpdesku IT.';
@@ -351,16 +399,18 @@ final class NoweHaslo
         $e = fn(string $s) => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
         $sso = $res['target'] === 'sso';
         $all = $res['target'] === 'all';
-        $subject = $all ? 'Zmieniliśmy hasło: jedno do wszystkiego' : ($sso ? 'Zmieniliśmy hasło: ' . $res['what'] : 'Zmieniliśmy hasło do poczty');
+        $m365 = $res['target'] === 'm365';
+        $subject = $all ? 'Zmieniliśmy hasło: jedno do wszystkiego' : ($m365 ? 'Zmieniliśmy hasło do Microsoft 365' : ($sso ? 'Zmieniliśmy hasło: ' . $res['what'] : 'Zmieniliśmy hasło do poczty'));
         $lines = [
             'Kiedy: ' . date('d.m.Y, H:i') . '.',
             'Login: ' . $res['login'] . '.',
             $own ? 'Hasło ustawiłeś(-aś) sam(a) na stronie zmiany hasła.'
                  : ($smsOk ? 'Nowe hasło wysłaliśmy SMS-em.' : 'SMS z nowym hasłem nie wyszedł — zmień hasło jeszcze raz albo napisz do Helpdesku IT.'),
             'Hasła nigdy nie wysyłamy e-mailem.',
-            $all ? 'To samo hasło działa teraz w logowaniu jednokrotnym, chmurze plików, poczcie i SZO. Wybrałeś(-aś) to świadomie, potwierdzając trzy razy.'
+            $m365 ? 'Hasło do poczty i hasło logowania jednokrotnego zostają bez zmian. ' . self::M365_NOTE
+            : ($all ? 'To samo hasło działa teraz w logowaniu jednokrotnym, chmurze plików, poczcie i SZO. Wybrałeś(-aś) to świadomie, potwierdzając trzy razy.'
                  : ($sso ? 'Hasło do poczty zostaje bez zmian i musi być inne niż to hasło.'
-                         : 'Hasło logowania jednokrotnego i chmury plików zostaje bez zmian i musi być inne niż hasło do poczty.'),
+                         : 'Hasło logowania jednokrotnego i chmury plików zostaje bez zmian i musi być inne niż hasło do poczty.')),
         ];
         if ($sso) $lines[] = 'Od ' . self::ONE_PASSWORD_FROM . ' tym samym loginem i hasłem zalogujesz się do wszystkich aplikacji Fundacji. Poczta ma swoje, osobne hasło.';
         $alert = 'Jeśli to nie Ty zmieniałeś(-aś) hasło, napisz od razu do Helpdesku IT. Nikt z Fundacji nie poprosi Cię o hasło.';
@@ -392,6 +442,11 @@ final class NoweHaslo
             if ($e !== '' && filter_var($e, FILTER_VALIDATE_EMAIL) && !in_array($e, $out, true)) $out[] = $e;
         }
         return $out;
+    }
+
+    private static function safe(\Closure $f, mixed $fallback): mixed
+    {
+        try { return $f(); } catch (\Throwable $e) { error_log('[nowehaslo] ' . $e->getMessage()); return $fallback; }
     }
 
     private static function audit(string $event, array $data): void

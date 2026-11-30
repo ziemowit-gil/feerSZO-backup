@@ -7,7 +7,8 @@ declare(strict_types=1);
  * GET  /nowehaslo          — zalogowany: konta i formularz zmiany BEZ KODU (sesja SZO = potwierdzenie); bez logowania:
  *                             dane (prywatny e-mail / PESEL + adres służbowy), potem formularz z kodem SMS;
  * POST /nowehaslo/wejscie  — gość: op=ident (dane) | restart;
- * POST /nowehaslo/kod      — wyślij kod dla wybranego hasła (target=sso: e-mailem; target=mail: SMS-em albo na prywatny e-mail);
+ * POST /nowehaslo/kod      — wyślij kod dla wybranego hasła (target=sso: e-mailem; target=mail: SMS-em albo na prywatny e-mail;
+ *                             target=m365: tylko SMS-em);
  *                             op=cancel — „Zmień wybór”;
  * POST /nowehaslo/zmien    — zalogowany: target + jak (own | random) + hasło dwa razy; gość: hasło, którego dotyczy kod, + kod;
  * POST /nowehaslo/zakoncz  — koniec sesji gościa.
@@ -66,8 +67,8 @@ final class NoweHasloController
         $c = NoweHasloAuth::codeInfo();
         return $this->flash($back . '#zmiana', 'success', $c && $c['mask'] !== ''
             ? 'Wysłaliśmy kod ' . $c['mask'] . '. Jest ważny 10 minut.'
-            : ($target === 'mail' ? 'Jeśli dane się zgadzają, wysłaliśmy kod SMS-em na numer z SZO albo z umowy, a gdy go nie mamy, na Twój prywatny e-mail.'
-                                  : 'Jeśli dane się zgadzają, wysłaliśmy kod e-mailem na Twoje adresy zapisane w SZO.'));
+            : ($target === 'm365' ? 'Jeśli dane się zgadzają, wysłaliśmy kod SMS-em na numer z SZO albo z umowy.' : ($target === 'mail' ? 'Jeśli dane się zgadzają, wysłaliśmy kod SMS-em na numer z SZO albo z umowy, a gdy go nie mamy, na Twój prywatny e-mail.'
+                                  : 'Jeśli dane się zgadzają, wysłaliśmy kod e-mailem na Twoje adresy zapisane w SZO.')));
     }
 
     public function changePost(): ?string
@@ -89,6 +90,8 @@ final class NoweHasloController
                 $acc = NoweHaslo::overview($p);
                 if ($target === 'sso' && !$acc['sso']) throw new RuntimeException('Nie masz jeszcze konta logowania jednokrotnego. Napisz do Helpdesku IT.');
                 if ($target === 'mail' && $acc['mailbox'] === '') throw new RuntimeException('Nie masz skrzynki pocztowej Fundacji.');
+                if ($target === 'm365' && !$acc['m365']) throw new RuntimeException('Zmiana hasła do Microsoft 365 jest chwilowo niedostępna. Napisz do Helpdesku IT.');
+                if ($target === 'm365' && $acc['m365Admin']) throw new RuntimeException(NoweHaslo::M365_ADMIN);
                 if ($target === 'all') {   // jedno hasło do wszystkiego (polecenie 2026-11-27): konta w obu systemach i TRZY potwierdzenia
                     if (!$acc['sso'] || $acc['mailbox'] === '') throw new RuntimeException('Jedno hasło do wszystkiego wymaga konta logowania jednokrotnego i skrzynki pocztowej Fundacji.');
                     foreach ([1, 2, 3] as $n) {

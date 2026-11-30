@@ -13,15 +13,20 @@ $p     = $st['p'];
 $conf  = $st['confirmed'];
 $chSso  = $conf ? NoweHasloAuth::channelFor($p, 'sso') : null;
 $chMail = $conf ? NoweHasloAuth::channelFor($p, 'mail') : null;
+$chM365 = $conf ? NoweHasloAuth::channelFor($p, 'm365') : null;
 $loginUrl = APP_URL . '/auth/login.php?redirect=' . urlencode(APP_URL . '/nowehaslo');
 $hasSso  = $acc ? $acc['sso'] : true;
 $hasMail = $acc ? $acc['mailbox'] !== '' : true;
 // co można zmienić: konto istnieje i (u potwierdzonej osoby) jest gdzie wysłać kod
 $okSso  = $hasSso && (!$conf || $chSso !== null || $mode === 'user');   // zalogowany zmienia bez kodu — kanał niepotrzebny
 $okMail = $hasMail && (!$conf || $chMail !== null || $mode === 'user');
+// Microsoft 365 (Office, bez poczty): usługa włączona i konto nie jest administratorskie; gość — kod tylko SMS-em
+$m365Admin = $acc ? !empty($acc['m365Admin']) : false;
+$hasM365 = $acc ? ($acc['m365'] && !$m365Admin) : NoweHasloM365::enabled();
+$okM365 = $hasM365 && (!$conf || $chM365 !== null || $mode === 'user');
 $tSel = (string)($form['target'] ?? '');
 if ($tSel === 'all' && ($mode !== 'user' || !$okSso || !$okMail)) $tSel = '';
-if ($tSel === '' || ($tSel === 'sso' && !$okSso) || ($tSel === 'mail' && !$okMail)) $tSel = $okSso ? 'sso' : ($okMail ? 'mail' : '');
+if ($tSel === '' || ($tSel === 'sso' && !$okSso) || ($tSel === 'mail' && !$okMail) || ($tSel === 'm365' && !$okM365)) $tSel = $okSso ? 'sso' : ($okMail ? 'mail' : ($okM365 ? 'm365' : ''));
 $mSel = in_array($form['mode'] ?? '', ['own', 'random'], true) ? $form['mode'] : 'own';
 $noRandom = $conf && $p && $p['phone'] === '';   // hasło losowe idzie tylko SMS-em
 if ($noRandom) $mSel = 'own';
@@ -156,8 +161,8 @@ if ($noRandom) $mSel = 'own';
     <div>
       <h1 class="mt-title">Nowe hasło</h1>
       <p class="mt-lead"><?php if ($mode === 'user'): ?>Wybierz hasło i ustaw nowe. Bez kodu.
-        <?php else: ?>Tu zmienisz hasło do logowania jednokrotnego i chmury plików albo hasło do poczty. Najpierw potwierdzimy, że to Ty: danymi z umowy z Fundacją i kodem.
-        Przy haśle do poczty kod przychodzi SMS-em (a gdy nie mamy numeru, na prywatny e-mail), przy haśle logowania jednokrotnego e-mailem.<?php endif; ?></p>
+        <?php else: ?>Tu zmienisz hasło do logowania jednokrotnego i chmury plików, hasło do poczty albo hasło do Microsoft 365 (Office). Najpierw potwierdzimy, że to Ty: danymi z umowy z Fundacją i kodem.
+        Przy haśle do poczty kod przychodzi SMS-em (a gdy nie mamy numeru, na prywatny e-mail), przy Microsoft 365 tylko SMS-em, przy haśle logowania jednokrotnego e-mailem.<?php endif; ?></p>
     </div>
   </div>
 
@@ -184,6 +189,7 @@ if ($noRandom) $mSel = 'own';
           Od <?= h(NoweHaslo::ONE_PASSWORD_FROM) ?> tym samym loginem i tym hasłem zalogujesz się do wszystkich aplikacji Fundacji.</li>
         <li><strong>Poczta</strong> — osobne hasło. Musi być inne niż hasło logowania jednokrotnego. Sprawdzimy to przy zmianie.</li>
       </ol>
+      <p style="margin:.4rem 0 0">Jeśli masz konto Microsoft 365 (Office), ma ono trzecie, osobne hasło. W Microsoft 365 Fundacji są Word, Excel, PowerPoint, Teams i OneDrive. Poczty tam nie ma.</p>
       <p style="margin:.4rem 0 0">Gdy ktoś pozna jedno hasło, nie dostanie się do drugiego konta. Hasła nigdy nie wysyłamy e-mailem.</p></div></div>
   <?php endif; ?>
 
@@ -238,7 +244,7 @@ if ($noRandom) $mSel = 'own';
     </section>
     <?php endif; ?>
 
-    <?php if ($hasSso || $hasMail): ?>
+    <?php if ($hasSso || $hasMail || $hasM365): ?>
     <section class="dm-sec" aria-labelledby="hChg" id="zmiana">
       <h2 id="hChg" class="visually-hidden">Zmień hasło</h2>
 
@@ -251,6 +257,11 @@ if ($noRandom) $mSel = 'own';
           'mail' => ['icon' => 'bi-envelope', 'title' => 'Poczta', 'ok' => $okMail,
                      'login' => $acc ? $acc['mailbox'] : '', 'start' => in_array('poczta', $initSys, true),
                      'desc' => 'Osobne hasło do skrzynki.', 'none' => 'Nie masz skrzynki pocztowej Fundacji.'],
+          // Microsoft 365 (Office) — polecenie 2026-11-30: aktywacja i reset hasła; bez poczty; konta administratorów poza samoobsługą
+          'm365' => ['icon' => 'bi-microsoft', 'title' => 'Microsoft 365 (Office)', 'ok' => $okM365,
+                     'login' => $acc ? (string)$acc['m365Login'] : '', 'start' => false,
+                     'desc' => 'Word, Excel, PowerPoint, Teams i OneDrive. Bez poczty. Włączymy też wyłączone konto, jeśli umowa trwa.',
+                     'none' => $m365Admin ? 'Konto administratora: hasło zmienisz na myaccount.microsoft.com.' : 'Chwilowo niedostępne. Napisz do Helpdesku IT.'],
           // jedno hasło do wszystkiego (polecenie 2026-11-27): tylko gdy są oba konta, w kroku 2 trzy potwierdzenia
           'all'  => ['icon' => 'bi-key', 'title' => 'Jedno hasło do wszystkiego', 'ok' => $okSso && $okMail,
                      'login' => $acc ? $acc['login'] : '', 'start' => false,
@@ -342,6 +353,8 @@ if ($noRandom) $mSel = 'own';
               <li data-r="eq">oba pola takie same</li>
             </ul>
             <p class="dm-help" id="nhHelpSep">Bez imienia, nazwiska i loginu. Hasło do poczty musi być inne niż hasło logowania jednokrotnego — sprawdzimy to.</p>
+            <div class="nh-all" id="nhM365Note" hidden role="note"><strong>Ważne:</strong> w Microsoft 365 Fundacji są Word, Excel, PowerPoint, Teams i OneDrive, ale <strong>nie ma poczty</strong>.
+              Poczta @feer.org.pl działa na <a href="https://poczta.feer.org.pl">poczta.feer.org.pl</a> i ma osobne hasło. Hasło do Microsoft 365 musi być inne niż hasło poczty i logowania jednokrotnego.</div>
             <p class="dm-help nh-all" id="nhAllNote" hidden><i class="bi bi-key" aria-hidden="true"></i> Potwierdziłeś(-aś) trzy razy. To hasło zadziała w poczcie, SZO, logowaniu jednokrotnym i chmurze plików. Bez imienia, nazwiska i loginu.</p>
             <div class="nh-actions">
               <button type="button" class="mt-btn mt-btn--ghost" data-go="1"><i class="bi bi-arrow-left" aria-hidden="true"></i> Wstecz</button>
@@ -379,8 +392,15 @@ if ($noRandom) $mSel = 'own';
                   <?php if (!$hasMail): ?>Nie masz skrzynki.
                   <?php elseif ($conf && !$chMail): ?>Nie mamy Twojego numeru komórkowego ani prywatnego e-maila. Napisz do Helpdesku IT.
                   <?php else: ?>Kod przyjdzie <?= $chMail ? h($chMail['mask']) : 'SMS-em na numer z SZO albo z umowy, a gdy go nie mamy, na Twój prywatny e-mail' ?>.<?php endif; ?></span></span></label>
+              <?php if ($hasM365 || $m365Admin): ?>
+              <label class="nh-opt"><input type="radio" name="target" value="m365"<?= $tSel === 'm365' ? ' checked' : '' ?><?= $okM365 ? '' : ' disabled' ?>>
+                <span>Microsoft 365 (Office)<span class="nh-sub">Word, Excel, PowerPoint, Teams i OneDrive. Poczty tam nie ma.
+                  <?php if ($m365Admin): ?>Konto administratora: hasło zmienisz na myaccount.microsoft.com.
+                  <?php elseif ($conf && !$chM365): ?>Nie mamy Twojego numeru komórkowego, a tu potwierdzamy tylko kodem SMS. Napisz do Helpdesku IT.
+                  <?php else: ?>Kod przyjdzie <?= $chM365 ? h($chM365['mask']) : 'SMS-em na numer z SZO albo z umowy' ?>.<?php endif; ?></span></span></label>
+              <?php endif; ?>
             </fieldset>
-            <?php if ($okSso || $okMail): ?>
+            <?php if ($okSso || $okMail || $okM365): ?>
               <p class="dm-help">Kod jest ważny 10 minut i działa przy jednej zmianie.</p>
               <button type="submit" class="mt-btn"><i class="bi bi-send" aria-hidden="true"></i> Wyślij kod</button>
             <?php endif; ?>
@@ -393,7 +413,8 @@ if ($noRandom) $mSel = 'own';
           </div>
         <?php endif; ?>
       <?php else:
-        $tLabel = $code['target'] === 'mail' ? 'hasło do poczty' . ($acc && $acc['mailbox'] !== '' ? ' ' . $acc['mailbox'] : '') : 'hasło logowania jednokrotnego i chmury plików';
+        $tLabel = $code['target'] === 'mail' ? 'hasło do poczty' . ($acc && $acc['mailbox'] !== '' ? ' ' . $acc['mailbox'] : '')
+                : ($code['target'] === 'm365' ? 'hasło do Microsoft 365 (Office)' : 'hasło logowania jednokrotnego i chmury plików');
         $isSms  = $code['channel'] === 'sms'; ?>
         <div class="mt-group">
           <p>Zmieniasz <strong><?= h($tLabel) ?></strong>.
@@ -411,7 +432,8 @@ if ($noRandom) $mSel = 'own';
               <label class="dm-fld" for="nhPw">Nowe hasło</label>
               <input class="dm-inp" id="nhPw" name="password" type="password" autocomplete="new-password" maxlength="<?= NoweHaslo::MAX_LEN ?>" aria-describedby="nhPwHelp">
               <p class="dm-help" id="nhPwHelp">Co najmniej <?= NoweHaslo::MIN_LEN ?> znaków: małe i wielkie litery oraz cyfry. Bez imienia, nazwiska i loginu.
-                Hasło do poczty musi być inne niż hasło logowania jednokrotnego.</p>
+                <?= $code['target'] === 'm365' ? 'Hasło do Microsoft 365 musi być inne niż hasło poczty i logowania jednokrotnego.' : 'Hasło do poczty musi być inne niż hasło logowania jednokrotnego.' ?></p>
+              <?php if ($code['target'] === 'm365'): ?><div class="nh-all" role="note"><strong>Ważne:</strong> w Microsoft 365 Fundacji nie ma poczty. Poczta @feer.org.pl działa na poczta.feer.org.pl i ma osobne hasło.</div><?php endif; ?>
               <label class="dm-fld" for="nhPw2">Powtórz nowe hasło</label>
               <input class="dm-inp" id="nhPw2" name="password2" type="password" autocomplete="new-password" maxlength="<?= NoweHaslo::MAX_LEN ?>">
               <label class="dm-chk" style="margin-top:.6rem"><input type="checkbox" id="nhShow"> <span>Pokaż hasło</span></label>
@@ -515,7 +537,8 @@ if ($noRandom) $mSel = 'own';
         document.getElementById('nhLogin').textContent = r.dataset.login;
         document.getElementById('nhUser').value = r.dataset.login;
         document.getElementById('nhAllNote').hidden = !all;
-        document.getElementById('nhHelpSep').hidden = all;
+        document.getElementById('nhHelpSep').hidden = all || r.value === 'm365';
+        document.getElementById('nhM365Note').hidden = r.value !== 'm365';
         pw.focus();
       }
     }

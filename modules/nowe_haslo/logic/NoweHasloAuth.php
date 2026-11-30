@@ -30,7 +30,7 @@ final class NoweHasloAuth
     public const CODE_TTL = 600;
     public const CODE_FAILS = 5;
     public const RESEND_AFTER = 60;
-    public const TARGETS = ['sso' => 'logowanie jednokrotne i chmura plików', 'mail' => 'poczta'];
+    public const TARGETS = ['sso' => 'logowanie jednokrotne i chmura plików', 'mail' => 'poczta', 'm365' => 'konto Microsoft 365 (Office)'];
     private const GUEST_SENDS = 3;
     private const CODES_PER_HOUR = 5;
     private const RATE_IP = 10;
@@ -85,6 +85,17 @@ final class NoweHasloAuth
     }
 
     /**
+     * Osoba z konta SZO bez sesji SZO (biurko.feer.org.pl, api/internal/biurko_m365.php): wiersz users (id, name, email,
+     * alt_email, phone_number, microsoft_id, m365_login); $via — opis wejścia do notatek.
+     */
+    public static function personForUser(array $u, string $via): array
+    {
+        try { $address = DhostingMigrator::loginForUser($u); } catch (\Throwable $e) { $address = ''; }
+        return self::person((int)$u['id'], (string)$u['name'], (string)$u['email'], $address, [(string)($u['phone_number'] ?? '')],
+                            [(string)($u['alt_email'] ?? ''), (string)$u['email']], $via);
+    }
+
+    /**
      * Osoba: key (klucz do limitów i Helpdesku), user_id, name, email (konto SZO = wspólny login), address (adres służbowy /
      * login Microsoft albo ''), mailbox (?string), phone (komórkowy z konta albo z umowy, albo ''), privates (prywatne e-maile —
      * poza domenami przenoszonej poczty), contacts (e-mail konta SZO + prywatne: kody do IAM i e-mail o zmianie), via.
@@ -122,6 +133,9 @@ final class NoweHasloAuth
             if ($p['phone'] !== '') return ['channel' => 'sms', 'to' => [$p['phone']], 'mask' => 'SMS-em na numer ' . DhostingMigrator::maskPhone($p['phone'])];
             if ($p['privates']) return ['channel' => 'email', 'to' => $p['privates'], 'mask' => 'e-mailem na ' . implode(', ', array_map([DhostingGuest::class, 'maskEmail'], $p['privates']))];
             return null;
+        }
+        if ($target === 'm365') {   // konto Microsoft 365: kod tylko SMS-em (polecenie 2026-11-30)
+            return $p['phone'] !== '' ? ['channel' => 'sms', 'to' => [$p['phone']], 'mask' => 'SMS-em na numer ' . DhostingMigrator::maskPhone($p['phone'])] : null;
         }
         if ($target === 'sso' && $p['contacts']) {
             return ['channel' => 'email', 'to' => $p['contacts'], 'mask' => 'e-mailem na ' . implode(', ', array_map([DhostingGuest::class, 'maskEmail'], $p['contacts']))];
@@ -184,6 +198,7 @@ final class NoweHasloAuth
         $p = $st['p'];
         $ch = self::channelFor($p, $target);
         if (!$ch && $st['confirmed']) {
+            if ($target === 'm365') throw new RuntimeException('Nie mamy Twojego numeru komórkowego, a hasło do Microsoft 365 potwierdzamy tylko kodem SMS. Napisz do Helpdesku IT.');
             throw new RuntimeException($target === 'mail'
                 ? 'Nie mamy Twojego numeru komórkowego ani prywatnego e-maila, więc nie możemy potwierdzić zmiany hasła do poczty. Napisz do Helpdesku IT.'
                 : 'Nie mamy Twojego adresu e-mail, więc nie możemy wysłać kodu. Napisz do Helpdesku IT.');
@@ -296,7 +311,7 @@ final class NoweHasloAuth
     private static function sms(string $phone, string $code, string $target): void
     {
         $org = function_exists('org_setting') ? (org_setting('org_short_name') ?: 'FEER') : 'FEER';
-        $msg = $org . ': kod do zmiany hasla' . ($target === 'mail' ? ' do poczty' : '') . ': ' . $code . '. Wazny 10 min. Nie podawaj go nikomu - nikt z Fundacji o niego nie prosi.';
+        $msg = $org . ': kod do zmiany hasla' . ($target === 'mail' ? ' do poczty' : ($target === 'm365' ? ' do Microsoft 365' : '')) . ': ' . $code . '. Wazny 10 min. Nie podawaj go nikomu - nikt z Fundacji o niego nie prosi.';
         if (self::$sendSms) {
             if (!(self::$sendSms)($phone, $msg, 'authorization_code')) throw new RuntimeException('Nie udało się wysłać SMS-a z kodem. Spróbuj za chwilę albo napisz do Helpdesku IT.');
             return;
