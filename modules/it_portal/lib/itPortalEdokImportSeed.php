@@ -66,19 +66,19 @@ function itPortalEdokImportArticles(string $app): array {
                 . 'Między krokami przechodzisz przyciskami „Dalej” i „Wstecz” na dole albo klikając krok na pasku.</p>'),
 
             ['type' => 'wizard', 'title' => 'Kreator rozliczenia miesiąca', 'intro' => '', 'steps' => [
-                $step('1. Miesiąc', '<p>Wybierz miesiąc strzałkami albo w polu miesiąca. Do 15. dnia otwiera się poprzedni miesiąc, potem bieżący. '
+                $step('Miesiąc', '<p>Wybierz miesiąc strzałkami albo w polu miesiąca. Do 15. dnia otwiera się poprzedni miesiąc, potem bieżący. '
                     . 'Pod spodem widać liczbę dokumentów, sumy przychodów i wydatków oraz ile operacji z wyciągów jest rozliczonych.</p>'),
-                $step('2. Pliki', '<p>W polu plików zaznacz naraz wyciągi (MT940, Elixir) i faktury (PDF, zdjęcia, XML), potem kliknij „Wgraj i rozlicz”. '
+                $step('Pliki', '<p>W polu plików zaznacz naraz wyciągi (MT940, Elixir) i faktury (PDF, zdjęcia, XML), potem kliknij „Wgraj i rozlicz”. '
                     . 'System sam rozpozna, co jest wyciągiem, a co fakturą. Nie zamykaj strony, dopóki nie skończy.</p>'
                     . '<p>Przy zaznaczonej opcji „Jedna strona = jedna faktura” wielostronicowy PDF jest dzielony na strony i każda strona staje się osobną fakturą. '
                     . 'Odznacz ją, jeśli faktura zajmuje kilka stron.</p>'
                     . '<p>Przycisk „Pobierz faktury z KSeF za …” pobierze faktury z wybranego miesiąca od razu.</p>'),
-                $step('3. Opis', '<p>Lista dokumentów z miesiąca, które nie mają jeszcze opisu i dekretacji. Kliknij „Opisz po kolei”: otworzy się pierwszy dokument '
+                $step('Opis', '<p>Lista dokumentów z miesiąca, które nie mają jeszcze opisu i dekretacji. Kliknij „Opisz po kolei”: otworzy się pierwszy dokument '
                     . 'z okienkiem edycji, a „Zapisz i następny” przeprowadzi Cię przez wszystkie.</p>'),
-                $step('4. Dopasowanie', '<p>Operacje z wyciągów bez dokumentu. Kliknij przycisk przy właściwej podpowiedzi, wyszukaj dokument albo kliknij „Pomiń”, '
+                $step('Dopasowanie', '<p>Operacje z wyciągów bez dokumentu. Kliknij przycisk przy właściwej podpowiedzi, wyszukaj dokument albo kliknij „Pomiń”, '
                     . 'gdy operacja nie wymaga dokumentu, na przykład przelew między kontami Fundacji. „Dopasuj automatycznie” powiąże pewne dopasowania.</p>'),
-                $step('5. Braki', '<p>Dokumenty z miesiąca, do których nie ma operacji z wyciągu. Wydatek zwykle czeka na zapłatę w Preliminarzu, przychód na wpłatę.</p>'),
-                $step('6. Zakończenie', '<p>Doprowadź dokumenty do akceptacji, zapłać zaakceptowane wydatki z Preliminarza i przekaż dokumenty księgowości („Dla księgowego”).</p>'),
+                $step('Braki', '<p>Dokumenty z miesiąca, do których nie ma operacji z wyciągu. Wydatek zwykle czeka na zapłatę w Preliminarzu, przychód na wpłatę.</p>'),
+                $step('Zakończenie', '<p>Doprowadź dokumenty do akceptacji, zapłać zaakceptowane wydatki z Preliminarza i przekaż dokumenty księgowości („Dla księgowego”).</p>'),
             ]],
             $box('info', '<p>Faktury z KSeF z ostatnich 30 dni system pobiera sam co 3 godziny. Przycisk „Pobierz faktury z KSeF za …” na stronie miesiąca pobierze je od razu.</p>'),
 
