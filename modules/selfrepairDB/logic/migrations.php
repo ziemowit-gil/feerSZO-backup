@@ -2833,4 +2833,14 @@ return [
             itPortalEdokImportApply(ITP_SZO_URL);
         },
     ],
+
+    // Artykuł eodok/import-faktur (2026-11-30): przeniesienie kosztu między działaniami (modules/edok_przeniesienia).
+    '2026-11_it_portal_edok_przeniesienia' => [
+        'desc' => 'Portal Usług IT: artykuł EODoK o przenoszeniu kosztu między działalnością odpłatną, nieodpłatną i projektami',
+        'run'  => static function () use ($ROOT): void {
+            require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
+            require_once $ROOT . '/modules/it_portal/lib/itPortalEdokImportSeed.php';
+            itPortalEdokImportApply(ITP_SZO_URL);
+        },
+    ],
 ];

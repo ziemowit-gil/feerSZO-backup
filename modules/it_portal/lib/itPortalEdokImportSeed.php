@@ -59,7 +59,7 @@ function itPortalEdokImportArticles(string $app): array {
             . 'opis po kolei, opisywanie faktur, zapisz i następny, poczekalnia, księgowość, dokumenty księgowe, okienko, edycja dokumentu, lista płac, wypłacono, '
             . 'ten miesiąc, przychody za miesiąc, wydatki za miesiąc, suma, suma kwot, filtr miesiąca, miesiąc dokumentu, '
             . 'wyciąg, wyciąg bankowy, mt940, elixir, elixir-0, import wyciągu, powiąż z dokumentem, podpowiedzi, nazwa kontrahenta, dopasowanie, inna kwota, pewne, odepnij, '
-            . 'biała lista, rachunek, zmiana konta, termin płatności, po terminie, darowizna, darczyńca, projekt, akceptacja zbiorcza, zamknij miesiąc, zamknięcie miesiąca, księgowa, podsumowanie, przelewy, plik przelewów, dekretacja podpowiedziana, powtórzona, wcześniej wycofany, przywróć, co zrobić, oryginał i kopia, rozlicz miesiąc, rozliczenie miesiąca, kreator, kreator rozliczenia, dodaj dokumenty, automat, pomiń, xml, wielostronicowy pdf, jedna strona jedna faktura, preliminarz, preliminarz płatności, do zapłaty, plik przelewów, nieukończone etapy, w obiegu, czeka na etap, akcje masowe, zmień parametry, wycofaj zbiorczo, umowa, mpk, zestawienie wydatków, działanie, wydruk, okienko, potwierdzenie', [
+            . 'biała lista, rachunek, zmiana konta, termin płatności, po terminie, darowizna, darczyńca, projekt, akceptacja zbiorcza, zamknij miesiąc, zamknięcie miesiąca, księgowa, podsumowanie, przelewy, plik przelewów, dekretacja podpowiedziana, powtórzona, wcześniej wycofany, przywróć, co zrobić, oryginał i kopia, rozlicz miesiąc, rozliczenie miesiąca, kreator, kreator rozliczenia, dodaj dokumenty, automat, pomiń, xml, wielostronicowy pdf, jedna strona jedna faktura, preliminarz, preliminarz płatności, do zapłaty, plik przelewów, nieukończone etapy, w obiegu, czeka na etap, akcje masowe, zmień parametry, wycofaj zbiorczo, umowa, mpk, zestawienie wydatków, działanie, wydruk, przeniesienie kosztu, przenieś koszt, odpłatna, nieodpłatna, źródło finansowania, przeksięgowanie, okienko, potwierdzenie', [
             $t('<p>Cały miesiąc rozliczysz w kreatorze ' . $mies . ': wrzucasz wyciągi i faktury, a system zakłada dokumenty i łączy je z operacjami. '
                 . 'Pojedyncze faktury dodasz na stronie ' . $imp . '. Oba przyciski są na górze listy EODoK. Potrzebujesz roli EODoK „Może dodawać dokumenty”.</p>'
                 . '<p>Kreator ma sześć kroków. Na górze widać pasek kroków, a przy każdym jego stan, na przykład „3 do opisania” albo „gotowe”. '
@@ -210,6 +210,17 @@ function itPortalEdokImportArticles(string $app): array {
                 . '<p>„Wycofaj” wymaga powodu, który trafi do historii każdego dokumentu. Wycofać może autor dokumentu albo administrator.</p>'
                 . '<p>Po akcji otwiera się okienko z wynikiem: co zrobiono i co pominięto, z powodem przy każdym pominiętym dokumencie.</p>'),
             $box('important', '<p>System pomija dokumenty zaakceptowane, wycofane i odrzucone. Rodzaju działalności, projektu i MPK nie zmieni, gdy dekretacja jest już zatwierdzona, a umowy, gdy zatwierdzono kontrolę formalną.</p>'),
+
+            $t('<h2>Przeniesienie kosztu między działaniami</h2>'
+                . '<p>Koszt wydatku przeniesiesz między działalnością odpłatną, nieodpłatną i projektami albo innymi źródłami finansowania. '
+                . 'Na karcie dokumentu, w ramce „Przeniesienia kosztu”, kliknij „Przenieś koszt”. Wybierz, skąd i dokąd, wpisz kwotę brutto albo zostaw puste pole dla całej kwoty, '
+                . 'dopisz uzasadnienie i potwierdź PIN-em EODoK.</p>'
+                . '<p>Dla wielu dokumentów naraz zaznacz je na liście EODoK i kliknij „Przenieś koszt” na pasku na dole. Wtedy cały koszt każdego dokumentu trafia do jednego działania.</p>'
+                . '<p>Dekretacja i podpisy na dokumencie się nie zmieniają, więc przeniesienie działa też przy dokumentach zaakceptowanych. '
+                . 'Na karcie widać, jak koszt jest teraz podzielony, a Zestawienie wydatków wg działania liczy go według przeniesień. '
+                . 'Wszystkie wpisy są w menu „Raporty i eksport”, w „Przeniesieniach kosztów”.</p>'
+                . '<p>Przeniesienia nie usuniesz. Możesz je anulować na karcie dokumentu z powodem i PIN-em, a anulowany wpis zostaje w historii.</p>'),
+            $box('important', '<p>Przenosić koszty może administrator albo osoba z rolą „Dekretacja” w EODoK.</p>'),
 
             $t('<h2>Zestawienie wydatków wg działania</h2>'
                 . '<p>Zestawienie znajdziesz na liście EODoK w menu „Raporty i eksport”. Na górze jest podsumowanie: kwota każdego działania i jej udział w całości. '
