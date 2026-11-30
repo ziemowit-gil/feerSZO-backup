@@ -24,7 +24,9 @@ if (!is_admin() && !edok_has_role('zatwierdza') && !(function_exists('kdok_has_r
 
 $f_termin_od = trim($_GET['termin_od'] ?? '');
 $f_termin_do = trim($_GET['termin_do'] ?? date('Y-m-d', strtotime('+30 days')));
-$f_status    = trim($_GET['status'] ?? '');
+// Domyślnie „do zapłaty” (bez opłaconych); „wszystkie” = też opłacone.
+$f_status    = trim($_GET['status'] ?? 'do_zaplaty');
+if ($f_status !== 'do_zaplaty' && $f_status !== 'wszystkie' && !isset(EDOK_STATUS_PLATNOSCI[$f_status])) $f_status = 'do_zaplaty';
 $f_waluta    = trim($_GET['waluta'] ?? '');
 $f_mpp       = !empty($_GET['mpp']);
 $f_q         = trim($_GET['q'] ?? '');
@@ -32,7 +34,7 @@ $f_q         = trim($_GET['q'] ?? '');
 $filters = array_filter([
     'termin_od'        => $f_termin_od,
     'termin_do'        => $f_termin_do ?: null,
-    'status_platnosci' => $f_status,
+    'status_platnosci' => $f_status === 'wszystkie' ? '' : $f_status,
     'waluta'           => $f_waluta,
     'mpp'              => $f_mpp ?: null,
     'q'                => $f_q,
@@ -282,7 +284,9 @@ $_zu_kw = fn(float $v) => $v > 0.005 ? number_format($v, 2, ',', ' ') : '—';
 <?php endif; ?>
 
 <?php if ($ipko_confirm): ?>
-<form method="post" class="card border-warning shadow-sm mb-3">
+<div class="modal fade" id="ipkoConfirmModal" tabindex="-1" aria-labelledby="ipkoConfirmTitle" aria-hidden="true">
+ <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+<form method="post" class="modal-content border-warning" style="border-top:6px solid #c25100;border-radius:0">
   <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
   <input type="hidden" name="action" value="export_przelewy">
   <input type="hidden" name="format" value="<?= h($ipko_confirm['format']) ?>">
@@ -290,10 +294,11 @@ $_zu_kw = fn(float $v) => $v > 0.005 ? number_format($v, 2, ',', ' ') : '—';
   <input type="hidden" name="pakiet_ids" value="<?= h(implode(',', $ipko_confirm['ids'])) ?>">
   <input type="hidden" name="rachunek_zlecen" value="<?= h($ipko_confirm['rachunek']) ?>">
   <input type="hidden" name="rachunek_map" value="<?= h(json_encode((object) $ipko_confirm['map'])) ?>">
-  <div class="card-header bg-warning-subtle fw-semibold">
-    <i class="bi bi-shield-exclamation"></i> Potwierdź przed eksportem przelewów
+  <div class="modal-header">
+    <h2 class="modal-title h6 mb-0" id="ipkoConfirmTitle"><i class="bi bi-shield-exclamation me-2" style="color:#c25100" aria-hidden="true"></i>Potwierdź przed eksportem przelewów</h2>
+    <a href="<?= APP_URL ?>/edok/preliminarz.php" class="btn-close" aria-label="Anuluj"></a>
   </div>
-  <div class="card-body">
+  <div class="modal-body">
     <?php if (!empty($ipko_confirm['paczki'])): $_pdup = (bool) array_filter($ipko_confirm['paczki'], fn($p) => $p['dup']); ?>
     <p class="small mb-1 fw-semibold">Paczki wynagrodzeń w tym eksporcie (każda osobny plik)</p>
     <div class="table-responsive mb-2">
@@ -354,12 +359,22 @@ $_zu_kw = fn(float $v) => $v > 0.005 ? number_format($v, 2, ',', ' ') : '—';
       </table>
     </div>
     <?php endif; ?>
-    <div class="d-flex gap-2">
-      <button type="submit" class="btn btn-sm btn-success"><i class="bi bi-check2-square"></i> Potwierdzam i eksportuję</button>
-      <a href="<?= APP_URL ?>/edok/preliminarz.php" class="btn btn-sm btn-outline-secondary">Anuluj</a>
-    </div>
+  </div>
+  <div class="modal-footer">
+    <a href="<?= APP_URL ?>/edok/preliminarz.php" class="btn btn-outline-secondary">Anuluj</a>
+    <button type="submit" class="btn btn-success"><i class="bi bi-check2-square" aria-hidden="true"></i> Potwierdzam i eksportuję</button>
   </div>
 </form>
+ </div>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var m = document.getElementById('ipkoConfirmModal');
+  if (!m || !window.bootstrap) return;
+  document.body.appendChild(m);
+  bootstrap.Modal.getOrCreateInstance(m, { backdrop: 'static' }).show();
+});
+</script>
 <?php endif; ?>
 
 <form method="post" id="pakietForm" class="d-none">
@@ -391,7 +406,8 @@ $_zu_kw = fn(float $v) => $v > 0.005 ? number_format($v, 2, ',', ' ') : '—';
       <div class="col-sm-2">
         <label class="form-label mb-1 small fw-semibold">Status płatności</label>
         <select name="status" class="form-select form-select-sm">
-          <option value="">Wszystkie</option>
+          <option value="do_zaplaty" <?= $f_status === 'do_zaplaty' ? 'selected' : '' ?>>Do zapłaty (bez opłaconych)</option>
+          <option value="wszystkie" <?= $f_status === 'wszystkie' ? 'selected' : '' ?>>Wszystkie</option>
           <?php foreach (EDOK_STATUS_PLATNOSCI as $k => $s): ?>
           <option value="<?= h($k) ?>" <?= $f_status === $k ? 'selected' : '' ?>><?= h($s['label']) ?></option>
           <?php endforeach; ?>
@@ -525,7 +541,7 @@ $_zu_kw = fn(float $v) => $v > 0.005 ? number_format($v, 2, ',', ' ') : '—';
             <?php else: ?>—<?php endif; ?>
           </td>
           <td class="text-end font-monospace fw-semibold"><?= $r['kwota_brutto'] ? h($r['kwota_brutto']) : '—' ?> <?= h($r['waluta']) ?></td>
-          <td><?php if ($termin): ?><span class="<?= $p <= 2 ? 'fw-semibold' : '' ?>"><?= h(substr($termin, 0, 10)) ?></span><?php else: ?>—<?php endif; ?></td>
+          <td><?php if ($termin): ?><span class="<?= $p <= 2 ? 'fw-semibold' : '' ?>"><?= h(substr($termin, 0, 10)) ?></span><?php else: ?><span class="badge text-bg-light border" title="Dokument nie ma terminu płatności — uzupełnij go na karcie dokumentu">bez terminu</span><?php endif; ?></td>
           <td class="text-center">
             <?php if ($diff !== null): ?>
             <span class="badge <?= $diff < 0 ? 'bg-danger' : ($diff <= 3 ? 'bg-warning text-dark' : 'bg-secondary') ?>"><?= $diff < 0 ? abs($diff) . ' po' : $diff ?></span>

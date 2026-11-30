@@ -3706,10 +3706,14 @@ function edok_preliminarz_query(array $f = []): array {
     // w Preliminarzu (kolejce "co trzeba zapłacić").
     $where  = ["status = 'zaakceptowany'", "COALESCE(wyklucz_z_preliminarza,0) = 0", "COALESCE(kierunek,'wydatek') = 'wydatek'"];
     $params = [];
-    if (!empty($f['status_platnosci'])) { $where[] = "COALESCE(status_platnosci,'nowy') = ?"; $params[] = $f['status_platnosci']; }
+    // status_platnosci: konkretny status, 'do_zaplaty' (wszystko poza opłaconymi i anulowanymi) albo pusty (wszystkie poza anulowanymi).
+    // Termin: dokumenty BEZ terminu płatności zawsze zostają na liście (inaczej znikały przy domyślnym „termin do”).
+    $f_sp = (string)($f['status_platnosci'] ?? '');
+    if ($f_sp === 'do_zaplaty')         { $where[] = "COALESCE(status_platnosci,'nowy') NOT IN ('oplacony','anulowany')"; }
+    elseif ($f_sp !== '')               { $where[] = "COALESCE(status_platnosci,'nowy') = ?"; $params[] = $f_sp; }
     else                                { $where[] = "COALESCE(status_platnosci,'nowy') NOT IN ('anulowany')"; }
-    if (!empty($f['termin_od']))        { $where[] = "termin_platnosci >= ?"; $params[] = $f['termin_od']; }
-    if (!empty($f['termin_do']))        { $where[] = "termin_platnosci <= ?"; $params[] = $f['termin_do']; }
+    if (!empty($f['termin_od']))        { $where[] = "(COALESCE(termin_platnosci,'') = '' OR substr(termin_platnosci,1,10) >= ?)"; $params[] = $f['termin_od']; }
+    if (!empty($f['termin_do']))        { $where[] = "(COALESCE(termin_platnosci,'') = '' OR substr(termin_platnosci,1,10) <= ?)"; $params[] = $f['termin_do']; }
     if (!empty($f['waluta']))           { $where[] = "waluta = ?"; $params[] = $f['waluta']; }
     if (!empty($f['mpp']))              { $where[] = "wymaga_mpp = 1"; }
     if (!empty($f['q'])) {
@@ -3727,9 +3731,9 @@ function edok_preliminarz_query(array $f = []): array {
     foreach ($edok_rows as $r) {
         // Zapłacone przed akceptacją przez organizację nie są „do zapłaty” — pomijamy,
         // chyba że filtr pyta wprost o opłacone. Zwrot kosztów: odbiorcą jest osoba.
-        if (!empty($r['zaplacono_przed']) && !edok_zaplata_do_zwrotu($r) && empty($f['status_platnosci'])) continue;
+        if (!empty($r['zaplacono_przed']) && !edok_zaplata_do_zwrotu($r) && in_array($f_sp, ['', 'do_zaplaty'], true)) continue;
         // Korekta obniżająca (kwota ujemna) nie jest do zapłaty — rozliczana notą/zwrotem od kontrahenta.
-        if (edok_korekta_bez_doplaty($r) && empty($f['status_platnosci'])) continue;
+        if (edok_korekta_bez_doplaty($r) && in_array($f_sp, ['', 'do_zaplaty'], true)) continue;
         $zwrot = edok_zaplata_do_zwrotu($r);
         $r = edok_przelew_doc($r);
         $out[] = [
@@ -3761,10 +3765,11 @@ function edok_preliminarz_query(array $f = []): array {
         kdok_migrate();
         $kdok_where  = ["status = 'zaakceptowany'", "COALESCE(wyklucz_z_preliminarza,0) = 0"];
         $kdok_params = [];
-        if (!empty($f['status_platnosci'])) { $kdok_where[] = "COALESCE(status_platnosci,'nowy') = ?"; $kdok_params[] = $f['status_platnosci']; }
+        if ($f_sp === 'do_zaplaty')         { $kdok_where[] = "COALESCE(status_platnosci,'nowy') NOT IN ('oplacony','anulowany')"; }
+        elseif ($f_sp !== '')               { $kdok_where[] = "COALESCE(status_platnosci,'nowy') = ?"; $kdok_params[] = $f_sp; }
         else                                { $kdok_where[] = "COALESCE(status_platnosci,'nowy') NOT IN ('anulowany')"; }
-        if (!empty($f['termin_od']))        { $kdok_where[] = "termin_platnosci >= ?"; $kdok_params[] = $f['termin_od']; }
-        if (!empty($f['termin_do']))        { $kdok_where[] = "termin_platnosci <= ?"; $kdok_params[] = $f['termin_do']; }
+        if (!empty($f['termin_od']))        { $kdok_where[] = "(COALESCE(termin_platnosci,'') = '' OR substr(termin_platnosci,1,10) >= ?)"; $kdok_params[] = $f['termin_od']; }
+        if (!empty($f['termin_do']))        { $kdok_where[] = "(COALESCE(termin_platnosci,'') = '' OR substr(termin_platnosci,1,10) <= ?)"; $kdok_params[] = $f['termin_do']; }
         if (!empty($f['waluta']))           { $kdok_where[] = "waluta = ?"; $kdok_params[] = $f['waluta']; }
         if (!empty($f['mpp']))              { $kdok_where[] = "wymaga_mpp = 1"; }
         if (!empty($f['q'])) {
