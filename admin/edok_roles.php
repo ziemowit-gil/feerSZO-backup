@@ -34,12 +34,12 @@ foreach ($users as $u) {
     $all_roles_map[$u['id']] = edok_user_roles((int)$u['id']);
 }
 
-$PAGE_TITLE = 'Role — EODoK';
+$PAGE_TITLE = 'Role — EdEK';
 require_once __DIR__ . '/../includes/header.php';
 ?>
 <div class="d-flex align-items-center mb-3 gap-2">
   <a href="<?= APP_URL ?>/admin/" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left"></i></a>
-  <h4 class="mb-0"><i class="bi bi-shield-lock"></i> Role — EODoK (Elektroniczny Obieg Dokumentów Księgowych)</h4>
+  <h4 class="mb-0"><i class="bi bi-shield-lock"></i> Role — EdEK (Elektroniczny Obieg Dokumentów Księgowych)</h4>
 </div>
 <p class="text-muted small">Etapy są sekwencyjne — administrator ma dostęp do wszystkich automatycznie. Jedna osoba może mieć kilka ról, ale system ostrzega, gdy ta sama osoba jest wnioskodawcą i decyduje o etapie 1 lub 5.</p>
 

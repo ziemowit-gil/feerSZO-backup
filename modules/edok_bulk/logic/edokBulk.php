@@ -114,7 +114,7 @@ function edokBulkSign(array $ids, int $userId, string $pin, string $notes): arra
     }
 
     // 3. Dokument po dokumencie — edok_sign_all sprawdza wszystko ponownie przed każdym etapem.
-    $note = trim($notes . ($notes !== '' ? ' ' : '') . '[Akceptacja zbiorcza z listy EODoK: ' . count($ready) . ' dok.]');
+    $note = trim($notes . ($notes !== '' ? ' ' : '') . '[Akceptacja zbiorcza z listy EdEK: ' . count($ready) . ' dok.]');
     foreach (array_keys($ready) as $id) {
         $doc = $docs[$id];
         // Sesja PIN może wygasnąć w trakcie (stały czas od wpisania PIN-u) — wtedy ten sam, już sprawdzony PIN.
@@ -210,7 +210,7 @@ function edokBulkMarkPaid(array $ids, string $paidOn, string $forma, string $not
             db_exec("UPDATE edok_documents SET status_platnosci='oplacony', updated_at=datetime('now') WHERE id=?", [(int)$doc['id']]);
             edok_log((int)$doc['id'], 'status_platnosci', '', $prev, 'oplacony',
                 'Status płatności: ' . (EDOK_STATUS_PLATNOSCI[$prev]['label'] ?? $prev) . ' → ' . EDOK_STATUS_PLATNOSCI['oplacony']['label']
-                . ' (zbiorczo z listy EODoK; ' . $opis . ')');
+                . ' (zbiorczo z listy EdEK; ' . $opis . ')');
             if (($doc['typ_dokumentu'] ?? '') === 'lista_plac') edok_lista_plac_oplacona((int)$doc['id'], true);
             edok_sync_rachunki_umow((int)$doc['id']);   // rachunek do umowy zlecenie → „Zapłacony”
         } catch (\Throwable $e) {

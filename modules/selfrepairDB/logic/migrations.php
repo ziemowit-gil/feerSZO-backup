@@ -102,7 +102,7 @@ return [
     ],
 
     '2026-09_ti_notice_141i' => [
-        'desc' => 'Komunikat 14.1: dopisek o zmianach 14.1i (portal płatności /platnosci, dopasowanie wpłat z wyciągów EODoK)',
+        'desc' => 'Komunikat 14.1: dopisek o zmianach 14.1i (portal płatności /platnosci, dopasowanie wpłat z wyciągów EdEK)',
         'run'  => static function () use ($ROOT): void {
             require_once $ROOT . '/includes/ti_notices.php';
             ti_notices_migrate();
@@ -114,7 +114,7 @@ return [
     ],
 
     '2026-10_edok_rachunki_obieg_papierowy' => [
-        'desc' => 'EODoK: rachunki do umów zlecenie czekające w obiegu elektronicznym → obieg papierowy (akceptacja na papierze), dokumenty do zapłaty',
+        'desc' => 'EdEK: rachunki do umów zlecenie czekające w obiegu elektronicznym → obieg papierowy (akceptacja na papierze), dokumenty do zapłaty',
         'run'  => static function () use ($ROOT): void {
             require_once $ROOT . '/includes/auth.php';   // edok_log → current_user() (także przy uruchomieniu z CLI)
             require_once $ROOT . '/includes/edok.php';
@@ -509,7 +509,7 @@ return [
     // EODoK: kategorie operacji bankowych (ZUS, Urząd Skarbowy, wynagrodzenia, opłaty banku, faktury FSP) dla
     // operacji zapisanych przed 2026-11-02, które nie mają jeszcze dokumentu ani oznaczenia.
     '2026-11_edok_bank_kategorie_backfill' => [
-        'desc' => 'EODoK: rozpoznanie kategorii zapisanych operacji bankowych bez dokumentu',
+        'desc' => 'EdEK: rozpoznanie kategorii zapisanych operacji bankowych bez dokumentu',
         'run'  => static function () use ($ROOT): void {
             require_once $ROOT . '/includes/edok_bank.php';
             foreach (db_all("SELECT id FROM edok_bank_tx WHERE doc_id IS NULL AND ignored=0 AND COALESCE(transfer_id,0)=0 AND COALESCE(kategoria,'')=''") as $r) {
@@ -522,7 +522,7 @@ return [
     // opłata/odsetki banku → przerobione na operacje banku (typ, kontrahent PKO), żeby łapał je przycisk
     // „Zatwierdź operacje bankowe”. Tylko dokumenty w obiegu bez żadnej decyzji na etapach.
     '2026-11_edok_bank_docs_backfill' => [
-        'desc' => 'EODoK: dokumenty z wyciągu rozpoznane jako operacje banku → typ „Opłata bankowa” / „Odsetki bankowe”',
+        'desc' => 'EdEK: dokumenty z wyciągu rozpoznane jako operacje banku → typ „Opłata bankowa” / „Odsetki bankowe”',
         'run'  => static function () use ($ROOT): void {
             require_once $ROOT . '/includes/edok_bank.php';
             $rows = db_all("SELECT b.id AS tx_id, b.doc_id FROM edok_bank_tx b JOIN edok_documents d ON d.id = b.doc_id
@@ -545,7 +545,7 @@ return [
     // EODoK: faktury z KSeF — data doręczenia (data_wplywu) = data nadania numeru KSeF
     // (drugi człon numeru). Uzupełnia tylko dokumenty zakupowe bez daty wpływu.
     '2026-11_edok_ksef_data_doreczenia' => [
-        'desc' => 'EODoK: data wpływu faktur z KSeF = data nadania numeru KSeF (uzupełnienie wstecz)',
+        'desc' => 'EdEK: data wpływu faktur z KSeF = data nadania numeru KSeF (uzupełnienie wstecz)',
         'run'  => static function () use ($ROOT): void {
             require_once $ROOT . '/includes/edok.php';
             $rows = db_all("SELECT id, ksef_reference FROM edok_documents WHERE COALESCE(ksef_reference,'')<>'' AND COALESCE(data_wplywu,'')='' AND COALESCE(kierunek,'wydatek')='wydatek'");
@@ -2677,7 +2677,7 @@ return [
 
     // EODoK (2026-11-30): usługa „EODoK (dokumenty księgowe)” i artykuł o imporcie faktur z KSeF/PDF z kontrolą duplikatów (modules/edok_import).
     '2026-11_it_portal_edok_import' => [
-        'desc' => 'Portal Usług IT: usługa „EODoK” z artykułem „Import faktur z KSeF i PDF z kontrolą duplikatów”',
+        'desc' => 'Portal Usług IT: usługa „EdEK” z artykułem „Import faktur z KSeF i PDF z kontrolą duplikatów”',
         'run'  => static function () use ($ROOT): void {
             require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
             require_once $ROOT . '/modules/it_portal/lib/itPortalEdokImportSeed.php';
@@ -2687,7 +2687,7 @@ return [
 
     // EODoK (2026-11-30): operacje z wyciągów „ZMIANA BANKU” odrzucane w systemie (nowe przy imporcie, te tutaj — zapisane wcześniej).
     '2026-11_edok_bank_zmiana_banku' => [
-        'desc' => 'EODoK: odrzucenie zapisanych operacji z wyciągów z „Zmiana banku” w tytule lub nazwie',
+        'desc' => 'EdEK: odrzucenie zapisanych operacji z wyciągów z „Zmiana banku” w tytule lub nazwie',
         'run'  => static function () use ($ROOT): void {
             require_once $ROOT . '/includes/edok.php';
             require_once $ROOT . '/includes/edok_bank.php';
@@ -2698,7 +2698,7 @@ return [
 
     // Artykuł eodok/import-faktur (2026-11-30): dopisane okienka edycji (karta dokumentu, lista płac) i suma przy filtrze miesiąca.
     '2026-11_it_portal_edok_import_okienka_suma' => [
-        'desc' => 'Portal Usług IT: artykuł EODoK uzupełniony o okienka edycji i sumę kwot za miesiąc',
+        'desc' => 'Portal Usług IT: artykuł EdEK uzupełniony o okienka edycji i sumę kwot za miesiąc',
         'run'  => static function () use ($ROOT): void {
             require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
             require_once $ROOT . '/modules/it_portal/lib/itPortalEdokImportSeed.php';
@@ -2708,7 +2708,7 @@ return [
 
     // Artykuł eodok/import-faktur (2026-11-30): dopisane podpowiedzi z wyciągu po nazwie i automatyczne wiązanie.
     '2026-11_it_portal_edok_import_wyciag_nazwa' => [
-        'desc' => 'Portal Usług IT: artykuł EODoK uzupełniony o podpowiedzi z wyciągu bankowego po nazwie kontrahenta',
+        'desc' => 'Portal Usług IT: artykuł EdEK uzupełniony o podpowiedzi z wyciągu bankowego po nazwie kontrahenta',
         'run'  => static function () use ($ROOT): void {
             require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
             require_once $ROOT . '/modules/it_portal/lib/itPortalEdokImportSeed.php';
@@ -2718,7 +2718,7 @@ return [
 
     // Artykuł eodok/import-faktur (2026-11-30): nazwa menu „Import wyciągu (MT940 i Elixir)”.
     '2026-11_it_portal_edok_import_elixir' => [
-        'desc' => 'Portal Usług IT: artykuł EODoK z nową nazwą „Import wyciągu (MT940 i Elixir)”',
+        'desc' => 'Portal Usług IT: artykuł EdEK z nową nazwą „Import wyciągu (MT940 i Elixir)”',
         'run'  => static function () use ($ROOT): void {
             require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
             require_once $ROOT . '/modules/it_portal/lib/itPortalEdokImportSeed.php';
@@ -2728,7 +2728,7 @@ return [
 
     // Artykuł eodok/import-faktur (2026-11-30): „Rozlicz miesiąc”, automat KSeF, nowe nazwy („Dodaj dokumenty”, bez menu Import).
     '2026-11_it_portal_edok_rozlicz_miesiac' => [
-        'desc' => 'Portal Usług IT: artykuł EODoK „rozliczenie miesiąca, faktury i wyciągi”',
+        'desc' => 'Portal Usług IT: artykuł EdEK „rozliczenie miesiąca, faktury i wyciągi”',
         'run'  => static function () use ($ROOT): void {
             require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
             require_once $ROOT . '/modules/it_portal/lib/itPortalEdokImportSeed.php';
@@ -2738,7 +2738,7 @@ return [
 
     // Artykuł eodok/import-faktur (2026-11-30): kreator rozliczenia (6 kroków) i „Jedna strona = jedna faktura”.
     '2026-11_it_portal_edok_kreator' => [
-        'desc' => 'Portal Usług IT: artykuł EODoK z kreatorem rozliczenia miesiąca',
+        'desc' => 'Portal Usług IT: artykuł EdEK z kreatorem rozliczenia miesiąca',
         'run'  => static function () use ($ROOT): void {
             require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
             require_once $ROOT . '/modules/it_portal/lib/itPortalEdokImportSeed.php';
@@ -2748,7 +2748,7 @@ return [
 
     // Artykuł eodok/import-faktur (2026-11-30): powtórzenia w paczce raz, „Wcześniej wycofany” i „Co zrobić?”.
     '2026-11_it_portal_edok_wycofane' => [
-        'desc' => 'Portal Usług IT: artykuł EODoK o powtórzeniach i fakturach pasujących do wycofanych dokumentów',
+        'desc' => 'Portal Usług IT: artykuł EdEK o powtórzeniach i fakturach pasujących do wycofanych dokumentów',
         'run'  => static function () use ($ROOT): void {
             require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
             require_once $ROOT . '/modules/it_portal/lib/itPortalEdokImportSeed.php';
@@ -2758,7 +2758,7 @@ return [
 
     // Artykuł eodok/import-faktur (2026-11-30): zakupy z PDF jako dokumenty, dekretacja z historii, zamknięcie miesiąca, przelewy, poranne podsumowanie.
     '2026-11_it_portal_edok_zamkniecie' => [
-        'desc' => 'Portal Usług IT: artykuł EODoK o zamknięciu miesiąca, podpowiedzi dekretacji, przelewach i porannym podsumowaniu',
+        'desc' => 'Portal Usług IT: artykuł EdEK o zamknięciu miesiąca, podpowiedzi dekretacji, przelewach i porannym podsumowaniu',
         'run'  => static function () use ($ROOT): void {
             require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
             require_once $ROOT . '/modules/it_portal/lib/itPortalEdokImportSeed.php';
@@ -2769,7 +2769,7 @@ return [
     // EODoK „sprawdzaj do tyłu” (2026-11-30): darowizny z dotychczasowych wyciągów → dokument + rejestr darowizn CRM;
     // dekretacja z historii kontrahenta dla dokumentów w obiegu bez dekretacji.
     '2026-11_edok_backfill_darowizny_dekretacja' => [
-        'desc' => 'EODoK: darowizny z dotychczasowych wyciągów do rejestru i podpowiedź dekretacji dla dokumentów w obiegu',
+        'desc' => 'EdEK: darowizny z dotychczasowych wyciągów do rejestru i podpowiedź dekretacji dla dokumentów w obiegu',
         'run'  => static function () use ($ROOT): void {
             require_once $ROOT . '/includes/edok.php';
             require_once $ROOT . '/includes/edok_bank.php';
@@ -2786,7 +2786,7 @@ return [
 
     // Artykuł eodok/import-faktur (2026-11-30): biała lista, zmiana konta, terminy, darowizny, projekty, akceptacja zbiorcza, KSeF wstecz.
     '2026-11_it_portal_edok_kontrole' => [
-        'desc' => 'Portal Usług IT: artykuł EODoK o kontroli konta, terminach, darowiznach i akceptacji zbiorczej',
+        'desc' => 'Portal Usług IT: artykuł EdEK o kontroli konta, terminach, darowiznach i akceptacji zbiorczej',
         'run'  => static function () use ($ROOT): void {
             require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
             require_once $ROOT . '/modules/it_portal/lib/itPortalEdokImportSeed.php';
@@ -2796,7 +2796,7 @@ return [
 
     // EODoK (2026-11-30, „nie dopisuj”): usunięcie dopisku o źródle z opisu dokumentów z importu PDF/XML i przeliczenie tytułu przelewu.
     '2026-11_edok_opis_bez_dopisku_zrodla' => [
-        'desc' => 'EODoK: opis dokumentów z importu PDF bez dopisku „odczytana z pliku PDF (OCR)”',
+        'desc' => 'EdEK: opis dokumentów z importu PDF bez dopisku „odczytana z pliku PDF (OCR)”',
         'run'  => static function () use ($ROOT): void {
             require_once $ROOT . '/includes/edok.php';
             $tails = ['. Faktura sprzedaży odczytana z pliku PDF (OCR) — sprawdź dane z dokumentem', 'Faktura sprzedaży odczytana z pliku PDF (OCR) — sprawdź dane z dokumentem',
@@ -2816,7 +2816,7 @@ return [
 
     // EODoK (2026-11-30): tytuł przelewu tylko przy wydatkach — przy przychodach („sugerowana referencja”) czyścimy.
     '2026-11_edok_przychod_bez_tytulu' => [
-        'desc' => 'EODoK: przychody bez tytułu przelewu (sugerowanej referencji)',
+        'desc' => 'EdEK: przychody bez tytułu przelewu (sugerowanej referencji)',
         'run'  => static function () use ($ROOT): void {
             require_once $ROOT . '/includes/edok.php';
             edok_migrate();
@@ -2826,7 +2826,7 @@ return [
 
     // Artykuł eodok/import-faktur (2026-11-30): nowy Preliminarz, nieukończone etapy, akcje masowe, zestawienie wydatków, okienka.
     '2026-11_it_portal_edok_preliminarz' => [
-        'desc' => 'Portal Usług IT: artykuł EODoK o Preliminarzu, akcjach masowych, zestawieniu wydatków i okienkach',
+        'desc' => 'Portal Usług IT: artykuł EdEK o Preliminarzu, akcjach masowych, zestawieniu wydatków i okienkach',
         'run'  => static function () use ($ROOT): void {
             require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
             require_once $ROOT . '/modules/it_portal/lib/itPortalEdokImportSeed.php';
@@ -2836,7 +2836,7 @@ return [
 
     // Artykuł eodok/import-faktur (2026-11-30): przeniesienie kosztu między działaniami (modules/edok_przeniesienia).
     '2026-11_it_portal_edok_przeniesienia' => [
-        'desc' => 'Portal Usług IT: artykuł EODoK o przenoszeniu kosztu między działalnością odpłatną, nieodpłatną i projektami',
+        'desc' => 'Portal Usług IT: artykuł EdEK o przenoszeniu kosztu między działalnością odpłatną, nieodpłatną i projektami',
         'run'  => static function () use ($ROOT): void {
             require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
             require_once $ROOT . '/modules/it_portal/lib/itPortalEdokImportSeed.php';
@@ -2846,7 +2846,7 @@ return [
 
     // Artykuł eodok/import-faktur (2026-11-30): rozliczenie umowy, edycja na karcie, oś czasu, korekta bez kwot, przeniesienia w wydrukach.
     '2026-11_it_portal_edok_rozliczenie_umowy' => [
-        'desc' => 'Portal Usług IT: artykuł EODoK o rozliczeniu umowy, szybkiej edycji, osi czasu etapów i korekcie bez kwot',
+        'desc' => 'Portal Usług IT: artykuł EdEK o rozliczeniu umowy, szybkiej edycji, osi czasu etapów i korekcie bez kwot',
         'run'  => static function () use ($ROOT): void {
             require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
             require_once $ROOT . '/modules/it_portal/lib/itPortalEdokImportSeed.php';
@@ -2856,7 +2856,7 @@ return [
 
     // Artykuł eodok/import-faktur (2026-11-30): kolumny K/P i „Zapłacone”, dokumenty testowe.
     '2026-11_it_portal_edok_kp_testowe' => [
-        'desc' => 'Portal Usług IT: artykuł EODoK o kolumnach K/P i „Zapłacone” oraz usuwaniu dokumentów testowych',
+        'desc' => 'Portal Usług IT: artykuł EdEK o kolumnach K/P i „Zapłacone” oraz usuwaniu dokumentów testowych',
         'run'  => static function () use ($ROOT): void {
             require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
             require_once $ROOT . '/modules/it_portal/lib/itPortalEdokImportSeed.php';
@@ -2867,6 +2867,16 @@ return [
     // Artykuł eodok/import-faktur (2026-11-30): słownik działań, kontrola UEPIK, widoki, zestawienie przychodów i wydatków.
     '2026-11_it_portal_edok_uepik' => [
         'desc' => 'Portal Usług IT: artykuł EdEK o słowniku działań, kontroli miesiąca z UEPIK, widokach i zestawieniu przychodów i wydatków',
+        'run'  => static function () use ($ROOT): void {
+            require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
+            require_once $ROOT . '/modules/it_portal/lib/itPortalEdokImportSeed.php';
+            itPortalEdokImportApply(ITP_SZO_URL);
+        },
+    ],
+
+    // Artykuł eodok/import-faktur (2026-11-30): nazwa EdEK w treści (numery dokumentów EODoK/… bez zmian).
+    '2026-11_it_portal_edok_nazwa_edek' => [
+        'desc' => 'Portal Usług IT: artykuł o EdEK z nową nazwą modułu w treści',
         'run'  => static function () use ($ROOT): void {
             require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
             require_once $ROOT . '/modules/it_portal/lib/itPortalEdokImportSeed.php';

@@ -53,19 +53,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!$errors) {
         edok_pin_set($uid, $new_pin);
-        edok_log(0, 'pin_set', '', '', '', ($has_pin ? 'Zmieniono' : 'Ustawiono') . ' PIN EODoK dla użytkownika ' . ($user['name'] ?? ('uid:' . $uid)) . '.');
-        flash_set('success', 'PIN EODoK został ' . ($has_pin ? 'zmieniony' : 'ustawiony') . '.');
+        edok_log(0, 'pin_set', '', '', '', ($has_pin ? 'Zmieniono' : 'Ustawiono') . ' PIN EdEK dla użytkownika ' . ($user['name'] ?? ('uid:' . $uid)) . '.');
+        flash_set('success', 'PIN EdEK został ' . ($has_pin ? 'zmieniony' : 'ustawiony') . '.');
         header('Location: ' . APP_URL . '/edok/ustaw_pin.php');
         exit;
     }
 }
 
-$PAGE_TITLE = 'Twój PIN EODoK';
+$PAGE_TITLE = 'Twój PIN EdEK';
 require_once __DIR__ . '/../includes/header.php';
 ?>
 <div class="d-flex align-items-center gap-2 mb-3">
   <a href="<?= APP_URL ?>/edok/index.php" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left"></i></a>
-  <h4 class="mb-0"><i class="bi bi-shield-lock"></i> Twój PIN EODoK</h4>
+  <h4 class="mb-0"><i class="bi bi-shield-lock"></i> Twój PIN EdEK</h4>
 </div>
 
 <?php if ($errors): ?>
@@ -78,7 +78,7 @@ require_once __DIR__ . '/../includes/header.php';
       <div class="card-header py-2"><strong><?= $has_pin ? 'Zmiana PIN-u' : 'Ustawienie PIN-u' ?></strong></div>
       <div class="card-body">
         <p class="small text-muted">
-          6-cyfrowy PIN EODoK to osobny sekret od hasła logowania. Jest wymagany przy każdej
+          6-cyfrowy PIN EdEK to osobny sekret od hasła logowania. Jest wymagany przy każdej
           akceptacji ("Tak/OK") etapu obiegu dokumentu — zgodnie z Uchwałą Zarządu nr 5/2026
           w sprawie elektronicznej akceptacji dokumentów. Nie udostępniaj go nikomu.
         </p>

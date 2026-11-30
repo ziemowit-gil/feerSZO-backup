@@ -98,7 +98,7 @@ $fmtN      = fn($n) => $n === null ? '—' : number_format((int)$n, 0, ',', ' ')
         <div class="form-check mb-1">
           <input class="form-check-input" type="radio" name="mode" id="brModeTables" value="tables" checked aria-describedby="brModeTablesHelp">
           <label class="form-check-label fw-semibold" for="brModeTables">Tylko wybrane tabele (zalecane)</label>
-          <div id="brModeTablesHelp" class="text-body-secondary">Np. same dokumenty EODoK (<code>edok_*</code>). Pozostałe tabele zostają w obecnym stanie.</div>
+          <div id="brModeTablesHelp" class="text-body-secondary">Np. same dokumenty EdEK (<code>edok_*</code>). Pozostałe tabele zostają w obecnym stanie.</div>
         </div>
         <div class="form-check">
           <input class="form-check-input" type="radio" name="mode" id="brModeFull" value="full" aria-describedby="brModeFullHelp">

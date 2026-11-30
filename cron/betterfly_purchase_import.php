@@ -29,7 +29,7 @@ if (!BetterFlyClient::isEnabled()) {
     exit(0);
 }
 if (!betterfly_edok_gate_purchase()) {
-    echo $ts() . " betterfly_purchase_import: intake zakupu (EODoK) wyłączony — pomijam.\n";
+    echo $ts() . " betterfly_purchase_import: intake zakupu (EdEK) wyłączony — pomijam.\n";
     exit(0);
 }
 

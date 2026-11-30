@@ -80,7 +80,7 @@ $fmt = fn(float $v) => number_format($v, 2, ',', ' ');
 
 if (($_GET['export'] ?? '') === 'csv') {
     header('Content-Type: text/csv; charset=UTF-8');
-    header('Content-Disposition: attachment; filename="EODoK_zaplacone_przed_akceptacja_' . $data_od . '_' . $data_do . '.csv"');
+    header('Content-Disposition: attachment; filename="EdEK_zaplacone_przed_akceptacja_' . $data_od . '_' . $data_do . '.csv"');
     $out = fopen('php://output', 'w');
     fwrite($out, "\xEF\xBB\xBF");
     fputcsv($out, ['Numer', 'Kontrahent', 'Nr dokumentu', 'Brutto', 'Waluta', 'Data zapłaty', 'Forma', 'Kto zapłacił', 'Dowód zapłaty', 'Status obiegu', 'Zatwierdzono', 'Dni od zapłaty do akceptacji', 'Status płatności'], ';', '"', '\\');
@@ -98,7 +98,7 @@ if (($_GET['export'] ?? '') === 'csv') {
     exit;
 }
 
-$PAGE_TITLE = 'Zapłaty przed akceptacją — EODoK';
+$PAGE_TITLE = 'Zapłaty przed akceptacją — EdEK';
 require_once __DIR__ . '/../includes/header.php';
 ?>
 <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">

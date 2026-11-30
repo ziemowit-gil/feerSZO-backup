@@ -27,7 +27,7 @@ $fmtLabels = EDOK_PRZELEWY_FORMATY;
 <div class="tw-mx-auto tw-max-w-6xl">
   <div class="tw-mb-4 tw-flex tw-flex-wrap tw-items-end tw-justify-between tw-gap-3">
     <div>
-      <p class="tw-m-0 tw-text-xs tw-font-semibold tw-uppercase tw-tracking-wide tw-text-slate-500">EODoK · Płatności</p>
+      <p class="tw-m-0 tw-text-xs tw-font-semibold tw-uppercase tw-tracking-wide tw-text-slate-500">EdEK · Płatności</p>
       <h1 class="tw-m-0 tw-mt-1 tw-text-2xl tw-font-semibold tw-text-slate-900"><i class="bi bi-bank2 tw-mr-1 tw-text-blue-600" aria-hidden="true"></i> Przelewy do Urzędu Skarbowego</h1>
       <p class="tw-m-0 tw-mt-1 tw-max-w-3xl tw-text-sm tw-text-slate-500">Zobowiązania podatkowe (PIT-4R, PIT-8AR, CIT, VAT) z okresem, kwotą i terminem. Plik dla banku zawiera przelew podatkowy: tytuł <span class="tw-font-mono">/TI/N…/OKR/…/SFP/…</span> i kod 71. Bez obiegu akceptacji — kwota wynika z deklaracji.</p>
     </div>

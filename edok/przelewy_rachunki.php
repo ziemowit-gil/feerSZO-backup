@@ -46,7 +46,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'do_ed
         flash_set('warning', 'Zaznacz co najmniej jeden rachunek do przekazania.');
     } else {
         $w = prz_rach_do_edok($rids, (int)(current_user()['id'] ?? 0) ?: null, (string)($_POST['powod_zaplacony'] ?? ''));
-        if ($w['ok']) flash_set('success', 'Przekazano do EODoK: ' . $w['ok'] . ' ' . ($w['ok'] === 1 ? 'rachunek' : 'rachunków') . ' (obieg papierowy — dokumenty są do zapłaty).');
+        if ($w['ok']) flash_set('success', 'Przekazano do EdEK: ' . $w['ok'] . ' ' . ($w['ok'] === 1 ? 'rachunek' : 'rachunków') . ' (obieg papierowy — dokumenty są do zapłaty).');
         if ($w['bledy']) flash_set('warning', 'Nie przekazano: ' . implode(' · ', $w['bledy']));
     }
     header('Location: przelewy_rachunki.php?okres=' . urlencode($ym === '' ? 'wszystkie' : $ym) . ($zapl ? '&zaplacone=1' : ''));
@@ -56,7 +56,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'do_ed
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'import_edok') {
     csrf_check();
     $w = prz_rach_import_edok((int)(current_user()['id'] ?? 0) ?: null);
-    $msg = $w['ok'] ? 'Zaimportowano z systemu do EODoK: ' . $w['ok'] . ' ' . ($w['ok'] === 1 ? 'rachunek' : 'rachunków') . ' (typ „Rachunek do umowy zlecenie”, okres od 10/2026, zatwierdzone automatycznie — obieg papierowy).' : '';
+    $msg = $w['ok'] ? 'Zaimportowano z systemu do EdEK: ' . $w['ok'] . ' ' . ($w['ok'] === 1 ? 'rachunek' : 'rachunków') . ' (typ „Rachunek do umowy zlecenie”, okres od 10/2026, zatwierdzone automatycznie — obieg papierowy).' : '';
     $nie = array_merge($w['bledy'], $w['pominiete']);
     if ($nie) flash_set('warning', ($msg ? $msg . ' ' : '') . 'Nie zaimportowano: ' . implode(' · ', $nie));
     else flash_set($w['ok'] ? 'success' : 'info', $msg ?: 'Brak nowych rachunków do zaimportowania (okres od 10/2026).');
@@ -111,7 +111,7 @@ require_once __DIR__ . '/../includes/header.php';
 
 <div class="tw-mx-auto tw-max-w-6xl">
   <div class="tw-mb-4">
-    <p class="tw-m-0 tw-text-xs tw-font-semibold tw-uppercase tw-tracking-wide tw-text-slate-500">EODoK · Płatności</p>
+    <p class="tw-m-0 tw-text-xs tw-font-semibold tw-uppercase tw-tracking-wide tw-text-slate-500">EdEK · Płatności</p>
     <h1 class="tw-m-0 tw-mt-1 tw-text-2xl tw-font-semibold tw-text-slate-900"><i class="bi bi-file-earmark-arrow-down tw-mr-1 tw-text-blue-600" aria-hidden="true"></i> Generuj paczki przelewów — wynagrodzenia</h1>
     <p class="tw-m-0 tw-mt-1 tw-max-w-3xl tw-text-sm tw-text-slate-500">Rachunki do umów zlecenie zatwierdzone na papierze. Przelew idzie z kwoty <strong>netto</strong>, tytuł: „WYNAGRODZENIE MM/RRRR - umowa nr …”. Wszystkie zaznaczone rachunki trafiają do jednego pliku.</p>
   </div>
@@ -134,7 +134,7 @@ require_once __DIR__ . '/../includes/header.php';
           <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
           <input type="hidden" name="okres" value="<?= h($ym === '' ? 'wszystkie' : $ym) ?>">
           <?php if ($zapl): ?><input type="hidden" name="zaplacone" value="1"><?php endif; ?>
-          <button type="submit" name="action" value="import_edok" class="btn btn-outline-primary btn-sm" title="Importuje z systemu rachunki do umów zlecenie z okresem od 10/2026, których nie ma jeszcze w EODoK (typ „Rachunek do umowy zlecenie”); zatwierdzane automatycznie — obieg papierowy"><i class="bi bi-cloud-download me-1" aria-hidden="true"></i> Importuj rachunki od 10/2026</button>
+          <button type="submit" name="action" value="import_edok" class="btn btn-outline-primary btn-sm" title="Importuje z systemu rachunki do umów zlecenie z okresem od 10/2026, których nie ma jeszcze w EdEK (typ „Rachunek do umowy zlecenie”); zatwierdzane automatycznie — obieg papierowy"><i class="bi bi-cloud-download me-1" aria-hidden="true"></i> Importuj rachunki od 10/2026</button>
         </form>
       </div>
     </div>
@@ -160,7 +160,7 @@ require_once __DIR__ . '/../includes/header.php';
           <option value="gotowe">Gotowe do przelewu</option>
           <option value="plik">Już w pliku przelewów</option>
           <option value="problem">Z problemem</option>
-          <option value="brak">Nie ma w EODoK</option>
+          <option value="brak">Nie ma w EdEK</option>
           <option value="zaplacony">Zapłacone</option>
         </select>
       </div>
@@ -233,10 +233,10 @@ require_once __DIR__ . '/../includes/header.php';
           <label class="tw-flex tw-items-start tw-gap-2 tw-text-sm"><input type="checkbox" class="form-check-input tw-mt-0.5" name="oznacz_zaplacone" value="1"> Oznacz rachunki jako zapłacone po wygenerowaniu</label>
           <label class="tw-flex tw-items-start tw-gap-2 tw-text-sm"><input type="checkbox" class="form-check-input tw-mt-0.5" name="potwierdz_ponowne" value="1"> Potwierdzam ponowne ujęcie rachunków, które były już w pliku</label>
           <div class="tw-rounded-lg tw-bg-slate-50 tw-p-3">
-            <p class="tw-m-0 tw-mb-2 tw-text-xs tw-text-slate-600">Rachunki spoza EODoK (np. już zapłacone) możesz przekazać do EODoK pojedynczo — zapłacone wymagają opisu powodu i nie trafią do przelewów.</p>
+            <p class="tw-m-0 tw-mb-2 tw-text-xs tw-text-slate-600">Rachunki spoza EdEK (np. już zapłacone) możesz przekazać do EdEK pojedynczo — zapłacone wymagają opisu powodu i nie trafią do przelewów.</p>
             <label for="powod_zaplacony" class="prz-label">Powód przekazania zapłaconego rachunku</label>
-            <textarea id="powod_zaplacony" name="powod_zaplacony" rows="2" class="prz-input tw-w-full" placeholder="np. rachunek opłacony z konta projektowego przed wprowadzeniem do EODoK"></textarea>
-            <button type="submit" name="action" value="do_edok" class="btn btn-outline-secondary btn-sm tw-mt-2" title="Przekazuje zaznaczone rachunki (bez dokumentu EODoK) do EODoK jako dokumenty do zapłaty — obieg papierowy"><i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i> Przekaż zaznaczone do EODoK</button>
+            <textarea id="powod_zaplacony" name="powod_zaplacony" rows="2" class="prz-input tw-w-full" placeholder="np. rachunek opłacony z konta projektowego przed wprowadzeniem do EdEK"></textarea>
+            <button type="submit" name="action" value="do_edok" class="btn btn-outline-secondary btn-sm tw-mt-2" title="Przekazuje zaznaczone rachunki (bez dokumentu EdEK) do EdEK jako dokumenty do zapłaty — obieg papierowy"><i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i> Przekaż zaznaczone do EdEK</button>
           </div>
         </div>
       </details>

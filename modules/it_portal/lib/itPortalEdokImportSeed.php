@@ -12,7 +12,7 @@ function itPortalEdokImportApply(string $app, bool $dryRun = false): array {
     require_once dirname(__DIR__) . '/logic/itPortal.php';
     itPortalMigrate();
     $app = rtrim($app, '/');
-    $intro = itPortalSanitizeHtml('<p>EODoK to obieg akceptacji dokumentów księgowych w SZO: faktur zakupu i sprzedaży, rachunków i list płac. '
+    $intro = itPortalSanitizeHtml('<p>EdEK to obieg akceptacji dokumentów księgowych w SZO: faktur zakupu i sprzedaży, rachunków i list płac. '
         . 'Otwierasz go w SZO z menu Finanse.</p>');
 
     $rep = [];
@@ -26,7 +26,7 @@ function itPortalEdokImportApply(string $app, bool $dryRun = false): array {
         $catId = (int)$cat['id'];
     } else {
         $aud = array_column(itPortalAudiences(), 'id', 'name');
-        $catId = itPortalCategorySave(['name' => 'EODoK (dokumenty księgowe)', 'slug' => 'eodok', 'icon' => 'document', 'sort_order' => 170, 'is_active' => 1,
+        $catId = itPortalCategorySave(['name' => 'EdEK (dokumenty księgowe)', 'slug' => 'eodok', 'icon' => 'document', 'sort_order' => 170, 'is_active' => 1,
             'tile_group' => 'Pliki, dokumenty i zadania',
             'audiences' => array_values(array_filter([$aud['Pracownik'] ?? 0, $aud['IT'] ?? 0])), 'intro_html' => $intro]);
     }
@@ -61,7 +61,7 @@ function itPortalEdokImportArticles(string $app): array {
             . 'wyciąg, wyciąg bankowy, mt940, elixir, elixir-0, import wyciągu, powiąż z dokumentem, podpowiedzi, nazwa kontrahenta, dopasowanie, inna kwota, pewne, odepnij, '
             . 'biała lista, rachunek, zmiana konta, termin płatności, po terminie, darowizna, darczyńca, projekt, akceptacja zbiorcza, zamknij miesiąc, zamknięcie miesiąca, księgowa, podsumowanie, przelewy, plik przelewów, dekretacja podpowiedziana, powtórzona, wcześniej wycofany, przywróć, co zrobić, oryginał i kopia, rozlicz miesiąc, rozliczenie miesiąca, kreator, kreator rozliczenia, dodaj dokumenty, automat, pomiń, xml, wielostronicowy pdf, jedna strona jedna faktura, preliminarz, preliminarz płatności, do zapłaty, plik przelewów, nieukończone etapy, w obiegu, czeka na etap, akcje masowe, zmień parametry, wycofaj zbiorczo, umowa, mpk, zestawienie wydatków, działanie, wydruk, przeniesienie kosztu, przenieś koszt, rozliczenie umowy, wpływy i wydatki, słownik działań, subkategoria, zadanie publiczne, kod działania, uepik, uepik ngo, wpisane do uepik, kontrola miesiąca, blokada zamknięcia, widoki, widok, zapisz widok, bilans działań, edek, edekretacja, k/p, koszt, czy zapłacone, zapłacone, dokument testowy, usuń dokument testowy, test, dotacja, niw, pozostało do wydania, edycja inline, szybka edycja, oś czasu, etapy, korekta bez kwot, korekta danych, fko, odpłatna, nieodpłatna, źródło finansowania, przeksięgowanie, okienko, potwierdzenie', [
             $t('<p>Cały miesiąc rozliczysz w kreatorze ' . $mies . ': wrzucasz wyciągi i faktury, a system zakłada dokumenty i łączy je z operacjami. '
-                . 'Pojedyncze faktury dodasz na stronie ' . $imp . '. Oba przyciski są na górze listy EODoK. Potrzebujesz roli EODoK „Może dodawać dokumenty”.</p>'
+                . 'Pojedyncze faktury dodasz na stronie ' . $imp . '. Oba przyciski są na górze listy EdEK. Potrzebujesz roli EdEK „Może dodawać dokumenty”.</p>'
                 . '<p>Kreator ma sześć kroków. Na górze widać pasek kroków, a przy każdym jego stan, na przykład „3 do opisania” albo „gotowe”. '
                 . 'Między krokami przechodzisz przyciskami „Dalej” i „Wstecz” na dole albo klikając krok na pasku.</p>'),
 
@@ -91,12 +91,12 @@ function itPortalEdokImportArticles(string $app): array {
                 . 'Adresy ustawia administrator w kroku 6 kreatora, w części „Ustawienia”.</p>'),
 
             $t('<h2>Dodaj dokumenty</h2>'
-                . '<p>Na stronie ' . $imp . ' faktury najpierw trafiają na listę do sprawdzenia, gdzie system pokazuje, które już są w EODoK. '
+                . '<p>Na stronie ' . $imp . ' faktury najpierw trafiają na listę do sprawdzenia, gdzie system pokazuje, które już są w EdEK. '
                 . 'Importujesz tylko zaznaczone, a potem opisujesz je jedna po drugiej.</p>'),
 
             ['type' => 'wizard', 'title' => 'Faktury z KSeF', 'intro' => '', 'steps' => [
                 $step('Wybierz rodzaj i daty', '<p>W ramce „Pobierz z KSeF” wybierz „sprzedaży” albo „zakupowe”, wpisz daty wystawienia i kliknij „Sprawdź”.</p>'),
-                $step('Poczekaj na listę', '<p>Pobranie kilkudziesięciu faktur trwa do kilku minut. Faktur, których numer KSeF już jest w EODoK, system nie pobiera drugi raz '
+                $step('Poczekaj na listę', '<p>Pobranie kilkudziesięciu faktur trwa do kilku minut. Faktur, których numer KSeF już jest w EdEK, system nie pobiera drugi raz '
                     . 'i podaje tylko ich liczbę.</p>'),
             ]],
 
@@ -114,11 +114,11 @@ function itPortalEdokImportArticles(string $app): array {
 
             $t('<h2>Co oznaczają znaczniki na liście</h2>'
                 . $ul([
-                    '„Nowa”: tej faktury nie ma w EODoK. Jest zaznaczona do importu.',
-                    '„Duplikat”: w EODoK jest już dokument z tym samym numerem KSeF albo numerem faktury. Kliknij numer dokumentu obok, żeby go obejrzeć.',
+                    '„Nowa”: tej faktury nie ma w EdEK. Jest zaznaczona do importu.',
+                    '„Duplikat”: w EdEK jest już dokument z tym samym numerem KSeF albo numerem faktury. Kliknij numer dokumentu obok, żeby go obejrzeć.',
                     '„Możliwy duplikat”: numer jest inny, ale zgadza się kontrahent, data wystawienia i kwota brutto.',
                     '„Powtórzona”: ta sama faktura jest na liście drugi raz, na przykład oryginał i kopia na sąsiednich stronach PDF. Przy imporcie system weźmie ją tylko raz, a powtórzenie usunie z listy.',
-                    '„Wcześniej wycofany”: w EODoK jest ta faktura, ale jej dokument wycofano albo odrzucono. Taka pozycja czeka na Twoją decyzję w polu „Co zrobić?”.',
+                    '„Wcześniej wycofany”: w EdEK jest ta faktura, ale jej dokument wycofano albo odrzucono. Taka pozycja czeka na Twoją decyzję w polu „Co zrobić?”.',
                     '„Czeka na odczyt”: strona wielostronicowego PDF, której Claude jeszcze nie odczytał. System dokończy odczyt po otwarciu strony.',
                     '„Błąd odczytu”: Claude nie odczytał pliku. Usuń go z listy i dodaj fakturę w kolejce do opisu.',
                 ])
@@ -127,26 +127,26 @@ function itPortalEdokImportArticles(string $app): array {
                 . '„Przywróć … do obiegu” przywraca wycofany dokument do obiegu od pierwszego etapu, bez nowego dokumentu. „Pomiń” usuwa fakturę z listy. '
                 . 'Dopóki nie wybierzesz, faktura czeka na liście, a automaty jej nie importują.</p>'
                 . '<p>Powtórzenia możesz też usunąć od razu przyciskiem „Usuń powtórzone” pod listą.</p>'
-                . '<p>„Usuń zaznaczone z poczekalni” kasuje pozycje z listy. Do EODoK nic z nich nie trafia.</p>'),
+                . '<p>„Usuń zaznaczone z poczekalni” kasuje pozycje z listy. Do EdEK nic z nich nie trafia.</p>'),
 
             ['type' => 'wizard', 'title' => 'Import i opis po kolei', 'intro' => '', 'steps' => [
-                $step('Zaimportuj', '<p>Kliknij „Importuj zaznaczone i opisuj po kolei”. Każda faktura dostaje numer EODoK i wchodzi do obiegu.</p>'
+                $step('Zaimportuj', '<p>Kliknij „Importuj zaznaczone i opisuj po kolei”. Każda faktura dostaje numer EdEK i wchodzi do obiegu.</p>'
                     . '<p>„Tylko importuj” zakłada dokumenty i zostawia Cię na liście.</p>'),
                 $step('Opisz pierwszy dokument', '<p>Otworzy się karta pierwszego dokumentu, a na niej okienko „Edytuj dane dokumentu”. Wpisz opis, wybierz rodzaj działalności i projekt.</p>'),
                 $step('Przejdź dalej', '<p>Kliknij „Zapisz i następny”. Na górze karty widzisz, który to dokument z ilu. '
-                    . '„Pomiń, następny” przechodzi dalej bez zapisu, a „Zakończ” kończy opisywanie. Po ostatnim dokumencie wrócisz na listę EODoK.</p>'),
+                    . '„Pomiń, następny” przechodzi dalej bez zapisu, a „Zakończ” kończy opisywanie. Po ostatnim dokumencie wrócisz na listę EdEK.</p>'),
             ]],
             $t('<p>Jeśli przerwiesz, wróć na stronę importu. Przy dokumentach zaimportowanych w ostatnich dwóch dniach jest przycisk „Opisz je po kolei”.</p>'
 ),
 
-            $t('<h2>Duplikaty, które już są w EODoK</h2>'
-                . '<p>Na stronie importu kliknij „Duplikaty już w EODoK”. Zobaczysz grupy dokumentów, które wyglądają na tę samą fakturę, osobno dla sprzedaży i zakupów. '
+            $t('<h2>Duplikaty, które już są w EdEK</h2>'
+                . '<p>Na stronie importu kliknij „Duplikaty już w EdEK”. Zobaczysz grupy dokumentów, które wyglądają na tę samą fakturę, osobno dla sprzedaży i zakupów. '
                 . 'Zbędny dokument wycofaj na jego karcie.</p>'),
 
             $t('<h2>Kontrola konta, terminy i darowizny</h2>'
                 . '<p>Przy wydatku z numerem konta system sprawdza, czy rachunek jest na białej liście podatników VAT, i porównuje go z kontem z poprzednich faktur '
                 . 'tego kontrahenta. Wynik widać na karcie dokumentu i w kroku 5 kreatora. Czerwony komunikat o innym numerze konta potwierdź telefonicznie, nie e-mailem.</p>'
-                . '<p>Wydatek, którego termin płatności mija w ciągu 3 dni albo już minął, ma na liście EODoK plakietkę z datą. Te same dokumenty są w porannym podsumowaniu.</p>'
+                . '<p>Wydatek, którego termin płatności mija w ciągu 3 dni albo już minął, ma na liście EdEK plakietkę z datą. Te same dokumenty są w porannym podsumowaniu.</p>'
                 . '<p>Wpłata z „darowizna” w tytule przelewu staje się dokumentem „Darowizna” i trafia do rejestru darowizn w CRM. Jeśli w CRM jest karta osoby '
                 . 'o tym imieniu i nazwisku, wpis zostaje do niej dopięty. Kartę nowego darczyńcy zakładasz w rejestrze sam.</p>'
                 . '<p>W pierwszym kroku kreatora widać sumy przychodów i wydatków według rodzaju działalności i projektu. To samo zestawienie jest w PDF dla księgowej. '
@@ -155,7 +155,7 @@ function itPortalEdokImportArticles(string $app): array {
                 . 'Wynik ostatniego pobrania widać na stronie „Dodaj dokumenty”.</p>'),
 
             $t('<h2>Kolumny K/P i „Zapłacone” na liście</h2>'
-                . '<p>Na liście EODoK zaraz po polu zaznaczenia jest kolumna K/P. K na czerwonym tle to koszt (wydatek), P na zielonym to przychód.</p>'
+                . '<p>Na liście EdEK zaraz po polu zaznaczenia jest kolumna K/P. K na czerwonym tle to koszt (wydatek), P na zielonym to przychód.</p>'
                 . '<p>Za kwotą brutto jest kolumna „Zapłacone”, wypełniona tylko przy kosztach. „Tak” oznacza, że do dokumentu przypięto operację z wyciągu, ma status „Opłacony” albo zapłacono go przed akceptacją. '
                 . '„Nie” jest szare, a po terminie płatności czerwone. „Zlecone” to przelew wysłany do banku, a „Do zwrotu” oznacza, że ktoś zapłacił z prywatnych pieniędzy. '
                 . 'Po najechaniu na stan widać szczegóły, na przykład datę operacji z wyciągu albo termin płatności.</p>'),
@@ -192,7 +192,7 @@ function itPortalEdokImportArticles(string $app): array {
                 . 'Przycisk „Wypłacono” przy pozycji pokazuje osobę i kwotę. Możesz dopisać uwagi, na przykład z którego rachunku poszedł przelew, i potwierdzić.</p>'),
 
             $t('<h2>Przychody i wydatki za miesiąc</h2>'
-                . '<p>Na liście EODoK, obok przycisków „Wszystkie”, „Wydatki” i „Przychody”, są skróty „Ten miesiąc: Przychody” i „Ten miesiąc: Wydatki”. '
+                . '<p>Na liście EdEK, obok przycisków „Wszystkie”, „Wydatki” i „Przychody”, są skróty „Ten miesiąc: Przychody” i „Ten miesiąc: Wydatki”. '
                 . 'Pokazują dokumenty z bieżącego miesiąca. Kliknij zaznaczony skrót jeszcze raz, żeby wyłączyć filtr.</p>'
                 . '<p>Inny miesiąc wybierzesz w „Filtrach szczegółowych”, w polu „Miesiąc dokumentu”. '
                 . 'Miesiąc liczy się od daty wpływu, a gdy jej nie ma, od daty wystawienia.</p>'
@@ -203,19 +203,19 @@ function itPortalEdokImportArticles(string $app): array {
             $box('important', '<p>Do sumy nie wchodzą dokumenty odrzucone i wycofane.</p>'),
 
             $t('<h2>Wyciąg bankowy: podpowiedzi po nazwie</h2>'
-                . '<p>Wyciąg wgrywasz na stronie „Rozlicz miesiąc” albo przez „Bank i płatności” → „Import wyciągu (MT940 i Elixir)” na liście EODoK. Przy każdej operacji jest pole „Powiąż z dokumentem” z podpowiedziami. '
-                . 'System szuka dokumentów po kwocie, po nazwie kontrahenta, po numerze EODoK albo numerze faktury w tytule przelewu, po rachunku, po NIP i po dacie. '
+                . '<p>Wyciąg wgrywasz na stronie „Rozlicz miesiąc” albo przez „Bank i płatności” → „Import wyciągu (MT940 i Elixir)” na liście EdEK. Przy każdej operacji jest pole „Powiąż z dokumentem” z podpowiedziami. '
+                . 'System szuka dokumentów po kwocie, po nazwie kontrahenta, po numerze EdEK albo numerze faktury w tytule przelewu, po rachunku, po NIP i po dacie. '
                 . 'Przy każdej podpowiedzi w nawiasie widać, co się zgadza.</p>'
                 . '<p>Podpowiedź z dopiskiem „inna kwota” pasuje tylko po nazwie. Tak bywa, gdy ktoś zapłacił część faktury albo kilka faktur jednym przelewem. '
                 . 'System jej nie wybiera, sprawdź ją i wybierz sam.</p>'
                 . '<p>Pewne dopasowanie jest już wybrane i oznaczone „✓”, a pod polem widać, dlaczego. Pewne jest wtedy, gdy zgadza się kwota i coś jeszcze, '
                 . 'na przykład nazwa kontrahenta albo numer faktury w tytule. Pewny jest też jedyny dokument z taką kwotą, jeśli jego data jest bliska dacie przelewu. '
                 . 'Gdy dwa dokumenty pasują tak samo dobrze, nic nie jest wybrane.</p>'
-                . '<p>Po zapisie wyciągu system wiąże w ten sam sposób resztę operacji. Operacje bez dokumentu znajdziesz na liście EODoK w menu „Bank i płatności” → „Wyciągi bankowe”. Pewna podpowiedź ma tam plakietkę „pewne”.</p>'),
+                . '<p>Po zapisie wyciągu system wiąże w ten sam sposób resztę operacji. Operacje bez dokumentu znajdziesz na liście EdEK w menu „Bank i płatności” → „Wyciągi bankowe”. Pewna podpowiedź ma tam plakietkę „pewne”.</p>'),
             $box('tip', '<p>Złe powiązanie odepniesz na karcie dokumentu, przyciskiem „odepnij” przy wpłacie z wyciągu.</p>'),
 
             $t('<h2>Preliminarz płatności</h2>'
-                . '<p>Preliminarz otworzysz z listy EODoK, z menu „Bank i płatności”, albo z menu Finanse. Pokazuje zaakceptowane wydatki, które trzeba zapłacić.</p>'
+                . '<p>Preliminarz otworzysz z listy EdEK, z menu „Bank i płatności”, albo z menu Finanse. Pokazuje zaakceptowane wydatki, które trzeba zapłacić.</p>'
                 . '<p>Na górze są kafle: „Do zapłaty razem”, „Po terminie”, „Termin w ciągu 7 dni”, „Termin później”, „Bez terminu” i „Zlecone do banku”. '
                 . 'Każdy pokazuje liczbę dokumentów i kwotę. Kliknięcie kafla przewija stronę do tej grupy.</p>'
                 . '<p>Pod filtrami dokumenty są pogrupowane w tej samej kolejności, od najpilniejszych. Każda grupa ma swoją sumę. '
@@ -233,7 +233,7 @@ function itPortalEdokImportArticles(string $app): array {
                 . '<p>Kontrola składek ZUS i zaliczek PIT za trzy poprzednie miesiące jest na dole strony. Gdy brakuje przelewu, otwiera się sama, a na górze pojawia się czerwony komunikat.</p>'),
 
             $t('<h2>Akcje na wielu dokumentach</h2>'
-                . '<p>Na liście EODoK zaznacz dokumenty polami po lewej. Na dole pojawi się pasek z przyciskami „Akceptuj (PIN)”, „Pobierz PDF-y (ZIP)”, „Oznacz jako opłacone”, „Zmień parametry” i „Wycofaj”.</p>'
+                . '<p>Na liście EdEK zaznacz dokumenty polami po lewej. Na dole pojawi się pasek z przyciskami „Akceptuj (PIN)”, „Pobierz PDF-y (ZIP)”, „Oznacz jako opłacone”, „Zmień parametry” i „Wycofaj”.</p>'
                 . '<p>„Zmień parametry” otwiera okienko. Zaznacz tylko to, co chcesz zmienić: rodzaj działalności, projekt, MPK albo umowę. '
                 . 'Umowę wybierasz z Rejestru Umów, a „usuń powiązanie z umową” ją odpina. Opcja „Data wpływu = data wystawienia” przenosi dokumenty do miesiąca, w którym je wystawiono.</p>'
                 . '<p>„Wycofaj” wymaga powodu, który trafi do historii każdego dokumentu. Wycofać może autor dokumentu albo administrator.</p>'
@@ -243,15 +243,15 @@ function itPortalEdokImportArticles(string $app): array {
             $t('<h2>Przeniesienie kosztu między działaniami</h2>'
                 . '<p>Koszt wydatku przeniesiesz między działalnością odpłatną, nieodpłatną i projektami albo innymi źródłami finansowania. '
                 . 'Na karcie dokumentu, w ramce „Przeniesienia kosztu”, kliknij „Przenieś koszt”. Wybierz, skąd i dokąd, wpisz kwotę brutto albo zostaw puste pole dla całej kwoty, '
-                . 'dopisz uzasadnienie i potwierdź PIN-em EODoK.</p>'
-                . '<p>Dla wielu dokumentów naraz zaznacz je na liście EODoK i kliknij „Przenieś koszt” na pasku na dole. Wtedy cały koszt każdego dokumentu trafia do jednego działania.</p>'
+                . 'dopisz uzasadnienie i potwierdź PIN-em EdEK.</p>'
+                . '<p>Dla wielu dokumentów naraz zaznacz je na liście EdEK i kliknij „Przenieś koszt” na pasku na dole. Wtedy cały koszt każdego dokumentu trafia do jednego działania.</p>'
                 . '<p>Dekretacja i podpisy na dokumencie się nie zmieniają, więc przeniesienie działa też przy dokumentach zaakceptowanych. '
                 . 'Na karcie widać, jak koszt jest teraz podzielony, a Zestawienie wydatków wg działania liczy go według przeniesień. '
                 . 'Wszystkie wpisy są w menu „Raporty i eksport”, w „Przeniesieniach kosztów”.</p>'
                 . '<p>Przeniesienia nie usuniesz. Możesz je anulować na karcie dokumentu z powodem i PIN-em, a anulowany wpis zostaje w historii.</p>'
                 . '<p>Przeniesienia są też w wydrukach dla księgowej. W „Dla księgowego” przy wydatku jest dopisek „Po przeniesieniu” z podziałem kwoty, a na końcu tabela „Przeniesienia kosztów w okresie”. '
                 . 'W Excelu jest osobny arkusz „Przeniesienia kosztów”. PDF z rozliczenia miesiąca ma tę samą tabelę, a sumy według projektu liczy po przeniesieniach.</p>'),
-            $box('important', '<p>Przenosić koszty może administrator albo osoba z rolą „Dekretacja” w EODoK.</p>'),
+            $box('important', '<p>Przenosić koszty może administrator albo osoba z rolą „Dekretacja” w EdEK.</p>'),
 
             $t('<h2>Zestawienie przychodów i wydatków wg działania</h2>'
                 . '<p>Zestawienie otworzysz z listy EdEK, z menu „Raporty i eksport”. Na górze jest bilans działań: przychody, wydatki i saldo każdego działania. '
@@ -291,15 +291,15 @@ function itPortalEdokImportArticles(string $app): array {
 
             $t('<h2>Rozliczenie umowy: wpływy i wydatki</h2>'
                 . '<p>Przy umowie, z której przyszedł wpływ, na przykład dotacji na projekt, porównasz wpływy z wydatkami. Otwórz menu „Raporty i eksport” i wybierz „Rozliczenie umowy: wpływy i wydatki”.</p>'
-                . '<p>Na liście są umowy, z których są wpływy w EODoK. Inną umowę wybierzesz przyciskiem „inna umowa z Rejestru Umów”. '
+                . '<p>Na liście są umowy, z których są wpływy w EdEK. Inną umowę wybierzesz przyciskiem „inna umowa z Rejestru Umów”. '
                 . 'System sam zaznaczy projekty, na które zadekretowano dokumenty tej umowy. Inny projekt dopiszesz w polu „Dodaj projekt”.</p>'
                 . '<p>Do wydatków wchodzą dokumenty z kosztem na zaznaczonych projektach i dokumenty „w ramach umowy”. Przy przeniesionym koszcie liczy się tylko część przypisana do projektu.</p>'
                 . '<p>Na górze widać, ile zostało do wydania albo o ile wydatki przekraczają wpływy. Niżej jest podsumowanie, zestawienie według miesięcy oraz tabele wpływów i wydatków. '
                 . 'Okres i zakres dokumentów zmienisz w polach nad raportem. Raport pobierzesz przyciskami „Drukuj”, „PDF” i „Excel”.</p>'),
-            $box('tip', '<p>Wpływ wiążesz z umową na karcie przychodu, polem „Wpływ na podstawie umowy”. Wydatki oznaczysz „w ramach umowy” zbiorczo, przyciskiem „Zmień parametry” na liście EODoK.</p>'),
+            $box('tip', '<p>Wpływ wiążesz z umową na karcie przychodu, polem „Wpływ na podstawie umowy”. Wydatki oznaczysz „w ramach umowy” zbiorczo, przyciskiem „Zmień parametry” na liście EdEK.</p>'),
 
             $t('<h2>Okienka z potwierdzeniem</h2>'
-                . '<p>W całym EODoK komunikaty po zapisie, błędy i pytania „Czy na pewno?” pokazują się w okienku na środku ekranu. Zamkniesz je przyciskiem „OK”. '
+                . '<p>W całym EdEK komunikaty po zapisie, błędy i pytania „Czy na pewno?” pokazują się w okienku na środku ekranu. Zamkniesz je przyciskiem „OK”. '
                 . 'Przy pytaniu wybierasz „Anuluj” albo „Tak”. Przy usuwaniu i wycofaniu przycisk „Tak” jest czerwony.</p>'),
 
             $t('<h2>Coś nie działa</h2>'

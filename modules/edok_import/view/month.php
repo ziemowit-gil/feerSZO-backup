@@ -40,7 +40,7 @@ $done = fn(int $k) => in_array($kroki[$k][1], ['gotowe', 'zamknięty'], true);
 </style>
 
 <div class="d-flex align-items-center flex-wrap mb-3 gap-2">
-  <a href="<?= APP_URL ?>/edok/index.php" class="btn btn-sm btn-outline-secondary" aria-label="Wróć do listy EODoK"><i class="bi bi-arrow-left" aria-hidden="true"></i></a>
+  <a href="<?= APP_URL ?>/edok/index.php" class="btn btn-sm btn-outline-secondary" aria-label="Wróć do listy EdEK"><i class="bi bi-arrow-left" aria-hidden="true"></i></a>
   <h1 class="h4 mb-0"><i class="bi bi-calendar2-check" aria-hidden="true"></i> Kreator rozliczenia: <?= h(edokMonthLabel($ym)) ?></h1>
   <nav class="ms-auto btn-group" aria-label="Przełącznik miesiąca">
     <a class="btn btn-sm btn-outline-secondary" href="<?= h($stepUrl($krok, $prev)) ?>"><i class="bi bi-chevron-left" aria-hidden="true"></i> <?= h(edokMonthLabel($prev)) ?></a>
@@ -206,7 +206,7 @@ $done = fn(int $k) => in_array($kroki[$k][1], ['gotowe', 'zamknięty'], true);
               <div class="list-group doc-picker-res mt-1"></div>
               <form method="post" action="<?= h(route('edokMonth.assign')) ?>" class="d-flex gap-1 mt-1"><?= Router::csrfField() ?>
                 <input type="hidden" name="ym" value="<?= h($ym) ?>"><input type="hidden" name="tx_id" value="<?= (int)$t['id'] ?>">
-                <input type="text" name="doc_number" data-doc-fill class="form-control form-control-sm" placeholder="Nr EODoK" aria-label="Numer dokumentu EODoK" style="max-width:12rem">
+                <input type="text" name="doc_number" data-doc-fill class="form-control form-control-sm" placeholder="Nr EdEK" aria-label="Numer dokumentu EdEK" style="max-width:12rem">
                 <button class="btn btn-sm btn-outline-primary">Powiąż</button>
               </form>
               <div class="doc-picker-card border rounded px-2 py-1 mt-1 bg-light" hidden aria-live="polite"></div>
@@ -387,7 +387,7 @@ $done = fn(int $k) => in_array($kroki[$k][1], ['gotowe', 'zamknięty'], true);
     <form method="post" action="<?= h(route('edokMonth.send')) ?>" class="border rounded p-2" style="max-width:40rem"><?= Router::csrfField() ?><input type="hidden" name="ym" value="<?= h($ym) ?>">
       <label class="form-label fw-semibold mb-1" for="m_mail">Wyślij podsumowanie księgowej</label>
       <input type="email" id="m_mail" name="email" class="form-control form-control-sm mb-2" value="<?= h($ksiegowa) ?>" required>
-      <div class="text-muted mb-1">Temat: Rozliczenie miesiąca <?= h(edokMonthLabel($ym)) ?> (EODoK)</div>
+      <div class="text-muted mb-1">Temat: Rozliczenie miesiąca <?= h(edokMonthLabel($ym)) ?> (EdEK)</div>
       <div class="border bg-white p-2 mb-2"><?= edokMonthMailText($ym) ?><br><?= h((string)(current_user()['name'] ?? '')) ?><br><?= h(ORG_NAME) ?><br><span class="text-muted">Załącznik: rozliczenie_<?= h($ym) ?>.pdf</span></div>
       <div class="form-check mb-2"><input type="checkbox" class="form-check-input" id="m_conf" name="confirm" value="1" required><label class="form-check-label" for="m_conf">Sprawdziłem treść i adres, wyślij</label></div>
       <button class="btn btn-sm btn-success"><i class="bi bi-send" aria-hidden="true"></i> Wyślij</button>
@@ -399,7 +399,7 @@ $done = fn(int $k) => in_array($kroki[$k][1], ['gotowe', 'zamknięty'], true);
       <form method="post" action="<?= h(route('edokMonth.settings')) ?>" class="mt-2" style="max-width:40rem"><?= Router::csrfField() ?><input type="hidden" name="ym" value="<?= h($ym) ?>">
         <label class="form-label mb-1" for="s_k">E-mail księgowej (podpowiadany przy wysyłce)</label>
         <input type="text" id="s_k" name="ksiegowa" class="form-control form-control-sm mb-2" value="<?= h($ksiegowa) ?>">
-        <label class="form-label mb-1" for="s_d">Codzienne podsumowanie EODoK o 7:00 (adresy po przecinku, puste = wyłączone)</label>
+        <label class="form-label mb-1" for="s_d">Codzienne podsumowanie EdEK o 7:00 (adresy po przecinku, puste = wyłączone)</label>
         <input type="text" id="s_d" name="digest" class="form-control form-control-sm mb-2" value="<?= h((string)org_setting('edok_digest_emails')) ?>">
         <button class="btn btn-sm btn-outline-primary">Zapisz</button>
       </form>
@@ -412,7 +412,7 @@ $done = fn(int $k) => in_array($kroki[$k][1], ['gotowe', 'zamknięty'], true);
 <nav class="mk-nav" aria-label="Nawigacja kreatora">
   <?php if ($krok > 1): ?><a class="btn btn-outline-secondary" href="<?= h($stepUrl($krok - 1)) ?>"><i class="bi bi-arrow-left" aria-hidden="true"></i> Wstecz: <?= h($kroki[$krok - 1][0]) ?></a><?php else: ?><span></span><?php endif; ?>
   <?php if ($krok < 6): ?><a class="btn btn-primary" href="<?= h($stepUrl($krok + 1)) ?>">Dalej: <?= h($kroki[$krok + 1][0]) ?> <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
-  <?php else: ?><a class="btn btn-primary" href="<?= APP_URL ?>/edok/index.php">Wróć do listy EODoK</a><?php endif; ?>
+  <?php else: ?><a class="btn btn-primary" href="<?= APP_URL ?>/edok/index.php">Wróć do listy EdEK</a><?php endif; ?>
 </nav>
 
 <script src="<?= APP_URL ?>/modules/edok_import/view/docPicker.js?v=1" data-url="<?= h(APP_URL . '/modules/edok_import/router.php?_route=/docs') ?>"></script>

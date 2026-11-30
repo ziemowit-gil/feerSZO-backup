@@ -99,7 +99,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $items = edok_queue_list();
-$PAGE_TITLE = 'Kolejka do opisu — EODoK';
+$PAGE_TITLE = 'Kolejka do opisu — EdEK';
 require_once __DIR__ . '/../includes/header.php';
 ?>
 <div class="d-flex align-items-center mb-3 gap-2">
@@ -115,7 +115,7 @@ require_once __DIR__ . '/../includes/header.php';
 <div class="card shadow-sm mb-4" style="max-width:760px">
   <div class="card-body">
     <h6 class="card-title">Wgraj wiele plików naraz</h6>
-    <p class="small text-muted">Pliki trafią do kolejki. Każdy opiszesz osobno przyciskiem „Opisz” — dopiero wtedy dostanie numer EODoK i wejdzie do obiegu akceptacji.</p>
+    <p class="small text-muted">Pliki trafią do kolejki. Każdy opiszesz osobno przyciskiem „Opisz” — dopiero wtedy dostanie numer EdEK i wejdzie do obiegu akceptacji.</p>
     <div id="dz" class="border border-2 border-dashed rounded p-4 text-center mb-3" tabindex="0" role="button"
          aria-label="Upuść pliki tutaj lub kliknij, aby wybrać" style="border-style:dashed!important;cursor:pointer">
       <i class="bi bi-cloud-arrow-up fs-1 text-primary"></i>
@@ -158,7 +158,7 @@ require_once __DIR__ . '/../includes/header.php';
           <label class="form-check-label small" for="as">Przyjmuj od każdego nadawcy (dostawcy faktur) — poza odbiciami i autoodpowiedziami</label></div>
         <div class="form-text small mb-2 ms-4">Bez tego przyjmujemy tylko użytkowników z uprawnieniem i adresy z listy powyżej; reszta jest pomijana.</div>
         <div class="form-check mb-1"><input type="checkbox" class="form-check-input" name="autodoc" id="ad" value="1" <?= org_setting('edok_queue_mail_autodoc') === '1' ? 'checked' : '' ?>>
-          <label class="form-check-label small" for="ad">Faktury XML (KSeF FA) od razu zakładaj jako dokumenty EODoK</label></div>
+          <label class="form-check-label small" for="ad">Faktury XML (KSeF FA) od razu zakładaj jako dokumenty EdEK</label></div>
         <div class="form-text small mb-2 ms-4">Zakup lub sprzedaż rozpoznawane po NIP organizacji; duplikaty (numer KSeF albo numer faktury + NIP) są pomijane. PDF-y i inne pliki trafiają do kolejki „do opisu”.</div>
         <div class="small text-muted mb-2">Wymaga uprawnienia Mail.Read (aplikacja) w Entra ID; z Mail.ReadWrite wiadomości są dodatkowo oznaczane jako przeczytane.</div>
         <button class="btn btn-sm btn-primary">Zapisz</button>

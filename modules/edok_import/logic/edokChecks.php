@@ -151,7 +151,7 @@ function edokDonationFromTx(array $tx, int $userId = 0): array {
         $out['donation_id'] = donation_add(['contact_id' => edokDonorContact($name), 'donor_name' => $name, 'donor_address' => $addr, 'kind' => 'pieniezna',
             'amount' => (float)$tx['kwota'], 'currency' => 'PLN', 'donation_date' => $tx['data_waluty'], 'channel' => 'przelew',
             'purpose' => mb_substr((string)$tx['tytul'], 0, 200), 'bank_account' => (string)$tx['kontrahent_konto'], 'bank_ref' => $ref,
-            'note' => 'Z wyciągu bankowego, EODoK ' . (db_one("SELECT number FROM edok_documents WHERE id = ?", [$out['doc_id']])['number'] ?? ''),
+            'note' => 'Z wyciągu bankowego, EdEK ' . (db_one("SELECT number FROM edok_documents WHERE id = ?", [$out['doc_id']])['number'] ?? ''),
             'ext_source' => 'edok:' . $out['doc_id']], $userId) ?: null;
     } catch (\Throwable $e) { error_log('[edok darowizna] ' . $e->getMessage()); }
     return $out;

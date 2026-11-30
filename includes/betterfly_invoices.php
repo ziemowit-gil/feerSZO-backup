@@ -886,12 +886,12 @@ function betterfly_edok_create_doc(array $inv, string $direction): int
 {
     $edok = __DIR__ . '/edok.php';
     if (!is_file($edok)) {
-        error_log('[betterfly] Moduł EODoK niedostępny — pomijam utworzenie dokumentu obiegu.');
+        error_log('[betterfly] Moduł EdEK niedostępny — pomijam utworzenie dokumentu obiegu.');
         return 0;
     }
     require_once $edok;
     if (!function_exists('edok_next_number') || !function_exists('edok_log')) {
-        error_log('[betterfly] EODoK: brak wymaganych funkcji — pomijam.');
+        error_log('[betterfly] EdEK: brak wymaganych funkcji — pomijam.');
         return 0;
     }
     if (function_exists('edok_migrate')) edok_migrate();
@@ -954,7 +954,7 @@ function betterfly_on_edok_approved(int $edok_doc_id): void
             _betterfly_confirm_sales_row($row);
         }
     } catch (\Throwable $e) {
-        error_log('[betterfly] Hook EODoK (dok #' . $edok_doc_id . ') nieudany: ' . $e->getMessage());
+        error_log('[betterfly] Hook EdEK (dok #' . $edok_doc_id . ') nieudany: ' . $e->getMessage());
     }
 }
 
@@ -970,7 +970,7 @@ function betterfly_confirm_from_edok(int $edok_doc_id): array
     betterfly_invoices_migrate();
     $row = db_one("SELECT * FROM betterfly_invoices WHERE edok_doc_id=?", [$edok_doc_id]);
     if (!$row) {
-        throw new BetterFlyException('Ten dokument EODoK nie jest powiązany z fakturą Betterfly.');
+        throw new BetterFlyException('Ten dokument EdEK nie jest powiązany z fakturą Betterfly.');
     }
     if (($row['direction'] ?? 'sales') !== 'sales') {
         throw new BetterFlyException('Faktury zakupu nie zatwierdza się w Betterfly (API zakupu jest tylko do odczytu).');

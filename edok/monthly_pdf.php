@@ -24,12 +24,12 @@ $tmp = tempnam(sys_get_temp_dir(), 'edokm');
 $count = edok_build_monthly_combined($rok, $miesiac, $tmp);
 if ($count === 0) {
     @unlink($tmp);
-    flash_set('warning', 'Brak dokumentów EODoK z wybranego miesiąca.');
+    flash_set('warning', 'Brak dokumentów EdEK z wybranego miesiąca.');
     header('Location: ' . APP_URL . '/edok/index.php');
     exit;
 }
 edok_export_save('miesieczny_pdf', 'PDF miesięczny ' . (EDOK_MONTHS_PL[$miesiac] ?? $miesiac) . ' ' . $rok . ' (faktury + karty, ' . $count . ' dok.)', (string)file_get_contents($tmp), 'pdf');
-$filename = 'EODoK_' . sprintf('%04d_%02d', $rok, $miesiac) . '.pdf';
+$filename = 'EdEK_' . sprintf('%04d_%02d', $rok, $miesiac) . '.pdf';
 header('Content-Type: application/pdf');
 header('Content-Disposition: inline; filename="' . $filename . '"');
 header('Content-Length: ' . filesize($tmp));

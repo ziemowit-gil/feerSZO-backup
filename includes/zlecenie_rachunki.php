@@ -198,7 +198,7 @@ function rachunek_set_test_mode(int $rid, bool $test): array {
         return ['ok' => false, 'msg' => 'Rachunek jest już w obiegu księgowym.'];
     }
     if ($test && !empty($r['edok_doc_id'])) {
-        return ['ok' => false, 'msg' => 'Nie można oznaczyć jako testowy — rachunek trafił już do EODoK ('
+        return ['ok' => false, 'msg' => 'Nie można oznaczyć jako testowy — rachunek trafił już do EdEK ('
               . ($r['edok_number'] ?: '#' . (int)$r['edok_doc_id']) . ').'];
     }
     if ($test && !empty($r['kdok_doc_id'])) {
@@ -1242,17 +1242,17 @@ function rachunek_push_to_edok(int $rid, ?int $user_id, bool $papierowy = true, 
     $rach = get_rachunek($rid);
     if (!$rach)                  return ['ok' => false, 'msg' => 'Nie znaleziono rachunku.'];
     if (rachunek_is_test($rach)) return ['ok' => false, 'msg' => 'Rachunek testowy nie trafia do obiegu księgowego.'];
-    if (!empty($rach['edok_doc_id'])) return ['ok' => false, 'msg' => 'Ten rachunek jest już w EODoK jako ' . ($rach['edok_number'] ?: '#' . (int)$rach['edok_doc_id']) . '.'];
+    if (!empty($rach['edok_doc_id'])) return ['ok' => false, 'msg' => 'Ten rachunek jest już w EdEK jako ' . ($rach['edok_number'] ?: '#' . (int)$rach['edok_doc_id']) . '.'];
     if (!empty($rach['kdok_doc_id'])) return ['ok' => false, 'msg' => 'Ten rachunek jest już w obiegu KDOK jako ' . ($rach['kdok_number'] ?: '#' . (int)$rach['kdok_doc_id']) . '.'];
     if (($rach['status'] ?? '') === 'odrzucony') return ['ok' => false, 'msg' => 'Rachunek jest odrzucony — popraw go albo zmień status przed przekazaniem do obiegu.'];
     $byl_zaplacony = ($rach['status'] ?? '') === 'zaplacony';
     $powod_zaplacony = trim(preg_replace('/\s+/', ' ', $powod_zaplacony));
     if ($byl_zaplacony) {
-        if (mb_strlen($powod_zaplacony) < 5) return ['ok' => false, 'msg' => 'Rachunek jest już zapłacony — podaj opis, dlaczego trafia do EODoK (min. 5 znaków).'];
+        if (mb_strlen($powod_zaplacony) < 5) return ['ok' => false, 'msg' => 'Rachunek jest już zapłacony — podaj opis, dlaczego trafia do EdEK (min. 5 znaków).'];
         $papierowy = true; // zapłacony poza obiegiem — nie ma czego akceptować elektronicznie
     }
     $src = rachunek_file_abs($rach['plik_podpisany'] ?? null) ?: rachunek_file_abs($rach['plik'] ?? null);
-    if (!$src) return ['ok' => false, 'msg' => 'Rachunek nie ma pliku — dodaj skan przed przekazaniem do EODoK.'];
+    if (!$src) return ['ok' => false, 'msg' => 'Rachunek nie ma pliku — dodaj skan przed przekazaniem do EdEK.'];
 
     $contract = db_one("SELECT * FROM umowy_zlecenie WHERE id=?", [(int)$rach['contract_id']]);
     if (!$contract) return ['ok' => false, 'msg' => 'Nie znaleziono umowy.'];
@@ -1284,7 +1284,7 @@ function rachunek_push_to_edok(int $rid, ?int $user_id, bool $papierowy = true, 
         'typ_dokumentu'    => $okres >= substr(EDOK_CUTOFF_RACHUNEK_ZLECENIE, 0, 7) ? 'rachunek_zlecenie' : 'rachunek',
         'description'      => 'Wynagrodzenie z umowy zlecenie ' . $ru . ' — ' . $osoba
                               . ($rach['okres'] ? ', okres: ' . $rach['okres'] : '') . ($rach['uwagi'] ? '. ' . $rach['uwagi'] : '')
-                              . ($byl_zaplacony ? '. Rachunek zapłacony przed przekazaniem do EODoK — powód: ' . $powod_zaplacony : ''),
+                              . ($byl_zaplacony ? '. Rachunek zapłacony przed przekazaniem do EdEK — powód: ' . $powod_zaplacony : ''),
         'kontrahent_nazwa' => $osoba,
         'nr_faktury'       => (string)($rach['numer'] ?? ''),
         'data_wystawienia' => $data,
@@ -1331,9 +1331,9 @@ function rachunek_push_to_edok(int $rid, ?int $user_id, bool $papierowy = true, 
     // Domyślnie obieg papierowy: rachunek zatwierdzony na papierze → w EODoK od razu do zapłaty.
     if ($papierowy) {
         edok_zatwierdz_papierowo((int)$doc_id, 'rachunek do umowy ' . ($ru !== '' ? $ru : 'zlecenie') . ' przekazany z rejestru rachunków');
-        return ['ok' => true, 'msg' => 'Przekazano do EODoK jako ' . $number . ' — obieg papierowy, dokument do zapłaty.', 'doc_id' => $doc_id, 'number' => $number];
+        return ['ok' => true, 'msg' => 'Przekazano do EdEK jako ' . $number . ' — obieg papierowy, dokument do zapłaty.', 'doc_id' => $doc_id, 'number' => $number];
     }
-    return ['ok' => true, 'msg' => 'Przekazano do EODoK jako ' . $number . ' — eObieg rachunku (elektronicznie, 5 etapów akceptacji).', 'doc_id' => $doc_id, 'number' => $number];
+    return ['ok' => true, 'msg' => 'Przekazano do EdEK jako ' . $number . ' — eObieg rachunku (elektronicznie, 5 etapów akceptacji).', 'doc_id' => $doc_id, 'number' => $number];
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════

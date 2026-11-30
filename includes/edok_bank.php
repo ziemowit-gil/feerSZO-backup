@@ -170,7 +170,7 @@ function edok_bank_candidates(array $tx, int $limit = 5, bool $withNameOnly = fa
         $amount_ok = $brutto > 0 && abs($brutto - abs((float)$tx['kwota'])) < 0.01;
         if ($amount_ok) { $score += 50; $why[] = 'kwota'; }
         $num = _edok_bank_norm((string)$d['number']);
-        if ($num !== '' && $title !== '' && str_contains($title, $num)) { $score += 100; $why[] = 'numer EODoK w tytule'; }
+        if ($num !== '' && $title !== '' && str_contains($title, $num)) { $score += 100; $why[] = 'numer EdEK w tytule'; }
         $nr = _edok_bank_norm((string)$d['nr_faktury']);
         if (strlen($nr) >= 4 && $title !== '' && str_contains($title, $nr)) { $score += 40; $why[] = 'nr dokumentu w tytule'; }
         $rach = preg_replace('/\D/', '', (string)$d['rachunek_bankowy']);
@@ -271,7 +271,7 @@ function edok_bank_pick(array $cands, array $tx): ?array {
     if (!$withAmount) return null;
     $top = $withAmount[0];
     if (isset($withAmount[1]) && $withAmount[1]['score'] >= $top['score']) return null;
-    $strong = ['numer EODoK w tytule', 'nr dokumentu w tytule', 'rachunek kontrahenta', 'NIP w tytule', 'nr transakcji bramki', 'zapłacona z góry', 'nazwa kontrahenta (pełna)', 'nazwa kontrahenta (część)'];
+    $strong = ['numer EdEK w tytule', 'nr dokumentu w tytule', 'rachunek kontrahenta', 'NIP w tytule', 'nr transakcji bramki', 'zapłacona z góry', 'nazwa kontrahenta (pełna)', 'nazwa kontrahenta (część)'];
     if (array_intersect($top['reasons'], $strong)) return $top;
     if (count($withAmount) !== 1) return null;
     $d = $top['doc'];
@@ -536,7 +536,7 @@ function edok_bank_apply_kategoria(int $tx_id): void {
         case 'wynagrodzenie':
             $doc = edok_bank_wynagrodzenie_doc($tx, $kat);
             if ($doc) edok_bank_assign($tx_id, $doc, 'auto');
-            else db_exec("UPDATE edok_bank_tx SET ignored=1, ignore_note=? WHERE id=?", ['Wynagrodzenie — wynika z rachunku' . (!empty($kat['umowa']) ? ' (umowa ' . $kat['umowa'] : ' (') . ($kat['okres_od'] !== '' ? ', ' . edok_okres_label($kat['okres_od']) : '') . '); brak dokumentu w EODoK', $tx_id]);
+            else db_exec("UPDATE edok_bank_tx SET ignored=1, ignore_note=? WHERE id=?", ['Wynagrodzenie — wynika z rachunku' . (!empty($kat['umowa']) ? ' (umowa ' . $kat['umowa'] : ' (') . ($kat['okres_od'] !== '' ? ', ' . edok_okres_label($kat['okres_od']) : '') . '); brak dokumentu w EdEK', $tx_id]);
             break;
         case 'faktura_sprzedazy':
             $doc = edok_bank_faktura_sprzedazy_doc($tx, $kat);

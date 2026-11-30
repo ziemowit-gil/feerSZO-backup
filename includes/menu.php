@@ -398,11 +398,11 @@ function _menu_editor(): array {
         $fin_search[] = _mi('Działania','/dzialania','bi-calendar-event',['match'=>'/dzialania','kw'=>'działania projekt']);
     $fin[] = _mi('Zwroty kosztów','/contracts/zwroty/index.php','bi-receipt-cutoff',['match'=>'/contracts/zwroty/','badge'=>$cnt['zwr'],'kw'=>'zwrot koszty refundacja']);
     if ($cnt['has_edok']) {
-        $fin[] = _mi('EODoK — Dok. Księgowe','/edok/index.php','bi-journal-check',['match'=>'/edok/index','kw'=>'edok eodok akceptacja dekretacja kontrola merytoryczna formalna rachunkowa dokumenty księgowe']);
+        $fin[] = _mi('EdEK — Dok. Księgowe','/edok/index.php','bi-journal-check',['match'=>'/edok/index','kw'=>'edok eodok akceptacja dekretacja kontrola merytoryczna formalna rachunkowa dokumenty księgowe']);
         if (is_admin() || edok_has_role('upload'))
-            $fin[] = _mi('EODoK — Kolejka do opisu','/edok/queue.php','bi-inboxes',['match'=>'/edok/queue','kw'=>'kolejka do opisu zbiorczy upload wgraj pliki edok eodok']);
+            $fin[] = _mi('EdEK — Kolejka do opisu','/edok/queue.php','bi-inboxes',['match'=>'/edok/queue','kw'=>'kolejka do opisu zbiorczy upload wgraj pliki edok eodok']);
         if (is_admin() || edok_has_role('upload') || edok_has_role('ksiegowy'))
-            $fin[] = _mi('EODoK — Skrzynka faktur','/edok/mailbox.php','bi-envelope-paper',['match'=>'/edok/mailbox','kw'=>'skrzynka faktur faktury e-mail mailbox odbiór dziennik edok eodok']);
+            $fin[] = _mi('EdEK — Skrzynka faktur','/edok/mailbox.php','bi-envelope-paper',['match'=>'/edok/mailbox','kw'=>'skrzynka faktur faktury e-mail mailbox odbiór dziennik edok eodok']);
         if (is_admin() || edok_has_role('zatwierdza') || (function_exists('kdok_has_role') && kdok_has_role('zatwierdza')))
         {
             $_pre = _mi('Preliminarz Płatności','/edok/preliminarz.php','bi-calendar-check',['match'=>'/edok/preliminarz','kw'=>'preliminarz płatności przelew']);

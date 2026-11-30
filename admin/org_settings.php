@@ -439,7 +439,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         unset($rr);
         org_setting_set('org_rachunki_bankowe', json_encode($rachunki_cur, JSON_UNESCAPED_UNICODE));
         flash_set('success', $now_on
-            ? 'Rachunek oznaczony jako konto dla działalności odpłatnej — będzie podpowiadany w EODoK dla dokumentów tej klasyfikacji.'
+            ? 'Rachunek oznaczony jako konto dla działalności odpłatnej — będzie podpowiadany w EdEK dla dokumentów tej klasyfikacji.'
             : 'Zdjęto oznaczenie konta dla działalności odpłatnej.');
         header('Location: ' . APP_URL . '/admin/org_settings.php?tab=rachunki'); exit;
 
@@ -1364,7 +1364,7 @@ include dirname(__DIR__) . '/includes/header.php';
   <div class="card-body">
     <p class="text-muted small mb-2">
       Indywidualny numer rachunku składkowego organizacji (PUE ZUS / eZUS) — na niego idą wszystkie składki.
-      Używany w szablonie „Przelew do ZUS” w Preliminarzu płatności EODoK (tytuł: „Składki ZUS za MM/RRRR”).
+      Używany w szablonie „Przelew do ZUS” w Preliminarzu płatności EdEK (tytuł: „Składki ZUS za MM/RRRR”).
       <?php if ($zus_nrs_cfg === ''): ?>
       <br><span class="text-warning-emphasis">Nie skonfigurowano — przelewy użyją numeru domyślnego <code><?= h(format_iban_pl(EDOK_ZUS_NRS_DOMYSLNY)) ?></code>, ale przed pierwszym przelewem trzeba go potwierdzić.</span>
       <?php endif; ?>

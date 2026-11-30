@@ -11,15 +11,15 @@ $srcLabel = ['ksef' => 'KSeF', 'pdf' => 'PDF (OCR)'];
 $fmtDate = fn($d) => preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', (string)$d, $m) ? "{$m[3]}.{$m[2]}.{$m[1]}" : (string)$d;
 ?>
 <div class="d-flex align-items-center flex-wrap mb-3 gap-2">
-  <a href="<?= APP_URL ?>/edok/index.php" class="btn btn-sm btn-outline-secondary" aria-label="Wróć do listy EODoK"><i class="bi bi-arrow-left" aria-hidden="true"></i></a>
+  <a href="<?= APP_URL ?>/edok/index.php" class="btn btn-sm btn-outline-secondary" aria-label="Wróć do listy EdEK"><i class="bi bi-arrow-left" aria-hidden="true"></i></a>
   <h1 class="h4 mb-0"><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i> Dodaj dokumenty</h1>
   <a href="<?= APP_URL ?>/uslugi-it/uslugi/eodok/import-faktur" class="btn btn-sm btn-outline-secondary ms-auto" target="_blank" rel="noopener"><i class="bi bi-question-circle" aria-hidden="true"></i> Instrukcja<span class="visually-hidden"> (otwiera się w nowej karcie)</span></a>
-  <a href="<?= h(route('edokImport.dups')) ?>" class="btn btn-sm btn-outline-danger"><i class="bi bi-files" aria-hidden="true"></i> Duplikaty już w EODoK</a>
+  <a href="<?= h(route('edokImport.dups')) ?>" class="btn btn-sm btn-outline-danger"><i class="bi bi-files" aria-hidden="true"></i> Duplikaty już w EdEK</a>
 </div>
 
 <?= flash_html() ?>
 
-<p class="text-muted small mb-3">Faktury trafiają najpierw tutaj i system sprawdza, czy nie ma ich już w EODoK. Faktury z KSeF pobierają się też same co 3 godziny, a załączniki z <a href="<?= APP_URL ?>/edok/mailbox.php">skrzynki faktur</a> trafiają do <a href="<?= APP_URL ?>/edok/queue.php">kolejki do opisu</a>.</p>
+<p class="text-muted small mb-3">Faktury trafiają najpierw tutaj i system sprawdza, czy nie ma ich już w EdEK. Faktury z KSeF pobierają się też same co 3 godziny, a załączniki z <a href="<?= APP_URL ?>/edok/mailbox.php">skrzynki faktur</a> trafiają do <a href="<?= APP_URL ?>/edok/queue.php">kolejki do opisu</a>.</p>
 
 <?php if ($recent): ?>
 <div class="alert alert-info d-flex flex-wrap align-items-center gap-2 py-2">
@@ -53,7 +53,7 @@ $fmtDate = fn($d) => preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', (string)$d, $m) ?
           <div class="col-sm-3"><label class="form-label small mb-1" for="ki_to">Do</label><input type="date" id="ki_to" name="to" class="form-control form-control-sm" value="<?= date('Y-m-d') ?>" required></div>
           <div class="col-sm-2"><button class="btn btn-sm btn-primary w-100"><i class="bi bi-search" aria-hidden="true"></i> Sprawdź</button></div>
         </form>
-        <p class="form-text small mb-0 mt-2">Faktury, których numer KSeF już jest w EODoK, nie są pobierane drugi raz.</p>
+        <p class="form-text small mb-0 mt-2">Faktury, których numer KSeF już jest w EdEK, nie są pobierane drugi raz.</p>
         <?php $ksefLast = (string)org_setting('edok_ksef_auto_last'); if ($ksefLast !== ''): [$kt, $kb] = array_pad(explode("\n", $ksefLast, 2), 2, ''); ?>
         <details class="small mt-2"><summary>Ostatnie automatyczne pobranie z KSeF: <?= h($kt) ?></summary><pre class="small mb-0" style="white-space:pre-wrap"><?= h($kb) ?></pre></details>
         <?php endif; ?>
@@ -177,7 +177,7 @@ $fmtDate = fn($d) => preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', (string)$d, $m) ?
               onclick="return confirm('Usunąć z poczekalni <?= count($powt) ?> powtórzonych pozycji (ta sama faktura jest wyżej na liście)?');"><i class="bi bi-files" aria-hidden="true"></i> Usuń powtórzone (<?= count($powt) ?>)</button>
       <?php endif; ?>
       <button class="btn btn-outline-danger btn-sm<?= !empty($powt) ? '' : ' ms-auto' ?>" formaction="<?= h(route('edokImport.discard')) ?>"
-              onclick="return confirm('Usunąć zaznaczone z poczekalni? Nie trafią do EODoK.');"><i class="bi bi-trash" aria-hidden="true"></i> Usuń zaznaczone z poczekalni</button>
+              onclick="return confirm('Usunąć zaznaczone z poczekalni? Nie trafią do EdEK.');"><i class="bi bi-trash" aria-hidden="true"></i> Usuń zaznaczone z poczekalni</button>
     </div>
   </form>
   <?php endif; ?>

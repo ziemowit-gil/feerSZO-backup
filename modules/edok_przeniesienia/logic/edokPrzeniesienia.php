@@ -118,7 +118,7 @@ function edokPrzDocBlocked(array $doc): ?string {
 /** PIN EODoK albo aktywna sesja PIN. Zwraca komunikat błędu albo null. */
 function edokPrzCheckPin(int $userId, string $pin, int $docId): ?string {
     if (edok_pin_session_until($userId) > 0) return null;
-    if ($pin === '') return 'Podaj PIN EODoK.';
+    if ($pin === '') return 'Podaj PIN EdEK.';
     return edok_pin_verify_for_decision($userId, $pin, $docId, 'dekretacja');
 }
 
@@ -153,7 +153,7 @@ function edokPrzInsert(array $doc, string $zKey, string $rodzajDo, string $proje
  */
 function edokPrzAdd(int $docId, string $zKey, string $rodzajDo, string $projektDo, ?float $kwota, string $uzasadnienie, int $userId, string $pin): ?string {
     edokPrzMigrate();
-    if (!edokPrzCanMove()) return 'Przenosić koszty może administrator albo osoba z rolą „Dekretacja” w EODoK.';
+    if (!edokPrzCanMove()) return 'Przenosić koszty może administrator albo osoba z rolą „Dekretacja” w EdEK.';
     $doc = db_one("SELECT * FROM edok_documents WHERE id = ?", [$docId]);
     if (!$doc) return 'Nie ma takiego dokumentu.';
     if ($why = edokPrzDocBlocked($doc)) return 'Nie można przenieść kosztu: ' . $why . '.';
@@ -174,7 +174,7 @@ function edokPrzAdd(int $docId, string $zKey, string $rodzajDo, string $projektD
 /** Anulowanie przeniesienia (wpis zostaje, oznaczony jako anulowany). Zwraca komunikat błędu albo null. */
 function edokPrzCancel(int $przId, int $userId, string $powod, string $pin): ?string {
     edokPrzMigrate();
-    if (!edokPrzCanMove()) return 'Anulować przeniesienie może administrator albo osoba z rolą „Dekretacja” w EODoK.';
+    if (!edokPrzCanMove()) return 'Anulować przeniesienie może administrator albo osoba z rolą „Dekretacja” w EdEK.';
     $p = db_one("SELECT * FROM edok_przeniesienia WHERE id = ?", [$przId]);
     if (!$p || $p['anulowane_at']) return 'To przeniesienie nie istnieje albo już je anulowano.';
     $powod = mb_substr(trim($powod), 0, 500);
@@ -201,7 +201,7 @@ function edokPrzCancel(int $przId, int $userId, string $powod, string $pin): ?st
 function edokPrzBulk(array $ids, string $rodzajDo, string $projektDo, string $uzasadnienie, int $userId, string $pin): array {
     edokPrzMigrate();
     $res = ['error' => null, 'done' => [], 'skipped' => []];
-    if (!edokPrzCanMove()) { $res['error'] = 'Przenosić koszty może administrator albo osoba z rolą „Dekretacja” w EODoK.'; return $res; }
+    if (!edokPrzCanMove()) { $res['error'] = 'Przenosić koszty może administrator albo osoba z rolą „Dekretacja” w EdEK.'; return $res; }
     $cel = edokPrzCel($rodzajDo, $projektDo, $uzasadnienie);
     if (is_string($cel)) { $res['error'] = $cel; return $res; }
     [$rodzajDo, $projektDo, $uzasadnienie] = $cel;
@@ -271,7 +271,7 @@ function edokPrzPdfSection(string $od, string $do): string {
     $e = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES);
     $h = '<h2>Przeniesienia kosztów w okresie (' . count($rows) . ')</h2>'
        . '<p>Dekretacja na dokumencie się nie zmienia. Koszt przenosi osobny wpis zatwierdzony PIN-em: zaksięguj przeksięgowanie z działania „Skąd” na „Dokąd”. Anulowany wpis odwróć.</p>'
-       . '<table><thead><tr><th>Data</th><th>Nr EODoK</th><th>Kontrahent / nr faktury</th><th>Skąd</th><th>Dokąd</th><th class="r">Kwota brutto</th><th>Uzasadnienie</th><th>Kto</th><th>Stan</th></tr></thead><tbody>';
+       . '<table><thead><tr><th>Data</th><th>Nr EdEK</th><th>Kontrahent / nr faktury</th><th>Skąd</th><th>Dokąd</th><th class="r">Kwota brutto</th><th>Uzasadnienie</th><th>Kto</th><th>Stan</th></tr></thead><tbody>';
     foreach ($rows as $p) {
         $h .= '<tr><td>' . $e(date('d.m.Y', strtotime($p['created_at']))) . '</td><td>' . $e($p['number']) . '</td><td>' . $e($p['kontrahent_nazwa']) . ($p['nr_faktury'] ? '<br>' . $e($p['nr_faktury']) : '') . '</td>'
             . '<td>' . $e(edokPrzLabel($p['rodzaj_z'], $p['projekt_z'])) . '</td><td>' . $e(edokPrzLabel($p['rodzaj_do'], $p['projekt_do'])) . '</td>'
@@ -284,7 +284,7 @@ function edokPrzPdfSection(string $od, string $do): string {
 function edokPrzSheet(string $od, string $do): ?array {
     $rows = edokPrzOkres($od, $do);
     if (!$rows) return null;
-    return ['cols' => ['Data', 'Nr EODoK', 'Kontrahent', 'Nr faktury', 'Skąd', 'Dokąd', 'Kwota brutto', 'Waluta', 'Uzasadnienie', 'Kto', 'Stan'],
+    return ['cols' => ['Data', 'Nr EdEK', 'Kontrahent', 'Nr faktury', 'Skąd', 'Dokąd', 'Kwota brutto', 'Waluta', 'Uzasadnienie', 'Kto', 'Stan'],
         'num' => [6], 'sum' => false, 'widths' => [12, 18, 30, 18, 30, 30, 14, 8, 40, 20, 30],
         'rows' => array_map(fn($p) => [date('Y-m-d', strtotime($p['created_at'])), (string)$p['number'], (string)$p['kontrahent_nazwa'], (string)$p['nr_faktury'],
             edokPrzLabel($p['rodzaj_z'], $p['projekt_z']), edokPrzLabel($p['rodzaj_do'], $p['projekt_do']), (float)$p['kwota'], $p['waluta'],

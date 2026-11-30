@@ -201,7 +201,7 @@ function edokMonthSend(string $ym, string $email, array $user): void {
     $label = edokMonthLabel($ym);
     $html = '<p>' . edokMonthMailText($ym) . '</p>'
         . '<p>' . htmlspecialchars((string)($user['name'] ?? '')) . '<br>' . htmlspecialchars(ORG_NAME) . '</p>';
-    mail_queue_add($email, '', 'Rozliczenie miesiąca ' . $label . ' (EODoK)', $html, '', 'edok_month', null, '', true,
+    mail_queue_add($email, '', 'Rozliczenie miesiąca ' . $label . ' (EdEK)', $html, '', 'edok_month', null, '', true,
         [['path' => $pdf, 'name' => 'rozliczenie_' . $ym . '.pdf', 'mime' => 'application/pdf', 'size' => (int)@filesize(UPLOAD_DIR . $pdf)]]);
     db_exec("UPDATE edok_month_close SET sent_to = ?, sent_at = ? WHERE ym = ?", [$email, date('Y-m-d H:i:s'), $ym]);
     require_once dirname(__DIR__, 2) . '/audit_logs/logic/audit_logs.php';
@@ -238,5 +238,5 @@ function edokDigest(): array {
 
 /** Treść e-maila do księgowej (pokazywana w kreatorze przed wysłaniem). */
 function edokMonthMailText(string $ym): string {
-    return 'W załączniku podsumowanie rozliczenia miesiąca ' . htmlspecialchars(edokMonthLabel($ym)) . ' z EODoK: dokumenty, sumy przychodów i wydatków oraz operacje z wyciągów bez dokumentu.';
+    return 'W załączniku podsumowanie rozliczenia miesiąca ' . htmlspecialchars(edokMonthLabel($ym)) . ' z EdEK: dokumenty, sumy przychodów i wydatków oraz operacje z wyciągów bez dokumentu.';
 }

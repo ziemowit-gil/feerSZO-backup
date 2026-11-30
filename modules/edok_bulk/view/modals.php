@@ -119,13 +119,13 @@ $edbToday   = date('Y-m-d');
         <div class="edb-sum" data-edb-sum="sign"></div>
         <p class="small text-muted mb-3">W każdym dokumencie system zaakceptuje po kolei etapy, do których masz rolę — tak jak „Weryfikuj i podpisz wszystkie” na karcie dokumentu. Każdy etap trafia osobno do historii i na kartę akceptacji. Dokumenty z brakami, z decyzją „z uwagami” albo bez Twojego etapu zostaną pominięte z podaniem powodu.</p>
         <?php if (!$edbPinSet): ?>
-        <div class="alert alert-warning py-2 small mb-0" role="alert"><i class="bi bi-shield-exclamation me-1" aria-hidden="true"></i>Nie masz ustawionego PIN-u EODoK. <a href="<?= APP_URL ?>/edok/ustaw_pin.php">Ustaw PIN</a>, żeby akceptować dokumenty.</div>
+        <div class="alert alert-warning py-2 small mb-0" role="alert"><i class="bi bi-shield-exclamation me-1" aria-hidden="true"></i>Nie masz ustawionego PIN-u EdEK. <a href="<?= APP_URL ?>/edok/ustaw_pin.php">Ustaw PIN</a>, żeby akceptować dokumenty.</div>
         <?php else: ?>
         <?php if ($edbSession): ?>
         <p class="small text-success mb-3"><i class="bi bi-shield-check me-1" aria-hidden="true"></i>Sesja PIN aktywna — PIN niepotrzebny.</p>
         <?php else: ?>
         <div class="mb-3">
-          <label class="form-label" for="edbPin">PIN EODoK</label>
+          <label class="form-label" for="edbPin">PIN EdEK</label>
           <input type="password" class="form-control form-control-sm" id="edbPin" name="pin" inputmode="numeric" pattern="\d{6}" maxlength="6" autocomplete="one-time-code" required aria-describedby="edbPinHelp">
           <div id="edbPinHelp" class="form-text">Jeden PIN dla wszystkich zaznaczonych dokumentów. Błędny PIN przerywa akcję, zanim cokolwiek zostanie podpisane.</div>
         </div>

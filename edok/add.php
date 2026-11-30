@@ -136,7 +136,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $tryb === 'dokument') {
         $granica = edok_typ_data_graniczna($typ_dokumentu);
         if ($granica !== null && $data_wystawienia < $granica) {
             $errors[] = 'Dokumenty typu „' . (EDOK_TYPES[$typ_dokumentu] ?? $typ_dokumentu) . '” wystawione przed '
-                . date_pl($granica) . ' nie są przyjmowane w EODoK — skieruj je dotychczasowym obiegiem (KDOK).';
+                . date_pl($granica) . ' nie są przyjmowane w EdEK — skieruj je dotychczasowym obiegiem (KDOK).';
         }
     }
     $brutto_num = (float) str_replace([' ', ','], ['', '.'], $kwota_brutto);
@@ -262,12 +262,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $tryb === 'dokument') {
     }
 }
 
-$PAGE_TITLE = 'Nowy dokument — EODoK';
+$PAGE_TITLE = 'Nowy dokument — EdEK';
 require_once __DIR__ . '/../includes/header.php';
 ?>
 <div class="d-flex align-items-center mb-3 gap-2">
   <a href="<?= APP_URL ?>/edok/index.php" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left"></i></a>
-  <h4 class="mb-0"><i class="bi bi-journal-plus"></i> Nowy dokument księgowy — EODoK</h4>
+  <h4 class="mb-0"><i class="bi bi-journal-plus"></i> Nowy dokument księgowy — EdEK</h4>
 </div>
 
 <ul class="nav nav-tabs mb-3" style="max-width:760px">
@@ -313,7 +313,7 @@ require_once __DIR__ . '/../includes/header.php';
       <div class="form-check mb-3">
         <input class="form-check-input" type="checkbox" name="is_test" id="is_test" value="1" <?= !empty($_POST['is_test']) ? 'checked' : '' ?>>
         <label class="form-check-label small" for="is_test">
-          Dokument testowy — numer <code>EODoK-TEST/…</code> zamiast realnej sekwencji, łatwy do zbiorczego usunięcia z listy EODoK.
+          Dokument testowy — numer <code>EODoK-TEST/…</code> zamiast realnej sekwencji, łatwy do zbiorczego usunięcia z listy EdEK.
         </label>
       </div>
       <?php endif; ?>
@@ -550,7 +550,7 @@ require_once __DIR__ . '/../includes/header.php';
             oninput="edokTytulDirty = true; document.getElementById('tytul_przelewu_auto').value = '0';">
           <button type="button" class="btn btn-outline-secondary" onclick="edokSuggestTytul(true)"><i class="bi bi-magic"></i> Generuj</button>
         </div>
-        <div class="form-text">Podpowiadany automatycznie z typu dokumentu, numeru, daty wystawienia i skróconego opisu wydatku — można nadpisać ręcznie. Numer EODoK zostanie dopisany na początku dopiero po zapisaniu (nadawany przy zapisie dokumentu).</div>
+        <div class="form-text">Podpowiadany automatycznie z typu dokumentu, numeru, daty wystawienia i skróconego opisu wydatku — można nadpisać ręcznie. Numer EdEK zostanie dopisany na początku dopiero po zapisaniu (nadawany przy zapisie dokumentu).</div>
       </div>
 
       <hr>
@@ -729,7 +729,7 @@ function edokCheckDataGraniczna() {
   var hint = document.getElementById('data_graniczna_hint');
   var granica = EDOK_FAKTURA_TYPES.indexOf(typ) !== -1 ? EDOK_CUTOFF_FAKTURA : (typ === 'rachunek' ? EDOK_CUTOFF_RACHUNEK : (typ === 'rachunek_zlecenie' ? EDOK_CUTOFF_RACHUNEK_ZLECENIE : null));
   if (granica && data && data < granica) {
-    hint.textContent = 'Ten typ dokumentu wystawiony przed ' + granica.split('-').reverse().join('.') + ' nie jest przyjmowany w EODoK — użyj dotychczasowego obiegu (KDOK).';
+    hint.textContent = 'Ten typ dokumentu wystawiony przed ' + granica.split('-').reverse().join('.') + ' nie jest przyjmowany w EdEK — użyj dotychczasowego obiegu (KDOK).';
     hint.classList.remove('d-none');
   } else {
     hint.classList.add('d-none');

@@ -19,7 +19,7 @@ $r->aliasMiddleware('usp.access', function (): void {
     if (uspCanAccess()) return;
     http_response_code(403);
     require_once dirname(__DIR__, 2) . '/includes/header.php';
-    echo '<div class="alert alert-danger m-4">Przelewy do US: dostęp ma administrator i osoba zatwierdzająca do zapłaty w EODoK.</div>';
+    echo '<div class="alert alert-danger m-4">Przelewy do US: dostęp ma administrator i osoba zatwierdzająca do zapłaty w EdEK.</div>';
     require_once dirname(__DIR__, 2) . '/includes/footer.php';
     exit;
 });

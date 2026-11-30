@@ -75,7 +75,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'impor
         $auto_docs = !empty($_POST['auto_docs']) ? edok_bank_auto_create_docs($saved['new_ids'], (int)$user['id']) : 0;
         // Wpływy za płatności z portalu /platnosci (kod w tytule / rachunek wirtualny) — rozliczane od razu
         $pp = ['matched' => 0];
-        try { require_once dirname(__DIR__) . '/modules/payment_portal/logic/paymentPortal.php'; $pp = pp_bank_auto_match((string)($user['name'] ?? 'EODoK'), (int)$user['id']); }
+        try { require_once dirname(__DIR__) . '/modules/payment_portal/logic/paymentPortal.php'; $pp = pp_bank_auto_match((string)($user['name'] ?? 'EdEK'), (int)$user['id']); }
         catch (\Throwable $e) { error_log('[platnosci] ' . $e->getMessage()); }
         flash_set('success', "Zapisano operacji: {$saved['added']}" . ($lnk_n ? ", powiązano z dokumentami: {$lnk_n}" : '') . ($lnk_err ? ' [' . implode('; ', array_unique($lnk_err)) . ']' : '') . ($own_n ? ", zarejestrowano przelewów własnych: {$own_n}" : '') . ($own_err ? ' (błędy: ' . implode('; ', array_unique($own_err)) . ')' : '') . ($saved['duplicates'] ? ", pominięto już zaimportowane: {$saved['duplicates']}" : '') . ". Dopasowano automatycznie: {$auto}." . ($auto_docs ? " Utworzono dokumentów do opisania: {$auto_docs}." : '')
             . ($pp['matched'] ? " Rozliczono płatności z portalu /platnosci: {$pp['matched']}." : ''));
@@ -104,14 +104,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'impor
 }
 
 $own_accounts = edok_rachunki_list();
-$PAGE_TITLE = 'Import wyciągu bankowego (MT940 i Elixir) — EODoK';
+$PAGE_TITLE = 'Import wyciągu bankowego (MT940 i Elixir) — EdEK';
 require_once __DIR__ . '/../includes/header.php';
 ?>
 <div class="d-flex align-items-center gap-2 mb-3">
   <a href="<?= APP_URL ?>/edok/index.php" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left"></i></a>
   <h4 class="mb-0"><i class="bi bi-bank2"></i> Import wyciągu bankowego (MT940 i Elixir)</h4>
 </div>
-<p class="text-muted small">Wgraj plik MT940 lub Elixir-0 wyeksportowany z iPKO biznes (PKO BP) — pojedynczy wyciąg albo <strong>raport zbiorczy</strong> (wiele wyciągów za kilka dni lub z kilku rachunków w jednym pliku; każda operacja zachowuje swój rachunek i numer wyciągu). Format jest rozpoznawany automatycznie, a ta sama operacja z obu formatów nie zostanie zapisana dwa razy. Możesz zapisać cały wyciąg i przypisać każdą transakcję do dokumentu EODoK (<a href="<?= APP_URL ?>/edok/wyciag.php">ekran przypisywania</a>) albo — z operacji uznaniowych (wpływów) można od razu utworzyć dokumenty przychodowe EODoK. Każdy z nich trzeba potem uzupełnić o skan wyciągu i dekretację, zanim przejdzie kontrolę merytoryczną.</p>
+<p class="text-muted small">Wgraj plik MT940 lub Elixir-0 wyeksportowany z iPKO biznes (PKO BP) — pojedynczy wyciąg albo <strong>raport zbiorczy</strong> (wiele wyciągów za kilka dni lub z kilku rachunków w jednym pliku; każda operacja zachowuje swój rachunek i numer wyciągu). Format jest rozpoznawany automatycznie, a ta sama operacja z obu formatów nie zostanie zapisana dwa razy. Możesz zapisać cały wyciąg i przypisać każdą transakcję do dokumentu EdEK (<a href="<?= APP_URL ?>/edok/wyciag.php">ekran przypisywania</a>) albo — z operacji uznaniowych (wpływów) można od razu utworzyć dokumenty przychodowe EdEK. Każdy z nich trzeba potem uzupełnić o skan wyciągu i dekretację, zanim przejdzie kontrolę merytoryczną.</p>
 
 <?php if ($errors): ?>
 <div class="alert alert-danger"><ul class="mb-0"><?php foreach ($errors as $e): ?><li><?= h($e) ?></li><?php endforeach; ?></ul></div>
@@ -199,7 +199,7 @@ require_once __DIR__ . '/../includes/header.php';
               if ($pick && !in_array((int)$pick['doc']['id'], array_map(fn($c) => (int)$c['doc']['id'], $cands), true)) array_unshift($cands, $pick);
               $pick_id = $pick ? (int)$pick['doc']['id'] : 0;
             ?>
-            <select name="link[<?= $i ?>]" class="form-select form-select-sm<?= $pick_id ? ' border-success' : '' ?>" aria-label="Dokument EODoK do powiązania z operacją">
+            <select name="link[<?= $i ?>]" class="form-select form-select-sm<?= $pick_id ? ' border-success' : '' ?>" aria-label="Dokument EdEK do powiązania z operacją">
               <option value="">— nie —</option>
               <?php foreach ($cands as $c): $d = $c['doc']; $hint = edok_bank_doc_hint($d); $hint['title'] = edok_bank_doc_title($hint); ?>
               <option value="<?= (int)$d['id'] ?>"<?= (int)$d['id'] === $pick_id ? ' selected' : '' ?> title="<?= h($hint['title']) ?>" data-hint="<?= h(json_encode($hint, JSON_UNESCAPED_UNICODE)) ?>"><?= h(((int)$d['id'] === $pick_id ? '✓ ' : '') . $d['number'] . ' · ' . mb_substr((string)$d['kontrahent_nazwa'], 0, 24) . ' · ' . $d['kwota_brutto']) ?> (<?= h(implode(', ', $c['reasons'])) ?>)</option>
@@ -207,7 +207,7 @@ require_once __DIR__ . '/../includes/header.php';
             </select>
             <?php if ($pick_id): ?><div class="small text-success mt-1">Dopasowano automatycznie: <?= h(implode(', ', $pick['reasons'])) ?></div><?php elseif ($cands): ?><div class="small text-muted mt-1">Podpowiedzi: <?= count($cands) ?>, wybierz właściwą</div><?php endif; ?>
             <div class="doc-picker-card border rounded px-2 py-1 mt-1 bg-light" hidden aria-live="polite"></div>
-            <input type="search" class="form-control form-control-sm mt-1 doc-picker-q" placeholder="Szukaj: numer, kontrahent, nr faktury, kwota" aria-label="Szukaj dokumentu EODoK do powiązania" autocomplete="off">
+            <input type="search" class="form-control form-control-sm mt-1 doc-picker-q" placeholder="Szukaj: numer, kontrahent, nr faktury, kwota" aria-label="Szukaj dokumentu EdEK do powiązania" autocomplete="off">
             <div class="list-group doc-picker-res mt-1"></div>
             </div>
           </td>
@@ -233,10 +233,10 @@ require_once __DIR__ . '/../includes/header.php';
   </div>
   <div class="form-check mb-3">
     <input class="form-check-input" type="checkbox" name="auto_docs" value="1" id="auto_docs" checked>
-    <label class="form-check-label" for="auto_docs">Nierozpoznane operacje (bez dokumentu, nie pominięte, nie przelew własny fundacji) dodaj automatycznie do EODoK jako dokumenty <strong>do opisania</strong></label>
+    <label class="form-check-label" for="auto_docs">Nierozpoznane operacje (bez dokumentu, nie pominięte, nie przelew własny fundacji) dodaj automatycznie do EdEK jako dokumenty <strong>do opisania</strong></label>
     <div class="form-text">Wpływ → dokument przychodowy, wypływ → dokument wydatkowy „Inny". Każdy trafia do obiegu z przypisaną operacją i wymaga uzupełnienia opisu, skanu i dekretacji. Odznacz, jeśli chcesz przypisać część operacji ręcznie (np. opłaty bankowe → „Pomiń").</div>
   </div>
-  <p class="text-muted small">Tylko operacje uznaniowe (wpływy) można zaimportować jako dokumenty przychodowe — wypływy nie są zaznaczalne (EODoK dla wydatków zaczyna się od faktury/rachunku, nie od wyciągu).</p>
+  <p class="text-muted small">Tylko operacje uznaniowe (wpływy) można zaimportować jako dokumenty przychodowe — wypływy nie są zaznaczalne (EdEK dla wydatków zaczyna się od faktury/rachunku, nie od wyciągu).</p>
   <button type="submit" name="do" value="save" class="btn btn-primary"><i class="bi bi-link-45deg"></i> Zapisz wyciąg i przypisz transakcje do dokumentów</button>
   <button type="submit" class="btn btn-success"><i class="bi bi-check2-all"></i> Importuj zaznaczone jako dokumenty przychodowe (projekty)</button>
   <a href="<?= APP_URL ?>/edok/mt940_import.php" class="btn btn-outline-secondary">Wgraj inny plik</a>

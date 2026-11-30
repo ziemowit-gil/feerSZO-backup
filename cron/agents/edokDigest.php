@@ -29,11 +29,11 @@ foreach ($dg['lines'] as $l) echo $ts() . '   ' . $l . "\n";
 if (!$to) { echo $ts() . " Brak adresów (edok_digest_emails) — nic nie wysłano.\n"; exit(0); }
 if (!$dg['any']) { echo $ts() . " Nic do zrobienia — bez e-maila.\n"; exit(0); }
 $url = APP_URL . '/modules/edok_import/router.php?_route=/miesiac';
-$html = '<p>Stan EODoK na ' . date('d.m.Y') . ':</p><ul><li>' . implode('</li><li>', array_map('htmlspecialchars', $dg['lines'])) . '</li></ul>'
+$html = '<p>Stan EdEK na ' . date('d.m.Y') . ':</p><ul><li>' . implode('</li><li>', array_map('htmlspecialchars', $dg['lines'])) . '</li></ul>'
       . '<p><a href="' . htmlspecialchars($url) . '">Otwórz kreator rozliczenia</a></p>';
 foreach ($to as $email) {
     if ($dry) { echo $ts() . " Podgląd: wysłałbym do {$email}\n"; continue; }
-    mail_queue_add($email, '', 'EODoK: podsumowanie ' . date('d.m.Y'), $html, '', 'edok_digest');
+    mail_queue_add($email, '', 'EdEK: podsumowanie ' . date('d.m.Y'), $html, '', 'edok_digest');
     echo $ts() . " Dodano do kolejki: {$email}\n";
 }
 echo $ts() . " Koniec.\n";

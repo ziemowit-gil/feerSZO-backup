@@ -111,7 +111,7 @@ html body .dr-page .dr-tabs a[aria-current="true"] b{color:#fff}
 <div class="container-fluid py-3 dr-page" style="max-width:1300px">
   <div class="dr-head">
     <h1 class="h4"><i class="bi bi-qr-code me-2" aria-hidden="true"></i>Rejestr dokumentów</h1>
-    <p>Numery i kody QR plików z EZD, CRM, zadań, helpdesku, korespondencji i naboru · razem <b><?= (int)$total_all ?></b> · EODoK i KDOK mają własną numerację.</p>
+    <p>Numery i kody QR plików z EZD, CRM, zadań, helpdesku, korespondencji i naboru · razem <b><?= (int)$total_all ?></b> · EdEK i KDOK mają własną numerację.</p>
   </div>
 
   <?php

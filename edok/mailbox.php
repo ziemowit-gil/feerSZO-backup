@@ -32,8 +32,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'run' 
 
 const MB_ACTIONS = [
     'queued'  => ['Do kolejki',      '#0d6efd', 'plik czeka na opisanie w kolejce'],
-    'doc'     => ['Dokument z XML',  '#198754', 'dokument EODoK założony automatycznie'],
-    'dup'     => ['Duplikat',        '#6c757d', 'faktura już jest w EODoK'],
+    'doc'     => ['Dokument z XML',  '#198754', 'dokument EdEK założony automatycznie'],
+    'dup'     => ['Duplikat',        '#6c757d', 'faktura już jest w EdEK'],
     'skipped' => ['Pominięte',       '#b45309', 'odbicie, autoodpowiedź albo nadawca spoza listy'],
     'ignored' => ['Ignorowane',      '#6c757d', 'nieobsługiwany typ lub rozmiar pliku'],
     'noatt'   => ['Bez załącznika',  '#6c757d', 'wiadomość bez plików'],
@@ -63,7 +63,7 @@ $auto = org_setting('edok_queue_mail_autodoc') === '1';
 $qs = function (array $over = []) use ($f) { $q = array_filter(array_merge($f, ['p' => 1], $over), fn($v) => $v !== '' && $v !== null); if (($q['p'] ?? 1) == 1) unset($q['p']); return '?' . http_build_query($q); };
 $flag = fn(bool $v, string $yes, string $no) => '<span class="badge ' . ($v ? 'bg-success' : 'bg-secondary') . '">' . h($v ? $yes : $no) . '</span>';
 
-$PAGE_TITLE = 'Skrzynka faktur — EODoK';
+$PAGE_TITLE = 'Skrzynka faktur — EdEK';
 require_once __DIR__ . '/../includes/header.php';
 ?>
 <div class="d-flex align-items-center mb-3 gap-2 flex-wrap">
@@ -125,7 +125,7 @@ require_once __DIR__ . '/../includes/header.php';
         <td class="text-truncate" style="max-width:200px" title="<?= h($r['att_name']) ?>"><?= $r['att_name'] !== '' ? h($r['att_name']) : '<span class="text-muted">—</span>' ?></td>
         <td><span class="badge" style="background:<?= h($col) ?>"><?= h($lbl) ?></span><?php if ($r['reason'] !== ''): ?><div class="small text-muted"><?= h($r['reason']) ?></div><?php endif; ?></td>
         <td class="text-end text-nowrap">
-          <?php if (!empty($r['doc_id'])): ?><a class="btn btn-sm btn-outline-success py-0 px-2" href="<?= APP_URL ?>/edok/view.php?id=<?= (int)$r['doc_id'] ?>" aria-label="Otwórz dokument EODoK z wiadomości od <?= h($r['from_addr']) ?>">Dokument</a><?php endif; ?>
+          <?php if (!empty($r['doc_id'])): ?><a class="btn btn-sm btn-outline-success py-0 px-2" href="<?= APP_URL ?>/edok/view.php?id=<?= (int)$r['doc_id'] ?>" aria-label="Otwórz dokument EdEK z wiadomości od <?= h($r['from_addr']) ?>">Dokument</a><?php endif; ?>
           <?php if (!empty($r['queue_id']) && db_one("SELECT 1 FROM edok_queue WHERE id = ?", [(int)$r['queue_id']])): ?><a class="btn btn-sm btn-outline-primary py-0 px-2" href="<?= APP_URL ?>/edok/add.php?queue=<?= (int)$r['queue_id'] ?>" aria-label="Opisz plik <?= h($r['att_name']) ?>">Opisz</a><?php endif; ?>
         </td>
       </tr>

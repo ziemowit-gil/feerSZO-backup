@@ -73,7 +73,7 @@ include __DIR__ . '/includes/header_crm.php';
 
 <div class="card shadow-sm mb-3"><div class="card-body">
   <h2 class="h6 mb-2"><i class="bi bi-receipt me-1" aria-hidden="true"></i>Domyślna skrzynka faktur</h2>
-  <p class="small text-muted mb-2">Ta skrzynka współdzielona jest dopisywana do Skrzynki CRM automatycznie i ma własną kolejkę „Faktury”. Odczyt dostają osoby z rolami EODoK
+  <p class="small text-muted mb-2">Ta skrzynka współdzielona jest dopisywana do Skrzynki CRM automatycznie i ma własną kolejkę „Faktury”. Odczyt dostają osoby z rolami EdEK
     (dodawanie dokumentów, główny księgowy, zatwierdzanie); kolejne osoby nadasz w Poczcie (edycja skrzynki).
     Konto M365 jest rozpoznawane przy pierwszym skanie — gdy go nie ma, skrzynka pokaże błąd w Poczcie.</p>
   <form method="post" class="row g-2 align-items-end">

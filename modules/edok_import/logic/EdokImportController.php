@@ -23,13 +23,13 @@ final class EdokImportController
         $ocrOn = edok_ocr_key_present();
         $recent = db_all("SELECT s.doc_id, d.number, d.nr_faktury, d.kontrahent_nazwa FROM edok_import_staging s JOIN edok_documents d ON d.id = s.doc_id
             WHERE (s.created_by = ? OR s.created_by IS NULL) AND s.status = 'zaimportowany' AND s.created_at >= ? ORDER BY s.id", [$this->userId(), date('Y-m-d H:i:s', strtotime('-2 days'))]);
-        return $this->page('Dodaj dokumenty — EODoK', Router::view(__DIR__ . '/../view/index.php', compact('rows', 'ksefOn', 'ocrOn', 'recent')));
+        return $this->page('Dodaj dokumenty — EdEK', Router::view(__DIR__ . '/../view/index.php', compact('rows', 'ksefOn', 'ocrOn', 'recent')));
     }
 
     public function dups(): string {
         $kier = in_array($_GET['kierunek'] ?? '', ['przychod', 'wydatek'], true) ? $_GET['kierunek'] : 'przychod';
         $groups = edokImportExistingDupGroups($kier);
-        return $this->page('Możliwe duplikaty w EODoK', Router::view(__DIR__ . '/../view/dups.php', compact('groups', 'kier')));
+        return $this->page('Możliwe duplikaty w EdEK', Router::view(__DIR__ . '/../view/dups.php', compact('groups', 'kier')));
     }
 
     public function ksef(): ?string {
@@ -45,7 +45,7 @@ final class EdokImportController
         try {
             $r = edokImportKsefFetch($from, $to, $kier);
             $msg = ($kier === 'przychod' ? 'Sprzedaż' : 'Zakupy') . " z KSeF {$from} – {$to}: do sprawdzenia {$r['staged']}"
-                . ($r['known'] ? ", już w EODoK (ten sam numer KSeF, pominięte) {$r['known']}" : '')
+                . ($r['known'] ? ", już w EdEK (ten sam numer KSeF, pominięte) {$r['known']}" : '')
                 . ($r['pending'] ? ", już czekają w poczekalni {$r['pending']}" : '') . '.';
             if ($r['errors']) $msg .= ' Błędy (' . count($r['errors']) . '): ' . implode('; ', array_slice($r['errors'], 0, 3));
             flash_set($r['errors'] ? 'warning' : 'success', $msg);
@@ -246,7 +246,7 @@ final class EdokImportController
         $st = edokMonthState($ym);
         $ksefOn = org_setting('kdok_ksef_enabled') === '1';
         $ocrOn = edok_ocr_key_present();
-        return $this->page('Kreator rozliczenia — EODoK', Router::view(__DIR__ . '/../view/month.php', compact('ym', 'krok', 'st', 'ksefOn', 'ocrOn')));
+        return $this->page('Kreator rozliczenia — EdEK', Router::view(__DIR__ . '/../view/month.php', compact('ym', 'krok', 'st', 'ksefOn', 'ocrOn')));
     }
 
     public function monthKsef(): ?string {

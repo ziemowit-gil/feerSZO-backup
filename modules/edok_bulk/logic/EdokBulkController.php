@@ -48,7 +48,7 @@ final class EdokBulkController
             edokBulkRemember('Pobranie PDF-ów (ZIP)', $res);
             return $this->back();
         }
-        $name = 'EODoK_dokumenty_' . date('Y-m-d_His') . '.zip';
+        $name = 'EdEK_dokumenty_' . date('Y-m-d_His') . '.zip';
         header('Content-Type: application/zip');
         header('Content-Disposition: attachment; filename="' . $name . '"');
         header('Content-Length: ' . filesize($res['zip']));
@@ -85,7 +85,7 @@ final class EdokBulkController
     /** Masowa zmiana parametrów: rodzaj działalności, projekt, MPK, umowa. Pole „bez zmian” = nie ruszamy. */
     public function fields(): ?string {
         if (!($ids = $this->ids())) return $this->back();
-        if (!(is_admin() || edok_has_role('upload') || edok_has_role('dekretacja'))) { flash_set('danger', 'Zmiana parametrów wymaga roli EODoK do wprowadzania dokumentów albo dekretacji.'); return $this->back(); }
+        if (!(is_admin() || edok_has_role('upload') || edok_has_role('dekretacja'))) { flash_set('danger', 'Zmiana parametrów wymaga roli EdEK do wprowadzania dokumentów albo dekretacji.'); return $this->back(); }
         $ch = [];
         if (($_POST['f_rodzaj_on'] ?? '') === '1') { $r = (string)($_POST['f_rodzaj'] ?? ''); $ch['rodzaj'] = isset(EDOK_RODZAJ_DZIALALNOSCI[$r]) ? $r : ''; }
         if (($_POST['f_projekt_on'] ?? '') === '1') $ch['projekt'] = mb_substr(trim((string)($_POST['f_projekt'] ?? '')), 0, 200);

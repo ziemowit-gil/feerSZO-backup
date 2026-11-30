@@ -232,7 +232,7 @@ function edok_mail_xml_autodoc(string $xml, string $attName, string $from, strin
     $ksef = preg_match('/^\d{10}-\d{8}-[0-9A-Fa-f]{12}-[0-9A-Fa-f]{2}$/', $base) ? strtoupper($base) : '';
     if ($ksef !== '' && (db_one("SELECT doc_id FROM edok_ksef_queue WHERE ksef_reference = ?", [$ksef]) || db_one("SELECT id FROM edok_documents WHERE ksef_reference = ?", [$ksef]))) {
         $e = db_one("SELECT id FROM edok_documents WHERE ksef_reference = ?", [$ksef]);
-        return ['action' => 'dup', 'doc_id' => $e ? (int)$e['id'] : null, 'reason' => 'duplikat — numer KSeF ' . $ksef . ' już w EODoK'];
+        return ['action' => 'dup', 'doc_id' => $e ? (int)$e['id'] : null, 'reason' => 'duplikat — numer KSeF ' . $ksef . ' już w EdEK'];
     }
     $isSales = in_array(preg_replace('/\D/', '', $mine['kontrahent_nip']), edok_org_nips(), true);
     $d = $isSales ? edok_parse_invoice_xml($xml, 'Podmiot2') : $mine;
@@ -240,7 +240,7 @@ function edok_mail_xml_autodoc(string $xml, string $attName, string $from, strin
         return ['action' => null, 'doc_id' => null, 'reason' => 'XML bez numeru faktury, kwoty lub NIP kontrahenta — do kolejki'];
     $kier = $isSales ? 'przychod' : 'wydatek';
     $dup = db_one("SELECT id FROM edok_documents WHERE kierunek = ? AND nr_faktury = ? AND kontrahent_nip = ?", [$kier, $d['nr_faktury'], $d['kontrahent_nip']]);
-    if ($dup) return ['action' => 'dup', 'doc_id' => (int)$dup['id'], 'reason' => 'duplikat — faktura ' . $d['nr_faktury'] . ' (NIP ' . $d['kontrahent_nip'] . ') już w EODoK'];
+    if ($dup) return ['action' => 'dup', 'doc_id' => (int)$dup['id'], 'reason' => 'duplikat — faktura ' . $d['nr_faktury'] . ' (NIP ' . $d['kontrahent_nip'] . ') już w EdEK'];
     $rel = edok_queue_save_bytes($xml, 'xml');
     $doc_id = $isSales ? edok_create_sales_doc($d, $rel, $ksef, 'e-mail: ' . $from . ' (auto)') : edok_create_purchase_doc_from_mail($d, $rel, $ksef, $from, $received);
     return ['action' => 'doc', 'doc_id' => $doc_id, 'reason' => ($isSales ? 'faktura sprzedaży' : 'faktura zakupu') . ' ' . $d['nr_faktury']];
@@ -307,7 +307,7 @@ function edok_queue_mail_ingest(): array {
                     }
                     $rel = edok_queue_save_bytes($bytes, $ext);
                     $note = $subject;
-                    if ($msgDocs && $ext !== 'xml') $note = trim($subject . ' — z tej wiadomości powstał dokument EODoK (z XML); ten plik to prawdopodobnie wizualizacja faktury');
+                    if ($msgDocs && $ext !== 'xml') $note = trim($subject . ' — z tej wiadomości powstał dokument EdEK (z XML); ten plik to prawdopodobnie wizualizacja faktury');
                     $qid = db_insert('edok_queue', [
                         'file_path' => $rel, 'orig_name' => $name, 'file_size' => strlen($bytes),
                         'note' => $note, 'uploaded_by' => 0, 'uploader_name' => 'e-mail: ' . $from,

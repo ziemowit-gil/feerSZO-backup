@@ -39,7 +39,7 @@ if (($_GET['export'] ?? '') === 'pdf') {
         'default_font' => 'dejavusans', 'tempDir' => $tmp_dir,
     ]);
     $org = defined('ORG_NAME') ? ORG_NAME : '';
-    $mpdf->SetTitle('EODoK — tabela analityczna przychody/koszty ' . $okres_label);
+    $mpdf->SetTitle('EdEK — tabela analityczna przychody/koszty ' . $okres_label);
 
     $html = '<style>
       * { box-sizing: border-box; } body { font-family: Arial, Helvetica, sans-serif; font-size: 11px; color: #000; }
@@ -49,7 +49,7 @@ if (($_GET['export'] ?? '') === 'pdf') {
       td.num { text-align: right; font-family: monospace; } tr.totals td { font-weight: 700; background: #f5f5f5; }
       td.neg { color: #b00000; }
     </style>';
-    $html .= '<h1>' . h($org ?: 'EODoK') . ' — Tabela analityczna: przychody i koszty</h1>';
+    $html .= '<h1>' . h($org ?: 'EdEK') . ' — Tabela analityczna: przychody i koszty</h1>';
     $html .= '<div class="sub">Okres: ' . h($okres_label) . ' · dokumenty zaakceptowane · wygenerowano ' . date('d.m.Y H:i') . ' przez ' . h(current_user()['name'] ?? '—') . '</div>';
     $html .= '<table><thead><tr><th>Klasyfikacja</th><th>Przychody netto</th><th>Przychody brutto</th><th>Wydatki netto</th><th>Wydatki brutto</th><th>Wynik (' . h($baza_label) . ')</th></tr></thead><tbody>';
     foreach ($groups as $g) {
@@ -64,7 +64,7 @@ if (($_GET['export'] ?? '') === 'pdf') {
         . '<td class="num' . ($totals[$wynik_key] < 0 ? ' neg' : '') . '">' . $fmt($totals[$wynik_key]) . '</td></tr>';
     $html .= '</tbody></table>';
     $mpdf->WriteHTML($html);
-    $mpdf->Output('EODoK_analityczna_' . $data_od . '_' . $data_do . '.pdf', \Mpdf\Output\Destination::INLINE);
+    $mpdf->Output('EdEK_analityczna_' . $data_od . '_' . $data_do . '.pdf', \Mpdf\Output\Destination::INLINE);
     exit;
 }
 
@@ -73,18 +73,18 @@ if (($_GET['export'] ?? '') === 'xlsx') {
     require_once __DIR__ . '/../includes/xlsx.php';
     $x = new XlsxWriter();
     $x->addSheet('Analityczna');
-    $x->writeRow(['Tabela analityczna przychody/koszty — EODoK', 'Okres: ' . $okres_label]);
+    $x->writeRow(['Tabela analityczna przychody/koszty — EdEK', 'Okres: ' . $okres_label]);
     $x->writeRow([]);
     $x->writeRow(['Klasyfikacja', 'Przychody netto', 'Przychody brutto', 'Wydatki netto', 'Wydatki brutto', 'Wynik (' . $baza_label . ')'], ['header']);
     foreach ($groups as $g) {
         $x->writeRow([$g['label'], $g['przychod_netto'], $g['przychod_brutto'], $g['wydatek_netto'], $g['wydatek_brutto'], $g[$wynik_key]]);
     }
     $x->writeRow(['RAZEM', $totals['przychod_netto'], $totals['przychod_brutto'], $totals['wydatek_netto'], $totals['wydatek_brutto'], $totals[$wynik_key]], ['header']);
-    $x->output('EODoK_analityczna_' . $data_od . '_' . $data_do . '.xlsx');
+    $x->output('EdEK_analityczna_' . $data_od . '_' . $data_do . '.xlsx');
     exit;
 }
 
-$PAGE_TITLE = 'Tabela analityczna przychody/koszty — EODoK';
+$PAGE_TITLE = 'Tabela analityczna przychody/koszty — EdEK';
 require_once __DIR__ . '/../includes/header.php';
 ?>
 <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
@@ -101,7 +101,7 @@ require_once __DIR__ . '/../includes/header.php';
     </a>
   </div>
 </div>
-<p class="text-muted small">Zaakceptowane dokumenty EODoK w wybranym okresie (wg daty wpływu / wystawienia), pogrupowane wg klasyfikacji. Wynik = przychody − wydatki, liczone na podstawie <?= h($baza_label) ?>.</p>
+<p class="text-muted small">Zaakceptowane dokumenty EdEK w wybranym okresie (wg daty wpływu / wystawienia), pogrupowane wg klasyfikacji. Wynik = przychody − wydatki, liczone na podstawie <?= h($baza_label) ?>.</p>
 
 <form method="get" class="row g-2 mb-3 align-items-end">
   <div class="col-auto">

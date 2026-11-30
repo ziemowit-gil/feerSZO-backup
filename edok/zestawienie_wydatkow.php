@@ -127,7 +127,7 @@ $fname = 'Zestawienie_' . $rodzaj . '_' . $data_od . '_' . $data_do;
 
 /** Tabela zestawienia (ta sama na ekranie, w wydruku i w PDF). */
 $tableHtml = function (array $groups, array $total, bool $przych = false) use ($fmt, $dpl, $platnosc, $opis): string {
-    $h = '<table class="zw-table"><thead><tr><th class="lp">Lp.</th><th>Data</th><th>Nr EODoK</th><th>Kontrahent</th><th>Nr faktury</th><th>Opis</th>'
+    $h = '<table class="zw-table"><thead><tr><th class="lp">Lp.</th><th>Data</th><th>Nr EdEK</th><th>Kontrahent</th><th>Nr faktury</th><th>Opis</th>'
        . '<th class="num">Netto</th><th class="num">VAT</th><th class="num">Brutto</th><th>' . ($przych ? 'Stan' : 'Zapłata') . '</th></tr></thead>';
     $lp = 0;
     foreach ($groups as $g) {
@@ -215,7 +215,7 @@ if (($_GET['export'] ?? '') === 'xlsx') {
     }
     if ($groupsP) {
         $x->addSheet('Przychody wg działania');
-        $x->writeRow(['Działanie', 'Lp.', 'Data', 'Nr EODoK', 'Źródło / kontrahent', 'NIP', 'Nr dokumentu', 'Opis', 'Netto', 'VAT', 'Brutto', 'Stan'], ['header']);
+        $x->writeRow(['Działanie', 'Lp.', 'Data', 'Nr EdEK', 'Źródło / kontrahent', 'NIP', 'Nr dokumentu', 'Opis', 'Netto', 'VAT', 'Brutto', 'Stan'], ['header']);
         $lp = 0;
         foreach ($groupsP as $g) {
             foreach ($g['docs'] as $d) $x->writeRow([$g['label'], ++$lp, $dpl($d['data_dok']), $d['number'], (string)$d['kontrahent_nazwa'], (string)$d['kontrahent_nip'], (string)$d['nr_faktury'], $opis($d),
@@ -228,7 +228,7 @@ if (($_GET['export'] ?? '') === 'xlsx') {
     $x->addSheet('Wydatki wg działania');
     $x->writeRow([$tytul, 'Okres: ' . $okres_label, $zakres_label]);
     $x->writeRow([]);
-    $x->writeRow(['Działanie', 'Lp.', 'Data', 'Nr EODoK', 'Kontrahent', 'NIP', 'Nr faktury', 'Opis', 'Netto', 'VAT', 'Brutto', 'Zapłata'], ['header']);
+    $x->writeRow(['Działanie', 'Lp.', 'Data', 'Nr EdEK', 'Kontrahent', 'NIP', 'Nr faktury', 'Opis', 'Netto', 'VAT', 'Brutto', 'Zapłata'], ['header']);
     $lp = 0;
     foreach ($groups as $g) {
         foreach ($g['docs'] as $d) {
@@ -250,7 +250,7 @@ $prev = date('Y-m', strtotime($ym . '-01 -1 month'));
 $next = date('Y-m', strtotime($ym . '-01 +1 month'));
 $monthQ = fn(string $m) => APP_URL . '/edok/zestawienie_wydatkow.php?' . http_build_query(['ym' => $m, 'zakres' => $zakres, 'dzialanie' => $dzialanie, 'rodzaj' => $rodzaj]);
 
-$PAGE_TITLE = $tytul . ' — EODoK';
+$PAGE_TITLE = $tytul . ' — EdEK';
 require_once __DIR__ . '/../includes/header.php';
 ?>
 <style>
@@ -279,7 +279,7 @@ require_once __DIR__ . '/../includes/header.php';
 </style>
 <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2 d-print-none">
   <div class="d-flex align-items-center gap-2">
-    <a href="<?= APP_URL ?>/edok/index.php" class="btn btn-sm btn-outline-secondary" aria-label="Wróć do listy EODoK"><i class="bi bi-arrow-left" aria-hidden="true"></i></a>
+    <a href="<?= APP_URL ?>/edok/index.php" class="btn btn-sm btn-outline-secondary" aria-label="Wróć do listy EdEK"><i class="bi bi-arrow-left" aria-hidden="true"></i></a>
     <h1 class="h4 mb-0"><i class="bi bi-printer" aria-hidden="true"></i> <?= h($tytul) ?></h1>
   </div>
   <div class="d-flex gap-2">

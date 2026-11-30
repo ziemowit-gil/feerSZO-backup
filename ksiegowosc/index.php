@@ -106,9 +106,9 @@ require_once __DIR__ . '/../includes/header.php';
 <div class="alert alert-info d-flex align-items-center gap-2 mb-3">
   <i class="bi bi-info-circle-fill fs-5"></i>
   <div>
-    Ten moduł (KDOK) został zastąpiony modułem <strong>EODoK</strong> — pełnym, 5-etapowym obiegiem akceptacji
+    Ten moduł (KDOK) został zastąpiony modułem <strong>EdEK</strong> — pełnym, 5-etapowym obiegiem akceptacji
     (kontrola merytoryczna → formalno-prawna → rachunkowa → dekretacja → zatwierdzenie). Nowe dokumenty dodawaj
-    w <a href="<?= APP_URL ?>/edok/index.php" class="alert-link">EODoK</a>. Tutaj zostaje dostęp do istniejących
+    w <a href="<?= APP_URL ?>/edok/index.php" class="alert-link">EdEK</a>. Tutaj zostaje dostęp do istniejących
     dokumentów, Preliminarza Płatności i synchronizacji KSeF do czasu zamknięcia trwających rozliczeń.
   </div>
 </div>

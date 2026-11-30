@@ -34,7 +34,7 @@ $zp_pfs    = edok_proformy_do_rozliczenia($zp_pf_id ?: null, $zp_doc_id);
 
   <div id="zp_proforma_info" class="alert alert-info py-2 small mb-2" style="display:none">
     <i class="bi bi-info-circle"></i> Proforma nie jest dokumentem księgowym. Przejdzie obieg jako podstawa zapłaty i trafi do eksportu przelewów.
-    Gdy przyjdzie faktura końcowa, dodaj ją w EODoK i wskaż tę proformę w polu „Rozlicza proformę” — faktura nie zostanie zapłacona drugi raz.
+    Gdy przyjdzie faktura końcowa, dodaj ją w EdEK i wskaż tę proformę w polu „Rozlicza proformę” — faktura nie zostanie zapłacona drugi raz.
   </div>
 
   <div id="zp_proforma_wrap" class="border rounded p-2 mb-2" style="display:none">
@@ -45,7 +45,7 @@ $zp_pfs    = edok_proformy_do_rozliczenia($zp_pf_id ?: null, $zp_doc_id);
     <div id="zp_pf_select_wrap" class="mt-2" style="<?= $zp_na_pf ? '' : 'display:none' ?>">
     <label class="form-label small mb-1" for="zp_proforma_id">Proforma (zapłacona wcześniej)</label>
     <select name="proforma_id" id="zp_proforma_id" class="form-select form-select-sm" <?= $zp_dis ?> onchange="edokZpSync(true)">
-      <option value="">— proforma spoza EODoK / nie wskazuję —</option>
+      <option value="">— proforma spoza EdEK / nie wskazuję —</option>
       <?php foreach ($zp_pfs as $p): ?>
       <option value="<?= (int)$p['id'] ?>" <?= $zp_pf_id === (int)$p['id'] ? 'selected' : '' ?>
         data-nazwa="<?= h($p['kontrahent_nazwa']) ?>" data-nip="<?= h($p['kontrahent_nip']) ?>">

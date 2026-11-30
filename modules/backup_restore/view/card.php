@@ -16,7 +16,7 @@ $_brUrl   = APP_URL . '/modules/backup_restore/router.php';
       <div class="text-body-secondary">Brak lokalnych kopii bazy do przywrócenia.</div>
     <?php else: ?>
       <p class="mb-2">Odzyskanie danych z kopii bazy: najpierw porównasz liczbę wierszy w tabelach (teraz / w kopii), potem przywrócisz
-        <strong>tylko wybrane tabele</strong> (np. dokumenty EODoK) albo całą bazę. Przed przywróceniem system sam robi kopię bieżącej bazy.</p>
+        <strong>tylko wybrane tabele</strong> (np. dokumenty EdEK) albo całą bazę. Przed przywróceniem system sam robi kopię bieżącej bazy.</p>
       <?php if (!$_brDef || !$_brDef['isYesterday']): ?>
       <div class="text-body-secondary mb-2"><i class="bi bi-info-circle" aria-hidden="true"></i> Brak kopii z wczoraj — domyślnie wybrana najnowsza wcześniejsza.</div>
       <?php endif; ?>

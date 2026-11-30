@@ -14,7 +14,7 @@ $uses = fn(array $d) => $usage[$d['rodzaj'] . '|' . mb_strtolower(trim($d['nazwa
   <h1 class="h4 mb-0"><i class="bi bi-diagram-2" aria-hidden="true"></i> Słownik działań</h1>
   <div class="d-flex gap-2">
     <?php if ($can): ?><button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#dzEdit" data-id="0"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nowe działanie</button><?php endif; ?>
-    <a href="<?= APP_URL ?>/edok/index.php" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left" aria-hidden="true"></i> EODoK</a>
+    <a href="<?= APP_URL ?>/edok/index.php" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left" aria-hidden="true"></i> EdEK</a>
   </div>
 </div>
 <?= flash_html() ?>

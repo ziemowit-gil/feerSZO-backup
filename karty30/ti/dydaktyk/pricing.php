@@ -59,7 +59,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $x = ti_op_refund($oid, $gr, (string)($_POST['account'] ?? ''), (string)($_POST['title'] ?? ''), '', $by, $uid);
             if (is_string($x)) { $res = $x; break; }
             $ed = db_one("SELECT edok_doc_id FROM overpayment_transactions WHERE id=?", [$x]);
-            $res = 0; $ok = 'Zwrot zarejestrowany' . (!empty($ed['edok_doc_id']) ? ' i przekazany do obiegu akceptacji EODoK (dokument #' . (int)$ed['edok_doc_id'] . ').' : '. Dokument w EODoK nie powstał — sprawdź audyt.'); break;
+            $res = 0; $ok = 'Zwrot zarejestrowany' . (!empty($ed['edok_doc_id']) ? ' i przekazany do obiegu akceptacji EdEK (dokument #' . (int)$ed['edok_doc_id'] . ').' : '. Dokument w EdEK nie powstał — sprawdź audyt.'); break;
         case 'settle_issue':
         case 'settle_issue_all':
             $mm = preg_match('/^(\d{4})-(\d{2})$/', (string)($_POST['_m'] ?? ''), $mx) ? [(int)$mx[1], max(1, min(12, (int)$mx[2]))] : [(int)date('Y'), (int)date('n')];
@@ -911,13 +911,13 @@ $gv = ($_GET['v'] ?? 'tabela') === 'karty' ? 'karty' : 'tabela';
             <td class="pr-3 text-right tabular-nums font-semibold text-sky-700"><?= $fmt($o['amount']) ?></td>
             <td class="text-right whitespace-nowrap"><a class="text-xs text-slate-500 hover:underline" href="overpayments.php" title="Zaliczenie na FVAT/grupę, przeksięgowanie, historia">więcej</a></td></tr>
           <tr><td colspan="4" class="pb-2">
-            <details class="rounded border border-slate-200"><summary class="cursor-pointer px-2 py-1 text-xs font-medium text-navy-700">Zwrot na rachunek (→ EODoK)</summary>
-              <form method="post" class="grid gap-2 border-t border-slate-200 p-2 sm:grid-cols-2" onsubmit="return confirm('Zarejestrować zwrot i przekazać go do obiegu akceptacji EODoK?')">
+            <details class="rounded border border-slate-200"><summary class="cursor-pointer px-2 py-1 text-xs font-medium text-navy-700">Zwrot na rachunek (→ EdEK)</summary>
+              <form method="post" class="grid gap-2 border-t border-slate-200 p-2 sm:grid-cols-2" onsubmit="return confirm('Zarejestrować zwrot i przekazać go do obiegu akceptacji EdEK?')">
                 <input type="hidden" name="_csrf" value="<?= $csrf ?>"><input type="hidden" name="_op" value="op_refund"><input type="hidden" name="_tab" value="settle"><input type="hidden" name="op_id" value="<?= (int)$o['id'] ?>">
                 <div><label class="lbl" for="oa-<?= (int)$o['id'] ?>">Rachunek do zwrotu (26 cyfr)</label><input id="oa-<?= (int)$o['id'] ?>" name="account" class="inp font-mono" required placeholder="PL…"></div>
                 <div><label class="lbl" for="oq-<?= (int)$o['id'] ?>">Kwota (puste = cała <?= $fmt($o['amount']) ?>)</label><input id="oq-<?= (int)$o['id'] ?>" name="amount" class="inp" inputmode="decimal"></div>
                 <div class="sm:col-span-2"><label class="lbl" for="ot-<?= (int)$o['id'] ?>">Tytuł przelewu</label><input id="ot-<?= (int)$o['id'] ?>" name="title" class="inp" required maxlength="140" value="Zwrot nadpłaty za zajęcia — <?= h($o['participant_name']) ?>"></div>
-                <div class="sm:col-span-2 text-right"><button class="btn-pri">Zwróć i wyślij do EODoK</button></div>
+                <div class="sm:col-span-2 text-right"><button class="btn-pri">Zwróć i wyślij do EdEK</button></div>
               </form></details>
             <details class="mt-1 rounded border border-red-200"><summary class="cursor-pointer px-2 py-1 text-xs font-medium text-red-700">Usuń nadpłatę</summary>
               <form method="post" class="flex flex-wrap items-end gap-2 border-t border-red-200 p-2" onsubmit="return confirm('Usunąć wpis nadpłaty <?= h(addslashes($o['participant_name'])) ?> (<?= $fmt($o['amount']) ?> zł) bezpowrotnie? Ślad zostanie tylko w audycie.')">

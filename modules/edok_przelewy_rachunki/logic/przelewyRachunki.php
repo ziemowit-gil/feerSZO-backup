@@ -78,15 +78,15 @@ function prz_rach_lista(string $ym = '', bool $z_zaplaconymi = false): array {
         $r['problem'] = match (true) {
             $r['status'] === 'zaplacony'                             => 'Zapłacony',
             !empty($r['kdok_doc_id'])                                 => 'W obiegu KDOK — płatność z Preliminarza',
-            $doc !== null && $doc['status'] !== 'zaakceptowany'       => 'Czeka na akceptację w eObiegu EODoK (' . $doc['number'] . ')',
-            $edok_plat === 'oplacony'                                 => 'Opłacony w EODoK (' . $doc['number'] . ')',
+            $doc !== null && $doc['status'] !== 'zaakceptowany'       => 'Czeka na akceptację w eObiegu EdEK (' . $doc['number'] . ')',
+            $edok_plat === 'oplacony'                                 => 'Opłacony w EdEK (' . $doc['number'] . ')',
             ($r['kwota_netto'] ?? null) === null || (float)$r['kwota_netto'] <= 0 => 'Brak kwoty netto — uzupełnij w rachunku',
             strlen($nrb) !== 26                                      => 'Brak numeru konta w umowie',
             default                                                  => null,
         };
         $r['uwaga'] = !empty($r['przelew_id']) ? 'Już w pliku przelewów z ' . date('d.m.Y H:i', strtotime((string)$r['przelew_at']))
-            : ($edok_plat === 'zlecony' ? 'Przelew już zlecony z Preliminarza EODoK (' . $doc['number'] . ')'
-            : ($doc ? 'EODoK ' . $doc['number'] . (!empty($doc['obieg_papierowy']) ? ' (obieg papierowy)' : '') : null));
+            : ($edok_plat === 'zlecony' ? 'Przelew już zlecony z Preliminarza EdEK (' . $doc['number'] . ')'
+            : ($doc ? 'EdEK ' . $doc['number'] . (!empty($doc['obieg_papierowy']) ? ' (obieg papierowy)' : '') : null));
         // Do EODoK (bez przelewu): także zapłacony — wymaga opisu powodu; poza tym nie ma jeszcze dokumentu EODoK ani KDOK.
         $r['do_edok_ok'] = $doc === null && empty($r['kdok_doc_id']);
         $r['ponowny'] = !empty($r['przelew_id']) || $edok_plat === 'zlecony';

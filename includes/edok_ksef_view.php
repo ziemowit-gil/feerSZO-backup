@@ -255,7 +255,7 @@ function edok_ksef_visualization_html(string $xml, string $ksef_ref = '', bool $
             . 'Nie możesz zeskanować kodu z obrazka? Kliknij w link weryfikacyjny i przejdź do weryfikacji faktury!<br><br>'
             . '<span style="color:#0645ad">' . $e($url) . '</span></td></tr></table>';
     }
-    $h .= '<div class="foot">' . ($ksef ? 'Wytworzona w: SZO (EODoK) — wizualizacja wygenerowana z pliku XML faktury ustrukturyzowanej.' : 'Wizualizacja wygenerowana z pliku XML faktury.') . '</div></div>';
+    $h .= '<div class="foot">' . ($ksef ? 'Wytworzona w: SZO (EdEK) — wizualizacja wygenerowana z pliku XML faktury ustrukturyzowanej.' : 'Wizualizacja wygenerowana z pliku XML faktury.') . '</div></div>';
     return $h;
 }
 

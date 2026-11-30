@@ -13,7 +13,7 @@ kdok_require_role('upload');
 // nowe dokumenty księguje się tam (5-etapowy obieg zgodny z art. 21 UoR).
 // Preliminarz Płatności, KSeF i istniejące dokumenty w KDOK zostają dostępne
 // do czasu zamknięcia trwających płatności/rozliczeń.
-flash_set('info', 'Dodawanie dokumentów przeniesiono do modułu EODoK — nowy, pełny 5-etapowy obieg akceptacji.');
+flash_set('info', 'Dodawanie dokumentów przeniesiono do modułu EdEK — nowy, pełny 5-etapowy obieg akceptacji.');
 header('Location: ' . APP_URL . '/edok/add.php');
 exit;
 

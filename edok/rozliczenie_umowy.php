@@ -140,7 +140,7 @@ $monthsHtml = function () use ($miesiace, $fmt): string {
 };
 $wplywyHtml = function () use ($wplywy, $sW, $fmt, $dpl, $stan, $opis): string {
     if (!$wplywy) return '<p>Brak wpływów.</p>';
-    $h = '<table class="ru-table"><thead><tr><th class="lp">Lp.</th><th>Data</th><th>Nr EODoK</th><th>Źródło / kontrahent</th><th>Nr dokumentu</th><th>Opis</th><th>Powiązanie</th><th>Stan</th><th class="num">Kwota</th></tr></thead><tbody>';
+    $h = '<table class="ru-table"><thead><tr><th class="lp">Lp.</th><th>Data</th><th>Nr EdEK</th><th>Źródło / kontrahent</th><th>Nr dokumentu</th><th>Opis</th><th>Powiązanie</th><th>Stan</th><th class="num">Kwota</th></tr></thead><tbody>';
     foreach ($wplywy as $i => $d) {
         $h .= '<tr><td class="lp">' . ($i + 1) . '</td><td class="nw">' . h($dpl($d['data_dok'])) . '</td><td class="nw"><a href="' . h(APP_URL . '/edok/view.php?id=' . (int)$d['id']) . '">' . h($d['number']) . '</a></td>'
             . '<td>' . h((string)($d['zrodlo_przychodu'] ?: $d['kontrahent_nazwa'])) . '</td><td>' . h((string)$d['nr_faktury']) . '</td><td>' . h($opis($d)) . '</td><td>' . h($d['_powod']) . '</td><td>' . h($stan($d)) . '</td>'
@@ -151,7 +151,7 @@ $wplywyHtml = function () use ($wplywy, $sW, $fmt, $dpl, $stan, $opis): string {
 $wydatkiHtml = function () use ($wydatki, $sX, $fmt, $dpl, $stan, $platnosc, $opis): string {
     if (!$wydatki) return '<p>Brak wydatków.</p>';
     $n = $v = 0.0;
-    $h = '<table class="ru-table"><thead><tr><th class="lp">Lp.</th><th>Data</th><th>Nr EODoK</th><th>Kontrahent</th><th>Nr faktury</th><th>Opis</th><th>Powiązanie</th><th>Stan</th><th>Zapłata</th><th class="num">Netto</th><th class="num">VAT</th><th class="num">Brutto</th></tr></thead><tbody>';
+    $h = '<table class="ru-table"><thead><tr><th class="lp">Lp.</th><th>Data</th><th>Nr EdEK</th><th>Kontrahent</th><th>Nr faktury</th><th>Opis</th><th>Powiązanie</th><th>Stan</th><th>Zapłata</th><th class="num">Netto</th><th class="num">VAT</th><th class="num">Brutto</th></tr></thead><tbody>';
     foreach ($wydatki as $i => $d) {
         $n += $d['_netto']; $v += $d['_vat'];
         $h .= '<tr><td class="lp">' . ($i + 1) . '</td><td class="nw">' . h($dpl($d['data_dok'])) . '</td><td class="nw"><a href="' . h(APP_URL . '/edok/view.php?id=' . (int)$d['id']) . '">' . h($d['number']) . '</a></td>'
@@ -209,11 +209,11 @@ if ($umowa && ($_GET['export'] ?? '') === 'xlsx') {
     $nar = 0.0;
     foreach ($miesiace as $m => $v) { $nar += ($v['w'] ?? 0) - ($v['x'] ?? 0); $x->writeRow([$m, (float)($v['w'] ?? 0), (float)($v['x'] ?? 0), (float)$nar]); }
     $x->addSheet('Wpływy');
-    $x->writeRow(['Lp.', 'Data', 'Nr EODoK', 'Źródło / kontrahent', 'Nr dokumentu', 'Opis', 'Powiązanie', 'Stan', 'Kwota'], ['header']);
+    $x->writeRow(['Lp.', 'Data', 'Nr EdEK', 'Źródło / kontrahent', 'Nr dokumentu', 'Opis', 'Powiązanie', 'Stan', 'Kwota'], ['header']);
     foreach ($wplywy as $i => $d) $x->writeRow([$i + 1, $dpl($d['data_dok']), $d['number'], (string)($d['zrodlo_przychodu'] ?: $d['kontrahent_nazwa']), (string)$d['nr_faktury'], $opis($d), $d['_powod'], $stan($d), (float)$d['_kw']]);
     $x->writeRow(['Razem', '', '', '', '', '', '', '', (float)$sW], ['header']);
     $x->addSheet('Wydatki');
-    $x->writeRow(['Lp.', 'Data', 'Nr EODoK', 'Kontrahent', 'NIP', 'Nr faktury', 'Opis', 'Powiązanie', 'Stan', 'Zapłata', 'Netto', 'VAT', 'Brutto', 'Brutto całego dokumentu'], ['header']);
+    $x->writeRow(['Lp.', 'Data', 'Nr EdEK', 'Kontrahent', 'NIP', 'Nr faktury', 'Opis', 'Powiązanie', 'Stan', 'Zapłata', 'Netto', 'VAT', 'Brutto', 'Brutto całego dokumentu'], ['header']);
     foreach ($wydatki as $i => $d) $x->writeRow([$i + 1, $dpl($d['data_dok']), $d['number'], (string)$d['kontrahent_nazwa'], (string)$d['kontrahent_nip'], (string)$d['nr_faktury'], $opis($d),
         $d['_powod'], $stan($d), $platnosc($d), (float)$d['_netto'], (float)$d['_vat'], (float)$d['_kw'], _edok_kwota_float((string)$d['kwota_brutto'])]);
     $x->writeRow(['Razem', '', '', '', '', '', '', '', '', '', (float)$sum($wydatki, '_netto'), (float)$sum($wydatki, '_vat'), (float)$sX, ''], ['header']);
@@ -226,7 +226,7 @@ $base = ['umowa' => $umowa ? $ctype . ':' . $cid : '', 'zakres' => $zakres, 'od'
 $q = fn(array $o) => APP_URL . '/edok/rozliczenie_umowy.php?' . http_build_query(array_filter(array_merge($base, $o), fn($v) => $v !== '' && $v !== []));
 $wszystkieProj = edokPrzProjekty();
 
-$PAGE_TITLE = 'Rozliczenie umowy — EODoK';
+$PAGE_TITLE = 'Rozliczenie umowy — EdEK';
 require_once __DIR__ . '/../includes/header.php';
 ?>
 <style>
@@ -253,7 +253,7 @@ require_once __DIR__ . '/../includes/header.php';
 </style>
 <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2 d-print-none">
   <div class="d-flex align-items-center gap-2">
-    <a href="<?= APP_URL ?>/edok/index.php" class="btn btn-sm btn-outline-secondary" aria-label="Wróć do listy EODoK"><i class="bi bi-arrow-left" aria-hidden="true"></i></a>
+    <a href="<?= APP_URL ?>/edok/index.php" class="btn btn-sm btn-outline-secondary" aria-label="Wróć do listy EdEK"><i class="bi bi-arrow-left" aria-hidden="true"></i></a>
     <h1 class="h4 mb-0"><i class="bi bi-clipboard-data" aria-hidden="true"></i> Rozliczenie umowy: wpływy i wydatki</h1>
   </div>
   <?php if ($umowa): ?>
@@ -312,7 +312,7 @@ require_once __DIR__ . '/../includes/header.php';
 <?php if (!$umowa): ?>
 <div class="text-muted py-4">
   <p class="mb-1">Wybierz umowę, z której był wpływ, na przykład dotację na projekt.</p>
-  <p class="small mb-0">Wpływ wiążesz z umową na karcie przychodu („Wpływ na podstawie umowy”). Wydatki trafiają do rozliczenia, gdy mają projekt tej umowy w dekretacji albo są „w ramach umowy” (akcja „Zmień parametry” na liście EODoK).</p>
+  <p class="small mb-0">Wpływ wiążesz z umową na karcie przychodu („Wpływ na podstawie umowy”). Wydatki trafiają do rozliczenia, gdy mają projekt tej umowy w dekretacji albo są „w ramach umowy” (akcja „Zmień parametry” na liście EdEK).</p>
 </div>
 <?php else: ?>
 <div class="ru-saldo d-print-none" style="--c:<?= $saldo >= 0 ? '#007a00' : '#a20025' ?>">

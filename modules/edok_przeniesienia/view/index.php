@@ -11,12 +11,12 @@ $next = date('Y-m', strtotime(($ym ?: date('Y-m')) . '-01 +1 month'));
 ?>
 <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
   <h1 class="h4 mb-0"><i class="bi bi-arrow-left-right" aria-hidden="true"></i> Przeniesienia kosztów</h1>
-  <a href="<?= APP_URL ?>/edok/index.php" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left" aria-hidden="true"></i> EODoK</a>
+  <a href="<?= APP_URL ?>/edok/index.php" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left" aria-hidden="true"></i> EdEK</a>
 </div>
 
 <?= flash_html() ?>
 
-<p class="text-muted small">Koszt dokumentu przenosisz albo anulujesz przeniesienie na karcie dokumentu („Przenieś koszt”) albo dla wielu dokumentów naraz z listy EODoK. Dekretacja na dokumencie zostaje, a zestawienia liczą koszt według przeniesień.</p>
+<p class="text-muted small">Koszt dokumentu przenosisz albo anulujesz przeniesienie na karcie dokumentu („Przenieś koszt”) albo dla wielu dokumentów naraz z listy EdEK. Dekretacja na dokumencie zostaje, a zestawienia liczą koszt według przeniesień.</p>
 
 <form method="get" class="d-flex flex-wrap align-items-end gap-2 mb-3 p-2 border bg-light">
   <a class="btn btn-sm btn-outline-secondary" href="<?= h($q(['ym' => $prev])) ?>" aria-label="Poprzedni miesiąc">‹</a>

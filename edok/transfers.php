@@ -69,7 +69,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $transfers = db_all("SELECT * FROM edok_transfers ORDER BY id DESC LIMIT 300");
 
-$PAGE_TITLE = 'Przelewy własne fundacji / przesunięcia po kontach — EODoK';
+$PAGE_TITLE = 'Przelewy własne fundacji / przesunięcia po kontach — EdEK';
 require_once __DIR__ . '/../includes/header.php';
 ?>
 <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">

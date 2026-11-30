@@ -32,7 +32,7 @@ $pbProj = edokPrzProjekty();
         <label class="form-label" for="pb_uz">Uzasadnienie (trafi do historii każdego dokumentu)</label>
         <textarea class="form-control form-control-sm mb-3" id="pb_uz" name="uzasadnienie" rows="2" minlength="<?= EDOK_PRZ_MIN_UZASADNIENIE ?>" maxlength="1000" required></textarea>
         <?php if ($pbPin): ?>
-        <label class="form-label" for="pb_pin">PIN EODoK</label>
+        <label class="form-label" for="pb_pin">PIN EdEK</label>
         <input type="password" class="form-control form-control-sm" id="pb_pin" name="pin" inputmode="numeric" pattern="\d{6}" maxlength="6" autocomplete="off" required style="max-width:10rem">
         <?php endif; ?>
       </div>

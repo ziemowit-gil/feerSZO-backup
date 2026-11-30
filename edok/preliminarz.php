@@ -48,7 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'pakie
     csrf_check();
     $ids = array_values(array_unique(array_filter(array_map('intval', explode(',', $_POST['pakiet_ids'] ?? '')))));
     if (count($ids) < 2) {
-        flash_set('warning', 'Zaznacz co najmniej dwa dokumenty EODoK, żeby wygenerować tytuł zbiorczy.');
+        flash_set('warning', 'Zaznacz co najmniej dwa dokumenty EdEK, żeby wygenerować tytuł zbiorczy.');
     } else {
         $placeholders = implode(',', array_fill(0, count($ids), '?'));
         $docs = db_all("SELECT * FROM edok_documents WHERE id IN ($placeholders)", $ids);
@@ -182,7 +182,7 @@ $rachunki_org = edok_rachunki_list();
 
 if (!empty($_GET['export']) && $_GET['export'] === 'csv') {
     header('Content-Type: text/csv; charset=UTF-8');
-    header('Content-Disposition: attachment; filename="EODoK_Preliminarz_' . date('Y-m-d') . '.csv"');
+    header('Content-Disposition: attachment; filename="EdEK_Preliminarz_' . date('Y-m-d') . '.csv"');
     header('Cache-Control: no-cache');
     $out = fopen('php://output', 'w');
     fwrite($out, "\xEF\xBB\xBF");
@@ -287,7 +287,7 @@ $_zu_alert = array_filter($_zu_rows, fn($r) => in_array($r['zus']['stan'], ['bra
 $_zu_badge = fn(string $st) => '<span class="badge rounded-pill ' . (EDOK_ZUS_US_STANY[$st]['class'] ?? 'text-bg-light') . '">' . h(EDOK_ZUS_US_STANY[$st]['label'] ?? $st) . '</span>';
 $_zu_kw = fn(float $v) => $v > 0.005 ? number_format($v, 2, ',', ' ') : '—';
 
-$PAGE_TITLE = 'Preliminarz Płatności — EODoK';
+$PAGE_TITLE = 'Preliminarz Płatności — EdEK';
 require_once __DIR__ . '/../includes/header.php';
 ?>
 <style>
@@ -327,7 +327,7 @@ require_once __DIR__ . '/../includes/header.php';
     <?php endif; ?>
     <a href="<?= APP_URL ?>/edok/add.php?tryb=zus" class="btn btn-sm btn-outline-primary"><i class="bi bi-shield-check" aria-hidden="true"></i> Przelew do ZUS</a>
     <a href="<?= APP_URL ?>/edok/preliminarz.php?<?= h(http_build_query(array_merge($_GET, ['export'=>'csv']))) ?>" class="btn btn-sm btn-outline-secondary"><i class="bi bi-filetype-csv" aria-hidden="true"></i> CSV</a>
-    <a href="<?= APP_URL ?>/edok/index.php" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left" aria-hidden="true"></i> EODoK</a>
+    <a href="<?= APP_URL ?>/edok/index.php" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left" aria-hidden="true"></i> EdEK</a>
   </div>
 </div>
 

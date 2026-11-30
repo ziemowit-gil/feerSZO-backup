@@ -97,7 +97,7 @@ $przBase  = edokPrzKey((string)$doc['rodzaj_dzialalnosci'], (string)$doc['projek
         <textarea class="form-control mb-3" id="prz_uz" name="uzasadnienie" rows="2" minlength="<?= EDOK_PRZ_MIN_UZASADNIENIE ?>" maxlength="1000" required placeholder="Na przykład: koszt rozliczony w projekcie zgodnie z budżetem"></textarea>
 
         <?php if ($przPin): ?>
-        <label class="form-label fw-semibold" for="prz_pin">PIN EODoK</label>
+        <label class="form-label fw-semibold" for="prz_pin">PIN EdEK</label>
         <input type="password" class="form-control" id="prz_pin" name="pin" inputmode="numeric" pattern="\d{6}" maxlength="6" autocomplete="off" required style="max-width:10rem">
         <?php endif; ?>
         <p class="small text-muted mt-3 mb-0">Dekretacja i podpisy na dokumencie się nie zmieniają. Przeniesienie trafi do historii dokumentu i do rejestru przeniesień.</p>
@@ -141,7 +141,7 @@ $przBase  = edokPrzKey((string)$doc['rodzaj_dzialalnosci'], (string)$doc['projek
         <label class="form-label" for="przCancelPowod">Powód</label>
         <textarea class="form-control mb-3" id="przCancelPowod" name="powod" rows="2" minlength="3" maxlength="500" required></textarea>
         <?php if ($przPin): ?>
-        <label class="form-label" for="przCancelPin">PIN EODoK</label>
+        <label class="form-label" for="przCancelPin">PIN EdEK</label>
         <input type="password" class="form-control" id="przCancelPin" name="pin" inputmode="numeric" pattern="\d{6}" maxlength="6" autocomplete="off" required style="max-width:10rem">
         <?php endif; ?>
       </div>

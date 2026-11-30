@@ -8,7 +8,7 @@ $fmtDate = fn($d) => preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', (string)$d, $m) ?
 ?>
 <div class="d-flex align-items-center flex-wrap mb-3 gap-2">
   <a href="<?= h(route('edokImport.index')) ?>" class="btn btn-sm btn-outline-secondary" aria-label="Wróć do importu faktur"><i class="bi bi-arrow-left" aria-hidden="true"></i></a>
-  <h1 class="h4 mb-0"><i class="bi bi-files" aria-hidden="true"></i> Możliwe duplikaty w EODoK</h1>
+  <h1 class="h4 mb-0"><i class="bi bi-files" aria-hidden="true"></i> Możliwe duplikaty w EdEK</h1>
   <form method="get" action="<?= h(route('edokImport.dups')) ?>" class="ms-auto d-flex gap-2 align-items-center">
     <?= route_field('edokImport.dups') ?>
     <label for="dk" class="small mb-0">Faktury</label>

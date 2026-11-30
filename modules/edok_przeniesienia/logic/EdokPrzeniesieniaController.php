@@ -39,7 +39,7 @@ final class EdokPrzeniesieniaController
         }
         ksort($saldo, SORT_NATURAL | SORT_FLAG_CASE);
         $canMove = edokPrzCanMove();
-        return $this->page('Przeniesienia kosztów — EODoK', Router::view(__DIR__ . '/../view/index.php', compact('rows', 'saldo', 'ym', 'anul', 'canMove')));
+        return $this->page('Przeniesienia kosztów — EdEK', Router::view(__DIR__ . '/../view/index.php', compact('rows', 'saldo', 'ym', 'anul', 'canMove')));
     }
 
     public function add(): ?string {

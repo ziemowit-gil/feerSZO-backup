@@ -479,7 +479,7 @@ if (is_file(__DIR__ . '/../includes/betterfly_invoices.php')) {
 
 $pin_session_until = edok_pin_session_until((int)$user['id']);
 $pin_session_min   = edok_pin_session_minutes();
-$PAGE_TITLE = $doc['number'] . ' — EODoK';
+$PAGE_TITLE = $doc['number'] . ' — EdEK';
 require_once __DIR__ . '/../includes/header.php';
 $edokSeq = edokImportSeqState($id);
 // Biała lista VAT i zmiana konta — tylko dla wydatków jeszcze niezapłaconych (edokPayChecks)
@@ -653,7 +653,7 @@ $current_review = $current_key ? edok_step_review_fields($current_key, $doc) : [
 <?php if (edok_is_papierowy($doc)): ?>
 <div class="alert alert-light border small mb-3" role="note">
   <i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i>
-  <strong>Obieg papierowy.</strong> Rachunek zatwierdzony na papierze — w EODoK tylko ewidencja i płatność. Decyzje etapów, cofanie i edycja danych są zablokowane;
+  <strong>Obieg papierowy.</strong> Rachunek zatwierdzony na papierze — w EdEK tylko ewidencja i płatność. Decyzje etapów, cofanie i edycja danych są zablokowane;
   korekty kwot robi administrator w rejestrze rachunków umowy (przechodzą tutaj automatycznie).
 </div>
 <?php endif; ?>
@@ -681,7 +681,7 @@ $current_review = $current_key ? edok_step_review_fields($current_key, $doc) : [
       <i class="bi bi-bank"></i> Eksport przelewu
     </button>
     <?php endif; ?>
-    <a href="<?= APP_URL ?>/edok/ustaw_pin.php" class="edok-btn edok-btn-ghost" title="Twój PIN EODoK"><i class="bi bi-shield-lock"></i></a>
+    <a href="<?= APP_URL ?>/edok/ustaw_pin.php" class="edok-btn edok-btn-ghost" title="Twój PIN EdEK"><i class="bi bi-shield-lock"></i></a>
     <?php if ($generated): ?>
     <a href="<?= APP_URL ?>/edok/file.php?id=<?= $id ?>&type=final" target="_blank" class="edok-btn edok-btn-primary">
       <i class="bi bi-file-earmark-check"></i> Dokument końcowy
@@ -1436,7 +1436,7 @@ $current_review = $current_key ? edok_step_review_fields($current_key, $doc) : [
           <?php if (!edok_pin_is_set((int)$user['id'])): ?>
           <div class="edok-alert edok-alert-warning tw-mb-3">
             <i class="bi bi-shield-exclamation tw-mt-0.5"></i>
-            <span>Nie masz ustawionego PIN-u EODoK — jest wymagany do akceptacji. <a href="<?= APP_URL ?>/edok/ustaw_pin.php" class="tw-font-semibold tw-underline">Ustaw PIN</a></span>
+            <span>Nie masz ustawionego PIN-u EdEK — jest wymagany do akceptacji. <a href="<?= APP_URL ?>/edok/ustaw_pin.php" class="tw-font-semibold tw-underline">Ustaw PIN</a></span>
           </div>
           <?php else: ?>
           <?php if ($pin_session_until): ?>
@@ -1463,7 +1463,7 @@ $current_review = $current_key ? edok_step_review_fields($current_key, $doc) : [
               <div class="col-md-3" id="bq_projekt_wrap" style="<?= ($doc['rodzaj_dzialalnosci'] ?? '') === 'projekt' ? '' : 'display:none' ?>"><label class="form-label small mb-1" for="bq_projekt">Projekt</label>
                 <input id="bq_projekt" name="bq_projekt" class="form-control form-control-sm" value="<?= h($doc['projekt'] ?? '') ?>"></div>
               <?php if (edok_pin_session_until((int)$user['id']) <= 0): ?>
-              <div class="col-md-2"><label class="form-label small mb-1" for="bq_pin">PIN EODoK</label>
+              <div class="col-md-2"><label class="form-label small mb-1" for="bq_pin">PIN EdEK</label>
                 <input id="bq_pin" name="bq_pin" type="password" class="form-control form-control-sm" inputmode="numeric" autocomplete="one-time-code" required></div>
               <?php endif; ?>
               <div class="col-md-3"><button type="submit" class="btn btn-sm btn-warning w-100"><i class="bi bi-check2-all"></i> Zatwierdź opłatę bankową</button></div>
@@ -1716,7 +1716,7 @@ $current_review = $current_key ? edok_step_review_fields($current_key, $doc) : [
         </div>
 
         <div class="edok-wizard-pane tw-hidden" id="wizardPanePin">
-          <p class="tw-text-sm tw-text-slate-500 tw-mb-2">Akceptacja ("Tak/OK") wymaga weryfikacji tożsamości PIN-em EODoK.</p>
+          <p class="tw-text-sm tw-text-slate-500 tw-mb-2">Akceptacja ("Tak/OK") wymaga weryfikacji tożsamości PIN-em EdEK.</p>
           <input type="password" id="wizardPinInput" class="edok-pin-input" inputmode="numeric" pattern="\d{6}" maxlength="6" autocomplete="off" placeholder="••••••">
         </div>
 
@@ -1771,7 +1771,7 @@ $current_review = $current_key ? edok_step_review_fields($current_key, $doc) : [
         <label for="signAllNotes" class="tw-text-xs tw-text-slate-500">Uwagi (opcjonalnie, trafią do każdego etapu)</label>
         <textarea name="step_notes" id="signAllNotes" class="form-control form-control-sm tw-mb-3" rows="2"></textarea>
 
-        <label for="signAllPin" class="tw-text-sm tw-text-slate-600">PIN EODoK</label>
+        <label for="signAllPin" class="tw-text-sm tw-text-slate-600">PIN EdEK</label>
         <input type="password" name="step_pin" id="signAllPin" class="edok-pin-input tw-mb-3" inputmode="numeric"
                pattern="\d{6}" maxlength="6" autocomplete="off" placeholder="••••••"<?= $pin_session_until ? '' : ' required' ?>>
         <?php if ($pin_session_until): ?><p class="tw-text-xs tw-text-emerald-700 tw-mb-3"><i class="bi bi-shield-check"></i> Sesja PIN aktywna do <?= date('H:i', $pin_session_until) ?> — PIN możesz pominąć.</p><?php endif; ?>

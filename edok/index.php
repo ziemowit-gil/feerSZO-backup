@@ -215,7 +215,7 @@ $can_pay = edokBulkCanPay();
 
 if (!empty($_GET['export']) && $_GET['export'] === 'csv') {
     header('Content-Type: text/csv; charset=UTF-8');
-    header('Content-Disposition: attachment; filename="EODoK_dokumenty_' . date('Y-m-d') . '.csv"');
+    header('Content-Disposition: attachment; filename="EdEK_dokumenty_' . date('Y-m-d') . '.csv"');
     header('Cache-Control: no-cache');
     $out = fopen('php://output', 'w');
     fwrite($out, "\xEF\xBB\xBF");
@@ -512,7 +512,7 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
     <li>Zapłać zaakceptowane wydatki z <a href="<?= APP_URL ?>/edok/preliminarz.php">Preliminarza płatności</a>, tam też przelew do ZUS.</li>
     <li>Przekaż księgowości: <a href="<?= APP_URL ?>/edok/dla_ksiegowego.php">Dla księgowego (PDF/Excel)</a> albo „PDF ze wszystkimi dokumentami z miesiąca” w menu „Raporty i eksport”.</li>
   </ol>
-  <p class="edl-howto__more">Więcej: <a href="<?= APP_URL ?>/uslugi-it/uslugi/eodok/import-faktur" target="_blank" rel="noopener">instrukcja EODoK w Pomocy IT<span class="visually-hidden"> (otwiera się w nowej karcie)</span></a>.</p>
+  <p class="edl-howto__more">Więcej: <a href="<?= APP_URL ?>/uslugi-it/uslugi/eodok/import-faktur" target="_blank" rel="noopener">instrukcja EdEK w Pomocy IT<span class="visually-hidden"> (otwiera się w nowej karcie)</span></a>.</p>
 </details>
 
 <nav aria-label="Status dokumentów">
@@ -625,7 +625,7 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
 
 <div class="edl-tablewrap">
   <table class="edl-table">
-    <caption class="visually-hidden">Dokumenty EODoK</caption>
+    <caption class="visually-hidden">Dokumenty EdEK</caption>
     <thead>
       <tr>
         <th scope="col" style="width:2.25rem"><input type="checkbox" class="form-check-input" id="edokSelAll" title="Zaznacz wszystkie na stronie" aria-label="Zaznacz wszystkie dokumenty na stronie"></th>
@@ -797,7 +797,7 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
         <div class="mb-2" id="bqa_projekt_wrap" style="display:none"><label class="form-label small fw-semibold" for="bqa_projekt">Projekt</label>
           <input id="bqa_projekt" name="bq_projekt" class="form-control form-control-sm"></div>
         <?php if (edok_pin_session_until((int)current_user()['id']) <= 0): ?>
-        <div class="mb-2"><label class="form-label small fw-semibold" for="bqa_pin">PIN EODoK</label>
+        <div class="mb-2"><label class="form-label small fw-semibold" for="bqa_pin">PIN EdEK</label>
           <input id="bqa_pin" name="bq_pin" type="password" class="form-control form-control-sm" inputmode="numeric" autocomplete="one-time-code" required></div>
         <?php else: ?><p class="small text-success mb-0"><i class="bi bi-shield-check"></i> Sesja PIN aktywna — PIN niepotrzebny.</p><?php endif; ?>
       </div>

@@ -59,18 +59,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'bulk_
 $pending = edok_pending_for_user($uid);
 $has_pin = edok_pin_is_set($uid);
 
-$PAGE_TITLE = 'Do akceptacji — EODoK';
+$PAGE_TITLE = 'Do akceptacji — EdEK';
 require_once __DIR__ . '/../includes/header.php';
 ?>
 <div class="d-flex align-items-center gap-2 mb-3">
   <a href="<?= APP_URL ?>/edok/index.php" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left"></i></a>
   <h4 class="mb-0"><i class="bi bi-check2-all"></i> Dokumenty do akceptacji — podpisywanie zbiorcze</h4>
 </div>
-<p class="text-muted small">Zaznacz dokumenty gotowe do zatwierdzenia na danym etapie i wpisz PIN raz — potwierdzi wszystkie zaznaczone naraz. Dokumenty z brakującymi danymi (nie przejdą walidacji "Tak/OK") nie są tu pokazywane — otwórz je osobno w EODoK.</p>
+<p class="text-muted small">Zaznacz dokumenty gotowe do zatwierdzenia na danym etapie i wpisz PIN raz — potwierdzi wszystkie zaznaczone naraz. Dokumenty z brakującymi danymi (nie przejdą walidacji "Tak/OK") nie są tu pokazywane — otwórz je osobno w EdEK.</p>
 
 <?php if (!$has_pin): ?>
 <div class="alert alert-warning">
-  <i class="bi bi-shield-exclamation"></i> Nie masz jeszcze ustawionego PIN-u EODoK — wymagany do zatwierdzenia.
+  <i class="bi bi-shield-exclamation"></i> Nie masz jeszcze ustawionego PIN-u EdEK — wymagany do zatwierdzenia.
   <a href="<?= APP_URL ?>/edok/ustaw_pin.php" class="alert-link">Ustaw PIN</a>.
 </div>
 <?php endif; ?>

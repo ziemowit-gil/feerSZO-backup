@@ -125,8 +125,8 @@ function seedersRegistry(): array
             ],
         ],
         'edok_kontrahent' => [
-            'group' => 'Konta testowe', 'title' => 'Kontrahent Portalu Kontrahenta (EODoK)', 'script' => 'seed_edok_kontrahent_test.php',
-            'desc'  => 'Kontrahent testowy z aktywnym kontem (NIP + e-mail) i kilka dokumentów EODoK w różnych stanach.',
+            'group' => 'Konta testowe', 'title' => 'Kontrahent Portalu Kontrahenta (EdEK)', 'script' => 'seed_edok_kontrahent_test.php',
+            'desc'  => 'Kontrahent testowy z aktywnym kontem (NIP + e-mail) i kilka dokumentów EdEK w różnych stanach.',
             'fields'  => ['password' => $pw, 'domain' => $dom],
             'actions' => [
                 ['id' => 'seed',  'label' => 'Załóż',  'kind' => 'apply',  'use' => ['password', 'domain'], 'req' => ['password']],
@@ -267,13 +267,13 @@ function seedersRegistry(): array
 
         // ── EODoK i Zadania ───────────────────────────────────────────────
         'edok_docs' => [
-            'group' => 'EODoK i Zadania', 'title' => '20 dokumentów testowych EODoK', 'script' => 'seed_edok_test_docs.php',
-            'desc'  => '10 wydatków i 10 przychodów (EODoK-TEST/…), większość zaakceptowana. Każde uruchomienie dokłada kolejne 20. Usuwanie: EODoK › „Usuń testowe”.',
+            'group' => 'EdEK i Zadania', 'title' => '20 dokumentów testowych EdEK', 'script' => 'seed_edok_test_docs.php',
+            'desc'  => '10 wydatków i 10 przychodów (EODoK-TEST/…), większość zaakceptowana. Każde uruchomienie dokłada kolejne 20. Usuwanie: EdEK › „Usuń testowe”.',
             'fields'  => [],
             'actions' => [['id' => 'seed', 'label' => 'Dodaj 20 dokumentów', 'kind' => 'apply']],
         ],
         'tasks' => [
-            'group' => 'EODoK i Zadania', 'title' => 'Dane testowe modułu Zadania', 'script' => 'seed_tasks.php',
+            'group' => 'EdEK i Zadania', 'title' => 'Dane testowe modułu Zadania', 'script' => 'seed_tasks.php',
             'desc'  => '3 konta testowe, 2 obszary, listy i zadania.',
             'fields'  => [],
             'actions' => [
@@ -282,7 +282,7 @@ function seedersRegistry(): array
             ],
         ],
         'zadania_powiadomienia' => [
-            'group' => 'EODoK i Zadania', 'title' => '3 zadania z powiadomieniami', 'script' => 'seedZadaniaPowiadomienia.php',
+            'group' => 'EdEK i Zadania', 'title' => '3 zadania z powiadomieniami', 'script' => 'seedZadaniaPowiadomienia.php',
             'cli_only' => true,
             'desc'  => 'Zadania przez to samo API co formularz (powiadomienia jak od użytkownika). Uruchamia osobny proces PHP — tylko z terminala.',
             'fields'  => [

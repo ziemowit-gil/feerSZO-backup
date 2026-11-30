@@ -457,7 +457,7 @@ function edokImportCommit(int $userId, array $ids): array {
         $label = ($d['nr_faktury'] ?? '') !== '' ? $d['nr_faktury'] : $r['orig_name'];
         try {
             $ref = (string)$r['ksef_reference'];
-            if ($ref !== '' && db_one("SELECT 1 FROM edok_documents WHERE ksef_reference = ?", [$ref])) throw new RuntimeException('numer KSeF jest już w EODoK');
+            if ($ref !== '' && db_one("SELECT 1 FROM edok_documents WHERE ksef_reference = ?", [$ref])) throw new RuntimeException('numer KSeF jest już w EdEK');
             $docId = null; $queueId = null;
             if ($r['kierunek'] === 'przychod') {
                 $d += ['typ_dokumentu' => 'faktura_vat', 'nr_faktury' => '', 'kontrahent_nazwa' => '', 'kontrahent_nip' => '', 'description' => '',
@@ -553,7 +553,7 @@ function edokImportAutoRun(int $dni = 30, bool $dry = false, ?string $from = nul
         $first = false;
         try {
             $r = edokImportKsefFetch($from, $to, $kier);
-            $out['lines'][] = "KSeF {$lbl} {$from} – {$to}: nowych {$r['staged']}, już w EODoK {$r['known']}, w poczekalni {$r['pending']}"
+            $out['lines'][] = "KSeF {$lbl} {$from} – {$to}: nowych {$r['staged']}, już w EdEK {$r['known']}, w poczekalni {$r['pending']}"
                 . ($r['errors'] ? '; błędy: ' . implode('; ', array_slice($r['errors'], 0, 3)) : '');
         } catch (\Throwable $e) { $out['lines'][] = "KSeF {$lbl}: " . $e->getMessage(); }
     }

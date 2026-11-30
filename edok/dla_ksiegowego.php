@@ -26,7 +26,7 @@ if (in_array($format, ['pdf', 'xlsx'], true)) {
         header('Location: ' . APP_URL . '/edok/dla_ksiegowego.php?' . http_build_query(['od' => $od, 'do' => $do, 'zakres' => $zakres]));
         exit;
     }
-    $base = 'EODoK_do_zaksiegowania_' . $od . '_' . $do;
+    $base = 'EdEK_do_zaksiegowania_' . $od . '_' . $do;
     if ($format === 'pdf') {
         $bin = edok_ksiegowy_pdf($od, $do, $wyd, $prz);
         header('Content-Type: application/pdf');
@@ -52,7 +52,7 @@ $do_przelewu = array_values(array_map(fn($r) => $r['id'], array_filter($rows_w, 
 $rachunki = edok_rachunki_list();
 $cnt_w = count($rows_w);
 $cnt_p = count(edok_ksiegowy_rows($od, $do, 'przychod'));
-$PAGE_TITLE = 'Zestawienie dla księgowego — EODoK';
+$PAGE_TITLE = 'Zestawienie dla księgowego — EdEK';
 require_once __DIR__ . '/../includes/header.php';
 $q = fn($fmt) => '?' . http_build_query(['od' => $od, 'do' => $do, 'zakres' => $zakres, 'format' => $fmt]);
 ?>

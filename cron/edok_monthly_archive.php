@@ -36,7 +36,7 @@ foreach ($argv as $a) { if (preg_match('/^(\d{4})-(\d{2})$/', $a, $m)) $period =
 
 $is_first_day = ((int)date('j') === 1);
 if (!$is_first_day && !$force && !$period) {
-    echo "[" . date('Y-m-d H:i:s') . "] Nie pierwszy dzień miesiąca — pomijam automatyczną archiwizację EODoK.\n";
+    echo "[" . date('Y-m-d H:i:s') . "] Nie pierwszy dzień miesiąca — pomijam automatyczną archiwizację EdEK.\n";
     exit(0);
 }
 
@@ -48,11 +48,11 @@ if ($period) {
     $month = (int)date('m', $prev_ts);
 }
 
-echo "[" . date('Y-m-d H:i:s') . "] Archiwizacja EODoK za " . sprintf('%04d-%02d', $year, $month) . "…\n";
+echo "[" . date('Y-m-d H:i:s') . "] Archiwizacja EdEK za " . sprintf('%04d-%02d', $year, $month) . "…\n";
 
 $archive = edok_run_monthly_archive($year, $month, null);
 if ($archive === null) {
-    echo "[" . date('Y-m-d H:i:s') . "] Brak dokumentów EODoK w tym miesiącu — pomijam.\n";
+    echo "[" . date('Y-m-d H:i:s') . "] Brak dokumentów EdEK w tym miesiącu — pomijam.\n";
     exit(0);
 }
 

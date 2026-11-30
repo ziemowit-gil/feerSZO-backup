@@ -57,7 +57,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         db_exec("UPDATE edok_bank_tx SET ignored=0, ignore_note='', transfer_id=NULL WHERE id=?", [$tx_id]);
     } elseif ($action === 'auto') {
         $pp = ['matched' => 0];
-        try { require_once dirname(__DIR__) . '/modules/payment_portal/logic/paymentPortal.php'; $__u = current_user(); $pp = pp_bank_auto_match((string)($__u["name"] ?? "EODoK"), (int)($__u["id"] ?? 0) ?: null); }
+        try { require_once dirname(__DIR__) . '/modules/payment_portal/logic/paymentPortal.php'; $__u = current_user(); $pp = pp_bank_auto_match((string)($__u["name"] ?? "EdEK"), (int)($__u["id"] ?? 0) ?: null); }
         catch (\Throwable $e) { error_log('[platnosci] ' . $e->getMessage()); }
         flash_set('success', 'Dopasowano automatycznie: ' . edok_bank_auto_match() . '.' . ($pp['matched'] ? ' Płatności z portalu /platnosci: ' . $pp['matched'] . '.' : ''));
     }
@@ -83,7 +83,7 @@ $bank_files = EdokBankFiles::forTxs(array_column($rows, 'id'));   // PDF-y z ban
 $pending_pdf = EdokBankFiles::pending();                           // PDF-y bez transakcji / wyciągi z niedopasowanymi operacjami
 $tab = fn($k, $l) => '<a class="nav-link' . ($f === $k ? ' active' : '') . '" href="?f=' . $k . '">' . $l . '</a>';
 
-$PAGE_TITLE = 'Wyciągi bankowe — EODoK';
+$PAGE_TITLE = 'Wyciągi bankowe — EdEK';
 require_once __DIR__ . '/../includes/header.php';
 ?>
 <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
@@ -159,7 +159,7 @@ require_once __DIR__ . '/../includes/header.php';
 <?php if (!$rows): ?><div class="alert alert-secondary">Brak transakcji w tym widoku.</div><?php else: ?>
 <div class="table-responsive">
 <table class="table table-sm align-middle">
-  <thead class="table-light"><tr><th>Data</th><th class="text-end">Kwota</th><th>Kontrahent / tytuł</th><th style="min-width:340px">Dokument EODoK</th></tr></thead>
+  <thead class="table-light"><tr><th>Data</th><th class="text-end">Kwota</th><th>Kontrahent / tytuł</th><th style="min-width:340px">Dokument EdEK</th></tr></thead>
   <tbody>
   <?php foreach ($rows as $t): $wplyw = $t['znak'] === 'C'; ?>
     <tr>
@@ -199,11 +199,11 @@ require_once __DIR__ . '/../includes/header.php';
         </form>
         <?php endforeach; ?>
         <div data-doc-picker data-kierunek="<?= $t['znak'] === 'C' ? 'przychod' : 'wydatek' ?>" style="max-width:26rem">
-        <input type="search" class="form-control form-control-sm mt-1 doc-picker-q" placeholder="Szukaj: numer, kontrahent, nr faktury, kwota" aria-label="Szukaj dokumentu EODoK do przypisania" autocomplete="off">
+        <input type="search" class="form-control form-control-sm mt-1 doc-picker-q" placeholder="Szukaj: numer, kontrahent, nr faktury, kwota" aria-label="Szukaj dokumentu EdEK do przypisania" autocomplete="off">
         <div class="list-group doc-picker-res mt-1"></div>
         <form method="post" class="d-flex gap-1 mt-1"><input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
           <input type="hidden" name="action" value="assign"><input type="hidden" name="tx_id" value="<?= (int)$t['id'] ?>">
-          <input type="text" name="doc_number" data-doc-fill class="form-control form-control-sm" placeholder="Nr EODoK, np. EODoK/0012/2026" style="max-width:220px" aria-label="Numer dokumentu EODoK">
+          <input type="text" name="doc_number" data-doc-fill class="form-control form-control-sm" placeholder="Nr EdEK, np. EODoK/0012/2026" style="max-width:220px" aria-label="Numer dokumentu EdEK">
           <button class="btn btn-sm btn-outline-primary">Przypisz</button>
         </form>
         <div class="doc-picker-card border rounded px-2 py-1 mt-1 bg-light" hidden aria-live="polite"></div>

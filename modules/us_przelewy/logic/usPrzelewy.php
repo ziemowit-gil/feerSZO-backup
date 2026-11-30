@@ -207,7 +207,7 @@ function uspFormularzeSeed(): string {
     return json_encode(['format' => 'szo-dictionary', 'version' => 1, 'dictionaries' => [
         ['code' => USP_DICT, 'name' => 'Księgowość — formularze przelewów do US', 'kind' => 'system', 'parent_code' => null,
          'is_protected' => false, 'sort_order' => 80,
-         'description' => 'Zobowiązania podatkowe w module Przelewy do US (EODoK). Atrybuty: sfp — symbol formularza w tytule przelewu (/SFP/, np. PIT4R, VAT7), okres — M (miesiąc), K (kwartał) albo R (rok), termin_dzien i termin_mies — domyślny termin płatności: dzień miesiąca, który przypada termin_mies miesięcy po końcu okresu (dzień większy niż długość miesiąca = ostatni dzień).',
+         'description' => 'Zobowiązania podatkowe w module Przelewy do US (EdEK). Atrybuty: sfp — symbol formularza w tytule przelewu (/SFP/, np. PIT4R, VAT7), okres — M (miesiąc), K (kwartał) albo R (rok), termin_dzien i termin_mies — domyślny termin płatności: dzień miesiąca, który przypada termin_mies miesięcy po końcu okresu (dzień większy niż długość miesiąca = ostatni dzień).',
          'entries' => $entries],
     ]], JSON_UNESCAPED_UNICODE);
 }
@@ -375,7 +375,7 @@ function uspValidate(array $post, int $id = 0): array {
     $nip = uspNip();
     if (strlen($nip) !== 10) $errors[] = 'Brak NIP organizacji w Ustawieniach organizacji — jest potrzebny w tytule przelewu.';
     $edokId = (int)($post['edok_doc_id'] ?? 0) ?: null;
-    if ($edokId && !db_one("SELECT 1 FROM edok_documents WHERE id = ?", [$edokId])) $errors[] = 'Wskazany dokument EODoK nie istnieje.';
+    if ($edokId && !db_one("SELECT 1 FROM edok_documents WHERE id = ?", [$edokId])) $errors[] = 'Wskazany dokument EdEK nie istnieje.';
     $d = [
         'formularz' => $code, 'sfp' => $form['sfp'], 'okres_typ' => $form['okres'], 'okres_rok' => $rok, 'okres_nr' => $nr,
         'kwota' => number_format($kwota, 2, ',', ''), 'termin' => $termin, 'rachunek' => $nrb, 'identyfikator' => $nip,
@@ -560,7 +560,7 @@ function uspBlokadaEksportu(array $z): ?string {
     $doc = uspZatwDoc($z);
     if (!uspWymagaZatwierdzenia() && !uspZatwAktywny($doc)) return null;
     if (!$doc || !uspZatwAktywny($doc)) return 'Zobowiązanie ' . $opis . ' nie jest zaakceptowane — kliknij „Akceptuję” na karcie zobowiązania.';
-    if ($doc['status'] !== 'zaakceptowany') return 'Zobowiązanie ' . $opis . ' czeka na zatwierdzenie w EODoK (' . $doc['number'] . ').';
+    if ($doc['status'] !== 'zaakceptowany') return 'Zobowiązanie ' . $opis . ' czeka na zatwierdzenie w EdEK (' . $doc['number'] . ').';
     if (abs(_edok_kwota_float((string)$doc['kwota_brutto']) - _edok_kwota_float((string)$z['kwota'])) > 0.004
         || preg_replace('/\D/', '', (string)$doc['rachunek_bankowy']) !== $z['rachunek']) {
         return 'Kwota albo rachunek zobowiązania ' . $opis . ' różni się od zaakceptowanego dokumentu ' . $doc['number'] . ' — cofnij akceptację i zaakceptuj ponownie.';
@@ -672,6 +672,6 @@ function uspZatwSyncStatus(array $z, string $status): void {
         db_exec("UPDATE edok_documents SET status_platnosci = ?, updated_at = datetime('now') WHERE id = ?", [$new, (int)$doc['id']]);
         edok_log((int)$doc['id'], 'status_platnosci', '', $prev, $new, 'Status płatności z modułu Przelewy do US: ' . (EDOK_STATUS_PLATNOSCI[$prev]['label'] ?? $prev) . ' → ' . (EDOK_STATUS_PLATNOSCI[$new]['label'] ?? $new));
     } catch (\Throwable $e) {
-        error_log('[us_przelewy] sync EODoK: ' . $e->getMessage());
+        error_log('[us_przelewy] sync EdEK: ' . $e->getMessage());
     }
 }

@@ -36,7 +36,7 @@ $swieta = array_merge(uspSwieta((int)date('Y')), uspSwieta((int)date('Y') + 1), 
   <?php if ($id && $status === 'do_zaplaty' && $zatwOk): ?>
   <div class="alert alert-info py-2 small">Zaakceptowane do zapłaty (<?= h($zatwDoc['number']) ?>) — kwota i rachunek są zablokowane. Żeby je zmienić, cofnij akceptację poniżej.</div>
   <?php elseif ($id && $zatwAktywny): ?>
-  <div class="alert alert-warning py-2 small">Dokument <?= h($zatwDoc['number']) ?> jest w obiegu EODoK (decyzję cofnięto). Zapisanie zmian danych wycofa go — potem zaakceptuj ponownie.</div>
+  <div class="alert alert-warning py-2 small">Dokument <?= h($zatwDoc['number']) ?> jest w obiegu EdEK (decyzję cofnięto). Zapisanie zmian danych wycofa go — potem zaakceptuj ponownie.</div>
   <?php endif; ?>
   <?php if ($id && !$editable && !($status === 'do_zaplaty' && $zatwOk)): ?>
   <div class="alert alert-info py-2 small">
@@ -91,7 +91,7 @@ $swieta = array_merge(uspSwieta((int)date('Y')), uspSwieta((int)date('Y') + 1), 
           <div class="form-text">Identyfikator: NIP organizacji <?= h(uspNip() ?: '— brak w Ustawieniach organizacji —') ?>. Odbiorca: <?= h(uspOdbiorca()) ?>.</div>
         </div>
         <div class="col-md-6">
-          <label for="u-edok" class="form-label fw-semibold small">Powiązany dokument EODoK (opcjonalnie)</label>
+          <label for="u-edok" class="form-label fw-semibold small">Powiązany dokument EdEK (opcjonalnie)</label>
           <select id="u-edok" name="edok_doc_id" class="form-select">
             <option value="">— brak —</option>
             <?php if ($edokDoc && !in_array((int)$edokDoc['id'], array_map(fn($d) => (int)$d['id'], $edokDocs), true)): ?>
@@ -143,12 +143,12 @@ $swieta = array_merge(uspSwieta((int)date('Y')), uspSwieta((int)date('Y') + 1), 
           <?= Router::csrfField() ?>
           <button class="btn btn-success" type="submit" aria-describedby="u-zw-help"><i class="bi bi-check2-circle me-1" aria-hidden="true"></i> Akceptuję</button>
         </form>
-        <p id="u-zw-help" class="small text-body-secondary mt-2 mb-0">Akceptujesz wydatek <?= h((string)$z['kwota']) ?> zł na rachunek <?= h(edok_nrb_format((string)$z['rachunek'])) ?>. Zobowiązanie trafi do rejestru wydatków EODoK od razu jako zaakceptowane do zapłaty — bez etapów obiegu. Zapisujemy kto, kiedy i z jakiego adresu IP. Po akceptacji kwota i rachunek są zablokowane; zmiana danych cofa akceptację.</p>
+        <p id="u-zw-help" class="small text-body-secondary mt-2 mb-0">Akceptujesz wydatek <?= h((string)$z['kwota']) ?> zł na rachunek <?= h(edok_nrb_format((string)$z['rachunek'])) ?>. Zobowiązanie trafi do rejestru wydatków EdEK od razu jako zaakceptowane do zapłaty — bez etapów obiegu. Zapisujemy kto, kiedy i z jakiego adresu IP. Po akceptacji kwota i rachunek są zablokowane; zmiana danych cofa akceptację.</p>
         <?php else: ?>
         <p class="small text-body-secondary mb-0">Zaakceptować można zobowiązanie w statusie „Do zapłaty”.</p>
         <?php endif; ?>
       <?php elseif (!$zatwOk): ?>
-        <p class="small text-body-secondary mb-0">Decyzja cofnięta w EODoK — dokument jest w obiegu; plik przelewu będzie dostępny po zatwierdzeniu do zapłaty.</p>
+        <p class="small text-body-secondary mb-0">Decyzja cofnięta w EdEK — dokument jest w obiegu; plik przelewu będzie dostępny po zatwierdzeniu do zapłaty.</p>
       <?php elseif ($status === 'do_zaplaty'): ?>
         <form method="post" action="<?= h(route('usp.cofnij', ['id' => $id])) ?>" class="d-flex flex-wrap gap-2 align-items-end">
           <?= Router::csrfField() ?>

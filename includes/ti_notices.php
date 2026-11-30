@@ -38,7 +38,7 @@ const TI_NOTICE_141H = 'Wersja 14.1h — Stawki i cenniki: kursant może mieć o
 const TI_NOTICE_141I = 'Wersja 14.1i — Portal płatności (szo.feer.org.pl/platnosci): uczestnik wchodzi osobistym linkiem od biura,'
     . ' zaznacza pozycje do zapłaty (m.in. nieopłacone rozliczenia zajęć TI) i płaci przez Przelewy24 (BLIK, szybki'
     . ' przelew, karta) albo przelewem tradycyjnym — na indywidualny rachunek wirtualny lub rachunek ogólny z kodem'
-    . ' w tytule. Wpłaty z wyciągów bankowych w EODoK dopasowują się same (po kodzie płatności albo rachunku'
+    . ' w tytule. Wpłaty z wyciągów bankowych w EdEK dopasowują się same (po kodzie płatności albo rachunku'
     . ' wirtualnym), a opłacone rozliczenia TI od razu trafiają do księgi kursanta. Biuro obsługuje portal w'
     . ' /platnosci/admin.php (dostęp i link uczestnika, pozycje, potwierdzanie przelewów, wpływy do decyzji).';
 

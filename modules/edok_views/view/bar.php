@@ -67,7 +67,7 @@ $evChanged = $edokView && $evQuery !== $edokView['query'];
         </fieldset>
         <div class="form-check"><input class="form-check-input" type="checkbox" name="is_default" value="1" id="edv_def" <?= $evOwn && $edokView['is_default'] ? 'checked' : '' ?>><label class="form-check-label" for="edv_def">Otwieraj ten widok domyślnie</label></div>
         <?php if (is_admin()): ?>
-        <div class="form-check"><input class="form-check-input" type="checkbox" name="shared" value="1" id="edv_sh" <?= $evOwn && $edokView['shared'] ? 'checked' : '' ?>><label class="form-check-label" for="edv_sh">Udostępnij wszystkim użytkownikom EODoK</label></div>
+        <div class="form-check"><input class="form-check-input" type="checkbox" name="shared" value="1" id="edv_sh" <?= $evOwn && $edokView['shared'] ? 'checked' : '' ?>><label class="form-check-label" for="edv_sh">Udostępnij wszystkim użytkownikom EdEK</label></div>
         <?php endif; ?>
       </div>
       <div class="modal-footer">

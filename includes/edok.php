@@ -528,7 +528,7 @@ function edok_require_access(): void {
     if (!edok_has_any_role()) {
         http_response_code(403);
         require_once __DIR__ . '/header.php';
-        echo '<div class="alert alert-danger m-4">Brak dostępu do modułu EODoK — Elektroniczny Obieg Dokumentów Księgowych.</div>';
+        echo '<div class="alert alert-danger m-4">Brak dostępu do modułu EdEK — Elektroniczny Obieg Dokumentów Księgowych.</div>';
         require_once __DIR__ . '/footer.php';
         exit;
     }
@@ -597,7 +597,7 @@ function edok_pin_session_end(): void { unset($_SESSION['edok_pin_session']); }
 function edok_pin_verify_for_decision(int $user_id, string $pin, int $doc_id, string $step_key): ?string {
     $row = db_one("SELECT * FROM edok_user_pins WHERE user_id = ?", [$user_id]);
     if (!$row || $row['pin_hash'] === '') {
-        return 'Nie masz jeszcze ustawionego PIN-u EODoK — ustaw go, aby móc akceptować dokumenty.';
+        return 'Nie masz jeszcze ustawionego PIN-u EdEK — ustaw go, aby móc akceptować dokumenty.';
     }
     if (!empty($row['locked_until']) && strtotime($row['locked_until']) > time()) {
         return 'PIN zablokowany po zbyt wielu nieudanych próbach — spróbuj ponownie po ' . date('H:i', strtotime($row['locked_until'])) . '.';
@@ -1342,7 +1342,7 @@ function edok_transfer_label_klasyfikacja(string $rodzaj, string $projekt): stri
 function edok_status_badge(string $status, ?array $doc = null): string {
     $s = EDOK_STATUSES[$status] ?? ['label' => $status, 'class' => 'secondary'];
     return '<span class="badge bg-' . $s['class'] . '">' . h($doc ? edok_status_label($doc) : $s['label']) . '</span>'
-        . (edok_is_papierowy($doc) ? ' <span class="badge bg-light text-dark border" title="Zatwierdzony na papierze — w EODoK tylko ewidencja i płatność"><i class="bi bi-file-earmark-text" aria-hidden="true"></i> papierowy</span>' : '');
+        . (edok_is_papierowy($doc) ? ' <span class="badge bg-light text-dark border" title="Zatwierdzony na papierze — w EdEK tylko ewidencja i płatność"><i class="bi bi-file-earmark-text" aria-hidden="true"></i> papierowy</span>' : '');
 }
 
 // ── Karta akceptacji — HTML współdzielony między edok/print.php (przeglądarka) ─
@@ -1391,7 +1391,7 @@ function edok_print_html(array $doc): string {
     $org = defined('ORG_NAME') ? ORG_NAME : '';
     $jest_przychod = ($doc['kierunek'] ?? 'wydatek') === 'przychod';
     $html = '<div class="sheet">';
-    $html .= '<h1>' . h($org ?: 'EODoK') . ' — Karta akceptacji dokumentu' . ($jest_przychod ? ' przychodowego' : '') . '</h1>';
+    $html .= '<h1>' . h($org ?: 'EdEK') . ' — Karta akceptacji dokumentu' . ($jest_przychod ? ' przychodowego' : '') . '</h1>';
     $html .= '<div class="sub">Dokument <strong>' . h($doc['number']) . '</strong> · '
         . h(EDOK_TYPES[$doc['typ_dokumentu']] ?? $doc['typ_dokumentu']) . ' · nr ' . h($doc['nr_faktury'])
         // Na wydruku bez dopisku „zapłacony przed akceptacją” — to informacja robocza z listy, nie treść karty.
@@ -1400,11 +1400,11 @@ function edok_print_html(array $doc): string {
     // Adnotacja o sposobie akceptacji — drukowana na stronie po dokumencie źródłowym (np. rachunku).
     if (edok_is_papierowy($doc)) {
         $kto = db_one("SELECT actor_name AS user_name, created_at FROM edok_events WHERE doc_id = ? AND to_status = 'zaakceptowany' ORDER BY id DESC LIMIT 1", [(int)$doc['id']]);
-        $html .= '<div class="desc" style="font-weight:700">OBIEG PAPIEROWY — dokument zatwierdzony na papierze. W systemie EODoK ujęty do zapłaty'
+        $html .= '<div class="desc" style="font-weight:700">OBIEG PAPIEROWY — dokument zatwierdzony na papierze. W systemie EdEK ujęty do zapłaty'
             . ($kto ? ' (potwierdził: ' . h(str_starts_with((string)$kto['user_name'], 'uid:') ? 'system (poprawka obiegu)' : (string)$kto['user_name']) . ', ' . date('d.m.Y H:i', strtotime((string)$kto['created_at'])) . ')' : '') . '.</div>';
     } elseif (($doc['status'] ?? '') === 'zaakceptowany') {
         $ost = db_one("SELECT MAX(decided_at) AS t FROM edok_steps WHERE doc_id = ? AND status IN ('ok','uwagi')", [(int)$doc['id']]);
-        $html .= '<div class="desc" style="font-weight:700">ZAAKCEPTOWANO ELEKTRONICZNIE w systemie EODoK'
+        $html .= '<div class="desc" style="font-weight:700">ZAAKCEPTOWANO ELEKTRONICZNIE w systemie EdEK'
             . (edok_typ_rachunek((string)($doc['typ_dokumentu'] ?? '')) ? ' (eObieg rachunku)' : '')
             . (!empty($ost['t']) ? ' — ' . date('d.m.Y H:i', strtotime((string)$ost['t'])) : '')
             . '. Akceptacja wszystkich etapów z weryfikacją tożsamości (PIN / klucz) — wydruk nie wymaga podpisów odręcznych.</div>';
@@ -1459,7 +1459,7 @@ function edok_print_html(array $doc): string {
     // archiwizacji miesięcznej nie ładuje includes/auth.php celowo — patrz
     // cron/edok_monthly_archive.php) — wtedy karta jest oznaczona jako wygenerowana automatycznie.
     $stamp_user = function_exists('current_user') ? current_user() : null;
-    $html .= '<div class="stamp">Karta wygenerowana elektronicznie z systemu EODoK dnia ' . date('d.m.Y H:i')
+    $html .= '<div class="stamp">Karta wygenerowana elektronicznie z systemu EdEK dnia ' . date('d.m.Y H:i')
         . ' przez ' . h($stamp_user['name'] ?? 'system (archiwizacja automatyczna)') . '. Identyfikatory osób decydujących, stemple czasowe '
         . 'i historia decyzji zastępują w pełni tradycyjne pieczątki dekretacyjne.</div>';
 
@@ -1666,7 +1666,7 @@ const EDOK_MONTHS_PL = ['', 'Styczeń', 'Luty', 'Marzec', 'Kwiecień', 'Maj', 'C
 function edok_build_monthly_pdf_file(int $year, int $month): ?string {
     $out_dir = UPLOAD_DIR . 'edok_generated/monthly/';
     if (!is_dir($out_dir)) mkdir($out_dir, 0755, true);
-    $filename = sprintf('EODoK_%04d_%02d.pdf', $year, $month);
+    $filename = sprintf('EdEK_%04d_%02d.pdf', $year, $month);
     // Faktury (źródła) + karty akceptacji — jak w dokumencie końcowym.
     if (edok_build_monthly_combined($year, $month, $out_dir . $filename) === 0) return null;
     return 'edok_generated/monthly/' . $filename;

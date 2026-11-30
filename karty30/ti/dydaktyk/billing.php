@@ -489,7 +489,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $can_write) {
             try {
                 $res = betterfly_issue_ti_from_billing($bid, ['uid' => $uid]);
                 if (!empty($res['via_edok'])) {
-                    flash_set('success', 'Faktura utworzona w Betterfly i skierowana do obiegu EODoK (dokument #' . (int)$res['edok_doc_id'] . '). Zatwierdzenie po akceptacji obiegu.');
+                    flash_set('success', 'Faktura utworzona w Betterfly i skierowana do obiegu EdEK (dokument #' . (int)$res['edok_doc_id'] . '). Zatwierdzenie po akceptacji obiegu.');
                 } else {
                     flash_set('success', 'Faktura wystawiona w Betterfly' . (!empty($res['number']) ? ' (nr ' . $res['number'] . ').' : '.'));
                 }
@@ -1304,9 +1304,9 @@ echo '<main id="main" class="dyd-wrap">';
               <?php if ($_bf): ?>
                 <i class="bi bi-receipt text-success me-1"></i>
                 Betterfly: <?= h($_bf['number'] ?: 'bufor') ?>
-                <span class="text-muted">(<?= (int)$_bf['doc_status'] === 1 ? 'zatwierdzona' : 'bufor' ?><?= (int)($_bf['edok_doc_id'] ?? 0) > 0 ? ' · w obiegu EODoK' : '' ?>)</span>
+                <span class="text-muted">(<?= (int)$_bf['doc_status'] === 1 ? 'zatwierdzona' : 'bufor' ?><?= (int)($_bf['edok_doc_id'] ?? 0) > 0 ? ' · w obiegu EdEK' : '' ?>)</span>
                 <?php if ((int)($_bf['edok_doc_id'] ?? 0) > 0): ?>
-                  <a href="<?= APP_URL ?>/edok/view.php?id=<?= (int)$_bf['edok_doc_id'] ?>" title="Dokument w obiegu EODoK"><i class="bi bi-box-arrow-up-right"></i></a>
+                  <a href="<?= APP_URL ?>/edok/view.php?id=<?= (int)$_bf['edok_doc_id'] ?>" title="Dokument w obiegu EdEK"><i class="bi bi-box-arrow-up-right"></i></a>
                 <?php endif; ?>
               <?php elseif ($_fv): ?>
                 <i class="bi bi-receipt text-success me-1"></i>

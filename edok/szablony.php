@@ -51,7 +51,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $templates = edok_get_templates(false);
 
-$PAGE_TITLE = 'Szablony dokumentów — EODoK';
+$PAGE_TITLE = 'Szablony dokumentów — EdEK';
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
@@ -69,7 +69,7 @@ require_once __DIR__ . '/../includes/header.php';
     <p class="tw-text-slate-500 tw-text-sm tw-mb-0">Gotowe wzorce dla powtarzalnych wydatków i przychodów (np. stały czynsz, cykliczna darowizna) — w <a href="<?= APP_URL ?>/edok/add.php">Nowym dokumencie</a> wystarczy wybrać szablon z listy.</p>
   </div>
   <div class="d-flex gap-2">
-    <a href="<?= APP_URL ?>/edok/index.php" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i> Wróć do EODoK</a>
+    <a href="<?= APP_URL ?>/edok/index.php" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i> Wróć do EdEK</a>
     <button type="button" class="btn btn-primary btn-sm" onclick="esOpenModal()"><i class="bi bi-plus-lg"></i> Nowy szablon</button>
   </div>
 </div>

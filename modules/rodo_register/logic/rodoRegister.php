@@ -150,7 +150,7 @@ function rodoDefaultActivities(): array {
         $m('Licencje', 'Obsługa licencji i operacji licencyjnych', '6.1.b, 6.1.c', 'Licencjodawcy, posiadacze licencji, wnioskodawcy', 'E-mail, telefon, adres, IP podpisu', 0, 'Dostawcy licencji', 'Czas licencji + 5 lat', 'licenses, license_*'),
         $m('CRM', 'Relacje z kontrahentami, beneficjentami i darczyńcami, komunikacja', '6.1.a, 6.1.f', 'Kontakty, osoby kontaktowe, beneficjenci, darczyńcy', 'Imię, nazwisko, PESEL, adres, e-mail, telefon, historia kontaktów, zgody, IP', 0, 'Microsoft 365, dostawcy SMS', 'Reguły retencji CRM (includes/crm_retention.php)', 'crm_*'),
         $m('Darowizny', 'Przyjmowanie i dokumentowanie darowizn, PIT', '6.1.c', 'Darczyńcy', 'Imię, nazwisko, adres, PESEL, NIP, rachunek', 0, 'Urząd skarbowy', '5 lat od końca roku podatkowego', 'donations'),
-        $m('Księgowość, EODoK, KDOK, faktury, płatności', 'Prowadzenie ksiąg, rozliczenia, płatności', '6.1.b, 6.1.c', 'Kontrahenci-osoby, odbiorcy faktur, płatnicy', 'NIP, rachunki, e-mail, kwoty, dokumenty księgowe', 0, 'Fakturownia, KSeF, Comarch Betterfly, banki, Stripe, PayU, P24', '5 lat od końca roku obrotowego', 'edok_*, kdok_*, invoices, us_przelewy'),
+        $m('Księgowość, EdEK, KDOK, faktury, płatności', 'Prowadzenie ksiąg, rozliczenia, płatności', '6.1.b, 6.1.c', 'Kontrahenci-osoby, odbiorcy faktur, płatnicy', 'NIP, rachunki, e-mail, kwoty, dokumenty księgowe', 0, 'Fakturownia, KSeF, Comarch Betterfly, banki, Stripe, PayU, P24', '5 lat od końca roku obrotowego', 'edok_*, kdok_*, invoices, us_przelewy'),
         $m('EZD — dokumentacja i korespondencja', 'Obieg dokumentów i korespondencji', '6.1.c, 6.1.e', 'Nadawcy i adresaci pism, strony spraw', 'Dane adresowe, treść pism', 0, 'Postivo, e-Doręczenia', 'Wg JRWA (kategoria archiwalna)', 'ezd_*, correspondence'),
         $m('Poczta, kalendarz i zadania', 'Komunikacja i organizacja pracy', '6.1.b, 6.1.f', 'Pracownicy, korespondenci', 'Adresy e-mail, treść wiadomości, zadania', 0, 'Microsoft 365, TidyCal, Nozbe', 'Wg reguł skrzynki; kolejka poczty 12 mies.', 'poczta*, mail_queue, tasks*'),
         $m('Helpdesk IT i kontrola IT', 'Obsługa zgłoszeń, bezpieczeństwo IT', '6.1.b, 6.1.f', 'Zgłaszający, operatorzy', 'E-mail, telefon, opis zgłoszenia', 0, 'Redmine', '36 mies. od zamknięcia', 'helpdesk_*, it_control, it_service_passwords'),
@@ -163,7 +163,7 @@ function rodoDefaultActivities(): array {
         $m('Karty NFC i kontrola dostępu', 'Kontrola dostępu do pomieszczeń i systemów', '6.1.f', 'Pracownicy, współpracownicy', 'Identyfikator karty, imię i nazwisko, zdarzenia użycia karty', 0, '—', 'Czas posiadania karty + 12 mies. (zdarzenia)', 'smart_cards, audit_logs'),
         $m('VPN i dostęp zdalny', 'Bezpieczny zdalny dostęp do zasobów', '6.1.f', 'Użytkownicy VPN', 'Identyfikator konta, adres IP, czas połączeń, klucze/certyfikaty', 0, '—', '12 mies. (logi połączeń)', 'vpn'),
         $m('Certyfikaty X.509 (SzoCert)', 'Logowanie certyfikatem i podpisy lokalne', '6.1.b, 6.1.f', 'Użytkownicy, kontrahenci', 'Imię, nazwisko, e-mail, numer seryjny i odcisk certyfikatu', 0, '—', 'Okres ważności certyfikatu + 5 lat', 'certificates, certs, auth/x509'),
-        $m('Portal Kontrahenta (EODoK)', 'Akceptacja dokumentów księgowych przez kontrahentów', '6.1.b, 6.1.c', 'Kontrahenci i ich przedstawiciele', 'NIP, e-mail, hasło (hash), historia akceptacji, IP', 0, '—', 'Czas współpracy + 5 lat', 'portal_kontrahenta, edok_kontrahent_accounts'),
+        $m('Portal Kontrahenta (EdEK)', 'Akceptacja dokumentów księgowych przez kontrahentów', '6.1.b, 6.1.c', 'Kontrahenci i ich przedstawiciele', 'NIP, e-mail, hasło (hash), historia akceptacji, IP', 0, '—', 'Czas współpracy + 5 lat', 'portal_kontrahenta, edok_kontrahent_accounts'),
         $m('Konsultacje TI', 'Karty konsultacji i rezerwacje', '6.1.b', 'Uczestnicy konsultacji, konsultanci', 'Imię, kontakt, opis problemu, termin', 0, 'Zoom', 'Wg zasad projektu finansującego', 'szo_consultation_cards, ti_bookings', 'wymagane'),
         $m('Obiegi i zadania', 'Obieg dokumentów i zadań wewnętrznych', '6.1.f', 'Pracownicy, współpracownicy', 'Imię, nazwisko, e-mail, treść zadań i komentarzy, pliki', 0, 'Microsoft 365, Nozbe (import)', 'Czas trwania zadania + 24 mies.', 'obiegi, tasks, task_*'),
         $m('Kopie zapasowe', 'Zapewnienie ciągłości działania i odtwarzania danych', '6.1.c, 6.1.f', 'Wszystkie osoby w systemie', 'Pełna kopia bazy i plików (wszystkie kategorie danych)', 1, 'SharePoint (Microsoft 365), hosting', 'Rotacja kopii; usunięcie osoby wygasa z kopii wg cyklu rotacji', 'cron/agents/backup, sp_backup_full', 'wymagane'),
@@ -508,11 +508,11 @@ function rodoAccessData(): array {
         $users[(int)$m['user_id']]['direct'][] = $m['module'] . ' (' . ($m['can_read'] ? 'odczyt' : '') . ($m['can_write'] ? ', zapis' : '') . ($m['can_delete'] ? ', usuwanie' : '') . ')';
         array_push($users[(int)$m['user_id']]['zbiory'], ...(RODO_MODULE_ZBIORY[$m['module']] ?? []));
     }
-    foreach ([['kdok_user_roles', 'KDOK', 'kdok'], ['edok_user_roles', 'EODoK', 'edok'], ['k30_ti_panel_roles', 'Panel TI', 'ti']] as [$tbl, $label, $k]) {
+    foreach ([['kdok_user_roles', 'KDOK', 'kdok'], ['edok_user_roles', 'EdEK', 'edok'], ['k30_ti_panel_roles', 'Panel TI', 'ti']] as [$tbl, $label, $k]) {
         foreach (rodoAccessQuery("SELECT user_id, role FROM {$tbl}") as $m) {
             if (!isset($users[(int)$m['user_id']])) continue;
             $users[(int)$m['user_id']]['special'][] = $label . ': ' . $m['role'];
-            array_push($users[(int)$m['user_id']]['zbiory'], ...($k === 'ti' ? ['TI — uczestnicy szkoleń', 'TI — kadra dydaktyczna'] : ['Księgowość, EODoK, KDOK, faktury, płatności']));
+            array_push($users[(int)$m['user_id']]['zbiory'], ...($k === 'ti' ? ['TI — uczestnicy szkoleń', 'TI — kadra dydaktyczna'] : ['Księgowość, EdEK, KDOK, faktury, płatności']));
         }
     }
     foreach (rodoAccessQuery("SELECT a.user_id, COUNT(*) n FROM poczta_mailbox_acl a GROUP BY a.user_id") as $m) {

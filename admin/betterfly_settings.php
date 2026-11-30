@@ -260,12 +260,12 @@ include dirname(__DIR__) . '/includes/header.php';
   </div>
 
   <hr>
-  <div class="fw-semibold small mb-2"><i class="bi bi-diagram-3 me-1"></i>Obieg akceptacji EODoK</div>
+  <div class="fw-semibold small mb-2"><i class="bi bi-diagram-3 me-1"></i>Obieg akceptacji EdEK</div>
   <div class="form-check form-switch mb-2">
     <input class="form-check-input" type="checkbox" role="switch" name="betterfly_edok_gate_sales"
            id="betterfly_edok_gate_sales" value="1" <?= $settings['betterfly_edok_gate_sales'] === '1' ? 'checked' : '' ?>>
     <label class="form-check-label" for="betterfly_edok_gate_sales">
-      Faktury <strong>sprzedaży</strong> wymagają akceptacji EODoK — tworzone w buforze,
+      Faktury <strong>sprzedaży</strong> wymagają akceptacji EdEK — tworzone w buforze,
       zatwierdzane w Betterfly dopiero po finalnej akceptacji obiegu
     </label>
   </div>
@@ -273,7 +273,7 @@ include dirname(__DIR__) . '/includes/header.php';
     <input class="form-check-input" type="checkbox" role="switch" name="betterfly_edok_gate_purchase"
            id="betterfly_edok_gate_purchase" value="1" <?= $settings['betterfly_edok_gate_purchase'] === '1' ? 'checked' : '' ?>>
     <label class="form-check-label" for="betterfly_edok_gate_purchase">
-      Pobierane faktury <strong>zakupu</strong> trafiają do obiegu EODoK
+      Pobierane faktury <strong>zakupu</strong> trafiają do obiegu EdEK
       (cron <code>betterfly_purchase_import.php</code>)
     </label>
   </div>

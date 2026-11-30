@@ -89,7 +89,7 @@ function edok_ksiegowy_wskazowka(array $d, string $kierunek, array $bank): strin
 }
 
 const EDOK_KSIEGOWY_COLS = [
-    'number' => 'Nr EODoK', 'data' => 'Data', 'typ' => 'Typ', 'nr' => 'Nr dokumentu', 'kontr' => 'Kontrahent', 'nip' => 'NIP',
+    'number' => 'Nr EdEK', 'data' => 'Data', 'typ' => 'Typ', 'nr' => 'Nr dokumentu', 'kontr' => 'Kontrahent', 'nip' => 'NIP',
     'netto' => 'Netto', 'vat' => 'VAT', 'brutto' => 'Brutto', 'waluta' => 'Waluta', 'klasyf' => 'Klasyfikacja', 'przenies' => 'Podział kosztu po przeniesieniu', 'mpk' => 'MPK',
     'opis' => 'Opis', 'platnosc' => 'Płatność', 'bank' => 'Transakcja bankowa',
     'rejestr' => 'Rodzaj', 'sprzedaz' => 'Data sprzedaży', 'termin' => 'Termin płatności', 'rachunek' => 'Rachunek do zapłaty/zwrotu',
@@ -169,7 +169,7 @@ function edok_ksiegowy_pdf(string $od, string $do, array $wydatki, array $przych
     $table = function (string $title, array $rows, bool $wydatek) use ($fmt) {
         $h = '<h2>' . h($title) . ' (' . count($rows) . ')</h2>';
         if (!$rows) return $h . '<p>Brak dokumentów w okresie.</p>';
-        $h .= '<table><thead><tr><th>Nr EODoK</th><th>Data</th><th>Dokument</th><th>Kontrahent</th><th class="r">Netto</th><th class="r">VAT</th><th class="r">Brutto</th><th>Rodzaj / klasyfikacja działalności</th>'
+        $h .= '<table><thead><tr><th>Nr EdEK</th><th>Data</th><th>Dokument</th><th>Kontrahent</th><th class="r">Netto</th><th class="r">VAT</th><th class="r">Brutto</th><th>Rodzaj / klasyfikacja działalności</th>'
             . '<th>Jak zaksięgować</th>' . ($wydatek ? '<th>Płatność</th>' : '') . '</tr></thead><tbody>';
         $sn = $sv = $sb = 0;
         foreach ($rows as $r) {
@@ -182,14 +182,14 @@ function edok_ksiegowy_pdf(string $od, string $do, array $wydatki, array $przych
         return $h . '<tr class="sum"><td colspan="4">Razem</td><td class="r">' . $fmt($sn) . '</td><td class="r">' . $fmt($sv) . '</td><td class="r">' . $fmt($sb) . '</td><td colspan="' . ($wydatek ? 3 : 2) . '"></td></tr></tbody></table>';
     };
     $html = '<style>body{font-family:dejavusans;font-size:8pt} h1{font-size:13pt;margin:0} h2{font-size:11pt;margin:14px 0 4px} table{border-collapse:collapse;width:100%} th,td{border:.5px solid #999;padding:2px 4px;vertical-align:top} th{background:#e5e7eb} .r{text-align:right;white-space:nowrap} .sum td{font-weight:bold;background:#f3f4f6}</style>'
-        . '<h1>EODoK — dokumenty do zaksięgowania</h1><p>Okres: ' . h(date_pl($od)) . ' – ' . h(date_pl($do)) . ' · wygenerowano ' . date('d.m.Y H:i') . '</p>'
+        . '<h1>EdEK — dokumenty do zaksięgowania</h1><p>Okres: ' . h(date_pl($od)) . ' – ' . h(date_pl($do)) . ' · wygenerowano ' . date('d.m.Y H:i') . '</p>'
         . $table('Wydatki', $wydatki, true) . $table('Przychody', $przychody, false)
         . edokPrzPdfSection($od, $do);
     require_once dirname(__DIR__) . '/vendor/autoload.php';
     $tmp_dir = rtrim(UPLOAD_DIR, '/') . '/mpdf_tmp';
     if (!is_dir($tmp_dir)) @mkdir($tmp_dir, 0755, true);
     $mpdf = new \Mpdf\Mpdf(['mode' => 'utf-8', 'format' => 'A4-L', 'margin_left' => 8, 'margin_right' => 8, 'margin_top' => 8, 'margin_bottom' => 8, 'default_font' => 'dejavusans', 'tempDir' => $tmp_dir]);
-    $mpdf->SetTitle('EODoK — do zaksięgowania ' . $od . ' – ' . $do);
+    $mpdf->SetTitle('EdEK — do zaksięgowania ' . $od . ' – ' . $do);
     $mpdf->WriteHTML($html);
     return (string)$mpdf->Output('', \Mpdf\Output\Destination::STRING_RETURN);
 }

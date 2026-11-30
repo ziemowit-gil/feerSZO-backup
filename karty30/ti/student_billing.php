@@ -73,7 +73,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $can_write) {
         try {
             $res = betterfly_issue_ti_client_invoice($client_id, $bm, $by, ['uid' => (int)(current_user()['id'] ?? 0)]);
             if (!empty($res['via_edok'])) {
-                flash_set('success', 'Faktura zbiorcza utworzona w Betterfly i skierowana do obiegu EODoK (dokument #' . (int)$res['edok_doc_id'] . ').');
+                flash_set('success', 'Faktura zbiorcza utworzona w Betterfly i skierowana do obiegu EdEK (dokument #' . (int)$res['edok_doc_id'] . ').');
             } else {
                 flash_set('success', 'Faktura zbiorcza wystawiona w Betterfly' . (!empty($res['number']) ? ' (nr ' . $res['number'] . ').' : '.'));
             }

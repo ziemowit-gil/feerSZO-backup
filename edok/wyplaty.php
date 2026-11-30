@@ -70,7 +70,7 @@ $suma_do = $suma - $suma_paid;
 // ── Eksport CSV (całe zestawienie z filtrami) ─────────────────────────────────
 if (($_GET['export'] ?? '') === 'csv') {
     header('Content-Type: text/csv; charset=UTF-8');
-    header('Content-Disposition: attachment; filename="EODoK_wyplaty_' . date('Y-m-d') . '.csv"');
+    header('Content-Disposition: attachment; filename="EdEK_wyplaty_' . date('Y-m-d') . '.csv"');
     $out = fopen('php://output', 'w');
     fwrite($out, "\xEF\xBB\xBF");
     fputcsv($out, ['Lista', 'Okres', 'Osoba', 'Umowa nr', 'Rachunek', 'Kwota', 'Tytuł przelewu', 'Status', 'Data wypłaty', 'Uwagi', 'Alarm'], ';', '"', '\\');
@@ -92,7 +92,7 @@ require_once __DIR__ . '/../includes/header.php';
   <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
     <h1 class="h4 mb-0"><i class="bi bi-cash-stack"></i> Zestawienie wypłat (umowy zlecenie)</h1>
     <div class="d-flex gap-2">
-      <a class="btn btn-sm btn-outline-secondary" href="<?= APP_URL ?>/edok/index.php"><i class="bi bi-arrow-left"></i> EODoK</a>
+      <a class="btn btn-sm btn-outline-secondary" href="<?= APP_URL ?>/edok/index.php"><i class="bi bi-arrow-left"></i> EdEK</a>
       <a class="btn btn-sm btn-outline-success" href="<?= APP_URL ?>/edok/wyplaty.php?<?= h(http_build_query(array_merge($_GET, ['export' => 'csv']))) ?>"><i class="bi bi-filetype-csv"></i> Eksport CSV</a>
     </div>
   </div>

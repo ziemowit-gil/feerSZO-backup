@@ -29,7 +29,7 @@ $r->group(['auth', 'edok'], function (Router $r) use ($self, $canMark, $ymOk) {
         $closed = null;
         try { require_once dirname(__DIR__) . '/edok_import/logic/edokMonth.php'; $closed = edokMonthClosed($ym); } catch (\Throwable $e) {}
         $can = $canMark();
-        $PAGE_TITLE = 'Kontrola miesiąca: UEPIK i wyciągi — EODoK';
+        $PAGE_TITLE = 'Kontrola miesiąca: UEPIK i wyciągi — EdEK';
         ob_start();
         require dirname(__DIR__, 2) . '/includes/header.php';
         include __DIR__ . '/view/index.php';

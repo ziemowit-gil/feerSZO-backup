@@ -273,7 +273,7 @@ function ti_op_refund_to_edok(int $overpayment_id, int $participant_id, float $a
     try {
         require_once dirname(__DIR__, 3) . '/includes/edok.php';
         $uid = $user_id ?: (int)(db_one("SELECT id FROM users WHERE role='admin' ORDER BY id LIMIT 1")['id'] ?? 0);
-        if (!$uid) throw new \RuntimeException('Brak użytkownika do przypisania dokumentu EODoK.');
+        if (!$uid) throw new \RuntimeException('Brak użytkownika do przypisania dokumentu EdEK.');
         $cl = db_one("SELECT name FROM k30_clients WHERE id=?", [$participant_id]);
         $kw = number_format($amount, 2, ',', '');
         $opis = 'Zwrot nadpłaty za zajęcia TI — ' . ($cl['name'] ?? ('uczestnik #' . $participant_id)) . ' (nadpłata #' . $overpayment_id . ')';

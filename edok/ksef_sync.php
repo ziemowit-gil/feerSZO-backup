@@ -42,7 +42,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $existing = db_one("SELECT * FROM edok_ksef_queue WHERE ksef_reference=?", [$ref]);
                 if ($existing && $existing['doc_id']) {
                     kdok_ksef_session_terminate($jwt);
-                    flash_set('info', 'Faktura już w systemie — dokument EODoK #' . $existing['doc_id'] . '.');
+                    flash_set('info', 'Faktura już w systemie — dokument EdEK #' . $existing['doc_id'] . '.');
                     header('Location: ' . APP_URL . '/edok/view.php?id=' . $existing['doc_id']);
                     exit;
                 }
@@ -67,7 +67,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $doc_id = edok_ksef_create_doc($data);
                 db_exec("UPDATE edok_ksef_queue SET doc_id=? WHERE ksef_reference=?", [$doc_id, $ref]);
 
-                flash_set('success', 'Dokument wprowadzony do obiegu EODoK.');
+                flash_set('success', 'Dokument wprowadzony do obiegu EdEK.');
                 header('Location: ' . APP_URL . '/edok/view.php?id=' . $doc_id);
                 exit;
             } catch (\Throwable $e) {
@@ -158,12 +158,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 if (empty($_GET['stara'])) { header('Location: ' . APP_URL . '/modules/edok_import/router.php'); exit; }
 $queue = db_all("SELECT * FROM edok_ksef_queue ORDER BY id DESC LIMIT 50");
 
-$PAGE_TITLE = 'Synchronizacja KSeF — EODoK';
+$PAGE_TITLE = 'Synchronizacja KSeF — EdEK';
 require_once __DIR__ . '/../includes/header.php';
 ?>
 <div class="d-flex align-items-center mb-3 gap-2">
   <a href="<?= APP_URL ?>/edok/index.php" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left"></i></a>
-  <h4 class="mb-0"><i class="bi bi-cloud-download"></i> Synchronizacja KSeF — EODoK</h4>
+  <h4 class="mb-0"><i class="bi bi-cloud-download"></i> Synchronizacja KSeF — EdEK</h4>
 </div>
 
 <?= flash_html() ?>
@@ -192,7 +192,7 @@ require_once __DIR__ . '/../includes/header.php';
       <div class="card-header py-2"><strong>Pobierz przychodowe — faktury sprzedaży i korekty</strong></div>
       <div class="card-body">
         <p class="small mb-2"><a href="<?= APP_URL ?>/modules/edok_import/router.php"><i class="bi bi-inboxes" aria-hidden="true"></i> Import z podglądem i kontrolą duplikatów</a> — najpierw lista do sprawdzenia, potem import zaznaczonych.</p>
-        <p class="small text-muted mb-2">Faktury wystawione przez organizację (sprzedawca) oraz ich korekty. Powstają jako dokumenty przychodowe EODoK („Faktura sprzedaży” / „Faktura korygująca sprzedaży”) z XML z KSeF jako dokumentem źródłowym.</p>
+        <p class="small text-muted mb-2">Faktury wystawione przez organizację (sprzedawca) oraz ich korekty. Powstają jako dokumenty przychodowe EdEK („Faktura sprzedaży” / „Faktura korygująca sprzedaży”) z XML z KSeF jako dokumentem źródłowym.</p>
         <form method="post" class="row g-2 align-items-end">
           <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
           <input type="hidden" name="action" value="sync_sales">

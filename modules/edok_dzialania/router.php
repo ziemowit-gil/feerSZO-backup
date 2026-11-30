@@ -26,7 +26,7 @@ $r->group(['auth', 'edok'], function (Router $r) use ($canEdit, $back, $deny) {
         $usage = [];
         foreach (db_all("SELECT COALESCE(rodzaj_dzialalnosci,'') r, LOWER(TRIM(projekt)) p, COUNT(*) n FROM edok_documents WHERE TRIM(projekt) <> '' AND status NOT IN ('odrzucony','wycofany') GROUP BY 1, 2") as $u) $usage[$u['r'] . '|' . $u['p']] = (int)$u['n'];
         $can = $canEdit();
-        $PAGE_TITLE = 'Słownik działań — EODoK';
+        $PAGE_TITLE = 'Słownik działań — EdEK';
         ob_start();
         require dirname(__DIR__, 2) . '/includes/header.php';
         include __DIR__ . '/view/index.php';

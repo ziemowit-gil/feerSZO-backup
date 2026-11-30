@@ -1561,7 +1561,7 @@ require_once dirname(dirname(__DIR__)) . '/modules/contractIt/logic/ContractIt.p
   ?>
   <?php if ($_edok_w): ?>
   <div class="card shadow-sm mb-3<?= $_edok_alarm ? ' border-danger' : '' ?>">
-    <div class="card-header fw-semibold"><i class="bi bi-cash-coin"></i> Wypłaty z list płac (EODoK)
+    <div class="card-header fw-semibold"><i class="bi bi-cash-coin"></i> Wypłaty z list płac (EdEK)
       <?php if ($_edok_alarm): ?><span class="badge bg-danger ms-2"><i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i> bez skanu rachunku: <?= count($_edok_alarm) ?></span><?php endif; ?>
     </div>
     <div class="card-body pb-0">
@@ -1793,17 +1793,17 @@ require_once dirname(dirname(__DIR__)) . '/modules/contractIt/logic/ContractIt.p
           <span class="rach-step bad"><i class="bi bi-folder-x" aria-hidden="true"></i> brak oryginału</span>
         <?php endif; ?>
         <?php if (!empty($rr['edok_doc_id'])): ?>
-          <a class="rach-step edok" href="<?= APP_URL ?>/edok/view.php?id=<?= (int)$rr['edok_doc_id'] ?>" target="_blank"><i class="bi bi-box-arrow-in-right" aria-hidden="true"></i> EODoK <?= h($rr['edok_number'] ?: '#' . (int)$rr['edok_doc_id']) ?></a>
+          <a class="rach-step edok" href="<?= APP_URL ?>/edok/view.php?id=<?= (int)$rr['edok_doc_id'] ?>" target="_blank"><i class="bi bi-box-arrow-in-right" aria-hidden="true"></i> EdEK <?= h($rr['edok_number'] ?: '#' . (int)$rr['edok_doc_id']) ?></a>
           <?php if (in_array($rr['status'], ['zaakceptowany', 'zaplacony'], true)): ?>
           <a class="rach-step edok" href="<?= APP_URL ?>/edok/print_pdf.php?id=<?= (int)$rr['edok_doc_id'] ?>" target="_blank"
-             title="Rachunek + karta akceptacji z EODoK (adnotacja o akceptacji drukuje się na stronie po rachunku)"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> PDF z akceptacją</a>
+             title="Rachunek + karta akceptacji z EdEK (adnotacja o akceptacji drukuje się na stronie po rachunku)"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> PDF z akceptacją</a>
           <?php endif; ?>
         <?php elseif (!empty($rr['kdok_doc_id'])): ?>
           <a class="rach-step edok" href="<?= APP_URL ?>/ksiegowosc/view.php?id=<?= (int)$rr['kdok_doc_id'] ?>" target="_blank"><i class="bi bi-box-arrow-in-right" aria-hidden="true"></i> KDOK <?= h($rr['kdok_number'] ?: '#' . (int)$rr['kdok_doc_id']) ?></a>
         <?php elseif ($_test): ?>
           <span class="rach-step"><i class="bi bi-flask" aria-hidden="true"></i> poza obiegiem księgowym</span>
         <?php else: ?>
-          <span class="rach-step"><i class="bi bi-box-arrow-in-right" aria-hidden="true"></i> nie w EODoK</span>
+          <span class="rach-step"><i class="bi bi-box-arrow-in-right" aria-hidden="true"></i> nie w EdEK</span>
         <?php endif; ?>
         <?php if (!empty($rr['przelew_id'])): ?>
           <span class="rach-step ok" title="Ujęty w pliku przelewów"><i class="bi bi-bank" aria-hidden="true"></i> w przelewach <?= date_pl($rr['przelew_at']) ?></span>
@@ -1824,7 +1824,7 @@ require_once dirname(dirname(__DIR__)) . '/modules/contractIt/logic/ContractIt.p
                   data-netto="<?= $_netto ? h(money((float)$rr['kwota_netto'])) : '' ?>" data-brutto="<?= $rr['kwota_brutto'] !== null ? h(money((float)$rr['kwota_brutto'])) : '' ?>"
                   data-nrb="<?= strlen($_e_nrb) === 26 ? h(edok_nrb_format($_e_nrb)) : '' ?>" data-tytul="<?= h($_e_tytul) ?>"
                   data-kdok="<?= $_e_kdok ? 1 : 0 ?>" data-podpisany="<?= rachunek_is_signed($rr) ? 1 : 0 ?>">
-            <i class="bi bi-box-arrow-in-right" aria-hidden="true"></i> Przenieś do EODoK
+            <i class="bi bi-box-arrow-in-right" aria-hidden="true"></i> Przenieś do EdEK
           </button>
           <?php endif; ?>
         <div class="dropdown">
@@ -1854,7 +1854,7 @@ require_once dirname(dirname(__DIR__)) . '/modules/contractIt/logic/ContractIt.p
             </li>
             <li><hr class="dropdown-divider"></li>
             <?php if ($_w_obiegu && is_admin()): ?>
-            <li><span class="dropdown-item-text small text-muted" style="max-width:18rem;white-space:normal"><i class="bi bi-shield-lock me-1" aria-hidden="true"></i>W obiegu — zmiany jako korekta administratora (kwoty trafią też do EODoK).</span></li>
+            <li><span class="dropdown-item-text small text-muted" style="max-width:18rem;white-space:normal"><i class="bi bi-shield-lock me-1" aria-hidden="true"></i>W obiegu — zmiany jako korekta administratora (kwoty trafią też do EdEK).</span></li>
             <?php endif; ?>
             <?php if ((can_edit() && !$_w_obiegu) || is_admin()): ?>
             <li>
@@ -1881,7 +1881,7 @@ require_once dirname(dirname(__DIR__)) . '/modules/contractIt/logic/ContractIt.p
               </button>
             </li>
             <?php elseif ($_w_obiegu): ?>
-            <li><span class="dropdown-item-text small text-muted" style="max-width:18rem;white-space:normal">Rachunek jest w obiegu — status i dane zmieniają się w EODoK. Odrzucenie lub wycofanie dokumentu oddaje go tutaj.</span></li>
+            <li><span class="dropdown-item-text small text-muted" style="max-width:18rem;white-space:normal">Rachunek jest w obiegu — status i dane zmieniają się w EdEK. Odrzucenie lub wycofanie dokumentu oddaje go tutaj.</span></li>
             <?php endif; ?>
             <?php if (is_admin() && !$_w_obiegu): ?>
             <li><hr class="dropdown-divider"></li>
@@ -2756,7 +2756,7 @@ document.addEventListener('DOMContentLoaded', function () {
   };
 
   window.rachToKdok = function (rid, btn, potwierdzone, elektroniczny) {
-    if (!potwierdzone && !confirm('Przekazać rachunek do EODoK (obieg papierowy — od razu do zapłaty)?')) return;
+    if (!potwierdzone && !confirm('Przekazać rachunek do EdEK (obieg papierowy — od razu do zapłaty)?')) return;
     post('rachunek_kdok', {rachunek_id: rid, elektroniczny: elektroniczny ? 1 : 0}, btn, function () {
       setTimeout(function () { location.reload(); }, 800);
     });
@@ -2793,11 +2793,11 @@ try {
   <div class="modal-dialog modal-lg modal-dialog-scrollable">
     <div class="modal-content">
       <div class="modal-header">
-        <h5 class="modal-title" id="rachEdokLabel"><i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i> Przenieś rachunek do EODoK</h5>
+        <h5 class="modal-title" id="rachEdokLabel"><i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i> Przenieś rachunek do EdEK</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zamknij"></button>
       </div>
       <div class="modal-body">
-        <div id="rachEdokKdok" class="alert alert-info small py-2 d-none">Rachunek wystawiony przed <?= h(date('d.m.Y', strtotime(EDOK_CUTOFF_RACHUNEK))) ?> trafi do archiwalnego obiegu KDOK, nie do EODoK.</div>
+        <div id="rachEdokKdok" class="alert alert-info small py-2 d-none">Rachunek wystawiony przed <?= h(date('d.m.Y', strtotime(EDOK_CUTOFF_RACHUNEK))) ?> trafi do archiwalnego obiegu KDOK, nie do EdEK.</div>
         <h6 class="fw-semibold">Co trafi do dokumentu</h6>
         <dl class="row small mb-3">
           <dt class="col-sm-4">Rachunek</dt><dd class="col-sm-8" id="rachEdokNumer"></dd>
@@ -2814,11 +2814,11 @@ try {
           <label class="d-flex gap-2 align-items-start border rounded p-2">
             <input class="form-check-input mt-1" type="radio" name="rachEdokTryb" value="papier" checked>
             <span><strong>Obieg papierowy</strong> <span class="badge bg-light text-dark border">domyślnie</span>
-              <span class="d-block small text-muted">Rachunek zatwierdzony na papierze. W EODoK od razu jako „Zaakceptowany — obieg papierowy”: do Preliminarza i przelewu (z kwoty netto). Decyzje elektroniczne i edycja w EODoK zablokowane; korekty — administrator tutaj.</span></span>
+              <span class="d-block small text-muted">Rachunek zatwierdzony na papierze. W EdEK od razu jako „Zaakceptowany — obieg papierowy”: do Preliminarza i przelewu (z kwoty netto). Decyzje elektroniczne i edycja w EdEK zablokowane; korekty — administrator tutaj.</span></span>
           </label>
           <label class="d-flex gap-2 align-items-start border rounded p-2">
             <input class="form-check-input mt-1" type="radio" name="rachEdokTryb" value="elektroniczny">
-            <span><strong>eObieg rachunku</strong> <span class="text-muted">(elektronicznie w EODoK)</span>
+            <span><strong>eObieg rachunku</strong> <span class="text-muted">(elektronicznie w EdEK)</span>
               <span class="d-block small text-muted">5 etapów poniżej — każdy zatwierdza osoba z rolą, PIN-em lub kluczem. Odrzucenie oddaje rachunek tutaj do poprawy.</span></span>
           </label>
         </div>
@@ -2833,11 +2833,11 @@ try {
           <?php endforeach; ?>
         </ol>
         </div>
-        <p class="small text-muted mb-0">Role ustawia się w EODoK → Ustawienia (role użytkowników). Jeśli zatwierdzanie odbywa się na papierze, przelew możesz wygenerować bez obiegu: Finanse → <a href="<?= APP_URL ?>/edok/przelewy_rachunki.php">Generuj paczki przelewów</a>.</p>
+        <p class="small text-muted mb-0">Role ustawia się w EdEK → Ustawienia (role użytkowników). Jeśli zatwierdzanie odbywa się na papierze, przelew możesz wygenerować bez obiegu: Finanse → <a href="<?= APP_URL ?>/edok/przelewy_rachunki.php">Generuj paczki przelewów</a>.</p>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Anuluj</button>
-        <button type="button" class="btn btn-primary" id="rachEdokGo"><i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i> Przenieś do EODoK</button>
+        <button type="button" class="btn btn-primary" id="rachEdokGo"><i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i> Przenieś do EdEK</button>
       </div>
     </div>
   </div>

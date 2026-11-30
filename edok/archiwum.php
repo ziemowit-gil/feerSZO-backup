@@ -27,7 +27,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'gener
         $archive = edok_run_monthly_archive($year, $month, (int)$user['id']);
         flash_set($archive ? 'success' : 'warning', $archive
             ? "Archiwum za " . sprintf('%02d.%04d', $month, $year) . " wygenerowane ({$archive['doc_count']} dokument(ów))."
-            : 'Brak dokumentów EODoK w tym miesiącu — nie ma czego archiwizować.');
+            : 'Brak dokumentów EdEK w tym miesiącu — nie ma czego archiwizować.');
     }
     header('Location: ' . APP_URL . '/edok/archiwum.php');
     exit;
@@ -49,7 +49,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'verif
 
 $archives = db_all("SELECT * FROM edok_monthly_archive ORDER BY year DESC, month DESC");
 
-$PAGE_TITLE = 'Archiwum miesięczne — EODoK';
+$PAGE_TITLE = 'Archiwum miesięczne — EdEK';
 require_once __DIR__ . '/../includes/header.php';
 ?>
 <div class="d-flex align-items-center gap-2 mb-3">
