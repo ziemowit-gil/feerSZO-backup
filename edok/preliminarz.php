@@ -208,80 +208,130 @@ foreach ($rows as $r) {
     $sumy[$w]['vat']    = ($sumy[$w]['vat']    ?? 0) + $v;
 }
 
-$PAGE_TITLE = 'Preliminarz Płatności — EODoK';
-require_once __DIR__ . '/../includes/header.php';
-?>
-<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-  <h4 class="mb-0"><i class="bi bi-calendar-check"></i> Preliminarz Płatności</h4>
-  <div class="d-flex gap-2">
-    <a href="<?= APP_URL ?>/edok/add.php?tryb=zus" class="btn btn-sm btn-outline-primary"><i class="bi bi-shield-check"></i> Przelew do ZUS</a>
-    <a href="<?= APP_URL ?>/edok/preliminarz.php?<?= http_build_query(array_merge($_GET, ['export'=>'csv'])) ?>" class="btn btn-sm btn-outline-success">
-      <i class="bi bi-filetype-csv"></i> CSV
-    </a>
-    <a href="<?= APP_URL ?>/edok/index.php" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left"></i> EODoK</a>
-  </div>
-</div>
-<p class="text-muted small">Zaakceptowane dokumenty z EODoK oraz archiwalnego KDOK — jedna lista płatności niezależnie od modułu pochodzenia.</p>
+// ── Grupy wg tego, co trzeba zrobić: najpierw zaległe, potem najbliższe terminy, na końcu to, co już w banku ──
+$_today = strtotime(date('Y-m-d'));
+$GRUPY = [
+    'po_terminie' => ['label' => 'Po terminie',                'ico' => 'bi-exclamation-octagon', 'kolor' => '#a20025', 'opis' => 'Zapłać najpierw'],
+    'tydzien'     => ['label' => 'Termin w ciągu 7 dni',       'ico' => 'bi-hourglass-split',     'kolor' => '#c25100', 'opis' => 'Do zapłaty wkrótce'],
+    'pozniej'     => ['label' => 'Termin później',             'ico' => 'bi-calendar3',           'kolor' => '#1E6DFF', 'opis' => 'Można zaplanować'],
+    'bez_terminu' => ['label' => 'Bez terminu płatności',      'ico' => 'bi-question-circle',     'kolor' => '#595959', 'opis' => 'Uzupełnij termin albo zapłać'],
+    'wstrzymane'  => ['label' => 'Wstrzymane',                 'ico' => 'bi-pause-circle',        'kolor' => '#595959', 'opis' => 'Nie płacić do odwołania'],
+    'zlecone'     => ['label' => 'Zlecone do banku',           'ico' => 'bi-bank',                'kolor' => '#0e7c86', 'opis' => 'Po realizacji ustaw „Opłacony”'],
+    'oplacone'    => ['label' => 'Opłacone',                   'ico' => 'bi-check-circle',        'kolor' => '#007a00', 'opis' => ''],
+];
+$_kw = fn($r) => _edok_kwota_float((string)($r['kwota_brutto'] ?: '0'));
+$grupy = array_fill_keys(array_keys($GRUPY), []);
+foreach ($rows as $r) {
+    $st = $r['status_platnosci'] ?: 'nowy';
+    $t  = $r['termin_platnosci'] ?? '';
+    $r['_dni'] = $t ? (int)round((strtotime(substr($t, 0, 10)) - $_today) / 86400) : null;
+    $g = match (true) {
+        $st === 'oplacony'   => 'oplacone',
+        $st === 'zlecony'    => 'zlecone',
+        $st === 'wstrzymany' => 'wstrzymane',
+        $r['_dni'] === null  => 'bez_terminu',
+        $r['_dni'] < 0       => 'po_terminie',
+        $r['_dni'] <= 7      => 'tydzien',
+        default              => 'pozniej',
+    };
+    $grupy[$g][] = $r;
+}
+$_suma = function (array $lista) use ($_kw): array {
+    $s = [];
+    foreach ($lista as $r) { $w = $r['waluta'] ?: 'PLN'; $s[$w] = ($s[$w] ?? 0) + $_kw($r); }
+    return $s;
+};
+$_fmt_sum = function (array $s): string {
+    if (!$s) return '0,00 PLN';
+    $o = [];
+    foreach ($s as $w => $v) $o[] = number_format($v, 2, ',', ' ') . ' ' . h($w);
+    return implode(' + ', $o);
+};
 
-<?= flash_html() ?>
+// ── Nieukończone etapy: wydatki jeszcze w obiegu (nie trafią do zapłaty, dopóki nie przejdą wszystkich etapów) ──
+$f_etapy = !empty($_GET['etapy']);
+$_etap_krotko = ['meryt' => 'merytoryczna', 'formal' => 'formalna', 'rachunkowa' => 'rachunkowa', 'dekretacja' => 'dekretacja', 'zatwierdza' => 'zatwierdzenie do zapłaty'];
+$_obieg_sql = "FROM edok_documents WHERE status='w_obiegu' AND COALESCE(kierunek,'wydatek')='wydatek'";
+$etapy_n = (int)(db_one("SELECT COUNT(*) AS n $_obieg_sql")['n'] ?? 0);
+$etapy = [];
+if ($f_etapy) {
+    $_p = [];
+    $_w = '';
+    if ($f_q !== '') { $_w = " AND (title LIKE ? OR kontrahent_nazwa LIKE ? OR nr_faktury LIKE ? OR kontrahent_nip LIKE ?)"; $_p = array_fill(0, 4, '%' . $f_q . '%'); }
+    foreach (db_all("SELECT id $_obieg_sql$_w ORDER BY COALESCE(NULLIF(termin_platnosci,''),'9999') , id", $_p) as $_row) {
+        $d = edok_get((int)$_row['id']);
+        if (!$d) continue;
+        $done = 0; $czeka = null; $uwagi = false;
+        foreach (edok_step_order() as $k) {
+            $st = $d['steps'][$k]['status'] ?? null;
+            if ($st === 'ok') { $done++; continue; }
+            if ($st === 'uwagi' || $st === 'odrzucono') $uwagi = true;
+            $czeka ??= $k;
+        }
+        $t = (string)($d['termin_platnosci'] ?? '');
+        $etapy[] = ['doc' => $d, 'done' => $done, 'czeka' => $czeka, 'uwagi' => $uwagi,
+            'dni' => $t !== '' ? (int)round((strtotime(substr($t, 0, 10)) - $_today) / 86400) : null];
+    }
+}
+$_bez_etapy = array_diff_key($_GET, ['etapy' => 1]);
+$_url_etapy_on  = APP_URL . '/edok/preliminarz.php?' . http_build_query(array_merge($_GET, ['etapy' => 1])) . '#g-etapy';
+$_url_etapy_off = APP_URL . '/edok/preliminarz.php' . ($_bez_etapy ? '?' . http_build_query($_bez_etapy) : '');
 
-<?php
-// ── Składki ZUS i zaliczki PIT za minione miesiące: szacunek z rachunków vs rejestr vs wyciąg ──
+$do_zaplaty = array_merge($grupy['po_terminie'], $grupy['tydzien'], $grupy['pozniej'], $grupy['bez_terminu']);
+
+// Kontrola ZUS i PIT (szacunek z rachunków vs rejestr vs wyciąg) — na dole strony, otwarta tylko gdy czegoś brakuje.
 $_zu_okresy = [];
 for ($i = 1; $i <= 3; $i++) $_zu_okresy[] = date('Y-m', strtotime(date('Y-m-01') . " -{$i} month"));
 $_zu_rows = array_map('edok_zus_us_kontrola', $_zu_okresy);
 $_zu_alert = array_filter($_zu_rows, fn($r) => in_array($r['zus']['stan'], ['brak', 'roznica'], true) || in_array($r['us']['stan'], ['brak', 'roznica'], true));
 $_zu_badge = fn(string $st) => '<span class="badge rounded-pill ' . (EDOK_ZUS_US_STANY[$st]['class'] ?? 'text-bg-light') . '">' . h(EDOK_ZUS_US_STANY[$st]['label'] ?? $st) . '</span>';
 $_zu_kw = fn(float $v) => $v > 0.005 ? number_format($v, 2, ',', ' ') : '—';
+
+$PAGE_TITLE = 'Preliminarz Płatności — EODoK';
+require_once __DIR__ . '/../includes/header.php';
 ?>
-<div class="card shadow-sm mb-3 <?= $_zu_alert ? 'border-danger' : '' ?>">
-  <div class="card-header <?= $_zu_alert ? 'bg-danger-subtle' : 'bg-light' ?> fw-semibold d-flex flex-wrap align-items-center gap-2">
-    <i class="bi bi-shield-check"></i> Składki ZUS i zaliczki PIT z rachunków
-    <?php if ($_zu_alert): ?><span class="badge text-bg-danger">brakuje przelewów: <?= count($_zu_alert) ?> okr.</span><?php endif; ?>
-    <span class="small fw-normal text-muted ms-auto">szacunek z rachunków umów zlecenie (stawki jak w kalkulatorze opłacalności) — porównany z rejestrem przelewów i operacjami na wyciągu</span>
+<style>
+.pl-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.75rem;margin-bottom:1rem}
+.pl-tile{display:block;background:#fff;border:1px solid #dee2e6;border-left:6px solid var(--c);padding:.6rem .8rem;color:inherit;text-decoration:none}
+.pl-tile:hover,.pl-tile:focus-visible{background:#f6f8fb;color:inherit}
+.pl-tile:focus-visible{outline:3px solid #1E6DFF;outline-offset:2px}
+.pl-tile .n{font-size:1.5rem;font-weight:700;line-height:1.1;color:var(--c)}
+.pl-tile .s{font-family:var(--bs-font-monospace);font-size:.85rem}
+.pl-tile .l{font-size:.8rem;color:#495057}
+.pl-tile.pl-zero{opacity:.6}
+.pl-total{background:#1E6DFF;border-color:#1E6DFF;color:#fff}
+.pl-total .n,.pl-total .l,.pl-total .s{color:#fff}
+.pl-total:hover,.pl-total:focus-visible{background:#1659d6;color:#fff}
+.pl-sec{margin-bottom:1.25rem;border:1px solid #dee2e6;border-top:4px solid var(--c);background:#fff}
+.pl-sec-h{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1rem;padding:.55rem .8rem;border-bottom:1px solid #dee2e6;background:#f8f9fa}
+.pl-sec-h h2{font-size:1rem;margin:0;color:var(--c)}
+.pl-sec-h .pl-meta{font-size:.85rem;color:#495057}
+.pl-sec-h .pl-sum{margin-left:auto;font-family:var(--bs-font-monospace);font-weight:600}
+.pl-table{font-size:.85rem;margin:0}
+.pl-table th{font-size:.75rem;text-transform:uppercase;letter-spacing:.02em;color:#495057;font-weight:600;background:#fff}
+.pl-table td{vertical-align:top}
+.pl-tytul{display:flex;align-items:center;gap:.25rem;max-width:420px;font-family:var(--bs-font-monospace);font-size:.75rem;color:#495057}
+.pl-tytul span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl-dni{font-size:.75rem;font-weight:600}
+.pl-bar{position:sticky;bottom:0;z-index:1020;background:#fff;border-top:3px solid #1E6DFF;box-shadow:0 -4px 12px rgba(0,0,0,.12);padding:.6rem .8rem;margin:0 -.75rem}
+.pl-bar .pl-sel{font-weight:600}
+</style>
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <h1 class="h4 mb-0"><i class="bi bi-calendar-check" aria-hidden="true"></i> Preliminarz płatności</h1>
+  <div class="d-flex gap-2 flex-wrap">
+    <?php if ($f_etapy): ?>
+    <a href="<?= h($_url_etapy_off) ?>" class="btn btn-sm btn-primary" aria-pressed="true"><i class="bi bi-diagram-3" aria-hidden="true"></i> Ukryj nieukończone etapy</a>
+    <?php else: ?>
+    <a href="<?= h($_url_etapy_on) ?>" class="btn btn-sm btn-outline-primary" aria-pressed="false"><i class="bi bi-diagram-3" aria-hidden="true"></i> Pokaż nieukończone etapy<?php if ($etapy_n): ?> <span class="badge text-bg-warning"><?= $etapy_n ?></span><?php endif; ?></a>
+    <?php endif; ?>
+    <a href="<?= APP_URL ?>/edok/add.php?tryb=zus" class="btn btn-sm btn-outline-primary"><i class="bi bi-shield-check" aria-hidden="true"></i> Przelew do ZUS</a>
+    <a href="<?= APP_URL ?>/edok/preliminarz.php?<?= h(http_build_query(array_merge($_GET, ['export'=>'csv']))) ?>" class="btn btn-sm btn-outline-secondary"><i class="bi bi-filetype-csv" aria-hidden="true"></i> CSV</a>
+    <a href="<?= APP_URL ?>/edok/index.php" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left" aria-hidden="true"></i> EODoK</a>
   </div>
-  <div class="table-responsive">
-    <table class="table table-sm align-middle mb-0 small">
-      <thead class="table-light"><tr><th>Okres</th><th class="text-end">Rachunki</th><th class="text-end">Brutto</th><th class="text-end">ZUS szac.</th><th class="text-end">ZUS zlecone</th><th class="text-end">ZUS na wyciągu</th><th>Stan ZUS</th><th class="text-end">PIT szac.</th><th class="text-end">PIT w rejestrze US</th><th class="text-end">US na wyciągu</th><th>Stan US</th><th></th></tr></thead>
-      <tbody>
-      <?php foreach ($_zu_rows as $r): $e = $r['szacunek']; ?>
-        <tr>
-          <td class="fw-semibold text-nowrap"><?= h($r['label']) ?></td>
-          <td class="text-end"><?= (int)$e['rachunki'] ?></td>
-          <td class="text-end font-monospace"><?= $_zu_kw($e['brutto']) ?></td>
-          <td class="text-end font-monospace"><?= $_zu_kw($r['zus']['oczekiwane']) ?></td>
-          <td class="text-end font-monospace"><?= $_zu_kw($r['zus']['rejestr_suma']) ?></td>
-          <td class="text-end font-monospace"><?= $_zu_kw($r['zus']['bank']['suma']) ?></td>
-          <td><?= $_zu_badge($r['zus']['stan']) ?></td>
-          <td class="text-end font-monospace"><?= $_zu_kw($r['us']['oczekiwane']) ?></td>
-          <td class="text-end font-monospace"><?= $_zu_kw($r['us']['rejestr_suma']) ?><?php foreach ($r['us']['rejestr'] as $z): ?> <span class="badge <?= h(USP_STATUSY[$z['status']]['badge'] ?? 'text-bg-light') ?>" title="<?= h($z['sfp']) ?>"><?= h(USP_STATUSY[$z['status']]['label'] ?? $z['status']) ?></span><?php endforeach; ?></td>
-          <td class="text-end font-monospace"><?= $_zu_kw($r['us']['bank']['suma']) ?></td>
-          <td><?= $_zu_badge($r['us']['stan']) ?></td>
-          <td class="text-nowrap">
-            <?php if ($r['zus']['stan'] === 'brak' && $r['zus']['oczekiwane'] > 0.005): ?><a class="btn btn-sm btn-outline-primary py-0" href="<?= APP_URL ?>/edok/add.php?tryb=zus&okres=<?= h($r['okres']) ?>&kwota=<?= h(number_format($r['zus']['oczekiwane'], 2, ',', '')) ?>">Przelew ZUS</a><?php endif; ?>
-            <?php if (in_array($r['us']['stan'], ['brak', 'brak_rachunkow'], true) && $r['us']['oczekiwane'] > 0.005 && !$r['us']['rejestr']): ?><a class="btn btn-sm btn-outline-primary py-0" href="<?= APP_URL ?>/modules/us_przelewy/router.php?_route=/nowe&formularz=pit4r&okres_rok=<?= (int)substr($r['okres'], 0, 4) ?>&okres_nr=<?= (int)substr($r['okres'], 5, 2) ?>&kwota=<?= h(number_format($r['us']['oczekiwane'], 2, ',', '')) ?>">PIT-4R do US</a><?php endif; ?>
-            <?php if ($e['rachunki']): ?><details class="d-inline"><summary class="small text-muted" style="cursor:pointer">rachunki</summary><ul class="small mb-0 ps-3"><?php foreach ($e['pozycje'] as $p): ?><li><?= h($p['rachunek'] ?: '—') ?> · <?= h($p['osoba']) ?> · <?= number_format($p['brutto'], 2, ',', ' ') ?> brutto → ZUS <?= number_format($p['zus'], 2, ',', ' ') ?><?= $p['zus_on'] ? '' : ' (bez ZUS)' ?>, PIT <?= number_format($p['pit'], 2, ',', ' ') ?><?= $p['ulga'] ? ' (ulga dla młodych)' : '' ?></li><?php endforeach; ?></ul></details><?php endif; ?>
-          </td>
-        </tr>
-      <?php endforeach; ?>
-      </tbody>
-    </table>
-  </div>
-  <div class="card-footer small text-muted">Przelewy ZUS i US rozpoznane na wyciągu (import MT940 albo Elixir) potwierdzają wpisy rejestrów automatycznie: przelew ZUS dostaje datę zapłaty, zobowiązanie w „Przelewach do US” przechodzi na „zapłacony”. Operacje te nie wymagają zatwierdzania — wynikają z rachunków.</div>
 </div>
 
-
-<?php if ($pakiet_tytul !== null): ?>
-<div class="alert alert-info d-flex align-items-center gap-2">
-  <i class="bi bi-magic"></i>
-  <span class="font-monospace flex-grow-1" id="pakiet_tytul_text"><?= h($pakiet_tytul) ?></span>
-  <button type="button" class="btn btn-sm btn-outline-secondary" title="Kopiuj"
-    onclick="navigator.clipboard.writeText(document.getElementById('pakiet_tytul_text').textContent)">
-    <i class="bi bi-clipboard"></i> Kopiuj
-  </button>
-</div>
-<p class="text-muted small">Pełna lista dokumentów objętych tą płatnością pozostaje w danych poszczególnych dokumentów EODoK — wklej powyższy tytuł w banku i odnotuj wykonany przelew na każdym z nich.</p>
-<?php endif; ?>
+<?= flash_html() ?>
 
 <?php if ($ipko_confirm): ?>
 <div class="modal fade" id="ipkoConfirmModal" tabindex="-1" aria-labelledby="ipkoConfirmTitle" aria-hidden="true">
@@ -392,169 +442,160 @@ document.addEventListener('DOMContentLoaded', function () {
   <input type="hidden" name="rachunek_map" id="ipko_rachunek_map">
 </form>
 
-<form method="get" class="card shadow-sm mb-3">
-  <div class="card-body py-2">
-    <div class="row g-2 align-items-end">
-      <div class="col-sm-auto">
-        <label class="form-label mb-1 small fw-semibold">Termin płatności</label>
-        <div class="d-flex gap-1 align-items-center">
-          <input type="date" name="termin_od" class="form-control form-control-sm" value="<?= h($f_termin_od) ?>">
-          <span class="text-muted">–</span>
-          <input type="date" name="termin_do" class="form-control form-control-sm" value="<?= h($f_termin_do) ?>">
-        </div>
-      </div>
-      <div class="col-sm-2">
-        <label class="form-label mb-1 small fw-semibold">Status płatności</label>
-        <select name="status" class="form-select form-select-sm">
-          <option value="do_zaplaty" <?= $f_status === 'do_zaplaty' ? 'selected' : '' ?>>Do zapłaty (bez opłaconych)</option>
-          <option value="wszystkie" <?= $f_status === 'wszystkie' ? 'selected' : '' ?>>Wszystkie</option>
-          <?php foreach (EDOK_STATUS_PLATNOSCI as $k => $s): ?>
-          <option value="<?= h($k) ?>" <?= $f_status === $k ? 'selected' : '' ?>><?= h($s['label']) ?></option>
-          <?php endforeach; ?>
-        </select>
-      </div>
-      <div class="col-sm-1">
-        <label class="form-label mb-1 small fw-semibold">Waluta</label>
-        <select name="waluta" class="form-select form-select-sm">
-          <option value="">Wszystkie</option>
-          <?php foreach (['PLN','EUR','USD','CHF','GBP'] as $w): ?>
-          <option value="<?= $w ?>" <?= $f_waluta === $w ? 'selected' : '' ?>><?= $w ?></option>
-          <?php endforeach; ?>
-        </select>
-      </div>
-      <div class="col-sm-3">
-        <label class="form-label mb-1 small fw-semibold">Szukaj</label>
-        <input type="text" name="q" class="form-control form-control-sm" placeholder="NIP / nr faktury / tytuł" value="<?= h($f_q) ?>">
-      </div>
-      <div class="col-auto">
-        <div class="form-check form-check-inline mt-3">
-          <input class="form-check-input" type="checkbox" name="mpp" id="f-mpp" value="1" <?= $f_mpp ? 'checked' : '' ?>>
-          <label class="form-check-label small" for="f-mpp">Tylko MPP</label>
-        </div>
-      </div>
-      <div class="col-auto d-flex gap-1">
-        <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-search"></i></button>
-        <a href="<?= APP_URL ?>/edok/preliminarz.php" class="btn btn-outline-secondary btn-sm">Wyczyść</a>
-      </div>
-    </div>
+
+<?php if ($_zu_alert): ?>
+<div class="alert alert-danger d-flex align-items-center gap-2 py-2" role="status">
+  <i class="bi bi-shield-exclamation" aria-hidden="true"></i>
+  <span>Brakuje przelewów ZUS albo PIT za <?= count($_zu_alert) ?> okr.</span>
+  <a href="#zus" class="alert-link ms-auto">Pokaż</a>
+</div>
+<?php endif; ?>
+
+<?php if (!empty($_GET['paczki'])): ?>
+<div class="alert alert-primary py-2 small" role="status"><i class="bi bi-file-earmark-arrow-down" aria-hidden="true"></i> Zaznacz faktury, wybierz rachunek i format na pasku na dole, potem „Eksportuj przelewy”. Wynagrodzenia: Finanse → Generuj paczki przelewów.</div>
+<?php endif; ?>
+
+<?php if ($pakiet_tytul !== null): ?>
+<div class="alert alert-info d-flex align-items-center gap-2 flex-wrap">
+  <i class="bi bi-magic" aria-hidden="true"></i>
+  <span class="small">Tytuł zbiorczy:</span>
+  <span class="font-monospace flex-grow-1" id="pakiet_tytul_text"><?= h($pakiet_tytul) ?></span>
+  <button type="button" class="btn btn-sm btn-outline-secondary" onclick="navigator.clipboard.writeText(document.getElementById('pakiet_tytul_text').textContent)"><i class="bi bi-clipboard" aria-hidden="true"></i> Kopiuj</button>
+</div>
+<?php endif; ?>
+
+<!-- 1. Podsumowanie: kafle prowadzą do grup -->
+<div class="pl-tiles">
+  <a class="pl-tile pl-total" href="#g-po_terminie" style="--c:#fff">
+    <div class="l">Do zapłaty razem</div>
+    <div class="n"><?= count($do_zaplaty) ?></div>
+    <div class="s"><?= $_fmt_sum($_suma($do_zaplaty)) ?></div>
+  </a>
+  <?php foreach (['po_terminie', 'tydzien', 'pozniej', 'bez_terminu', 'zlecone'] as $g): $lista = $grupy[$g]; ?>
+  <a class="pl-tile <?= $lista ? '' : 'pl-zero' ?>" href="#g-<?= $g ?>" style="--c:<?= $GRUPY[$g]['kolor'] ?>">
+    <div class="l"><i class="bi <?= $GRUPY[$g]['ico'] ?>" aria-hidden="true"></i> <?= h($GRUPY[$g]['label']) ?></div>
+    <div class="n"><?= count($lista) ?></div>
+    <div class="s"><?= $_fmt_sum($_suma($lista)) ?></div>
+  </a>
+  <?php endforeach; ?>
+</div>
+
+<!-- 2. Filtry -->
+<form method="get" class="d-flex flex-wrap align-items-end gap-2 mb-3 p-2 border bg-light">
+  <div>
+    <label class="form-label mb-1 small fw-semibold" for="f-od">Termin od</label>
+    <input type="date" name="termin_od" id="f-od" class="form-control form-control-sm" value="<?= h($f_termin_od) ?>">
   </div>
+  <div>
+    <label class="form-label mb-1 small fw-semibold" for="f-do">Termin do</label>
+    <input type="date" name="termin_do" id="f-do" class="form-control form-control-sm" value="<?= h($f_termin_do) ?>">
+  </div>
+  <div>
+    <label class="form-label mb-1 small fw-semibold" for="f-st">Pokaż</label>
+    <select name="status" id="f-st" class="form-select form-select-sm">
+      <option value="do_zaplaty" <?= $f_status === 'do_zaplaty' ? 'selected' : '' ?>>Do zapłaty i zlecone</option>
+      <option value="wszystkie" <?= $f_status === 'wszystkie' ? 'selected' : '' ?>>Wszystkie, także opłacone</option>
+      <?php foreach (EDOK_STATUS_PLATNOSCI as $k => $s): ?>
+      <option value="<?= h($k) ?>" <?= $f_status === $k ? 'selected' : '' ?>>Tylko: <?= h($s['label']) ?></option>
+      <?php endforeach; ?>
+    </select>
+  </div>
+  <div>
+    <label class="form-label mb-1 small fw-semibold" for="f-wal">Waluta</label>
+    <select name="waluta" id="f-wal" class="form-select form-select-sm">
+      <option value="">Wszystkie</option>
+      <?php foreach (['PLN','EUR','USD','CHF','GBP'] as $w): ?>
+      <option value="<?= $w ?>" <?= $f_waluta === $w ? 'selected' : '' ?>><?= $w ?></option>
+      <?php endforeach; ?>
+    </select>
+  </div>
+  <div class="flex-grow-1" style="min-width:200px">
+    <label class="form-label mb-1 small fw-semibold" for="f-q">Szukaj</label>
+    <input type="text" name="q" id="f-q" class="form-control form-control-sm" placeholder="Kontrahent, NIP, nr faktury" value="<?= h($f_q) ?>">
+  </div>
+  <div class="form-check mb-1">
+    <input class="form-check-input" type="checkbox" name="mpp" id="f-mpp" value="1" <?= $f_mpp ? 'checked' : '' ?>>
+    <label class="form-check-label small" for="f-mpp">Tylko MPP</label>
+  </div>
+  <?php if ($f_etapy): ?><input type="hidden" name="etapy" value="1"><?php endif; ?>
+  <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-funnel" aria-hidden="true"></i> Filtruj</button>
+  <a href="<?= APP_URL ?>/edok/preliminarz.php" class="btn btn-outline-secondary btn-sm">Wyczyść</a>
 </form>
 
-<div class="d-none align-items-center gap-2 mb-3 flex-wrap" id="pakietBar">
-  <span class="small text-muted"><span id="pakietCount">0</span> zaznaczonych dokumentów EODoK</span>
-  <button type="button" class="btn btn-sm btn-outline-primary" onclick="edokPakietSubmit()">
-    <i class="bi bi-magic"></i> Wygeneruj tytuł zbiorczy
-  </button>
-  <?php if ($rachunki_org): ?>
-  <span class="text-muted">·</span>
-  <select id="ipko_rachunek_select" class="form-select form-select-sm" style="width:auto" title="Rachunek, z którego mają pójść przelewy">
-    <option value="">— domyślny rachunek nadawcy —</option>
-    <?php foreach ($rachunki_org as $r): ?>
-    <option value="<?= h($r['nrb']) ?>"><?= h(edok_rachunek_etykieta($r)) ?> (…<?= h(substr($r['nrb'], -4)) ?>)</option>
-    <?php endforeach; ?>
-  </select>
-  <select id="ipko_format_select" class="form-select form-select-sm" style="width:auto" title="Format pliku przelewów">
-    <?php foreach (EDOK_PRZELEWY_FORMATY as $k => $label): ?>
-    <option value="<?= h($k) ?>"><?= h($label) ?></option>
-    <?php endforeach; ?>
-  </select>
-  <button type="button" class="btn btn-sm btn-success" onclick="edokIpkoSubmit()">
-    <i class="bi bi-bank"></i> Eksportuj przelewy
-  </button>
-  <?php endif; ?>
-</div>
-<?php if (!empty($_GET['paczki'])): ?>
-<div class="alert alert-primary py-2 small" role="status"><i class="bi bi-file-earmark-arrow-down" aria-hidden="true"></i> <strong>Generuj paczki przelewów — faktury:</strong> zaznacz faktury do zapłaty w tabeli poniżej, wybierz rachunek nadawcy i format, a potem kliknij „Eksportuj przelewy”. Każdy rachunek kontrahenta dostaje osobny plik (kilka plików → ZIP). Przelewy za wynagrodzenia (rachunki do umów zlecenie): Finanse → Generuj paczki przelewów.</div>
-<?php endif; ?>
-<?php if ($rachunki_org): ?>
-<p class="text-muted small">Eksport przelewów: zaznacz dokumenty i pobierz plik przelewów zbiorczych: ELIXIR-O (uniwersalny, iPKO biznes, Millenet) albo XML ISO 20022 (ogólny pain.001.001.03, iPKO biznes pain.001.001.09, Millennium/Millenet) — przy „Automatycznie" format ELIXIR-O dobierany jest wg banku rachunku nadawcy (PKO BP → iPKO, Millennium → Millenet, inne → uniwersalny), a formaty XML ISO 20022 wybierasz ręcznie z listy obok. Przelewy z podzieloną płatnością (MPP) koduje tylko format Millennium XML. Zaimportuj plik w bankowości i zweryfikuj przed skierowaniem do realizacji. Wyeksportowane dokumenty dostają status płatności „Zlecony do banku” — ponowny eksport wymaga potwierdzenia, a „Opłacony” ustaw po realizacji przelewu. Obejmuje tylko zaznaczone dokumenty wydatkowe z prawidłowym 26-cyfrowym rachunkiem kontrahenta. Rachunek nadawcy można zmienić przy każdym dokumencie (kolumna „Z rachunku”). Każdy rachunek dostaje osobny plik, a przy kilku rachunkach pliki są spakowane w ZIP.</p>
-<?php endif; ?>
-
-<?php if ($sumy): ?>
-<div class="d-flex flex-wrap gap-3 mb-3">
-  <?php foreach ($sumy as $w => $s): ?>
-  <div class="card border-0 shadow-sm px-3 py-2 text-center" style="min-width:160px">
-    <div class="small text-muted">Łącznie brutto <strong><?= h($w) ?></strong></div>
-    <div class="fw-bold fs-6 font-monospace"><?= number_format($s['brutto'], 2, ',', ' ') ?></div>
-  </div>
-  <?php endforeach; ?>
-  <div class="card border-0 shadow-sm px-3 py-2 text-center" style="min-width:120px">
-    <div class="small text-muted">Liczba pozycji</div>
-    <div class="fw-bold fs-6"><?= count($rows) ?></div>
-  </div>
-</div>
-<?php endif; ?>
-
 <?php if (!$rows): ?>
-<div class="text-center text-muted py-5">
-  <i class="bi bi-check-circle display-4 d-block mb-2"></i>
-  Brak dokumentów spełniających kryteria.
+<div class="text-center text-muted py-5 border bg-white">
+  <i class="bi bi-check-circle display-4 d-block mb-2" aria-hidden="true"></i>
+  Nie ma nic do zapłaty w wybranym zakresie.
 </div>
-<?php else: ?>
-<div class="card shadow-sm">
+<?php endif; ?>
+
+<!-- 3. Grupy płatności -->
+<?php foreach ($GRUPY as $g => $G): $lista = $grupy[$g]; if (!$lista) continue; ?>
+<section class="pl-sec" id="g-<?= $g ?>" style="--c:<?= $G['kolor'] ?>" aria-labelledby="gh-<?= $g ?>">
+  <div class="pl-sec-h">
+    <?php if (array_filter($lista, fn($r) => $r['source'] === 'edok') && $g !== 'oplacone'): ?>
+    <input type="checkbox" class="form-check-input m-0 pl-all" data-g="<?= $g ?>" aria-label="Zaznacz wszystkie w grupie <?= h($G['label']) ?>">
+    <?php endif; ?>
+    <h2 id="gh-<?= $g ?>"><i class="bi <?= $G['ico'] ?>" aria-hidden="true"></i> <?= h($G['label']) ?> <span class="badge rounded-pill" style="background:<?= $G['kolor'] ?>"><?= count($lista) ?></span></h2>
+    <?php if ($G['opis']): ?><span class="pl-meta"><?= h($G['opis']) ?></span><?php endif; ?>
+    <span class="pl-sum"><?= $_fmt_sum($_suma($lista)) ?></span>
+  </div>
   <div class="table-responsive">
-    <table class="table table-hover table-sm mb-0 align-middle" style="font-size:.83rem">
-      <thead class="table-dark">
+    <table class="table table-hover pl-table align-middle">
+      <thead>
         <tr>
-          <th style="width:2rem"></th>
-          <th>Źródło</th>
-          <th>Numer</th>
-          <th>Kontrahent / NIP</th>
-          <th>Tytuł przelewu</th>
-          <th class="text-end">Brutto</th>
-          <th>Termin</th>
-          <th class="text-center">Dni</th>
-          <th class="text-center">MPP</th>
-          <th>Klasyfikacja</th>
-          <th>Status płatności</th>
-          <?php if ($rachunki_org): ?><th>Z rachunku</th><?php endif; ?>
-          <th></th>
+          <th style="width:2rem"><span class="visually-hidden">Zaznacz</span></th>
+          <th style="width:8.5rem">Termin</th>
+          <th>Komu</th>
+          <th>Dokument i tytuł przelewu</th>
+          <th class="text-end" style="width:9rem">Kwota</th>
+          <th style="width:11rem">Status</th>
+          <?php if ($rachunki_org): ?><th style="width:12rem">Z rachunku</th><?php endif; ?>
         </tr>
       </thead>
       <tbody>
-      <?php foreach ($rows as $r): ?>
-        <?php
-        $p      = (int)($r['priorytet'] ?? 5);
-        $termin = $r['termin_platnosci'] ?? '';
-        $diff   = $termin ? (int)round((strtotime($termin) - strtotime(date('Y-m-d'))) / 86400) : null;
-        $rowClass = match(true) { $p === 1 => 'table-danger', $p === 2 => 'table-warning', default => '' };
-        ?>
-        <tr class="<?= $rowClass ?>">
+      <?php foreach ($lista as $r): $dni = $r['_dni']; ?>
+        <tr>
           <td>
-            <?php if ($r['source'] === 'edok'): ?>
-            <input type="checkbox" class="form-check-input pakiet-check" value="<?= (int)$r['id'] ?>">
+            <?php if ($r['source'] === 'edok' && $g !== 'oplacone'): ?>
+            <input type="checkbox" class="form-check-input pakiet-check" value="<?= (int)$r['id'] ?>" data-g="<?= $g ?>" data-kwota="<?= h((string)$_kw($r)) ?>" data-waluta="<?= h($r['waluta'] ?: 'PLN') ?>" aria-label="Zaznacz <?= h($r['number']) ?>">
             <?php endif; ?>
           </td>
-          <td><span class="badge bg-<?= $r['source'] === 'edok' ? 'primary' : 'secondary' ?>"><?= strtoupper($r['source']) ?></span></td>
-          <td><a href="<?= h($r['view_url']) ?>"><code><?= h($r['number']) ?></code></a></td>
           <td>
-            <div><?= h($r['kontrahent'] ?: '—') ?></div>
-            <?php if ($r['nip']): ?><div class="text-muted small font-monospace"><?= h($r['nip']) ?></div><?php endif; ?>
+            <?php if ($dni !== null): ?>
+            <div class="font-monospace"><?= h(date('d.m.Y', strtotime(substr($r['termin_platnosci'], 0, 10)))) ?></div>
+            <div class="pl-dni" style="color:<?= $dni < 0 ? '#a20025' : ($dni <= 3 ? '#c25100' : '#495057') ?>">
+              <?= $dni < 0 ? abs($dni) . ' dni po terminie' : ($dni === 0 ? 'dziś' : ($dni === 1 ? 'jutro' : 'za ' . $dni . ' dni')) ?>
+            </div>
+            <?php else: ?>
+            <span class="text-muted">—</span>
+            <?php endif; ?>
           </td>
           <td>
+            <div class="fw-semibold"><?= h($r['kontrahent'] ?: '—') ?></div>
+            <div class="small text-muted"><?= $r['nip'] ? 'NIP ' . h($r['nip']) : '' ?><?= $r['nip'] && $r['klasyfikacja'] ? ' · ' : '' ?><?= h($r['klasyfikacja'] ?: '') ?></div>
+          </td>
+          <td>
+            <a href="<?= h($r['view_url']) ?>" class="fw-semibold"><?= h($r['number']) ?></a>
+            <?php if ($r['source'] === 'kdok'): ?><span class="badge text-bg-secondary ms-1">KDOK</span><?php endif; ?>
             <?php if (!empty($r['tytul_przelewu'])): ?>
-            <span class="font-monospace" style="font-size:.78rem"><?= h($r['tytul_przelewu']) ?></span>
-            <button type="button" class="btn btn-sm btn-link p-0 ms-1" title="Kopiuj tytuł przelewu"
-              onclick="navigator.clipboard.writeText(<?= json_encode($r['tytul_przelewu'], JSON_UNESCAPED_UNICODE) ?>)">
-              <i class="bi bi-clipboard"></i>
-            </button>
-            <?php else: ?>—<?php endif; ?>
+            <div class="pl-tytul">
+              <span title="<?= h($r['tytul_przelewu']) ?>"><?= h($r['tytul_przelewu']) ?></span>
+              <button type="button" class="btn btn-sm btn-link p-0" aria-label="Kopiuj tytuł przelewu <?= h($r['number']) ?>" title="Kopiuj tytuł przelewu"
+                onclick="navigator.clipboard.writeText(<?= h(json_encode($r['tytul_przelewu'], JSON_UNESCAPED_UNICODE)) ?>)"><i class="bi bi-clipboard" aria-hidden="true"></i></button>
+            </div>
+            <?php endif; ?>
           </td>
-          <td class="text-end font-monospace fw-semibold"><?= $r['kwota_brutto'] ? h($r['kwota_brutto']) : '—' ?> <?= h($r['waluta']) ?></td>
-          <td><?php if ($termin): ?><span class="<?= $p <= 2 ? 'fw-semibold' : '' ?>"><?= h(substr($termin, 0, 10)) ?></span><?php else: ?><span class="badge text-bg-light border" title="Dokument nie ma terminu płatności — uzupełnij go na karcie dokumentu">bez terminu</span><?php endif; ?></td>
-          <td class="text-center">
-            <?php if ($diff !== null): ?>
-            <span class="badge <?= $diff < 0 ? 'bg-danger' : ($diff <= 3 ? 'bg-warning text-dark' : 'bg-secondary') ?>"><?= $diff < 0 ? abs($diff) . ' po' : $diff ?></span>
-            <?php else: ?>—<?php endif; ?>
+          <td class="text-end">
+            <div class="font-monospace fw-semibold text-nowrap"><?= $r['kwota_brutto'] ? h($r['kwota_brutto']) : '—' ?> <?= h($r['waluta']) ?></div>
+            <?php if (!empty($r['wymaga_mpp'])): ?><span class="badge text-bg-warning">MPP</span><?php endif; ?>
           </td>
-          <td class="text-center"><?= !empty($r['wymaga_mpp']) ? '<i class="bi bi-exclamation-triangle-fill text-warning" title="MPP"></i>' : '—' ?></td>
-          <td class="small"><?= h($r['klasyfikacja'] ?: '—') ?></td>
           <td>
-            <form method="post" action="<?= APP_URL ?>/edok/preliminarz_action.php" class="d-flex gap-1 align-items-center">
+            <form method="post" action="<?= APP_URL ?>/edok/preliminarz_action.php">
               <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
               <input type="hidden" name="source" value="<?= h($r['source']) ?>">
-              <input type="hidden" name="id" value="<?= $r['id'] ?>">
-              <select name="status" class="form-select form-select-sm" style="width:auto" onchange="this.form.requestSubmit()">
+              <input type="hidden" name="id" value="<?= (int)$r['id'] ?>">
+              <select name="status" class="form-select form-select-sm" onchange="this.form.requestSubmit()" aria-label="Status płatności <?= h($r['number']) ?>">
                 <?php foreach (EDOK_STATUS_PLATNOSCI as $k => $s): ?>
                 <option value="<?= h($k) ?>" <?= $r['status_platnosci'] === $k ? 'selected' : '' ?>><?= h($s['label']) ?></option>
                 <?php endforeach; ?>
@@ -563,8 +604,8 @@ document.addEventListener('DOMContentLoaded', function () {
           </td>
           <?php if ($rachunki_org): ?>
           <td>
-            <?php if ($r['source'] === 'edok'): ?>
-            <select class="form-select form-select-sm ipko-row-rachunek" data-id="<?= (int)$r['id'] ?>" style="width:auto" title="Rachunek nadawcy dla tego dokumentu">
+            <?php if ($r['source'] === 'edok' && $g !== 'oplacone'): ?>
+            <select class="form-select form-select-sm ipko-row-rachunek" data-id="<?= (int)$r['id'] ?>" aria-label="Rachunek nadawcy dla <?= h($r['number']) ?>">
               <option value="">domyślny</option>
               <?php foreach ($rachunki_org as $ro): ?>
               <option value="<?= h($ro['nrb']) ?>"><?= h(edok_rachunek_etykieta($ro)) ?> (…<?= h(substr($ro['nrb'], -4)) ?>)</option>
@@ -578,23 +619,155 @@ document.addEventListener('DOMContentLoaded', function () {
       </tbody>
     </table>
   </div>
-</div>
+</section>
+<?php endforeach; ?>
+
+
+<?php if ($f_etapy): ?>
+<!-- Nieukończone etapy (w obiegu) — zamykane przyciskiem „Zamknij” -->
+<section class="pl-sec" id="g-etapy" style="--c:#6a00a8" aria-labelledby="gh-etapy">
+  <div class="pl-sec-h">
+    <h2 id="gh-etapy"><i class="bi bi-diagram-3" aria-hidden="true"></i> Nieukończone etapy <span class="badge rounded-pill" style="background:#6a00a8"><?= count($etapy) ?></span></h2>
+    <span class="pl-meta">W obiegu, jeszcze nie do zapłaty</span>
+    <span class="pl-sum"><?= $_fmt_sum($_suma(array_map(fn($e) => $e['doc'], $etapy))) ?></span>
+    <a href="<?= h($_url_etapy_off) ?>" class="btn btn-sm btn-outline-secondary"><i class="bi bi-x-lg" aria-hidden="true"></i> Zamknij</a>
+  </div>
+  <?php if (!$etapy): ?>
+  <p class="p-3 mb-0 text-muted">Wszystkie wydatki przeszły obieg.</p>
+  <?php else: ?>
+  <div class="table-responsive">
+    <table class="table table-hover pl-table align-middle">
+      <thead><tr><th style="width:8.5rem">Termin</th><th>Komu</th><th>Dokument</th><th class="text-end" style="width:9rem">Kwota</th><th style="width:16rem">Czeka na etap</th></tr></thead>
+      <tbody>
+      <?php foreach ($etapy as $e): $d = $e['doc']; $dni = $e['dni']; ?>
+        <tr>
+          <td>
+            <?php if ($dni !== null): ?>
+            <div class="font-monospace"><?= h(date('d.m.Y', strtotime(substr($d['termin_platnosci'], 0, 10)))) ?></div>
+            <div class="pl-dni" style="color:<?= $dni < 0 ? '#a20025' : ($dni <= 3 ? '#c25100' : '#495057') ?>"><?= $dni < 0 ? abs($dni) . ' dni po terminie' : ($dni === 0 ? 'dziś' : ($dni === 1 ? 'jutro' : 'za ' . $dni . ' dni')) ?></div>
+            <?php else: ?><span class="text-muted">—</span><?php endif; ?>
+          </td>
+          <td>
+            <div class="fw-semibold"><?= h($d['kontrahent_nazwa'] ?: '—') ?></div>
+            <?php if (!empty($d['kontrahent_nip'])): ?><div class="small text-muted">NIP <?= h($d['kontrahent_nip']) ?></div><?php endif; ?>
+          </td>
+          <td><a href="<?= APP_URL ?>/edok/view.php?id=<?= (int)$d['id'] ?>" class="fw-semibold"><?= h($d['number']) ?></a><div class="small text-muted text-truncate" style="max-width:380px" title="<?= h($d['title']) ?>"><?= h($d['title']) ?></div></td>
+          <td class="text-end font-monospace fw-semibold text-nowrap"><?= $d['kwota_brutto'] ? h($d['kwota_brutto']) : '—' ?> <?= h($d['waluta'] ?: 'PLN') ?></td>
+          <td>
+            <div class="d-flex gap-1 mb-1" aria-hidden="true">
+              <?php for ($i = 0; $i < 5; $i++): ?><span style="flex:1;height:6px;background:<?= $i < $e['done'] ? '#007a00' : '#dee2e6' ?>"></span><?php endfor; ?>
+            </div>
+            <span class="small"><?= $e['done'] ?>/5 · <?= $e['czeka'] ? 'czeka: ' . h($_etap_krotko[$e['czeka']] ?? $e['czeka']) : 'gotowy' ?></span>
+            <?php if ($e['uwagi']): ?><span class="badge text-bg-danger ms-1">z uwagami</span><?php endif; ?>
+          </td>
+        </tr>
+      <?php endforeach; ?>
+      </tbody>
+    </table>
+  </div>
+  <?php endif; ?>
+</section>
 <?php endif; ?>
+
+<!-- 4. Kontrola ZUS i PIT -->
+<details class="pl-sec" id="zus" style="--c:<?= $_zu_alert ? '#a20025' : '#595959' ?>" <?= $_zu_alert ? 'open' : '' ?>>
+  <summary class="pl-sec-h" style="cursor:pointer">
+    <h2 class="d-inline"><i class="bi bi-shield-check" aria-hidden="true"></i> Składki ZUS i zaliczki PIT z rachunków</h2>
+    <?php if ($_zu_alert): ?><span class="badge text-bg-danger">brakuje przelewów: <?= count($_zu_alert) ?> okr.</span><?php else: ?><span class="pl-meta">wszystko się zgadza</span><?php endif; ?>
+  </summary>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0 small">
+      <thead class="table-light"><tr><th>Okres</th><th class="text-end">Rachunki</th><th class="text-end">Brutto</th><th class="text-end">ZUS szac.</th><th class="text-end">ZUS zlecone</th><th class="text-end">ZUS na wyciągu</th><th>Stan ZUS</th><th class="text-end">PIT szac.</th><th class="text-end">PIT w rejestrze US</th><th class="text-end">US na wyciągu</th><th>Stan US</th><th><span class="visually-hidden">Akcje</span></th></tr></thead>
+      <tbody>
+      <?php foreach ($_zu_rows as $r): $e = $r['szacunek']; ?>
+        <tr>
+          <td class="fw-semibold text-nowrap"><?= h($r['label']) ?></td>
+          <td class="text-end"><?= (int)$e['rachunki'] ?></td>
+          <td class="text-end font-monospace"><?= $_zu_kw($e['brutto']) ?></td>
+          <td class="text-end font-monospace"><?= $_zu_kw($r['zus']['oczekiwane']) ?></td>
+          <td class="text-end font-monospace"><?= $_zu_kw($r['zus']['rejestr_suma']) ?></td>
+          <td class="text-end font-monospace"><?= $_zu_kw($r['zus']['bank']['suma']) ?></td>
+          <td><?= $_zu_badge($r['zus']['stan']) ?></td>
+          <td class="text-end font-monospace"><?= $_zu_kw($r['us']['oczekiwane']) ?></td>
+          <td class="text-end font-monospace"><?= $_zu_kw($r['us']['rejestr_suma']) ?><?php foreach ($r['us']['rejestr'] as $z): ?> <span class="badge <?= h(USP_STATUSY[$z['status']]['badge'] ?? 'text-bg-light') ?>" title="<?= h($z['sfp']) ?>"><?= h(USP_STATUSY[$z['status']]['label'] ?? $z['status']) ?></span><?php endforeach; ?></td>
+          <td class="text-end font-monospace"><?= $_zu_kw($r['us']['bank']['suma']) ?></td>
+          <td><?= $_zu_badge($r['us']['stan']) ?></td>
+          <td class="text-nowrap">
+            <?php if ($r['zus']['stan'] === 'brak' && $r['zus']['oczekiwane'] > 0.005): ?><a class="btn btn-sm btn-outline-primary py-0" href="<?= APP_URL ?>/edok/add.php?tryb=zus&okres=<?= h($r['okres']) ?>&kwota=<?= h(number_format($r['zus']['oczekiwane'], 2, ',', '')) ?>">Przelew ZUS</a><?php endif; ?>
+            <?php if (in_array($r['us']['stan'], ['brak', 'brak_rachunkow'], true) && $r['us']['oczekiwane'] > 0.005 && !$r['us']['rejestr']): ?><a class="btn btn-sm btn-outline-primary py-0" href="<?= APP_URL ?>/modules/us_przelewy/router.php?_route=/nowe&formularz=pit4r&okres_rok=<?= (int)substr($r['okres'], 0, 4) ?>&okres_nr=<?= (int)substr($r['okres'], 5, 2) ?>&kwota=<?= h(number_format($r['us']['oczekiwane'], 2, ',', '')) ?>">PIT-4R do US</a><?php endif; ?>
+            <?php if ($e['rachunki']): ?><details class="d-inline"><summary class="small text-muted" style="cursor:pointer">rachunki</summary><ul class="small mb-0 ps-3"><?php foreach ($e['pozycje'] as $p): ?><li><?= h($p['rachunek'] ?: '—') ?> · <?= h($p['osoba']) ?> · <?= number_format($p['brutto'], 2, ',', ' ') ?> brutto → ZUS <?= number_format($p['zus'], 2, ',', ' ') ?><?= $p['zus_on'] ? '' : ' (bez ZUS)' ?>, PIT <?= number_format($p['pit'], 2, ',', ' ') ?><?= $p['ulga'] ? ' (ulga dla młodych)' : '' ?></li><?php endforeach; ?></ul></details><?php endif; ?>
+          </td>
+        </tr>
+      <?php endforeach; ?>
+      </tbody>
+    </table>
+  </div>
+  <p class="small text-muted mb-0 p-2">Szacunek z rachunków umów zlecenie. Przelewy ZUS i US rozpoznane na wyciągu potwierdzają rejestry automatycznie.</p>
+</details>
+
+<?php if ($rachunki_org): ?>
+<details class="small text-muted mb-5">
+  <summary style="cursor:pointer">Jak działa eksport przelewów</summary>
+  <ul class="mt-2">
+    <li>Zaznacz dokumenty, wybierz na pasku rachunek nadawcy i format, kliknij „Eksportuj przelewy”. Rachunek można też zmienić przy każdym dokumencie.</li>
+    <li>„Automatycznie” dobiera ELIXIR-O wg banku nadawcy (PKO BP → iPKO, Millennium → Millenet). Formaty XML ISO 20022 wybierasz ręcznie. MPP obsługuje tylko Millennium XML.</li>
+    <li>Każdy rachunek nadawcy dostaje osobny plik, kilka plików trafia do ZIP. Eksport obejmuje tylko wydatki z prawidłowym 26-cyfrowym rachunkiem kontrahenta.</li>
+    <li>Po eksporcie dokument przechodzi do grupy „Zlecone do banku”. Po realizacji przelewu ustaw „Opłacony”.</li>
+  </ul>
+</details>
+<?php endif; ?>
+
+<!-- 5. Pasek zaznaczenia (przyklejony do dołu) -->
+<div class="pl-bar d-none align-items-center gap-2 flex-wrap" id="pakietBar" role="region" aria-label="Zaznaczone dokumenty">
+  <span class="pl-sel" aria-live="polite">Zaznaczono <span id="pakietCount">0</span> · <span id="pakietSum" class="font-monospace">0,00</span></span>
+  <button type="button" class="btn btn-sm btn-link" onclick="edokOdznacz()">Odznacz</button>
+  <span class="ms-auto"></span>
+  <button type="button" class="btn btn-sm btn-outline-primary" id="pakietTytulBtn" onclick="edokPakietSubmit()"><i class="bi bi-magic" aria-hidden="true"></i> Tytuł zbiorczy</button>
+  <?php if ($rachunki_org): ?>
+  <label class="visually-hidden" for="ipko_rachunek_select">Rachunek nadawcy</label>
+  <select id="ipko_rachunek_select" class="form-select form-select-sm" style="width:auto">
+    <option value="">Z rachunku: domyślny</option>
+    <?php foreach ($rachunki_org as $r): ?>
+    <option value="<?= h($r['nrb']) ?>"><?= h(edok_rachunek_etykieta($r)) ?> (…<?= h(substr($r['nrb'], -4)) ?>)</option>
+    <?php endforeach; ?>
+  </select>
+  <label class="visually-hidden" for="ipko_format_select">Format pliku</label>
+  <select id="ipko_format_select" class="form-select form-select-sm" style="width:auto">
+    <?php foreach (EDOK_PRZELEWY_FORMATY as $k => $label): ?>
+    <option value="<?= h($k) ?>"><?= h($label) ?></option>
+    <?php endforeach; ?>
+  </select>
+  <button type="button" class="btn btn-sm btn-success" onclick="edokIpkoSubmit()"><i class="bi bi-bank" aria-hidden="true"></i> Eksportuj przelewy</button>
+  <?php endif; ?>
+</div>
 
 <script>
 (function () {
-  var boxes  = Array.from(document.querySelectorAll('.pakiet-check'));
-  var bar    = document.getElementById('pakietBar');
-  var count  = document.getElementById('pakietCount');
-  var tytulBtn = bar ? bar.querySelector('button[onclick="edokPakietSubmit()"]') : null;
+  var boxes = Array.from(document.querySelectorAll('.pakiet-check'));
+  var bar = document.getElementById('pakietBar'), count = document.getElementById('pakietCount'), sum = document.getElementById('pakietSum');
+  var tytulBtn = document.getElementById('pakietTytulBtn');
+  function fmt(v) { return v.toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function sync() {
-    var n = boxes.filter(function (b) { return b.checked; }).length;
-    count.textContent = n;
-    bar.classList.toggle('d-none', n < 1);
-    bar.classList.toggle('d-flex', n >= 1);
-    if (tytulBtn) tytulBtn.disabled = n < 2;
+    var sel = boxes.filter(function (b) { return b.checked; }), s = {};
+    sel.forEach(function (b) { var w = b.dataset.waluta || 'PLN'; s[w] = (s[w] || 0) + parseFloat(b.dataset.kwota || '0'); });
+    count.textContent = sel.length;
+    sum.textContent = Object.keys(s).length ? Object.keys(s).map(function (w) { return fmt(s[w]) + ' ' + w; }).join(' + ') : '0,00';
+    bar.classList.toggle('d-none', sel.length < 1);
+    bar.classList.toggle('d-flex', sel.length >= 1);
+    if (tytulBtn) tytulBtn.disabled = sel.length < 2;
+    document.querySelectorAll('.pl-all').forEach(function (a) {
+      var g = boxes.filter(function (b) { return b.dataset.g === a.dataset.g; }), n = g.filter(function (b) { return b.checked; }).length;
+      a.checked = n > 0 && n === g.length; a.indeterminate = n > 0 && n < g.length;
+    });
   }
   boxes.forEach(function (b) { b.addEventListener('change', sync); });
+  document.querySelectorAll('.pl-all').forEach(function (a) {
+    a.addEventListener('change', function () {
+      boxes.forEach(function (b) { if (b.dataset.g === a.dataset.g) b.checked = a.checked; });
+      sync();
+    });
+  });
+  window.edokOdznacz = function () { boxes.forEach(function (b) { b.checked = false; }); sync(); };
   sync();
 })();
 function edokSelectedIds() {
@@ -611,7 +784,7 @@ function edokIpkoSubmit() {
     var sel = document.querySelector('.ipko-row-rachunek[data-id="' + id + '"]');
     if (sel && sel.value) map[id] = sel.value; else bezRachunku = true;
   });
-  if (bezRachunku && (!rachunek || !rachunek.value)) { alert('Wybierz domyślny rachunek nadawcy albo rachunek przy każdym zaznaczonym dokumencie.'); return; }
+  if (bezRachunku && (!rachunek || !rachunek.value)) { alert('Wybierz rachunek nadawcy na pasku albo przy każdym zaznaczonym dokumencie.'); return; }
   document.getElementById('ipko_pakiet_ids').value = ids.join(',');
   document.getElementById('ipko_rachunek_zlecen').value = rachunek ? rachunek.value : '';
   document.getElementById('ipko_rachunek_map').value = JSON.stringify(map);
