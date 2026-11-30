@@ -19,7 +19,7 @@ if (($_SERVER['QUERY_STRING'] ?? '') === '' && $_SERVER['REQUEST_METHOD'] === 'G
 }
 $edokView = (int)($_GET['v'] ?? 0) > 0 ? edokViewGet((int)$_GET['v'], $edokUid) : null;
 $edokViews = edokViewsFor($edokUid);
-$edokViewHidden = edokViewHidden($edokView);
+$edokViewHidden = $edokView ? edokViewHidden($edokView) : edokViewStdHidden($edokUid);   // standardowy: Twoje kolumny
 
 // Masowe przeliczenie tytułów przelewów do aktualnego formatu (Uchwała 5/2026 §2
 // pkt 8-9) — tylko dla dokumentów jeszcze niezaakceptowanych (zaakceptowany ma już
@@ -175,6 +175,9 @@ foreach ($docs as &$d) {
     }
 }
 unset($d);
+// Kolumna „Klasyfikacja”: podział dekretacji po kwocie (modules/edok_podzial) dla dokumentów ze strony — jedno zapytanie.
+$edl_podzialy = edokPodzialMany(array_map(fn($d) => (int)$d['id'], $docs));
+
 // Kolumna „Zapłacone” przy kosztach: operacja z wyciągu przypięta do dokumentu (data obciążenia) — jedno zapytanie na stronę.
 $zaplata_bank = [];
 $k_ids = array_map('intval', array_column(array_filter($docs, fn($d) => ($d['kierunek'] ?? 'wydatek') !== 'przychod'), 'id'));
@@ -351,6 +354,7 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
 .edl-stat-btn { margin-left:auto; }
 .edl-uepik-alert { display:inline-flex; align-items:center; gap:.35rem; margin-top:.35rem; padding:.2rem .6rem; background:#fde8ea; color:#a20025; font-size:.85rem; text-decoration:none; }
 .edl-uepik-alert:hover, .edl-uepik-alert:focus-visible { background:#f9d0d6; color:#7a001c; }
+.edl-klas { font-size:.8rem; max-width:16rem; }
 .edl-kp { display:inline-flex; align-items:center; justify-content:center; width:1.6rem; height:1.6rem; font-weight:700; font-size:.85rem; }
 .edl-kp--k { background:#fde8ea; color:#a20025; }
 .edl-kp--p { background:#e3f2e6; color:#0f6b31; }
@@ -616,6 +620,7 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
         <th scope="col">Numer</th>
         <th scope="col">Kontrahent</th>
         <th scope="col">Tytuł</th>
+        <th scope="col">Klasyfikacja</th>
         <th scope="col" class="tw-text-right">Kwota brutto</th>
         <th scope="col" title="Czy koszt jest zapłacony (przy przychodach nie dotyczy)">Zapłacone</th>
         <th scope="col">Status</th>
@@ -627,7 +632,7 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
     </thead>
     <tbody>
       <?php if (!$docs): ?>
-      <tr><td colspan="12" class="edl-empty"><i class="bi bi-inbox tw-text-3xl tw-block tw-mb-2" aria-hidden="true"></i>Brak dokumentów<?= $filters_any ? ' dla wybranych filtrów' : '' ?>.</td></tr>
+      <tr><td colspan="13" class="edl-empty"><i class="bi bi-inbox tw-text-3xl tw-block tw-mb-2" aria-hidden="true"></i>Brak dokumentów<?= $filters_any ? ' dla wybranych filtrów' : '' ?>.</td></tr>
       <?php endif; ?>
       <?php foreach ($docs as $doc):
         $kier = ($doc['kierunek'] ?? 'wydatek') === 'przychod' ? 'przychod' : 'wydatek';
@@ -656,6 +661,14 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
         </td>
         <td><span class="edl-party"><?= h($doc['kontrahent_nazwa']) ?></span><?php if (!empty($doc['kontrahent_nip'])): ?><span class="edl-sub">NIP <?= h($doc['kontrahent_nip']) ?></span><?php endif; ?></td>
         <td><span class="edl-titlecell" title="<?= h($doc['title']) ?>"><?= h($doc['title']) ?></span></td>
+        <td class="edl-klas"><?php
+          $kl_pdz = $edl_podzialy[(int)$doc['id']] ?? [];
+          if ((int)($doc['rozrachunek'] ?? 0) === 1): ?><span class="edl-sub">Rozrachunek (składowa rachunków)</span><?php
+          elseif ($kl_pdz):
+            $kl_tip = implode('; ', array_map(fn($c) => edok_transfer_label_klasyfikacja((string)$c['rodzaj'], (string)$c['projekt']) . ': ' . number_format((float)$c['kwota'], 2, ',', ' '), $kl_pdz)); ?>
+            <span title="<?= h($kl_tip) ?>"><?= h(edok_transfer_label_klasyfikacja((string)$doc['rodzaj_dzialalnosci'], (string)$doc['projekt'])) ?></span><span class="edl-sub">+ podział na <?= count($kl_pdz) ?> działania<span class="visually-hidden">: <?= h($kl_tip) ?></span></span><?php
+          elseif (trim((string)$doc['rodzaj_dzialalnosci']) !== ''): ?><?= h(edok_transfer_label_klasyfikacja((string)$doc['rodzaj_dzialalnosci'], (string)$doc['projekt'])) ?><?php
+          else: ?><span class="edl-paid edl-paid--nie" title="Brak dekretacji">brak</span><?php endif; ?></td>
         <td class="edl-amount <?= ($doc['kierunek'] ?? 'wydatek') === 'przychod' ? 'edl-amount--in' : 'edl-amount--out' ?>"><b><?= h($doc['kwota_brutto']) ?></b><small><?= h($doc['waluta'] ?: 'PLN') ?></small></td>
         <td><?php if ($kier === 'wydatek'): [$zc, $zt, $zo] = $zaplata_stan($doc); ?><span class="edl-paid edl-paid--<?= $zc ?>" title="<?= h($zo) ?>"><?= h($zt) ?></span><span class="visually-hidden">: <?= h($zo) ?></span><?php else: ?><span class="tw-text-neutral-400" aria-label="nie dotyczy">—</span><?php endif; ?></td>
         <td>

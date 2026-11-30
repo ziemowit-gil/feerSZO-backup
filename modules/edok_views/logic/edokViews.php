@@ -12,12 +12,13 @@ const EDOK_VIEW_COLS = [
     'kp'         => ['K/P', 2],
     'kontrahent' => ['Kontrahent', 4],
     'tytul'      => ['Tytuł', 5],
-    'kwota'      => ['Kwota brutto', 6],
-    'zaplacone'  => ['Zapłacone', 7],
-    'status'     => ['Status', 8],
-    'etapy'      => ['Etapy M·F·R·D·Z', 9],
-    'dodano'     => ['Dodano', 10],
-    'uepik'      => ['UEPIK', 11],
+    'klasyf'     => ['Klasyfikacja', 6],
+    'kwota'      => ['Kwota brutto', 7],
+    'zaplacone'  => ['Zapłacone', 8],
+    'status'     => ['Status', 9],
+    'etapy'      => ['Etapy M·F·R·D·Z', 10],
+    'dodano'     => ['Dodano', 11],
+    'uepik'      => ['UEPIK', 12],
 ];
 
 function edokViewsMigrate(): void {
@@ -79,7 +80,7 @@ function edokViewCss(array $hidden): string {
     if (!$hidden) return '';
     $sel = [];
     foreach ($hidden as $k) { $n = EDOK_VIEW_COLS[$k][1]; $sel[] = ".edl-table tr > th:nth-child({$n})"; $sel[] = ".edl-table tr > td:nth-child({$n}):not([colspan])"; }
-    return '<style>' . implode(',', $sel) . '{display:none}</style>';
+    return '<style id="edvServerCols">' . implode(',', $sel) . '{display:none}</style>';
 }
 
 /**
@@ -116,5 +117,27 @@ function edokViewSetDefault(int $uid, int $id): ?string {
     edokViewsMigrate();
     if ($id > 0 && !db_one("SELECT 1 FROM edok_views WHERE id = ? AND user_id = ?", [$id, $uid])) return 'Domyślny może być tylko własny widok.';
     db_exec("UPDATE edok_views SET is_default = CASE WHEN id = ? THEN 1 ELSE 0 END WHERE user_id = ?", [$id, $uid]);
+    return null;
+}
+
+/** Ukryte kolumny widoku standardowego użytkownika (bez zapisanego widoku). */
+function edokViewStdHidden(int $uid): array {
+    edokViewsMigrate();
+    db()->exec("CREATE TABLE IF NOT EXISTS edok_view_prefs (user_id INTEGER PRIMARY KEY, hidden_cols TEXT NOT NULL DEFAULT '[]', updated_at TEXT NOT NULL DEFAULT '')");
+    $r = db_one("SELECT hidden_cols FROM edok_view_prefs WHERE user_id = ?", [$uid]);
+    return $r ? array_values(array_intersect((array)json_decode((string)$r['hidden_cols'], true), array_keys(EDOK_VIEW_COLS))) : [];
+}
+
+/** Zapis kolumn: w otwartym własnym widoku — w widoku, inaczej — w ustawieniach standardowego. Zwraca błąd albo null. */
+function edokViewSaveCols(int $uid, int $viewId, array $hidden): ?string {
+    edokViewStdHidden($uid);   // tabela ustawień
+    $hidden = array_values(array_intersect($hidden, array_keys(EDOK_VIEW_COLS)));
+    if ($viewId > 0) {
+        if (!db_one("SELECT 1 FROM edok_views WHERE id = ? AND user_id = ?", [$viewId, $uid])) return 'Kolumny zmienisz tylko we własnym widoku.';
+        db_exec("UPDATE edok_views SET hidden_cols = ?, updated_at = ? WHERE id = ?", [json_encode($hidden), date('Y-m-d H:i:s'), $viewId]);
+        return null;
+    }
+    db_exec("INSERT INTO edok_view_prefs (user_id, hidden_cols, updated_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET hidden_cols = excluded.hidden_cols, updated_at = excluded.updated_at",
+        [$uid, json_encode($hidden), date('Y-m-d H:i:s')]);
     return null;
 }

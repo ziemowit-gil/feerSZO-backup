@@ -31,6 +31,16 @@ $evChanged = $edokView && $evQuery !== $edokView['query'];
     <?= h($v['name']) ?>
   </a>
   <?php endforeach; ?>
+  <div class="dropdown d-inline-block">
+    <button type="button" class="edv-chip dropdown-toggle" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false"><i class="bi bi-layout-three-columns" aria-hidden="true"></i> Kolumny</button>
+    <div class="dropdown-menu p-2" style="min-width:14rem" id="edvCols" data-view="<?= $evOwn ? (int)$edokView['id'] : 0 ?>">
+      <div class="small text-muted mb-1"><?= $evOwn ? 'Zmiany zapiszą się w widoku „' . h($edokView['name']) . '”.' : ($edokView ? 'To widok udostępniony: zmiana działa do odświeżenia strony.' : 'Twoje kolumny w widoku standardowym.') ?></div>
+      <?php foreach (EDOK_VIEW_COLS as $k => [$lbl, $nth]): ?>
+      <div class="form-check"><input class="form-check-input edv-col" type="checkbox" value="<?= h($k) ?>" data-nth="<?= (int)$nth ?>" id="edvc_<?= h($k) ?>" <?= in_array($k, $edokViewHidden, true) ? '' : 'checked' ?>><label class="form-check-label" for="edvc_<?= h($k) ?>"><?= h($lbl) ?></label></div>
+      <?php endforeach; ?>
+      <span class="small text-success" id="edvColsMsg" role="status"></span>
+    </div>
+  </div>
   <button type="button" class="edv-chip edv-chip--add" data-bs-toggle="modal" data-bs-target="#edvSaveModal"><i class="bi bi-plus-lg" aria-hidden="true"></i> <?= $evOwn ? 'Zapisz widok' : 'Nowy widok' ?></button>
   <?php if ($evChanged): ?><span class="edv-changed"><i class="bi bi-pencil" aria-hidden="true"></i> filtry różnią się od zapisanych w widoku</span><?php endif; ?>
 </nav>
@@ -86,6 +96,30 @@ $evChanged = $edokView && $evQuery !== $edokView['query'];
   <input type="hidden" name="id" value="<?= (int)$edokView['id'] ?>">
 </form>
 <?php endif; ?>
+<style id="edvColsCss"></style>
+<script>
+(function () {
+  var box = document.getElementById('edvCols'); if (!box) return;
+  var URL_ = <?= json_encode(APP_URL . '/modules/edok_views/router.php?_route=/cols') ?>, CSRF = <?= json_encode(csrf_token()) ?>, shared = <?= $edokView && !$evOwn ? 'true' : 'false' ?>, t = null;
+  function apply() {
+    var srv = document.getElementById('edvServerCols'); if (srv) srv.remove();
+    var sel = [];
+    box.querySelectorAll('.edv-col').forEach(function (c) { if (!c.checked) { sel.push('.edl-table tr > th:nth-child(' + c.dataset.nth + ')', '.edl-table tr > td:nth-child(' + c.dataset.nth + '):not([colspan])'); } });
+    document.getElementById('edvColsCss').textContent = sel.length ? sel.join(',') + '{display:none !important}' : '';
+    document.querySelectorAll('.edl-table tr > *').forEach(function (el) { el.style.removeProperty('display'); });
+  }
+  function save() {
+    if (shared) return;
+    var fd = new FormData(); fd.append('_csrf', CSRF); fd.append('view', box.dataset.view);
+    box.querySelectorAll('.edv-col:checked').forEach(function (c) { fd.append('cols[]', c.value); });
+    fetch(URL_, { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (r) {
+      var m = document.getElementById('edvColsMsg'); m.className = 'small ' + (r.ok ? 'text-success' : 'text-danger'); m.textContent = r.ok ? 'Zapisano.' : (r.msg || 'Nie zapisano.');
+      clearTimeout(t); t = setTimeout(function () { m.textContent = ''; }, 1500);
+    });
+  }
+  box.addEventListener('change', function (e) { if (e.target.classList.contains('edv-col')) { apply(); save(); } });
+})();
+</script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
   var m = document.getElementById('edvSaveModal'); if (m) document.body.appendChild(m);

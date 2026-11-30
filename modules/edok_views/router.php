@@ -33,6 +33,14 @@ $r->group(['auth', 'edok'], function (Router $r) use ($uid, $list) {
         return Router::redirect(edokViewUrl($v));
     })->name('edokViews.save');
 
+    $r->post('/cols', function () use ($uid) {
+        header('Content-Type: application/json; charset=utf-8');
+        $hidden = array_keys(array_diff_key(EDOK_VIEW_COLS, array_flip((array)($_POST['cols'] ?? []))));
+        $err = edokViewSaveCols($uid(), (int)($_POST['view'] ?? 0), $hidden);
+        echo json_encode(['ok' => $err === null, 'msg' => $err], JSON_UNESCAPED_UNICODE);
+        return null;
+    })->name('edokViews.cols');
+
     $r->post('/delete', function () use ($uid, $list) {
         $err = edokViewDelete($uid(), (int)($_POST['id'] ?? 0));
         flash_set($err ? 'danger' : 'success', $err ?? 'Usunięto widok.');
