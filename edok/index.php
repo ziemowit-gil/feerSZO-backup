@@ -401,6 +401,7 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
         <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/raport_analityczny.php"><i class="bi bi-bar-chart-line" aria-hidden="true"></i> Tabela analityczna</a></li>
         <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/zestawienie_wydatkow.php"><i class="bi bi-printer" aria-hidden="true"></i> Zestawienie wydatków wg działania</a></li>
         <li><a class="dropdown-item" href="<?= APP_URL ?>/modules/edok_przeniesienia/router.php"><i class="bi bi-arrow-left-right" aria-hidden="true"></i> Przeniesienia kosztów</a></li>
+        <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/rozliczenie_umowy.php"><i class="bi bi-clipboard-data" aria-hidden="true"></i> Rozliczenie umowy: wpływy i wydatki</a></li>
         <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/transfers.php"><i class="bi bi-arrow-left-right" aria-hidden="true"></i> Przelewy własne fundacji</a></li>
         <?php if ($can_fin): ?>
         <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/zaplacone_przed.php"><i class="bi bi-cash-coin" aria-hidden="true"></i> Zapłacone przed akceptacją</a></li>
