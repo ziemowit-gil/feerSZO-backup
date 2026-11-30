@@ -1050,13 +1050,8 @@ $current_review = $current_key ? edok_step_review_fields($current_key, $doc) : [
                   </form>
                   <?php endif; ?>
                 <?php elseif ($can_pay_wyplata): ?>
-                  <form method="post" class="tw-flex tw-gap-1">
-                    <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
-                    <input type="hidden" name="action" value="wyplata_paid">
-                    <input type="hidden" name="wyplata_id" value="<?= (int)$w['id'] ?>">
-                    <input type="text" name="paid_comment" class="form-control form-control-sm" maxlength="200" placeholder="uwagi (opc.)" aria-label="Uwagi do wypłaty">
-                    <button class="btn btn-sm btn-success text-nowrap" type="submit">Wypłacono</button>
-                  </form>
+                  <button type="button" class="btn btn-sm btn-success text-nowrap" data-bs-toggle="modal" data-bs-target="#wyplataPaidModal"
+                          data-wid="<?= (int)$w['id'] ?>" data-who="<?= h($w['osoba'] . ' · ' . number_format(_edok_kwota_float((string)$w['kwota']), 2, ',', ' ') . ' PLN') ?>">Wypłacono<span class="visually-hidden">: <?= h($w['osoba']) ?></span></button>
                 <?php else: ?>
                   <span class="badge bg-secondary">Do wypłaty</span>
                 <?php endif; ?>
@@ -1078,6 +1073,49 @@ $current_review = $current_key ? edok_step_review_fields($current_key, $doc) : [
           </tbody>
           <tfoot><tr><th colspan="3">Razem do wypłaty</th><th class="text-end tw-font-mono"><?= number_format($suma_wyplat, 2, ',', ' ') ?></th><?php if ($can_edit_wyplaty): ?><th></th><?php endif; ?></tr></tfoot>
         </table>
+        <?php if ($can_pay_wyplata): ?>
+        <div class="modal fade edok-wizard" id="wyplataPaidModal" tabindex="-1" aria-labelledby="wyplataPaidTitle" aria-hidden="true" data-edok-modal>
+         <div class="modal-dialog">
+          <form method="post" class="modal-content">
+            <div class="modal-header">
+              <h5 class="modal-title" id="wyplataPaidTitle">Odnotuj wypłatę</h5>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zamknij"></button>
+            </div>
+            <div class="modal-body">
+              <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
+              <input type="hidden" name="action" value="wyplata_paid">
+              <input type="hidden" name="wyplata_id" id="wp_id" value="">
+              <p class="tw-font-semibold tw-mb-2" id="wp_who"></p>
+              <label class="form-label small mb-1" for="wp_comment">Uwagi (opcjonalnie)</label>
+              <input type="text" name="paid_comment" id="wp_comment" class="form-control" maxlength="200" placeholder="np. przelew z rachunku podstawowego">
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Anuluj</button>
+              <button type="submit" class="btn btn-success">Wypłacono</button>
+            </div>
+          </form>
+         </div>
+        </div>
+        <?php endif; ?>
+        <script>
+        document.addEventListener('DOMContentLoaded', function () {
+          document.querySelectorAll('[data-edok-modal]').forEach(function (m) {
+            document.body.appendChild(m);
+            m.addEventListener('shown.bs.modal', function () {
+              var f = m.querySelector('.modal-body input:not([type=hidden]), .modal-body select, .modal-body textarea');
+              if (f) f.focus();
+            });
+          });
+          var paid = document.getElementById('wyplataPaidModal');
+          if (paid) paid.addEventListener('show.bs.modal', function (e) {
+            var b = e.relatedTarget;
+            if (!b) return;
+            document.getElementById('wp_id').value = b.dataset.wid || '';
+            document.getElementById('wp_who').textContent = b.dataset.who || '';
+            document.getElementById('wp_comment').value = '';
+          });
+        });
+        </script>
         </div>
         <?php else: ?>
         <p class="tw-text-sm tw-text-amber-700"><i class="bi bi-exclamation-triangle"></i> Lista płac nie ma jeszcze pozycji — bez nich nie da się wyeksportować przelewów.</p>
@@ -1087,11 +1125,23 @@ $current_review = $current_key ? edok_step_review_fields($current_key, $doc) : [
           // Wszystkie rachunki do ujęcia (nie tylko z okresu listy) — rachunek może obejmować inny okres.
           $do_ujecia = edok_rachunki_umow_do_wyplaty();
         ?>
+        <div class="tw-mt-3 tw-flex tw-flex-wrap tw-gap-2">
+          <?php if ($do_ujecia): ?>
+          <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#wyplatyRachModal"><i class="bi bi-plus-lg" aria-hidden="true"></i> Dodaj z rachunków do umów zlecenie <span class="badge text-bg-secondary"><?= count($do_ujecia) ?></span></button>
+          <?php endif; ?>
+          <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#wyplataAddModal"><i class="bi bi-plus-lg" aria-hidden="true"></i> Dodaj pozycję ręcznie</button>
+        </div>
         <?php if ($do_ujecia): ?>
-        <form method="post" class="tw-mt-3 tw-rounded-lg tw-border tw-border-solid tw-border-slate-200 tw-p-2">
+        <div class="modal fade edok-wizard" id="wyplatyRachModal" tabindex="-1" aria-labelledby="wyplatyRachTitle" aria-hidden="true" data-edok-modal>
+         <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <form method="post" class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title" id="wyplatyRachTitle">Dodaj z rachunków do umów zlecenie</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zamknij"></button>
+          </div>
+          <div class="modal-body">
           <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
           <input type="hidden" name="action" value="wyplaty_z_rachunkow">
-          <div class="tw-text-xs tw-font-semibold tw-text-slate-600 tw-mb-1">Dodaj z rachunków do umów zlecenie</div>
           <?php foreach ($do_ujecia as $r):
             $cid      = 'zr_' . (int)$r['id'];
             $umowa_ok = strlen(preg_replace('/\D/', '', (string)$r['umowa_rachunek'])) === 26;
@@ -1109,16 +1159,28 @@ $current_review = $current_key ? edok_step_review_fields($current_key, $doc) : [
           </div>
           <?php endforeach; ?>
           <div class="form-text">Kwota pozycji = brutto rachunku — popraw ją na kwotę do wypłaty, jeśli są potrącenia (usuń i dodaj ręcznie). Okres pozycji bierze się z rachunku.</div>
-          <button type="submit" class="btn btn-sm btn-outline-primary tw-mt-1"><i class="bi bi-plus-lg"></i> Dodaj zaznaczone</button>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Anuluj</button>
+            <button type="submit" class="btn btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> Dodaj zaznaczone</button>
+          </div>
         </form>
+         </div>
+        </div>
         <?php endif; ?>
 
-        <form method="post" class="tw-mt-3 tw-rounded-lg tw-border tw-border-solid tw-border-slate-200 tw-p-2">
+        <div class="modal fade edok-wizard" id="wyplataAddModal" tabindex="-1" aria-labelledby="wyplataAddTitle" aria-hidden="true" data-edok-modal>
+         <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <form method="post" class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title" id="wyplataAddTitle">Dodaj pozycję ręcznie</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zamknij"></button>
+          </div>
+          <div class="modal-body">
           <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
           <input type="hidden" name="action" value="wyplata_add">
           <input type="hidden" name="contract_type" id="w_ctype">
           <input type="hidden" name="contract_id" id="w_cid">
-          <div class="tw-text-xs tw-font-semibold tw-text-slate-600 tw-mb-1">Dodaj pozycję ręcznie</div>
           <div class="row g-2">
             <div class="col-sm-6">
               <label class="form-label small mb-1" for="w_umowa">Umowa nr (Rejestr Umów)</label>
@@ -1145,11 +1207,18 @@ $current_review = $current_key ? edok_step_review_fields($current_key, $doc) : [
               <input type="month" name="okres_do" id="w_okres_do" class="form-control form-control-sm">
             </div>
             <div class="col-12">
-              <input type="text" name="opis" class="form-control form-control-sm" placeholder="Opis (opcjonalnie), np. wynagrodzenie zasadnicze">
+              <label class="form-label small mb-1" for="w_opis">Opis (opcjonalnie)</label>
+              <input type="text" name="opis" id="w_opis" class="form-control form-control-sm" placeholder="np. wynagrodzenie zasadnicze">
             </div>
           </div>
-          <button type="submit" class="btn btn-sm btn-outline-primary tw-mt-2"><i class="bi bi-plus-lg"></i> Dodaj</button>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Anuluj</button>
+            <button type="submit" class="btn btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> Dodaj</button>
+          </div>
         </form>
+         </div>
+        </div>
         <script>
         function edokWyplataUmowa(sel) {
           var o = sel.selectedOptions[0] || {dataset: {}};
