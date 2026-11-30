@@ -96,7 +96,7 @@ function unit_html(array $u, array $kids, array $statusLabel, int $level): strin
     </div>
     <?php include __DIR__ . '/a11y.html'; ?>
     <h1>Struktura organizacyjna</h1>
-    <p class="lead">Jednostki, osoby i zespoły Fundacji z SZO. To widok tylko do przeglądania; zmiany w strukturze wprowadza się w SZO.</p>
+    <p class="lead">Kto pracuje w której jednostce i zespole Fundacji. Dane pochodzą z SZO i tam też się je zmienia.</p>
   </header>
 
   <div id="tresc" tabindex="-1">

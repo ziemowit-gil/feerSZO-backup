@@ -44,7 +44,7 @@ $hello = $hour < 5 ? 'Dobry wieczór' : ($hour < 18 ? 'Dzień dobry' : 'Dobry wi
       </p>
     <?php else: ?>
       <h1>Biurko FEER</h1>
-      <p class="lead">Od 1 grudnia 2026 r. to Twoje miejsce startowe w Fundacji. Stąd wejdziesz do wszystkich aplikacji jednym kontem i hasłem (logowanie jednokrotne FEER), a po zalogowaniu zobaczysz swoje komunikaty, zadania i zespoły z SZO.</p>
+      <p class="lead">Od 1 grudnia 2026 r. tu zaczynasz pracę w Fundacji. Jednym loginem i hasłem wejdziesz do większości aplikacji, a po zalogowaniu zobaczysz swoje komunikaty, zadania i zespoły z SZO.</p>
     <?php endif; ?>
   </header>
 
@@ -126,10 +126,10 @@ $hello = $hour < 5 ? 'Dobry wieczór' : ($hour < 18 ? 'Dzień dobry' : 'Dobry wi
   <?php endforeach; ?>
 
   <section class="panel" aria-labelledby="h-sso">
-    <h2 id="h-sso">Jedno konto do wszystkiego</h2>
-    <p>Aplikacje oznaczone „Logowanie jednokrotne” otwierasz tym samym loginem i hasłem. Zalogujesz się raz, a kolejne aplikacje rozpoznają Cię same. Poczta i archiwum Sea mają na razie osobne hasła.</p>
-    <p>Konto Microsoft 365 daje Word, Excel, PowerPoint, Teams i OneDrive. Poczty tam nie ma: poczta @feer.org.pl jest na poczta.feer.org.pl i ma osobne hasło. Hasło do Microsoft 365 ustawisz albo zresetujesz na stronie <a href="m365.php">Microsoft 365</a>, tutaj na biurku.</p>
-    <p>Do Canvy logujesz się kontem Microsoft Fundacji: na stronie Canvy wybierz „Kontynuuj z Microsoft” i podaj swój adres @feer.org.pl. To konto Microsoft 365, nie logowanie jednokrotne FEER, więc hasło może być inne.</p>
+    <h2 id="h-sso">Logowanie do aplikacji</h2>
+    <p>Aplikacje z oznaczeniem „Logowanie jednokrotne” otwierasz tym samym loginem i hasłem. Po pierwszym logowaniu kolejne wpuszczą Cię bez pytania o hasło. Poczta i archiwum Sea mają na razie osobne hasła.</p>
+    <p>W Microsoft 365 masz Worda, Excela, PowerPointa, Teams i OneDrive, ale bez poczty. Poczta @feer.org.pl działa na poczta.feer.org.pl i ma osobne hasło. Hasło do Microsoft 365 ustawisz albo zresetujesz na biurku, na stronie <a href="m365.php">Microsoft 365</a>.</p>
+    <p>Do Canvy logujesz się kontem Microsoft Fundacji: na stronie Canvy wybierz „Kontynuuj z Microsoft” i podaj swój adres @feer.org.pl. Hasło jest wtedy to od Microsoft 365, więc może się różnić od hasła FEER.</p>
     <p>Instrukcje biurka znajdziesz w <a href="<?= h(SZO_URL) ?>/uslugi-it/uslugi/biurko">Portalu Usług IT</a>. Nikt z Fundacji nie poprosi Cię o hasło.</p>
   </section>
   </div>

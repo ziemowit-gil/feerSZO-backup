@@ -166,7 +166,7 @@ function szo_m365(string $action, array $data = []): array
 /** SZO: główny system Fundacji (na biurku osobna, duża karta). */
 function szo_main(): array
 {
-    return ['SZO', SZO_URL . '/', 'System Zarządzania Organizacją, główny system Fundacji. Tu są umowy, zadania, komunikaty, wnioski, struktura, helpdesk i dokumenty. Pozostałe aplikacje go wspomagają.'];
+    return ['SZO', SZO_URL . '/', 'System Zarządzania Organizacją. Tu są umowy, zadania, komunikaty, wnioski, helpdesk i dokumenty.'];
 }
 
 /** Aplikacje wspomagające (logowanie jednokrotne FEER albo osobne hasło). */
@@ -174,28 +174,28 @@ function apps(): array
 {
     return [
         'Codzienna praca' => [
-            ['Struktura organizacyjna', 'struktura.php', 'Jednostki, zespoły i osoby z SZO, tylko do przeglądania', '#1E6DFF', 'biurko'],
-            ['Zadania', SZO_URL . '/tasks/', 'Moje zadania, obszary pracy, terminy i kalendarz (moduł SZO)', '#1E6DFF', true],
-            ['Poczta', 'https://poczta.feer.org.pl/', 'Poczta @feer.org.pl w przeglądarce (osobne hasło do poczty)', '#475569', false],
-            ['TI · panel prowadzącego', 'https://ti.feer.org.pl/', 'Zajęcia, dziennik, materiały i godziny prowadzących', '#B45309', true],
-            ['CRM', 'https://crm.feer.org.pl/', 'Kontakty, sprawy i korespondencja z beneficjentami', '#0E7490', true],
+            ['Struktura organizacyjna', 'struktura.php', 'Kto pracuje w której jednostce i zespole. Tylko podgląd.', '#1E6DFF', 'biurko'],
+            ['Zadania', SZO_URL . '/tasks/', 'Twoje zadania, terminy i kalendarz w SZO', '#1E6DFF', true],
+            ['Poczta', 'https://poczta.feer.org.pl/', 'Skrzynka @feer.org.pl w przeglądarce', '#475569', false],
+            ['TI · panel prowadzącego', 'https://ti.feer.org.pl/', 'Dla prowadzących: zajęcia, dziennik, materiały i godziny', '#B45309', true],
+            ['CRM', 'https://crm.feer.org.pl/', 'Kontakty z beneficjentami, ich sprawy i korespondencja', '#0E7490', true],
         ],
         'Pliki i dokumenty' => [
-            ['Atlas', 'https://atlas.feer.org.pl/', 'Chmura administracyjna: dokumenty biura i foldery zespołów', '#1E6DFF', true],
-            ['Galaxy', 'https://galaxy.feer.org.pl/', 'Chmura projektów i wolontariatu, 10 GB na konto', '#7C3AED', true],
-            ['EZD', 'https://ezd.feer.org.pl/', 'Elektroniczne Zarządzanie Dokumentacją: pisma i sprawy', '#334155', true],
-            ['Sea', 'https://sd136.sdata.net.pl:8027/', 'Archiwum dokumentacji EZD (osobne konto Seafile)', '#0F766E', false],
+            ['Atlas', 'https://atlas.feer.org.pl/', 'Chmura biura: dokumenty administracyjne i foldery zespołów', '#1E6DFF', true],
+            ['Galaxy', 'https://galaxy.feer.org.pl/', 'Chmura dla projektów i wolontariuszy, 10 GB na osobę', '#7C3AED', true],
+            ['EZD', 'https://ezd.feer.org.pl/', 'Pisma i sprawy w elektronicznym obiegu dokumentów', '#334155', true],
+            ['Sea', 'https://sd136.sdata.net.pl:8027/', 'Archiwum dokumentacji EZD w Seafile', '#0F766E', false],
         ],
         'Narzędzia' => [
-            ['Sekrety', 'https://sekrety.feer.org.pl/', 'Bezpieczne przekazywanie haseł i poufnych plików', '#1D4ED8', true],
+            ['Sekrety', 'https://sekrety.feer.org.pl/', 'Przekaż komuś hasło albo poufny plik bez wysyłania go mailem', '#1D4ED8', true],
             ['Ankieter', 'https://formularz.feer.org.pl/', 'Ankiety i formularze', '#047857', true],
-            ['Audytor', 'https://audytor.feer.org.pl/', 'Audyty i tajemniczy klient', '#9D174D', true],
-            ['Marketing', 'https://marketing.feer.org.pl/', 'Kampanie e-mail (Mautic)', '#C2410C', true],
+            ['Audytor', 'https://audytor.feer.org.pl/', 'Audyty i badania metodą tajemniczego klienta', '#9D174D', true],
+            ['Marketing', 'https://marketing.feer.org.pl/', 'Kampanie i newslettery e-mail w Mauticu', '#C2410C', true],
             // Microsoft 365 = tylko aplikacje Office, bez poczty (polecenie 2026-11-30); hasło: m365.php na biurku
-            ['Microsoft 365 (Office)', 'https://www.office.com/', 'Word, Excel, PowerPoint, Teams i OneDrive. Bez poczty: poczta jest na poczta.feer.org.pl.', '#0078D4', 'microsoft',
+            ['Microsoft 365 (Office)', 'https://www.office.com/', 'Word, Excel, PowerPoint, Teams i OneDrive. Poczty tu nie ma.', '#0078D4', 'microsoft',
                 ['Ustaw albo zresetuj hasło Microsoft 365', 'm365.php']],
-            ['Canva', 'https://www.canva.com/login', 'Grafiki, plakaty i prezentacje. Wybierz „Kontynuuj z Microsoft” i zaloguj się kontem Microsoft Fundacji (adres @feer.org.pl).', '#7D2AE8', 'microsoft'],
-            ['Panel subskrypcji Claude', 'https://stud-cloude.feer.org.pl/admin/', 'Konta @stud i licencje Claude (tylko administratorzy)', '#6D28D9', true],
+            ['Canva', 'https://www.canva.com/login', 'Grafiki, plakaty i prezentacje. Zaloguj się przyciskiem „Kontynuuj z Microsoft” i adresem @feer.org.pl.', '#7D2AE8', 'microsoft'],
+            ['Panel subskrypcji Claude', 'https://stud-cloude.feer.org.pl/admin/', 'Konta @stud i licencje Claude. Tylko dla administratorów.', '#6D28D9', true],
             ['Strona FEER', 'https://feer.org.pl/', 'Strona internetowa Fundacji', '#1E6DFF', true],
         ],
     ];
