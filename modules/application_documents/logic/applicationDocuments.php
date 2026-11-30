@@ -471,7 +471,7 @@ function appDocsHtml(array $app, array $tpl): string {
   <td class="ad-to"><div class="ad-lbl">Do:</div><div class="ad-val"><b><?= nl2br(h($v('organ'))) ?></b></div></td>
 </tr></table>
 <h1 class="ad-title"><?= h($tpl['title']) ?></h1>
-<div class="ad-no">nr <?= h(appDocsNumber($app, $tpl)) ?></div>
+<div class="ad-no">nr <?= h(appDocsNumber($app, $tpl)) ?><?= appDocsExOfficio($app) !== '' ? ' · <b>ZMIANA Z URZĘDU</b>' : '' ?></div>
 <p><?= $fill($tpl['request']) ?></p>
 <?php if ($v('cel') !== ''): ?><p><?= $fill($tpl['purpose']) ?></p><?php endif; ?>
 <p>Proszę o:</p>
@@ -480,15 +480,35 @@ function appDocsHtml(array $app, array $tpl): string {
 <p>Proszę o kontakt w sprawie wniosku za pośrednictwem: <b><?= h($v('kontakt_pref') ?: '—') ?></b>.</p>
 <p class="ad-lbl2">Załączniki:</p>
 <ul><?php if ($att): foreach ($att as $a): ?><li><?= h($a) ?></li><?php endforeach; else: ?><li>brak</li><?php endif; ?></ul>
-<div class="ad-sign">
-  <div class="ad-sign-box">
-    <div class="ad-lbl">Złożono elektronicznie</div>
-    <div>w miejsce podpisu wnioskodawcy: <b><?= h($app['user_name'] ?: $v('wnioskodawca')) ?></b><?= $app['user_email'] ? ' (' . h($app['user_email']) . ')' : '' ?></div>
-    <div>po zalogowaniu do SZO, <?= h(date('d.m.Y, H:i', strtotime((string)$app['created_at']))) ?></div>
-  </div>
-</div>
+<?= appDocsSignHtml($app, 'w miejsce podpisu wnioskodawcy', $v) ?>
 <?php
     return (string)ob_get_clean();
+}
+
+/** Wniosek złożony z urzędu: e-mail administratora, który go złożył; '' = złożyła sama osoba w Panelu współpracownika. */
+function appDocsExOfficio(array $app): string {
+    return trim((string)($app['ex_officio_by'] ?? ''));
+}
+
+/**
+ * Ramka „złożono” na wniosku. Zwykły wniosek: w miejsce podpisu osoby, po zalogowaniu do SZO.
+ * Z urzędu: kto złożył (administrator) i kogo dotyczy — osoba nic nie podpisywała.
+ */
+function appDocsSignHtml(array $app, string $label, callable $v): string {
+    $who  = h($app['user_name'] ?: $v('wnioskodawca')) ;
+    $mail = !empty($app['user_email']) ? ' (' . h($app['user_email']) . ')' : '';
+    $when = h(date('d.m.Y, H:i', strtotime((string)$app['created_at'])));
+    $by   = appDocsExOfficio($app);
+    if ($by !== '') {
+        return '<div class="ad-sign"><div class="ad-sign-box"><div class="ad-lbl">Złożono z urzędu</div>'
+             . '<div>przez administratora: <b>' . h($by) . '</b>, w SZO, ' . $when . '</div>'
+             . '<div>dotyczy: <b>' . $who . '</b>' . $mail . '</div>'
+             . '<div>Osoba, której dotyczy zmiana, nie składała ani nie podpisywała wniosku.</div></div></div>';
+    }
+    return '<div class="ad-sign"><div class="ad-sign-box"><div class="ad-lbl">Złożono elektronicznie</div>'
+         . '<div>' . h($label) . ': <b>' . $who . '</b>' . $mail . '</div>'
+         . '<div>po zalogowaniu do SZO, ' . $when . '</div>'
+         . ($v('podpis') !== '' ? '<div>' . h($v('podpis')) . '</div>' : '') . '</div></div>';
 }
 
 /**
@@ -501,7 +521,8 @@ function appDocsBlocksHtml(array $app, array $tpl, callable $v, callable $fill, 
     if (!empty($app['plik'])) $att[] = 'plik dołączony do wniosku: ' . basename((string)$app['plik']);
     $out = '<div class="ad-place">' . h($date) . ' r.</div>';
     $titleDone = false;
-    $title = '<h1 class="ad-title">' . h($tpl['title']) . '</h1><div class="ad-no">nr ' . h(appDocsNumber($app, $tpl)) . '</div>';
+    $title = '<h1 class="ad-title">' . h($tpl['title']) . '</h1><div class="ad-no">nr ' . h(appDocsNumber($app, $tpl))
+           . (appDocsExOfficio($app) !== '' ? ' · <b>ZMIANA Z URZĘDU</b>' : '') . '</div>';
     foreach ($tpl['blocks'] as $b) {
         switch ($b[0]) {
             case 'to':
@@ -510,7 +531,9 @@ function appDocsBlocksHtml(array $app, array $tpl, callable $v, callable $fill, 
                 break;
             case 'h':
                 if (!$titleDone) { $out .= $title; $titleDone = true; }
-                $out .= '<div class="ad-sec">' . h($b[1]) . '</div>';
+                $sec = (string)$b[1];
+                if (appDocsExOfficio($app) !== '' && $sec === 'Dane wnioskodawcy') $sec = 'Dane osoby, której dotyczy zmiana';
+                $out .= '<div class="ad-sec">' . h($sec) . '</div>';
                 break;
             case 'kv':
                 $val = $v($b[2]);
@@ -536,11 +559,7 @@ function appDocsBlocksHtml(array $app, array $tpl, callable $v, callable $fill, 
                 $out .= '</ul>';
                 break;
             case 'sign':
-                $out .= '<div class="ad-sign"><div class="ad-sign-box"><div class="ad-lbl">Złożono elektronicznie</div>'
-                      . '<div>' . h($b[1]) . ': <b>' . h($app['user_name'] ?: $v('wnioskodawca')) . '</b>'
-                      . (!empty($app['user_email']) ? ' (' . h($app['user_email']) . ')' : '') . '</div>'
-                      . '<div>po zalogowaniu do SZO, ' . h(date('d.m.Y, H:i', strtotime((string)$app['created_at']))) . '</div>'
-                      . ($v('podpis') !== '' ? '<div>' . h($v('podpis')) . '</div>' : '') . '</div></div>';
+                $out .= appDocsSignHtml($app, (string)$b[1], $v);
                 break;
             case 'decision':
                 $ans = trim((string)($app['odpowiedz'] ?? ''));
@@ -659,10 +678,13 @@ function appDocsAfterSubmit(int $appId): void {
             $rpw = ezd_rpw_create([
                 'data_wplywu' => date('Y-m-d', strtotime((string)$app['created_at'])),
                 'typ'         => 'inne',
-                'nadawca'     => trim((string)($f['wnioskodawca'] ?? '')) ?: (string)$app['user_name'],
+                'nadawca'     => appDocsExOfficio($app) !== '' ? 'z urzędu (' . appDocsExOfficio($app) . ')'
+                                 : (trim((string)($f['wnioskodawca'] ?? '')) ?: (string)$app['user_name']),
                 'znak_obcy'   => $number,
                 'opis'        => $tpl['code'] . ' — ' . (string)$app['tytul'],
-                'uwagi'       => 'Złożono elektronicznie w Panelu współpracownika (' . ($app['user_email'] ?: 'konto #' . $app['user_id']) . '). '
+                'uwagi'       => (appDocsExOfficio($app) !== ''
+                                    ? 'Złożono z urzędu przez administratora ' . appDocsExOfficio($app) . ' w sprawie: ' . ($app['user_name'] ?: '') . ' (' . ($app['user_email'] ?: 'konto #' . $app['user_id']) . '). '
+                                    : 'Złożono elektronicznie w Panelu współpracownika (' . ($app['user_email'] ?: 'konto #' . $app['user_id']) . '). ')
                                . 'Suma kontrolna SHA-256: ' . $hash . '. W skanie: ' . (empty($tpl['generic']) ? 'wniosek i ' : '') . 'potwierdzenie złożenia UPZ.',
             ], (int)$app['user_id']);
             db()->prepare("UPDATE user_applications SET ezd_rpw_id=? WHERE id=?")->execute([(int)$rpw['id'], $appId]);
@@ -690,6 +712,39 @@ function appDocsAfterSubmit(int $appId): void {
     catch (\Throwable $e) { error_log('[application_documents] UPZ dla wniosku #' . $appId . ': ' . $e->getMessage()); }
 }
 
+/**
+ * Odtwarza PDF-y wniosku po zmianie wzoru albo danych wniosku: skan przesyłki w EZD (wniosek + UPZ) i plik UPZ.
+ * Numer i suma kontrolna zostają; e-maila nie wysyła. Zwraca listę wykonanych kroków.
+ */
+function appDocsRefreshPdfs(int $appId): array {
+    appDocsMigrateUpz();
+    $app = appDocsLoad($appId);
+    if (!$app) throw new RuntimeException('Nie ma wniosku #' . $appId . '.');
+    $tpl = appDocsReceiptTpl($app);
+    $done = [];
+    if (appDocsIssueReceipt($appId, false) !== null) $done[] = 'UPZ odświeżone';
+    $rpwId = (int)($app['ezd_rpw_id'] ?? 0);
+    if ($rpwId > 0) {
+        $app = appDocsLoad($appId) ?? $app;
+        $parts = [];
+        if (empty($tpl['generic'])) $parts[] = appDocsPdf($app, $tpl);
+        $parts[] = appDocsReceiptPdf($app, $tpl);
+        $pdf = appDocsMergePdfs(array_values(array_filter($parts, fn($x) => $x !== null)));
+        if ($pdf !== null) {
+            require_once dirname(__DIR__, 3) . '/includes/ezd.php';
+            $dir = UPLOAD_DIR . EZD_RPW_SUBDIR . $rpwId . '/';
+            if (!is_dir($dir)) @mkdir($dir, 0755, true);
+            $stored = date('Ymd_His') . '_' . bin2hex(random_bytes(4)) . '.pdf';
+            if (@file_put_contents($dir . $stored, $pdf) !== false) {
+                db()->prepare("UPDATE ezd_rpw SET scan_file=?, scan_name=?, scan_mime='application/pdf', scan_size=? WHERE id=?")
+                    ->execute([$stored, str_replace('/', '_', (string)$app['doc_number']) . '.pdf', strlen($pdf), $rpwId]);
+                $done[] = 'skan EZD (RPW #' . $rpwId . ') podmieniony: ' . $stored;   // poprzedni plik zostaje na dysku
+            }
+        }
+    }
+    return $done;
+}
+
 /** Kolumny UPZ w user_applications (samonaprawa). */
 function appDocsMigrateUpz(): void {
     static $done = false;
@@ -697,7 +752,8 @@ function appDocsMigrateUpz(): void {
     $done = true;
     if (function_exists('_applications_init')) _applications_init();   // doc_number, doc_hash, ezd_rpw_id…
     $cols = array_column(db()->query("PRAGMA table_info(user_applications)")->fetchAll(\PDO::FETCH_ASSOC), 'name');
-    foreach (['upz_file' => 'TEXT', 'upz_issued_at' => 'DATETIME', 'upz_mailed_at' => 'DATETIME'] as $c => $def) {
+    // ex_officio_by: wniosek złożony z urzędu — e-mail administratora, który go złożył w imieniu Fundacji (puste = złożyła sama osoba)
+    foreach (['upz_file' => 'TEXT', 'upz_issued_at' => 'DATETIME', 'upz_mailed_at' => 'DATETIME', 'ex_officio_by' => 'TEXT'] as $c => $def) {
         if ($cols && !in_array($c, $cols, true)) db()->exec("ALTER TABLE user_applications ADD COLUMN {$c} {$def}");
     }
 }
@@ -729,7 +785,8 @@ function appDocsIssueReceipt(int $appId, bool $mail = true): ?string {
         require_once dirname(__DIR__, 3) . '/includes/mail_queue.php';
         $e = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
         $html = '<p>Dzień dobry ' . $e($app['user_name']) . ',</p>'
-              . '<p>potwierdzamy złożenie wniosku <strong>' . $e($app['tytul']) . '</strong> (nr ' . $e($app['doc_number']) . ', '
+              . '<p>' . (appDocsExOfficio($app) !== '' ? 'informujemy, że administrator złożył w Twojej sprawie z urzędu wniosek ' : 'potwierdzamy złożenie wniosku ')
+              . '<strong>' . $e($app['tytul']) . '</strong> (nr ' . $e($app['doc_number']) . ', '
               . date('d.m.Y H:i', strtotime((string)$app['created_at'])) . ').</p>'
               . '<p>W załączniku potwierdzenie złożenia (UPZ) z sumą kontrolną treści wniosku. '
               . 'Status sprawy sprawdzisz w Panelu współpracownika: <a href="' . $e(APP_URL . '/panel/apply.php') . '">' . $e(APP_URL . '/panel/apply.php') . '</a>.</p>';
@@ -811,19 +868,21 @@ function appDocsReceiptHtml(array $app, array $tpl): string {
 <table class="rc-t"><tr><?= $cell('Kod wzoru', $tpl['code']) ?><?= $cell('Numer wniosku', (string)($app['doc_number'] ?: appDocsNumber($app, $tpl)), 1, true) ?><?= $cell('Data i godzina złożenia', date('d.m.Y, H:i:s', strtotime((string)$app['created_at']))) ?></tr>
 <tr><?= $cell('Tytuł wniosku', (string)$app['tytul'], 3) ?></tr></table>
 
-<div class="rc-sec">B. DANE WNIOSKODAWCY</div>
+<div class="rc-sec">B. <?= appDocsExOfficio($app) !== '' ? 'DANE OSOBY, KTÓREJ DOTYCZY WNIOSEK' : 'DANE WNIOSKODAWCY' ?></div>
 <table class="rc-t"><tr><?= $cell('Imię i nazwisko lub nazwa', trim((string)($f['wnioskodawca'] ?? '')) ?: (string)$app['user_name'], 2) ?><?= $cell('Konto w SZO (login)', (string)($app['user_email'] ?? '')) ?></tr>
 <tr><?= $cell('Adres zamieszkania lub siedziby', (string)($f['adres'] ?? ''), 2) ?><?= $cell('Adres IP przy złożeniu', (string)($app['submitted_ip'] ?? '')) ?></tr></table>
 
 <div class="rc-sec">C. DANE ODBIORCY</div>
 <table class="rc-t"><tr><?= $cell('Nazwa odbiorcy', $org, 2) ?><?= $cell('Numer w rejestrze przesyłek (EZD)', $rpw['label'] ?? 'oczekuje na rejestrację', 1, true) ?></tr>
-<tr><?= $cell('Adresat wskazany we wniosku', preg_replace('/\s*\R\s*/u', ', ', trim((string)($f['organ'] ?? ''))), 2) ?><?= $cell('Sposób złożenia', 'elektronicznie — Panel współpracownika') ?></tr></table>
+<tr><?= $cell('Adresat wskazany we wniosku', preg_replace('/\s*\R\s*/u', ', ', trim((string)($f['organ'] ?? ''))), 2) ?><?= $cell('Sposób złożenia', appDocsExOfficio($app) !== '' ? 'z urzędu — administrator ' . appDocsExOfficio($app) : 'elektronicznie — Panel współpracownika') ?></tr></table>
 
 <div class="rc-sec">D. SUMA KONTROLNA DOKUMENTU</div>
 <table class="rc-t"><tr><?= $cell('Algorytm', 'SHA-256') ?><?= $cell('Wartość skrótu treści wniosku', appDocsHashPretty($hash), 2, true) ?></tr></table>
 
 <p class="rc-note">Potwierdzenie wygenerowane automatycznie przez System Wspomagania Zarządzania Organizacją (SZO). Potwierdza wpływ wniosku
-o podanym numerze i treści o wskazanej sumie kontrolnej. Wniosek złożono po uwierzytelnieniu w SZO — w miejsce podpisu własnoręcznego.</p>
+o podanym numerze i treści o wskazanej sumie kontrolnej. <?= appDocsExOfficio($app) !== ''
+    ? 'Wniosek złożono z urzędu w SZO (administrator ' . h(appDocsExOfficio($app)) . '); osoba, której dotyczy, go nie składała.'
+    : 'Wniosek złożono po uwierzytelnieniu w SZO — w miejsce podpisu własnoręcznego.' ?></p>
 <?php
     return (string)ob_get_clean();
 }
