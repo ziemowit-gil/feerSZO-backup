@@ -141,6 +141,9 @@ include __DIR__ . '/_head.php';
     <?php else: ?>
     <p class="dz-muted small">Folder w chmurze powstanie sam, gdy koordynator albo wolontariusz tego działania będzie miał konto w chmurze.</p>
     <?php endif; ?>
+    <?php // Zadania powiązane z działaniem (task_links 'action'); „Nowe zadanie” zakłada zadanie od razu z powiązaniem
+      require_once dirname(__DIR__, 3) . '/tasks/includes/linked_tasks_box.php';
+      echo tasksLinksBox('action', (string)$id, (int)(current_user()['id'] ?? 0), 'bs', ActionsService::url((string)$id), 'Zadania działania'); ?>
     <?php if ($ezdOn) include __DIR__ . '/_ezd.php'; ?>
     <div x-data="dzShow()">
       <?php $jTag = 'h2'; $jClass = 'dz-head'; include __DIR__ . '/_journal.php'; ?>

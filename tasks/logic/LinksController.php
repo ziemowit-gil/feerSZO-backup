@@ -14,7 +14,7 @@ final class LinksController
         if (!$task) return $this->deny();
         $p = tasksLinksParseUrl((string)($_POST['url'] ?? ''));
         if (!$p) {
-            flash_set('danger', 'Nie rozpoznano adresu. Wklej adres karty koszulki EZD, kontaktu CRM, umowy albo konta uczestnika.');
+            flash_set('danger', 'Nie rozpoznano adresu. Wklej adres działania, koszulki EZD, kontaktu CRM, umowy albo konta uczestnika.');
         } else {
             $d = tasksLinksDescribe($p[0], $p[1]);
             if (!$d['exists']) flash_set('danger', 'Taki rekord nie istnieje.');

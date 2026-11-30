@@ -6,6 +6,8 @@
  *   ezd_sprawa  — koszulka EZD (ezd_sprawy.id; sprawa = Koszulka, JRWA = Segregator),
  *   crm_contact — kontakt / firma CRM (crm_contacts.id),
  *   ti_client   — uczestnik TI (k30_clients.id; karta: panel dydaktyka › Konta),
+ *   action      — Działanie (/dzialania, actions.id); przy zadaniu także folder działania na Atlasie „Projekty/{nazwa}”
+ *                 (modules/sso_logto/logic/CloudActionFolders.php), od 2026-11-30;
  *   contract    — umowa ('typ:id', tabela umowy_{typ}); dodatkowo tasks.contract_type/contract_id, z których
  *                 korzysta zakładka „Zadania” w kartach umów zlecenia/wolontariatu.
  * Etykiety i linki pokazujemy tylko z uprawnieniem do danego rekordu; listy zadań na kartach — tylko zadania
@@ -18,6 +20,7 @@ const TASKS_LINK_TYPES = [
     'crm_contact' => 'Kontakt CRM',
     'ti_client'   => 'Uczestnik TI',
     'contract'    => 'Umowa',
+    'action'      => 'Działanie',
 ];
 const TASKS_LINK_CONTRACT_TYPES = ['wolontariat', 'zlecenie', 'dzielo', 'praca', 'inne', 'powierzenie', 'uslugi', 'szk'];
 
@@ -88,6 +91,16 @@ function tasksLinksDescribe(string $type, string $ref): array
                 $out['title'] = (string)$c['name'];
                 $acc = db_one("SELECT MIN(id) AS id FROM k30_ti_student_accounts WHERE client_id=?", [(int)$ref]);
                 $out['url'] = APP_URL . '/karty30/ti/dydaktyk/konta.php' . (!empty($acc['id']) ? '?selected=' . (int)$acc['id'] : '');
+                break;
+            case 'action':
+                $a = db_one("SELECT id, nazwa FROM actions WHERE id=?", [(int)$ref]);
+                if (!$a) break;
+                $out['exists'] = true;
+                $out['can'] = in_array((string)(current_user()['role'] ?? ''), ['admin', 'editor'], true);   // jak trasy /dzialania
+                $out['title'] = trim((string)$a['nazwa']);
+                $out['url'] = rtrim(APP_URL, '/') . '/dzialania/' . (int)$ref;
+                $f = $root . '/modules/sso_logto/logic/CloudActionFolders.php';
+                if (is_file($f)) { require_once $f; $out['cloud'] = CloudActionFolders::forAction((int)$ref); }
                 break;
             case 'contract':
                 [$ctype, $cid] = explode(':', $ref, 2) + [1 => 0];
@@ -167,6 +180,8 @@ function tasksLinksParseUrl(string $url): ?array
     if (preg_match('#/modules/contract_card/router\.php/([a-z]+)/(\d+)#', $path, $m) && in_array($m[1], TASKS_LINK_CONTRACT_TYPES, true)) {
         return ['contract', $m[1] . ':' . (int)$m[2]];
     }
+    if (preg_match('#/dzialania/(\d+)(/|$)#', $path, $m)) return ['action', (string)(int)$m[1]];
+    if (preg_match('#/dzialania/view\.php$#', $path) && !empty($q['id'])) return ['action', (string)(int)$q['id']];
     if (preg_match('#/karty30/ti/dydaktyk/konta\.php$#', $path)) {
         $acc = (int)($q['selected'] ?? $q['guardian'] ?? $q['authp'] ?? 0);
         $cl = $acc ? db_one("SELECT client_id FROM k30_ti_student_accounts WHERE id=?", [$acc]) : null;

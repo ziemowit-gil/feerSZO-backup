@@ -1,5 +1,6 @@
 <!--
- tasks/includes/detail_links.php — Powiązania zadania (koszulka EZD, kontakt/firma CRM, uczestnik TI, umowa).
+ tasks/includes/detail_links.php — Powiązania zadania (koszulka EZD, kontakt/firma CRM, uczestnik TI, umowa, działanie;
+ przy działaniu także jego folder na Atlasie).
  Wymaga: $id, $can_edit. Zapis zwykłym formularzem (bez JS — fragment ładowany do okna zadania):
  POST tasks/router.php?_route=/powiazania i …?_route=/powiazania/usun, powrót na listę z otwartym zadaniem.
 -->
@@ -24,6 +25,9 @@ if ($td_links || $can_edit):
       <?php else: ?>
         <span class="text-muted" title="Nie masz dostępu do tego rekordu">bez dostępu</span>
       <?php endif; ?>
+      <?php if (!empty($td_d['cloud'])): ?>
+        <a href="<?= h($td_d['cloud']['url']) ?>" target="_blank" rel="noopener" class="text-nowrap"><i class="bi bi-cloud" aria-hidden="true"></i> Pliki działania<span class="visually-hidden"> w chmurze: <?= h($td_d['cloud']['mount']) ?> (otwiera się w nowej karcie)</span></a>
+      <?php endif; ?>
       <?php if ($can_edit): ?>
       <form method="post" action="<?= h($td_base . '/usun') ?>" class="ms-auto">
         <input type="hidden" name="_csrf" value="<?= h($td_csrf) ?>">
@@ -43,7 +47,7 @@ if ($td_links || $can_edit):
     <input type="hidden" name="task_id" value="<?= (int)$id ?>">
     <label class="visually-hidden" for="td-link-url-<?= (int)$id ?>">Adres karty do powiązania</label>
     <input type="url" class="form-control form-control-sm" style="flex:1 1 16rem" id="td-link-url-<?= (int)$id ?>" name="url" required
-           placeholder="Wklej adres koszulki EZD, kontaktu CRM, umowy albo konta uczestnika">
+           placeholder="Wklej adres działania, koszulki EZD, kontaktu CRM, umowy albo konta uczestnika">
     <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="bi bi-link me-1" aria-hidden="true"></i>Powiąż</button>
   </form>
   <?php endif; ?>
