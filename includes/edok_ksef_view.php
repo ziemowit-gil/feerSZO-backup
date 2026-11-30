@@ -128,8 +128,25 @@ function edok_ksef_visualization_html(string $xml, string $ksef_ref = '', bool $
         . ($gross_prices ? 'brutto' : 'netto') . '</th><th>Ilość</th><th>Miara</th>' . ($has_disc ? '<th>Rabat</th>' : '') . '<th>Stawka podatku</th><th>Wartość sprzedaży ' . ($gross_vals ? 'brutto' : 'netto') . '</th>'
         . ($has_vat ? '<th>Kwota VAT</th>' : '') . ($has_idx ? '<th>Indeks</th>' : '') . '</tr>';
     $gtins = [];
+    // Faktura korygująca (KSeF FA(2)/FA(3)): wiersz z StanPrzed=1 to stan sprzed korekty. Najpierw wiersze „przed”, potem „po”,
+    // z opisem w kolumnie Lp. — inaczej dwa wiersze „Lp. 1” wyglądają jak duplikat.
+    $przed = fn($w) => $one($ln('StanPrzed'), $w) === '1';
+    $is_kor = false;
+    foreach ($rows as $w) if ($przed($w)) { $is_kor = true; break; }
+    if ($is_kor) {
+        $sorted = [];
+        foreach ($rows as $w) if ($przed($w)) $sorted[] = $w;
+        foreach ($rows as $w) if (!$przed($w)) $sorted[] = $w;
+        $rows = $sorted;
+    }
+    $cols = 6 + ($has_disc ? 1 : 0) + ($has_vat ? 1 : 0) + ($has_idx ? 1 : 0);
+    $lastStan = null;
     foreach ($rows as $w) {
         $stawka = $one($ln('P_12'), $w);
+        if ($is_kor && $lastStan !== $przed($w)) {
+            $lastStan = $przed($w);
+            $h .= '<tr><td colspan="' . $cols . '" class="b" style="background:#f0f0f0">' . ($lastStan ? 'Stan przed korektą' : 'Stan po korekcie') . '</td></tr>';
+        }
         $h .= '<tr><td>' . $e($one($ln('NrWierszaFa'), $w)) . '</td><td>' . $e($one($ln('P_7'), $w)) . '</td><td class="num">' . $money($one($ln('P_9B'), $w) ?: $one($ln('P_9A'), $w))
             . '</td><td class="num">' . $e(rtrim(rtrim($one($ln('P_8B'), $w), '0'), '.,') !== '' ? str_replace('.', ',', $one($ln('P_8B'), $w)) : $one($ln('P_8B'), $w)) . '</td><td>' . $e($one($ln('P_8A'), $w)) . '</td>'
             . ($has_disc ? '<td class="num">' . $money($one($ln('P_10'), $w)) . '</td>' : '')
@@ -152,6 +169,7 @@ function edok_ksef_visualization_html(string $xml, string $ksef_ref = '', bool $
         $vv = $v !== '' ? (float)$one($fa . '/' . $ln($v)) : 0.0;
         $h .= '<tr><td>' . (++$lp) . '</td><td>' . $e($lbl) . '</td><td class="num">' . $money($nv) . '</td><td class="num">' . number_format($vv, 2, ',', '') . '</td><td class="num">' . number_format((float)$nv + $vv, 2, ',', '') . '</td></tr>';
     }
+    if ($lp === 0) $h .= '<tr><td colspan="5">' . ($is_kor ? 'Korekta nie zmienia kwot (różnica 0,00).' : 'Brak kwot w podziale na stawki.') . '</td></tr>';
     $h .= '</table><hr>';
 
     // ── Adnotacje ──
