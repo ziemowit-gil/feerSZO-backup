@@ -264,7 +264,32 @@ const EDOK_BANK_KATEGORIE = [
     'odsetki_bankowe'   => ['label' => 'Bank — odsetki',      'class' => 'text-bg-success', 'zatwierdzanie' => true],
     'faktura_sprzedazy' => ['label' => 'Przychód — faktura',  'class' => 'text-bg-success', 'zatwierdzanie' => true],
     'przelew_wlasny'    => ['label' => 'Przelew własny fundacji', 'class' => 'text-bg-info', 'zatwierdzanie' => false],
+    // „ZMIANA BANKU” w tytule lub nazwie (przeniesienie środków przy zmianie banku): odrzucana, bez dokumentu (polecenie 2026-11-30).
+    'zmiana_banku'      => ['label' => 'Zmiana banku',        'class' => 'text-bg-secondary', 'zatwierdzanie' => false],
 ];
+
+/** Adnotacja przy operacji odrzuconej jako „Zmiana banku”. */
+const EDOK_BANK_ZMIANA_BANKU_NOTE = 'Zmiana banku — przeniesienie środków przy zmianie banku; odrzucone, bez dokumentu';
+
+/** Czy operacja to „Zmiana banku” (tytuł albo nazwa kontrahenta zawiera te słowa, bez względu na wielkość liter). */
+function edok_bank_is_zmiana_banku(array $tx): bool {
+    return (bool)preg_match('/ZMIANA\s+BANKU/u', mb_strtoupper((string)($tx['tytul'] ?? '') . ' ' . (string)($tx['kontrahent_nazwa'] ?? '')));
+}
+
+/**
+ * Odrzuca wszystkie zapisane operacje „Zmiana banku”, które nie mają dokumentu ani wpisu w rejestrze przelewów własnych
+ * (ignored=1 z adnotacją; znikają z kandydatów do powiązania). Operacji już powiązanych z dokumentem nie rusza.
+ * @return int liczba odrzuconych
+ */
+function edok_bank_reject_zmiana_banku(): int {
+    $n = 0;
+    foreach (db_all("SELECT * FROM edok_bank_tx WHERE doc_id IS NULL AND ignored = 0 AND COALESCE(transfer_id,0) = 0") as $tx) {
+        if (!edok_bank_is_zmiana_banku($tx)) continue;
+        db_exec("UPDATE edok_bank_tx SET kategoria='zmiana_banku', ignored=1, ignore_note=? WHERE id=?", [EDOK_BANK_ZMIANA_BANKU_NOTE, (int)$tx['id']]);
+        $n++;
+    }
+    return $n;
+}
 
 /**
  * Wzorce tytułów operacji bankowych (opłaty, prowizje, odsetki) — wbudowane skróty PKO BP podane przez użytkownika
@@ -325,6 +350,9 @@ function edok_bank_kategoria(array $tx): ?array {
     $znak  = (string)($tx['znak'] ?? 'D');
     $up    = mb_strtoupper($tytul);
     $nrs   = function_exists('edok_zus_nrs') ? edok_zus_nrs() : '';
+    if (edok_bank_is_zmiana_banku($tx)) {
+        return ['kod' => 'zmiana_banku'] + EDOK_BANK_KATEGORIE['zmiana_banku'];
+    }
     // „PRZELEW WŁASNY” w tytule (tak PKO opisuje przelewy między rachunkami organizacji) → przelew własny fundacji,
     // bez dokumentu; rachunek drugiej strony z listy rachunków organizacji (edok_bank_detect_own_counter).
     if (preg_match('/PRZELEW\s*\.?\s*W[LŁ]ASNY/u', $up)) {
@@ -408,6 +436,8 @@ function edok_bank_apply_kategoria(int $tx_id): void {
     db_exec("UPDATE edok_bank_tx SET kategoria=? WHERE id=?", [$kat['kod'] ?? '', $tx_id]);
     if (!$kat) return;
     switch ($kat['kod']) {
+        case 'zmiana_banku':
+            db_exec("UPDATE edok_bank_tx SET ignored=1, ignore_note=? WHERE id=?", [EDOK_BANK_ZMIANA_BANKU_NOTE, $tx_id]); break;
         case 'zus':
         case 'podatek_us':
             $tx['kategoria'] = $kat['kod'];

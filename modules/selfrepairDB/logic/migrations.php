@@ -2672,4 +2672,15 @@ return [
             itPortalEdokImportApply(ITP_SZO_URL);   // to samo ręcznie: php cli/it_portal_edok_import_seed.php [--dry-run]
         },
     ],
+
+    // EODoK (2026-11-30): operacje z wyciągów „ZMIANA BANKU” odrzucane w systemie (nowe przy imporcie, te tutaj — zapisane wcześniej).
+    '2026-11_edok_bank_zmiana_banku' => [
+        'desc' => 'EODoK: odrzucenie zapisanych operacji z wyciągów z „Zmiana banku” w tytule lub nazwie',
+        'run'  => static function () use ($ROOT): void {
+            require_once $ROOT . '/includes/edok.php';
+            require_once $ROOT . '/includes/edok_bank.php';
+            edok_migrate();
+            edok_bank_reject_zmiana_banku();
+        },
+    ],
 ];
