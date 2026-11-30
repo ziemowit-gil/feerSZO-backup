@@ -91,18 +91,36 @@ final class EdokImportController
     }
 
     public function commit(): ?string {
-        $ids = $this->ids();
-        if (!$ids) { flash_set('warning', 'Zaznacz przynajmniej jedną fakturę.'); return $this->home(); }
         @set_time_limit(300);
-        $res = edokImportCommit($this->userId(), $ids);
+        $removed = edokImportDropRepeated($this->userId());   // ta sama faktura dwa razy w paczce → księgujemy raz (przed decyzjami)
+        $dec = edokImportApplyDecisions($this->userId(), (array)($_POST['decyzja'] ?? []));
+        // pozycje z wycofanym odpowiednikiem idą tylko z decyzją „importuj jako nowy”
+        $needDecision = [];
+        foreach (edokImportPending($this->userId()) as $r) if ($r['dups_info']) $needDecision[(int)$r['id']] = true;
+        $ids = array_values(array_unique(array_merge(array_filter($this->ids(), fn($id) => !isset($needDecision[$id])), $dec['import'])));
+        if (!$ids && !$dec['restored'] && !$dec['skipped']) {
+            flash_set('warning', 'Zaznacz przynajmniej jedną fakturę' . ($needDecision ? ' albo wybierz, co zrobić z fakturami pasującymi do wycofanych dokumentów' : '') . '.');
+            return $this->home();
+        }
+        $res = $ids ? edokImportCommit($this->userId(), $ids) : ['doc_ids' => [], 'queued' => 0, 'errors' => []];
+        $res['errors'] = array_merge($res['errors'], $dec['errors']);
         $n = count($res['doc_ids']);
-        $msg = "Zaimportowano {$n} dok." . ($res['queued'] ? " Zakupy z PDF przeniesione do kolejki do opisu: {$res['queued']}." : '');
+        $msg = "Zaimportowano {$n} dok." . ($res['queued'] ? " Zakupy z PDF przeniesione do kolejki do opisu: {$res['queued']}." : '')
+            . ($removed ? " Powtórzenia tej samej faktury usunięte z poczekalni: {$removed}." : '')
+            . ($dec['restored'] ? " Przywrócono wycofanych dokumentów: {$dec['restored']}." : '')
+            . ($dec['skipped'] ? " Pominięto: {$dec['skipped']}." : '');
         if ($res['errors']) $msg .= ' Nie zaimportowano: ' . implode('; ', array_slice($res['errors'], 0, 4));
         flash_set($res['errors'] ? 'warning' : 'success', $msg);
         if ($n && !empty($_POST['seq'])) {
             edokImportSeqStart($res['doc_ids'], 'Import ' . date('d.m.Y H:i'));
             return Router::redirect(edokImportSeqUrl($res['doc_ids'][0]));
         }
+        return $this->home();
+    }
+
+    public function discardRepeated(): ?string {
+        $n = edokImportDiscard($this->userId(), edokImportRepeatedIds($this->userId()));
+        flash_set('info', "Usunięto powtórzone pozycje: {$n}.");
         return $this->home();
     }
 
@@ -166,8 +184,9 @@ final class EdokImportController
     /** Zakłada dokumenty ze wszystkich pozycji poczekalni bez podejrzenia duplikatu. */
     public function monthCommit(): ?string {
         $ym = $this->ym();
+        edokImportDropRepeated($this->userId());   // ta sama faktura dwa razy w paczce → księgujemy raz
         $ids = [];
-        foreach (edokImportPending($this->userId()) as $r) if ($r['status'] === 'nowy' && !$r['dups'] && !$r['batch_dup']) $ids[] = (int)$r['id'];
+        foreach (edokImportPending($this->userId()) as $r) if ($r['status'] === 'nowy' && !$r['dups'] && !$r['batch_dup'] && !$r['dups_info']) $ids[] = (int)$r['id'];
         $res = $ids ? edokImportCommit($this->userId(), $ids) : ['doc_ids' => [], 'queued' => 0, 'errors' => []];
         $matched = edok_bank_auto_match();
         flash_set($res['errors'] ? 'warning' : 'success', 'Założono dokumentów: ' . count($res['doc_ids'])

@@ -61,6 +61,7 @@ function edokImportMoney(string $s): ?float {
 /**
  * Dokumenty EODoK, które wyglądają na tę samą fakturę.
  * @param array $d  nr_faktury, kontrahent_nip, kwota_brutto, data_wystawienia
+ * level: pewny | prawdopodobny | wycofany (dopasowany dokument wycofany/odrzucony — nie blokuje importu).
  * @return list<array{id:int, number:string, nr_faktury:string, kontrahent:string, status:string, level:string, reason:string}>
  */
 function edokImportFindDups(array $d, string $kierunek, string $ksefRef = ''): array {
@@ -68,6 +69,8 @@ function edokImportFindDups(array $d, string $kierunek, string $ksefRef = ''): a
     $add = function (array $row, string $level, string $reason) use (&$out) {
         $id = (int)$row['id'];
         if (isset($out[$id])) return;
+        // Wycofany albo odrzucony dokument nie blokuje importu (np. błędny import poprawiany od nowa) — tylko informacja.
+        if (in_array((string)$row['status'], ['wycofany', 'odrzucony'], true)) $level = 'wycofany';
         $out[$id] = ['id' => $id, 'number' => (string)$row['number'], 'nr_faktury' => (string)$row['nr_faktury'],
             'kontrahent' => (string)$row['kontrahent_nazwa'], 'status' => (string)$row['status'], 'level' => $level, 'reason' => $reason];
     };
@@ -122,7 +125,9 @@ function edokImportPending(int $userId): array {
     foreach ($rows as &$r) {
         $r['data'] = json_decode((string)$r['data_json'], true) ?: [];
         $r['warnings'] = json_decode((string)$r['warnings_json'], true) ?: [];
-        $r['dups'] = $r['status'] !== 'nowy' ? [] : edokImportFindDups($r['data'], (string)$r['kierunek'], (string)$r['ksef_reference']);
+        $all = $r['status'] !== 'nowy' ? [] : edokImportFindDups($r['data'], (string)$r['kierunek'], (string)$r['ksef_reference']);
+        $r['dups'] = array_values(array_filter($all, fn($x) => $x['level'] !== 'wycofany'));        // blokujące
+        $r['dups_info'] = array_values(array_filter($all, fn($x) => $x['level'] === 'wycofany'));   // tylko informacja
         $r['batch_dup'] = null;
         $key = $r['kierunek'] . '|' . edokImportNrNorm((string)($r['data']['nr_faktury'] ?? ''))
             . ($r['kierunek'] === 'wydatek' ? '|' . preg_replace('/\D/', '', (string)($r['data']['kontrahent_nip'] ?? '')) : '');
@@ -132,6 +137,11 @@ function edokImportPending(int $userId): array {
     }
     unset($r);
     return $rows;
+}
+
+/** Pozycje poczekalni powtórzone w tej samej paczce (np. oryginał i kopia faktury na sąsiednich stronach PDF). */
+function edokImportRepeatedIds(int $userId): array {
+    return array_map(fn($r) => (int)$r['id'], array_filter(edokImportPending($userId), fn($r) => $r['batch_dup'] && $r['status'] === 'nowy'));
 }
 
 /** Usuwa wiersze poczekalni użytkownika (i ich pliki, bo nic innego ich nie używa). */
@@ -333,6 +343,36 @@ function edokImportXmlStage(array $file): array {
     return ['ok' => true, 'id' => $id];
 }
 
+/**
+ * Decyzje przy pozycjach pasujących do wycofanego/odrzuconego dokumentu: 'nowy' (importuj jako nowy dokument),
+ * 'przywroc:{docId}' (przywróć wycofany dokument, bez nowego), 'pomin' (usuń z poczekalni).
+ * @param array<int|string,string> $decyzje id pozycji => decyzja
+ * @return array{import:list<int>, restored:int, skipped:int, errors:list<string>}
+ */
+function edokImportApplyDecisions(int $userId, array $decyzje): array {
+    $out = ['import' => [], 'restored' => 0, 'skipped' => 0, 'errors' => []];
+    foreach ($decyzje as $id => $dec) {
+        $id = (int)$id; $dec = (string)$dec;
+        $r = db_one("SELECT * FROM edok_import_staging WHERE id = ? AND (created_by = ? OR created_by IS NULL) AND status = 'nowy'", [$id, $userId]);
+        if (!$r || $dec === '') continue;
+        if ($dec === 'nowy') { $out['import'][] = $id; continue; }
+        if ($dec === 'pomin') { $out['skipped'] += edokImportDiscard($userId, [$id]); continue; }
+        if (preg_match('/^przywroc:(\d+)$/', $dec, $m)) {
+            try {
+                edok_restore_withdrawn((int)$m[1], 'ta sama faktura wróciła przy imporcie (' . $r['orig_name'] . ')');
+                db_exec("UPDATE edok_import_staging SET status = 'zaimportowany', doc_id = ? WHERE id = ?", [(int)$m[1], $id]);
+                $out['restored']++;
+            } catch (\Throwable $e) { $out['errors'][] = $r['orig_name'] . ': ' . $e->getMessage(); }
+        }
+    }
+    return $out;
+}
+
+/** Usuwa z poczekalni powtórzenia w paczce (ta sama faktura księgowana raz). */
+function edokImportDropRepeated(int $userId): int {
+    return edokImportDiscard($userId, edokImportRepeatedIds($userId));
+}
+
 // ── Import zaznaczonych ────────────────────────────────────────────────────
 
 /**
@@ -377,7 +417,7 @@ function edokImportCommit(int $userId, array $ids): array {
             if ($docId) {
                 $res['doc_ids'][] = $docId;
                 $dups = edokImportFindDups($d, (string)$r['kierunek'], '');
-                $dups = array_filter($dups, fn($x) => $x['id'] !== $docId);
+                $dups = array_filter($dups, fn($x) => $x['id'] !== $docId && $x['level'] !== 'wycofany');
                 if ($dups) edok_log($docId, 'edit', '', 'w_obiegu', 'w_obiegu', 'Zaimportowano mimo ostrzeżenia o duplikacie: '
                     . implode(', ', array_map(fn($x) => $x['number'] . ' (' . $x['reason'] . ')', $dups)) . '.');
             }
@@ -446,10 +486,11 @@ function edokImportAutoRun(int $dni = 30, bool $dry = false, ?string $from = nul
                 . ($r['errors'] ? '; błędy: ' . implode('; ', array_slice($r['errors'], 0, 3)) : '');
         } catch (\Throwable $e) { $out['lines'][] = "KSeF {$lbl}: " . $e->getMessage(); }
     }
+    edokImportDropRepeated(0);
     $clean = [];
     foreach (edokImportPending(0) as $r) {
         if ((int)$r['id'] <= $before || $r['source'] !== 'ksef' || $r['status'] !== 'nowy') continue;
-        if ($r['dups'] || $r['batch_dup']) { $out['waiting']++; continue; }
+        if ($r['dups'] || $r['batch_dup'] || $r['dups_info']) { $out['waiting']++; continue; }   // wycofany odpowiednik: decyzja człowieka
         $clean[] = (int)$r['id'];
     }
     if ($clean) {

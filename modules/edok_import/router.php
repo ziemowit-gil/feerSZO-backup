@@ -32,6 +32,7 @@ $r->group(['auth', 'edokUpload'], function (Router $r) {
     $r->post('/ocr', [EdokImportController::class, 'ocr'])->name('edokImport.ocr');
     $r->post('/commit', [EdokImportController::class, 'commit'])->name('edokImport.commit');
     $r->post('/discard', [EdokImportController::class, 'discard'])->name('edokImport.discard');
+    $r->post('/discard-repeated', [EdokImportController::class, 'discardRepeated'])->name('edokImport.discardRepeated');
     $r->post('/seq/start', [EdokImportController::class, 'seqStart'])->name('edokImport.seqStart');
     // Rozlicz miesiąc: zbieranie dokumentów, wyciągi, dopasowanie
     $r->get('/miesiac', [EdokImportController::class, 'month'])->name('edokMonth.index');

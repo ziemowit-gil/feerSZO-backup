@@ -1227,6 +1227,17 @@ function edok_withdraw(int $doc_id, string $reason): void {
     edok_sync_rachunki_umow($doc_id); // rachunek do umowy wraca do poprawy
 }
 
+/** Przywrócenie wycofanego dokumentu do obiegu (od etapu 1), np. gdy ta sama faktura wraca przy imporcie. */
+function edok_restore_withdrawn(int $doc_id, string $reason): void {
+    $doc = edok_get($doc_id);
+    if (!$doc) throw new RuntimeException('Dokument nie istnieje.');
+    if ($doc['status'] !== 'wycofany') throw new RuntimeException('Przywrócić można tylko dokument wycofany.');
+    db_exec("DELETE FROM edok_steps WHERE doc_id = ?", [$doc_id]);
+    db_exec("UPDATE edok_documents SET status='w_obiegu', updated_at=datetime('now') WHERE id=?", [$doc_id]);
+    edok_log($doc_id, 'restore', '', 'wycofany', 'w_obiegu', 'Przywrócono wycofany dokument do obiegu (od etapu 1). Powód: ' . $reason);
+    edok_sync_rachunki_umow($doc_id);
+}
+
 // ── Przelewy własne / przesunięcia po rachunkach i klasyfikacjach ─────────────
 
 /** Lista rachunków bankowych organizacji (settings.org_rachunki_bankowe, JSON). */

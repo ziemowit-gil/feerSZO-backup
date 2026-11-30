@@ -118,7 +118,8 @@ $fmtDate = fn($d) => preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', (string)$d, $m) ?
             $pewny = array_filter($r['dups'], fn($x) => $x['level'] === 'pewny');
             $waiting = $r['status'] === 'ocr';
             $blocked = $r['status'] === 'blad' || $waiting;
-            $clean = !$blocked && !$r['dups'] && !$r['batch_dup'];
+            $ask = !$blocked && !$r['dups'] && !$r['batch_dup'] && !empty($r['dups_info']);   // pasuje do wycofanego: zapytaj
+            $clean = !$blocked && !$r['dups'] && !$r['batch_dup'] && !$ask;
             $cbId = 'st_' . (int)$r['id'];
         ?>
           <tr class="<?= $blocked ? 'table-secondary' : ($pewny ? 'table-danger' : ($r['dups'] || $r['batch_dup'] ? 'table-warning' : '')) ?>"<?= $waiting ? ' data-ocr-id="' . (int)$r['id'] . '"' : '' ?>>
@@ -142,8 +143,22 @@ $fmtDate = fn($d) => preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', (string)$d, $m) ?
               <?php foreach ($r['dups'] as $x): ?>
                 <div><span class="badge <?= $x['level'] === 'pewny' ? 'bg-danger' : 'bg-warning text-dark' ?>"><?= $x['level'] === 'pewny' ? 'Duplikat' : 'Możliwy duplikat' ?></span>
                   <a href="<?= APP_URL ?>/edok/view.php?id=<?= $x['id'] ?>" target="_blank" rel="noopener"><?= h($x['number']) ?><span class="visually-hidden"> (otwiera się w nowej karcie)</span></a>
-                  <span class="text-muted">— <?= h($x['reason']) ?><?= $x['status'] === 'wycofany' ? ', wycofany' : '' ?></span></div>
+                  <span class="text-muted">: <?= h($x['reason']) ?></span></div>
               <?php endforeach; ?>
+              <?php foreach ($r['dups_info'] ?? [] as $x): ?>
+                <div><span class="badge bg-secondary"><?= $x['status'] === 'odrzucony' ? 'Wcześniej odrzucony' : 'Wcześniej wycofany' ?></span>
+                  <a href="<?= APP_URL ?>/edok/view.php?id=<?= $x['id'] ?>" target="_blank" rel="noopener"><?= h($x['number']) ?><span class="visually-hidden"> (otwiera się w nowej karcie)</span></a>
+                  <span class="text-muted">: <?= h($x['reason']) ?></span></div>
+              <?php endforeach; ?>
+              <?php if ($ask): $w = $r['dups_info'][0]; ?>
+                <label class="form-label small fw-semibold mb-0 mt-1" for="dec_<?= (int)$r['id'] ?>">Co zrobić?</label>
+                <select name="decyzja[<?= (int)$r['id'] ?>]" id="dec_<?= (int)$r['id'] ?>" class="form-select form-select-sm st-dec" style="max-width:22rem">
+                  <option value="">— wybierz —</option>
+                  <option value="nowy">Zaimportuj jako nowy dokument</option>
+                  <?php if ($w['status'] === 'wycofany'): ?><option value="przywroc:<?= (int)$w['id'] ?>">Przywróć <?= h($w['number']) ?> do obiegu (bez nowego)</option><?php endif; ?>
+                  <option value="pomin">Pomiń (usuń z poczekalni)</option>
+                </select>
+              <?php endif; ?>
               <?php if ($r['batch_dup']): ?><div><span class="badge bg-warning text-dark">Powtórzona</span> <span class="text-muted">ta sama faktura jest wyżej na tej liście</span></div><?php endif; ?>
               <?php foreach ($r['warnings'] as $w): ?><div class="text-warning-emphasis"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> <?= h($w) ?></div><?php endforeach; ?>
             </td>
@@ -155,7 +170,11 @@ $fmtDate = fn($d) => preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', (string)$d, $m) ?
     <div class="card-footer d-flex flex-wrap gap-2 align-items-center">
       <button class="btn btn-primary btn-sm" name="seq" value="1"><i class="bi bi-play-fill" aria-hidden="true"></i> Importuj zaznaczone i opisuj po kolei</button>
       <button class="btn btn-outline-primary btn-sm"><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i> Tylko importuj</button>
-      <button class="btn btn-outline-danger btn-sm ms-auto" formaction="<?= h(route('edokImport.discard')) ?>"
+      <?php $powt = array_filter($rows, fn($r) => $r['batch_dup'] && $r['status'] === 'nowy'); if ($powt): ?>
+      <button class="btn btn-outline-warning btn-sm ms-auto" formaction="<?= h(route('edokImport.discardRepeated')) ?>" formnovalidate
+              onclick="return confirm('Usunąć z poczekalni <?= count($powt) ?> powtórzonych pozycji (ta sama faktura jest wyżej na liście)?');"><i class="bi bi-files" aria-hidden="true"></i> Usuń powtórzone (<?= count($powt) ?>)</button>
+      <?php endif; ?>
+      <button class="btn btn-outline-danger btn-sm<?= !empty($powt) ? '' : ' ms-auto' ?>" formaction="<?= h(route('edokImport.discard')) ?>"
               onclick="return confirm('Usunąć zaznaczone z poczekalni? Nie trafią do EODoK.');"><i class="bi bi-trash" aria-hidden="true"></i> Usuń zaznaczone z poczekalni</button>
     </div>
   </form>
@@ -174,7 +193,8 @@ function strony(n) { return n === 1 ? 'strona' : (n % 10 >= 2 && n % 10 <= 4 && 
     var sub = e.submitter;
     if (sub && sub.getAttribute('formaction')) return;
     var dup = Array.prototype.filter.call(document.querySelectorAll('.st-sel:checked'), function (c) { return c.dataset.clean !== '1'; });
-    if (!document.querySelector('.st-sel:checked')) { e.preventDefault(); alert('Zaznacz przynajmniej jedną fakturę.'); return; }
+    var decided = Array.prototype.some.call(document.querySelectorAll('.st-dec'), function (d) { return d.value !== ''; });
+    if (!document.querySelector('.st-sel:checked') && !decided) { e.preventDefault(); alert('Zaznacz przynajmniej jedną fakturę albo wybierz, co zrobić z fakturą pasującą do wycofanego dokumentu.'); return; }
     if (dup.length && !confirm('Zaznaczono ' + dup.length + ' poz. oznaczonych jako duplikat lub możliwy duplikat. Zaimportować je mimo to?')) e.preventDefault();
   });
 
