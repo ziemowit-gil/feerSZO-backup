@@ -313,6 +313,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
+    // Zmiana typu na przelew własny / wpłatę własną (akceptacja uproszczona).
+    if ($action === 'make_wlasny' && (is_admin() || edok_has_role('upload') || edok_has_role('dekretacja'))) {
+        $err = edok_doc_make_wlasny($doc, (string)($_POST['typ'] ?? ''));
+        flash_set($err ? 'danger' : 'success', $err ?? 'Zmieniono typ dokumentu. Zatwierdzisz go jednym PIN-em w ramce akceptacji uproszczonej.');
+        header('Location: ' . APP_URL . '/edok/view.php?id=' . $id);
+        exit;
+    }
+
     // Szybka akceptacja operacji banku: tylko rodzaj działalności (+ projekt) i PIN / sesja PIN — wszystkie etapy naraz.
     if ($action === 'bank_quick') {
         if ($is_terminal) {
@@ -322,7 +330,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($res['error'] !== null) {
                 $errors[] = $res['error'];
             } else {
-                $msg = 'Operacja banku zaakceptowana: ' . implode(' → ', $res['signed']) . '.';
+                $msg = (edok_doc_wlasny($doc) ? EDOK_TYPES[$doc['typ_dokumentu']] . ' zaakceptowany: ' : 'Operacja banku zaakceptowana: ') . implode(' → ', $res['signed']) . '.';
                 if ($res['stopped']) $msg .= ' Zatrzymano: ' . $res['stopped'];
                 flash_set($res['stopped'] ? 'warning' : 'success', $msg);
                 header('Location: ' . APP_URL . '/edok/view.php?id=' . $id);
@@ -1464,16 +1472,16 @@ $current_review = $current_key ? edok_step_review_fields($current_key, $doc) : [
           <?php elseif ($pin_session_min > 0): ?>
           <p class="tw-text-xs tw-text-slate-500 tw-mb-2"><i class="bi bi-info-circle"></i> Po wpisaniu PIN-u kolejne akceptacje przez <?= $pin_session_min ?> min nie będą go wymagać.</p>
           <?php endif; ?>
-          <?php if (edok_doc_bankowy($doc) && edok_pin_is_set((int)$user['id'])): ?>
+          <?php $bq_wl = edok_doc_wlasny($doc); if (edok_doc_uproszczony($doc) && edok_pin_is_set((int)$user['id'])): ?>
           <form method="post" class="tw-mb-3 tw-p-3 tw-rounded tw-border tw-border-solid tw-border-amber-300 tw-bg-amber-50">
             <input type="hidden" name="_csrf" value="<?= csrf_token() ?>"><input type="hidden" name="action" value="bank_quick">
-            <div class="tw-text-sm tw-font-semibold tw-mb-2"><i class="bi bi-bank"></i> Operacja banku — szybka akceptacja wszystkich etapów</div>
+            <div class="tw-text-sm tw-font-semibold tw-mb-2"><i class="bi <?= $bq_wl ? 'bi-arrow-left-right' : 'bi-bank' ?>" aria-hidden="true"></i> <?= $bq_wl ? h(EDOK_TYPES[$doc['typ_dokumentu']]) . ': akceptacja uproszczona' : 'Operacja banku — szybka akceptacja wszystkich etapów' ?></div>
             <div class="tw-text-xs tw-text-slate-600 tw-mb-2">Wskaż tylko rodzaj działalności. Kwoty (netto = brutto, VAT 0) i opis dopełni system, a etapy podpiszą się jednym PIN-em<?= edok_pin_session_until((int)$user['id']) > 0 ? ' (sesja PIN aktywna — PIN niepotrzebny)' : '' ?>.</div>
             <div class="row g-2 align-items-end">
               <div class="col-md-4"><label class="form-label small mb-1" for="bq_rodzaj">Rodzaj działalności</label>
                 <select id="bq_rodzaj" name="bq_rodzaj" class="form-select form-select-sm" required onchange="document.getElementById('bq_projekt_wrap').style.display = this.value === 'projekt' ? '' : 'none'">
                   <option value="">— wybierz —</option>
-                  <?php foreach (EDOK_RODZAJ_DZIALALNOSCI as $k => $l): ?><option value="<?= h($k) ?>"<?= ($doc['rodzaj_dzialalnosci'] ?? '') === $k ? ' selected' : '' ?>><?= h($l) ?></option><?php endforeach; ?>
+                  <?php foreach (EDOK_RODZAJ_DZIALALNOSCI as $k => $l): ?><option value="<?= h($k) ?>"<?= (($doc['rodzaj_dzialalnosci'] ?? '') ?: ($bq_wl ? 'pozostala' : '')) === $k ? ' selected' : '' ?>><?= h($l) ?></option><?php endforeach; ?>
                 </select></div>
               <div class="col-md-3" id="bq_projekt_wrap" style="<?= ($doc['rodzaj_dzialalnosci'] ?? '') === 'projekt' ? '' : 'display:none' ?>"><label class="form-label small mb-1" for="bq_projekt">Projekt</label>
                 <input id="bq_projekt" name="bq_projekt" class="form-control form-control-sm" value="<?= h($doc['projekt'] ?? '') ?>"></div>
@@ -1481,8 +1489,16 @@ $current_review = $current_key ? edok_step_review_fields($current_key, $doc) : [
               <div class="col-md-2"><label class="form-label small mb-1" for="bq_pin">PIN EdEK</label>
                 <input id="bq_pin" name="bq_pin" type="password" class="form-control form-control-sm" inputmode="numeric" autocomplete="one-time-code" required></div>
               <?php endif; ?>
-              <div class="col-md-3"><button type="submit" class="btn btn-sm btn-warning w-100"><i class="bi bi-check2-all"></i> Zatwierdź opłatę bankową</button></div>
+              <div class="col-md-3"><button type="submit" class="btn btn-sm btn-warning w-100"><i class="bi bi-check2-all"></i> <?= $bq_wl ? 'Zatwierdź jednym PIN-em' : 'Zatwierdź opłatę bankową' ?></button></div>
             </div>
+          </form>
+          <?php elseif (!$is_terminal && $doc['status'] === 'w_obiegu' && !edok_doc_uproszczony($doc) && !array_filter($doc['steps'] ?? [], fn($st) => in_array($st['status'] ?? null, ['ok', 'uwagi', 'odrzucono'], true)) && (is_admin() || edok_has_role('upload') || edok_has_role('dekretacja'))): ?>
+          <form method="post" class="tw-mb-3 tw-text-sm" onsubmit="return confirm('Zmienić typ dokumentu? Akceptacja będzie uproszczona: bez skanu, jednym PIN-em.');">
+            <input type="hidden" name="_csrf" value="<?= csrf_token() ?>"><input type="hidden" name="action" value="make_wlasny">
+            <span class="tw-text-slate-600">To przeniesienie środków między rachunkami Fundacji?</span>
+            <button type="submit" name="typ" value="przelew_wlasny" class="btn btn-link btn-sm p-0 ms-1">Oznacz jako przelew własny</button>
+            <span class="tw-text-slate-400" aria-hidden="true">·</span>
+            <button type="submit" name="typ" value="wplata_wlasna" class="btn btn-link btn-sm p-0">jako wpłatę własną</button>
           </form>
           <?php endif; ?>
           <div class="tw-flex tw-flex-wrap tw-gap-2">

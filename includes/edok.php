@@ -47,6 +47,8 @@ const EDOK_TYPES = [
     'skladki_zus'        => 'ZUS — składki',
     'podatek_us'         => 'Urząd Skarbowy — podatek',
     'oplata_bankowa'     => 'Opłata bankowa',
+    // Przelew między rachunkami organizacji — akceptacja uproszczona (EDOK_TYPY_UPROSZCZONE), polecenie 2026-11-30.
+    'przelew_wlasny'     => 'Przelew własny (przeniesienie między rachunkami)',
     'inny'               => 'Inny dokument księgowy',
     // Przychody (Uchwała 5/2026 §1 pkt 2 — obowiązkowo od 1.10.2026, patrz EDOK_TYPES_PRZYCHOD)
     'wyciag_bankowy'      => 'Wyciąg bankowy',
@@ -56,10 +58,11 @@ const EDOK_TYPES = [
     'darowizna'           => 'Darowizna',
     'dotacja_grant'       => 'Dotacja / grant',
     'inny_przychod'       => 'Inny dokument przychodowy',
+    'wplata_wlasna'       => 'Wpłata własna',
 ];
 
 /** Typy dokumentów klasyfikowane jako przychodowe (edok_documents.kierunek = 'przychod'). */
-const EDOK_TYPES_PRZYCHOD = ['wyciag_bankowy', 'potwierdzenie_wplaty', 'faktura_sprzedazy', 'korekta_sprzedazy', 'darowizna', 'dotacja_grant', 'inny_przychod'];
+const EDOK_TYPES_PRZYCHOD = ['wyciag_bankowy', 'potwierdzenie_wplaty', 'faktura_sprzedazy', 'korekta_sprzedazy', 'darowizna', 'dotacja_grant', 'inny_przychod', 'wplata_wlasna'];
 
 /** Przychody z rozbiciem VAT (nasza sprzedaż) — tylko one potrzebują netto/stawki/VAT i daty sprzedaży. */
 const EDOK_TYPES_PRZYCHOD_VAT = ['faktura_sprzedazy', 'korekta_sprzedazy'];
@@ -1406,6 +1409,7 @@ function edok_print_html(array $doc): string {
         $ost = db_one("SELECT MAX(decided_at) AS t FROM edok_steps WHERE doc_id = ? AND status IN ('ok','uwagi')", [(int)$doc['id']]);
         $html .= '<div class="desc" style="font-weight:700">ZAAKCEPTOWANO ELEKTRONICZNIE w systemie EdEK'
             . (edok_typ_rachunek((string)($doc['typ_dokumentu'] ?? '')) ? ' (eObieg rachunku)' : '')
+            . (edok_doc_wlasny($doc) ? ' (akceptacja uproszczona: ' . mb_strtolower(EDOK_TYPES[$doc['typ_dokumentu']]) . ')' : '')
             . (!empty($ost['t']) ? ' — ' . date('d.m.Y H:i', strtotime((string)$ost['t'])) : '')
             . '. Akceptacja wszystkich etapów z weryfikacją tożsamości (PIN / klucz) — wydruk nie wymaga podpisów odręcznych.</div>';
     }
@@ -1438,10 +1442,19 @@ function edok_print_html(array $doc): string {
         . '<td class="l">Projekt / MPK</td><td>' . h($doc['projekt'] ?: $doc['mpk'] ?: '—') . '</td>'
         . '</tr></table>';
 
-    $html .= '<h2>Etapy akceptacji</h2><table class="steps"><thead><tr>'
+    // Przelew / wpłata własna: jedna linia akceptacji uproszczonej zamiast tabeli pięciu etapów.
+    $uproszczona = edok_doc_wlasny($doc) && !edok_is_papierowy($doc);
+    if ($uproszczona) {
+        $ost = null;
+        foreach (array_keys(EDOK_STEPS) as $sk) { $s = $doc['steps'][$sk] ?? null; if ($s && in_array($s['status'] ?? '', ['ok', 'uwagi'], true)) $ost = $s; }
+        $html .= '<h2>Akceptacja uproszczona</h2><table class="steps"><thead><tr><th style="width:32%">Rodzaj</th><th style="width:14%">Decyzja</th><th style="width:22%">Kto / kiedy</th><th>Opis</th></tr></thead><tbody>'
+            . '<tr><td>' . h(EDOK_TYPES[$doc['typ_dokumentu']]) . '</td><td class="dec">' . h($ost ? edok_print_decision_label($ost) : 'w toku') . '</td><td>' . ($ost ? edok_print_who($ost) : '—') . '</td>'
+            . '<td>Przeniesienie środków w ramach organizacji: bez kosztu i bez przychodu z działalności. Wszystkie etapy zatwierdzone jedną decyzją z weryfikacją PIN.</td></tr></tbody></table>';
+    }
+    if (!$uproszczona) $html .= '<h2>Etapy akceptacji</h2><table class="steps"><thead><tr>'
         . '<th style="width:32%">Etap</th><th style="width:14%">Rodzaj akceptacji</th><th style="width:22%">Kto / kiedy</th><th>Opis / uwagi</th>'
         . '</tr></thead><tbody>';
-    foreach (array_keys(EDOK_STEPS) as $sk) {
+    if (!$uproszczona) foreach (array_keys(EDOK_STEPS) as $sk) {
         $s = $doc['steps'][$sk] ?? null;
         if (edok_is_papierowy($doc)) {
             $html .= '<tr><td>' . h(edok_step_label($sk, $doc)) . '</td><td class="dec">PAPIEROWA</td>'
@@ -1453,7 +1466,7 @@ function edok_print_html(array $doc): string {
             . '<td>' . edok_print_who($s) . '</td>'
             . '<td>' . ($s && trim((string)$s['notes']) !== '' ? nl2br(h($s['notes'])) : '—') . '</td></tr>';
     }
-    $html .= '</tbody></table>';
+    if (!$uproszczona) $html .= '</tbody></table>';
 
     // current_user()/sesja web mogą nie istnieć poza kontekstem przeglądarki (np. cron
     // archiwizacji miesięcznej nie ładuje includes/auth.php celowo — patrz
@@ -3016,7 +3029,30 @@ function edok_zus_handle_post(): array {
 const EDOK_TYPY_BANKOWE = ['oplata_bankowa'];
 
 /** Typy, dla których skan dokumentu źródłowego NIE jest wymagany: darowizna i wyciąg (dowodem jest wpływ na rachunek), operacje banku. */
-const EDOK_TYPY_BEZ_SKANU = ['darowizna', 'wyciag_bankowy', 'oplata_bankowa'];
+const EDOK_TYPY_BEZ_SKANU = ['darowizna', 'wyciag_bankowy', 'oplata_bankowa', 'przelew_wlasny', 'wplata_wlasna'];
+
+/** Przelewy i wpłaty własne: akceptacja uproszczona (jeden PIN, dane dopełnia system) i skrócona karta na wydruku. */
+const EDOK_TYPY_UPROSZCZONE = ['przelew_wlasny', 'wplata_wlasna'];
+
+function edok_doc_wlasny(array $doc): bool {
+    return in_array((string)($doc['typ_dokumentu'] ?? ''), EDOK_TYPY_UPROSZCZONE, true);
+}
+
+/** Dokument z szybką akceptacją wszystkich etapów: operacja banku albo przelew / wpłata własna. */
+function edok_doc_uproszczony(array $doc): bool {
+    return edok_doc_bankowy($doc) || edok_doc_wlasny($doc);
+}
+
+/** Zmiana typu dokumentu w obiegu na przelew własny albo wpłatę własną (bez decyzji na etapach). Zwraca błąd albo null. */
+function edok_doc_make_wlasny(array $doc, string $typ): ?string {
+    if (!in_array($typ, EDOK_TYPY_UPROSZCZONE, true)) return 'Nieznany typ.';
+    if (($doc['status'] ?? '') !== 'w_obiegu') return 'Typ zmienisz tylko w dokumencie w obiegu.';
+    foreach (($doc['steps'] ?? []) as $st) if (in_array($st['status'] ?? null, ['ok', 'uwagi', 'odrzucono'], true)) return 'Dokument ma już decyzje na etapach — zmień typ po cofnięciu decyzji.';
+    $kier = $typ === 'wplata_wlasna' ? 'przychod' : (string)($doc['kierunek'] ?: 'wydatek');
+    db_update('edok_documents', ['typ_dokumentu' => $typ, 'kierunek' => $kier, 'updated_at' => date('Y-m-d H:i:s')], (int)$doc['id']);
+    edok_log((int)$doc['id'], 'edit', '', $doc['status'], $doc['status'], 'Typ dokumentu: „' . (EDOK_TYPES[$doc['typ_dokumentu']] ?? $doc['typ_dokumentu']) . '” → „' . EDOK_TYPES[$typ] . '” (akceptacja uproszczona).');
+    return null;
+}
 
 /**
  * Czy dokument wymaga skanu dokumentu źródłowego (decyzje użytkownika 2026-11-02): nie dla darowizn, wyciągów,
@@ -3039,20 +3075,22 @@ function edok_doc_bankowy(array $doc): bool {
 function edok_bank_quick_accept(int $doc_id, int $user_id, string $rodzaj, string $projekt, string $pin): array {
     $doc = edok_get($doc_id);
     if (!$doc) return ['signed' => [], 'stopped' => null, 'error' => 'Nie znaleziono dokumentu.'];
-    if (!edok_doc_bankowy($doc)) return ['signed' => [], 'stopped' => null, 'error' => 'Szybka akceptacja dotyczy tylko operacji banku (opłaty, odsetki).'];
+    if (!edok_doc_uproszczony($doc)) return ['signed' => [], 'stopped' => null, 'error' => 'Szybka akceptacja dotyczy operacji banku oraz przelewów i wpłat własnych.'];
+    $wlasny = edok_doc_wlasny($doc);
     if (!isset(EDOK_RODZAJ_DZIALALNOSCI[$rodzaj])) return ['signed' => [], 'stopped' => null, 'error' => 'Wskaż rodzaj działalności.'];
     if ($rodzaj === 'projekt' && trim($projekt) === '') return ['signed' => [], 'stopped' => null, 'error' => 'Przy rodzaju „Projekt / działanie” podaj nazwę projektu.'];
     $brutto = trim((string)$doc['kwota_brutto']);
     $upd = ['rodzaj_dzialalnosci' => $rodzaj, 'projekt' => $rodzaj === 'projekt' ? trim($projekt) : '', 'updated_at' => date('Y-m-d H:i:s')];
     if (trim((string)$doc['kwota_netto']) === '' && $brutto !== '') $upd['kwota_netto'] = $brutto;
     if (trim((string)$doc['kwota_vat']) === '')   $upd['kwota_vat'] = '0,00';
-    if (trim((string)$doc['description']) === '') $upd['description'] = 'Operacja banku (' . ($doc['title'] ?? '') . ')';
+    if (trim((string)$doc['description']) === '') $upd['description'] = ($wlasny ? EDOK_TYPES[$doc['typ_dokumentu']] : 'Operacja banku') . ' (' . ($doc['title'] ?? '') . ')';
+    if ($wlasny && trim((string)$doc['kontrahent_nazwa']) === '') $upd['kontrahent_nazwa'] = defined('ORG_NAME') ? ORG_NAME : 'Fundacja';
     if (trim((string)$doc['nr_faktury']) === '')  $upd['nr_faktury'] = 'wyciąg';
-    if (($doc['kierunek'] ?? 'wydatek') === 'przychod' && trim((string)($doc['zrodlo_przychodu'] ?? '')) === '') $upd['zrodlo_przychodu'] = 'PKO Bank Polski S.A. — odsetki';
+    if (($doc['kierunek'] ?? 'wydatek') === 'przychod' && trim((string)($doc['zrodlo_przychodu'] ?? '')) === '') $upd['zrodlo_przychodu'] = $wlasny ? (trim((string)$doc['kontrahent_nazwa']) ?: (defined('ORG_NAME') ? ORG_NAME : 'Fundacja')) . ' — ' . mb_strtolower(EDOK_TYPES[$doc['typ_dokumentu']]) : 'PKO Bank Polski S.A. — odsetki';
     if (trim((string)$doc['data_wplywu'] ?? '') === '' && !empty($doc['data_wystawienia'])) $upd['data_wplywu'] = $doc['data_wystawienia'];
     db_update('edok_documents', $upd, $doc_id);
-    edok_log($doc_id, 'bank_quick', '', '', '', 'Szybka akceptacja operacji banku: rodzaj działalności „' . EDOK_RODZAJ_DZIALALNOSCI[$rodzaj] . '”' . ($rodzaj === 'projekt' ? ' (' . trim($projekt) . ')' : '') . '; kwoty dopełnione automatycznie.');
-    return edok_sign_all($doc_id, $user_id, $pin, 'Operacja banku — szybka akceptacja.');
+    edok_log($doc_id, 'bank_quick', '', '', '', ($wlasny ? 'Akceptacja uproszczona (' . mb_strtolower(EDOK_TYPES[$doc['typ_dokumentu']]) . ')' : 'Szybka akceptacja operacji banku') . ': rodzaj działalności „' . EDOK_RODZAJ_DZIALALNOSCI[$rodzaj] . '”' . ($rodzaj === 'projekt' ? ' (' . trim($projekt) . ')' : '') . '; dane dopełnione automatycznie.');
+    return edok_sign_all($doc_id, $user_id, $pin, $wlasny ? 'Akceptacja uproszczona: ' . mb_strtolower(EDOK_TYPES[$doc['typ_dokumentu']]) . '.' : 'Operacja banku — szybka akceptacja.');
 }
 
 /** Operacje banku czekające w obiegu (opłaty, odsetki) — do zbiorczego przycisku „Zatwierdź operacje bankowe”. */
