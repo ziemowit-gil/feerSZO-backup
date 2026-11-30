@@ -154,3 +154,21 @@ html.a11y-hc .app .app-extra { background: #000000; color: #FFD400; border: 2px 
 html.a11y-hc .imp, html.a11y-hc .ok-msg { background: #000000; color: #FFFFFF; border: 2px solid #FFFFFF; }
 html.a11y-hc .imp strong { color: #FFD400; }
 html.a11y-hc .m365 input { background: #000000; color: #FFFFFF; border-color: #FFFFFF; }
+
+/* Kafle aplikacji szerzej rozstawione (polecenie 2026-11-30, wzór: portal uczelni): 3 kolumny, duże odstępy, płaskie białe karty */
+main { max-width: 1260px; }
+.apps { margin-top: 36px; }
+.apps > h3 { font-size: 1.2rem; margin: 0 0 18px; }
+.apps .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 30px; }
+.app a { gap: 14px; min-height: 168px; padding: 34px 34px 28px; border-radius: 0; border-top: 0; border-left: 6px solid var(--c); box-shadow: 0 6px 18px rgba(0,0,0,.22); }
+.app a:hover { transform: none; box-shadow: 0 10px 28px rgba(0,0,0,.35); }
+.app a:hover .app-name { text-decoration: underline; text-underline-offset: 4px; }
+.app-head { display: flex; align-items: center; gap: 14px; }
+.app-ico { flex: 0 0 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border: 2px solid var(--c); color: var(--c); font-weight: 700; font-size: 1.25rem; }
+.app-name { font-size: 1.22rem; line-height: 1.3; }
+.app-desc { font-size: 1rem; line-height: 1.5; }
+.app.has-extra > a:first-child { border-radius: 0; }
+.app .app-extra { border-radius: 0; padding: 12px 34px; border-left: 6px solid var(--c); box-shadow: 0 6px 18px rgba(0,0,0,.22); }
+html.a11y-hc .app-ico { border-color: #FFD400; color: #FFD400; }
+@media (max-width: 1023.98px) { .apps .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; } }
+@media (max-width: 639.98px) { .apps .grid { grid-template-columns: 1fr; gap: 16px; } .app a { min-height: 0; padding: 22px 20px; } .app .app-extra { padding: 12px 20px; } }

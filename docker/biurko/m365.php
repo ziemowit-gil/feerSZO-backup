@@ -42,7 +42,7 @@ $ready = $http === 200 && !empty($st['ok']) && ($st['error'] ?? '') === '';
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Microsoft 365 · Biurko FEER</title>
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <a class="skip" href="#tresc">Przejdź do treści</a>
