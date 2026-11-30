@@ -44,6 +44,7 @@ $r->group(['auth', 'edokUpload'], function (Router $r) {
     $r->post('/miesiac/assign', [EdokImportController::class, 'monthAssign'])->name('edokMonth.assign');
     $r->post('/miesiac/ignore', [EdokImportController::class, 'monthIgnore'])->name('edokMonth.ignore');
     $r->post('/miesiac/zamknij', [EdokImportController::class, 'monthClose'])->name('edokMonth.close');
+    $r->post('/miesiac/zatwierdz', [EdokImportController::class, 'monthApprove'])->name('edokMonth.approve');
     $r->post('/miesiac/otworz', [EdokImportController::class, 'monthReopen'])->name('edokMonth.reopen');
     $r->get('/miesiac/pdf', [EdokImportController::class, 'monthPdf'])->name('edokMonth.pdf');
     $r->post('/miesiac/wyslij', [EdokImportController::class, 'monthSend'])->name('edokMonth.send');

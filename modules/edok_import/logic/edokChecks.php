@@ -187,3 +187,106 @@ function edokMonthByProject(string $ym): array {
     usort($g, fn($a, $b) => [$a['kierunek'], $a['rodzaj'], $a['projekt']] <=> [$b['kierunek'], $b['rodzaj'], $b['projekt']]);   // przychody, potem wydatki
     return $g;
 }
+
+// ── Zaksięguj i zatwierdź miesiąc (okienko „Sprawdziłem”) ─────────────────
+
+/** Dokument z wyciągu bez decyzji (powstał automatycznie z operacji bankowej, np. import MT940). */
+function edokIsBankDoc(array $d): bool {
+    return ($d['typ_dokumentu'] ?? '') === 'wyciag_bankowy' || preg_match('/MT940|wyciąg|Elixir/iu', (string)($d['creator_name'] ?? ''));
+}
+
+/**
+ * Plan porządków i akceptacji miesiąca $ym:
+ *   relink — płatność z dokumentu „z wyciągu” należy do faktury sprzedaży (ta sama kwota, numer faktury w tytule albo nazwa) → przepięcie, dubel wycofany,
+ *   own    — dokument „z wyciągu” to przelew własny / zmiana konta → wycofany z przychodów, operacja oznaczona na wyciągu,
+ *   date   — faktura sprzedaży z datą wpływu inną niż data wystawienia → data wpływu = data wystawienia,
+ *   sign   — dokumenty w obiegu z miesiąca z planem podpisów użytkownika (etapy i braki).
+ */
+function edokReconcilePlan(string $ym, int $userId): array {
+    $plan = ['relink' => [], 'own' => [], 'date' => [], 'sign' => []];
+    $mies = "(substr(COALESCE(NULLIF(data_wplywu,''), NULLIF(data_wystawienia,''), created_at), 1, 7) = ? OR substr(COALESCE(data_wystawienia,''),1,7) = ?)";
+    $docs = db_all("SELECT * FROM edok_documents WHERE {$mies} AND status NOT IN ('wycofany','odrzucony') ORDER BY id", [$ym, $ym]);
+    $skip = [];
+    foreach ($docs as $d) {
+        if (($d['kierunek'] ?? '') !== 'przychod' || !edokIsBankDoc($d) || $d['status'] !== 'w_obiegu') continue;
+        if (db_one("SELECT 1 FROM edok_steps WHERE doc_id = ? AND status IN ('ok','uwagi','odrzucono')", [(int)$d['id']])) continue;
+        foreach (db_all("SELECT * FROM edok_bank_tx WHERE doc_id = ?", [(int)$d['id']]) as $tx) {
+            $up = mb_strtoupper((string)$tx['tytul']);
+            if (preg_match('/PRZELEW\s*\.?\s*W[LŁ]ASNY|ZMIANA\s+(BANKU|KONTA)/u', $up) || in_array($tx['kategoria'], ['przelew_wlasny', 'zmiana_banku'], true)) {
+                $plan['own'][] = ['doc' => $d, 'tx' => $tx];
+                $skip[(int)$d['id']] = true;
+                continue 2;
+            }
+            $best = null;
+            foreach (db_all("SELECT * FROM edok_documents WHERE kierunek = 'przychod' AND typ_dokumentu IN ('faktura_sprzedazy','korekta_sprzedazy')
+                AND status NOT IN ('wycofany','odrzucony') AND id <> ? AND NOT EXISTS (SELECT 1 FROM edok_bank_tx b WHERE b.doc_id = edok_documents.id)", [(int)$d['id']]) as $f) {
+                if (abs(_edok_kwota_float((string)$f['kwota_brutto']) - (float)$tx['kwota']) >= 0.01) continue;
+                $nr = preg_replace('/\s+/u', '', mb_strtoupper((string)$f['nr_faktury']));
+                $byNr = $nr !== '' && str_contains(preg_replace('/\s+/u', '', $up), $nr);
+                $byName = function_exists('_edok_bank_name_score') && _edok_bank_name_score((string)$f['kontrahent_nazwa'], mb_strtoupper((string)$tx['kontrahent_nazwa'])) > 0;
+                if (!$byNr && !$byName) continue;
+                if ($best && $best['byNr'] === $byNr) { $best = ['f' => null, 'byNr' => $byNr]; break; }   // niejednoznaczne — zostawiamy człowiekowi
+                if (!$best || ($byNr && !$best['byNr'])) $best = ['f' => $f, 'byNr' => $byNr];
+            }
+            if ($best && $best['f']) { $plan['relink'][] = ['doc' => $d, 'tx' => $tx, 'invoice' => $best['f'], 'why' => $best['byNr'] ? 'numer faktury w tytule wpłaty' : 'kwota i nazwa']; $skip[(int)$d['id']] = true; }
+        }
+    }
+    foreach ($docs as $d) {
+        if (($d['kierunek'] ?? '') === 'przychod' && in_array($d['typ_dokumentu'], ['faktura_sprzedazy', 'korekta_sprzedazy'], true)
+            && !empty($d['data_wystawienia']) && (string)$d['data_wplywu'] !== (string)$d['data_wystawienia'] && $d['status'] !== 'zaakceptowany') $plan['date'][] = $d;
+        if ($d['status'] === 'w_obiegu' && empty($skip[(int)$d['id']])) {
+            $full = edok_get((int)$d['id']);
+            $p = $full ? edok_sign_all_plan($full, $userId) : [];
+            $plan['sign'][] = ['doc' => $d, 'steps' => $p];
+        }
+    }
+    return $plan;
+}
+
+/** Wykonanie planu: najpierw podpisy (PIN, edokBulkSign — błędny PIN = nic nie zmieniamy), potem porządki. */
+function edokReconcileApply(string $ym, array $user, string $pin): array {
+    require_once dirname(__DIR__, 2) . '/edok_bulk/logic/edokBulk.php';
+    $uid = (int)($user['id'] ?? 0);
+    $plan = edokReconcilePlan($ym, $uid);
+    $out = ['signed' => [], 'skipped' => [], 'relinked' => 0, 'own' => 0, 'dates' => 0, 'error' => null];
+    $ids = array_values(array_map(fn($s) => (int)$s['doc']['id'], array_filter($plan['sign'], fn($s) => $s['steps'] && !$s['steps'][0]['errors'])));
+    if ($ids) {
+        $res = edokBulkSign($ids, $uid, $pin, 'Zaksięgowano i zatwierdzono przy rozliczeniu ' . edokMonthLabel($ym));
+        if ($res['error'] !== null) { $out['error'] = $res['error']; return $out; }
+        $out['signed'] = $res['done']; $out['skipped'] = $res['skipped'];
+    }
+    foreach ($plan['relink'] as $r) {
+        if (edok_bank_unassign((int)$r['tx']['id']) !== null) continue;
+        if (edok_bank_assign((int)$r['tx']['id'], (int)$r['invoice']['id'], 'manual') !== null) continue;
+        try { edok_withdraw((int)$r['doc']['id'], 'Zastąpiony fakturą ' . $r['invoice']['number'] . ' (' . $r['invoice']['nr_faktury'] . '): ta sama wpłata, porządki przy rozliczeniu ' . edokMonthLabel($ym) . '.'); } catch (\Throwable $e) {}
+        $out['relinked']++;
+    }
+    foreach ($plan['own'] as $r) {
+        edok_bank_unassign((int)$r['tx']['id']);
+        db_exec("UPDATE edok_bank_tx SET ignored = 1, ignore_note = ? WHERE id = ? AND doc_id IS NULL", ['Przelew własny fundacji (zmiana konta), nie przychód', (int)$r['tx']['id']]);
+        try { edok_withdraw((int)$r['doc']['id'], 'Przelew własny fundacji, nie przychód: porządki przy rozliczeniu ' . edokMonthLabel($ym) . '.'); } catch (\Throwable $e) {}
+        $out['own']++;
+    }
+    foreach ($plan['date'] as $d) {
+        db_exec("UPDATE edok_documents SET data_wplywu = data_wystawienia, updated_at = datetime('now') WHERE id = ?", [(int)$d['id']]);
+        edok_log((int)$d['id'], 'edit', '', (string)$d['status'], (string)$d['status'], 'Data wpływu ustawiona na datę wystawienia (' . $d['data_wystawienia'] . ') przy rozliczeniu ' . edokMonthLabel($ym) . '.');
+        $out['dates']++;
+    }
+    require_once dirname(__DIR__, 2) . '/audit_logs/logic/audit_logs.php';
+    audit_log('edok.month_approve', ['ym' => $ym, 'signed' => count($out['signed']), 'relinked' => $out['relinked'], 'own' => $out['own'], 'dates' => $out['dates']], $uid ?: null);
+    return $out;
+}
+
+/** Tabela przestawna miesiąca: wiersze rodzaj działalności + projekt, kolumny przychody / wydatki / saldo (+ liczba dokumentów). */
+function edokMonthPivot(string $ym): array {
+    $rows = [];
+    foreach (edokMonthByProject($ym) as $p) {
+        $k = $p['rodzaj'] . '|' . $p['projekt'];
+        $rows[$k] ??= ['rodzaj' => $p['rodzaj'], 'projekt' => $p['projekt'], 'in' => 0.0, 'out' => 0.0, 'n' => 0];
+        $rows[$k][$p['kierunek'] === 'przychod' ? 'in' : 'out'] += $p['suma'];
+        $rows[$k]['n'] += $p['n'];
+    }
+    uasort($rows, fn($a, $b) => [$a['rodzaj'], $a['projekt']] <=> [$b['rodzaj'], $b['projekt']]);
+    $sum = ['in' => array_sum(array_column($rows, 'in')), 'out' => array_sum(array_column($rows, 'out')), 'n' => array_sum(array_column($rows, 'n'))];
+    return ['rows' => array_values($rows), 'sum' => $sum];
+}

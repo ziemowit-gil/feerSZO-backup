@@ -495,6 +495,13 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
       <a href="<?= h($list_url($on ? ['mies' => '', 'kierunek' => ''] : ['mies' => $mies_teraz, 'kierunek' => $k])) ?>"<?= $on ? ' aria-current="true"' : '' ?>><?= h($lbl) ?><span class="visually-hidden"> za <?= h($mies_label($mies_teraz)) ?><?= $on ? ' (kliknij, żeby wyłączyć)' : '' ?></span></a>
       <?php endforeach; ?>
     </div>
+    <?php $mies_ref = $filter_mies !== '' ? $filter_mies : $mies_teraz;
+          $mies_prev = date('Y-m', strtotime($mies_ref . '-01 -1 month')); $mies_next = date('Y-m', strtotime($mies_ref . '-01 +1 month')); ?>
+    <div class="edl-seg" role="group" aria-label="Przełącznik miesiąca">
+      <a href="<?= h($list_url(['mies' => $mies_prev])) ?>" aria-label="Poprzedni miesiąc: <?= h($mies_label($mies_prev)) ?>"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
+      <a href="<?= h($list_url(['mies' => $filter_mies !== '' ? '' : $mies_teraz])) ?>"<?= $filter_mies !== '' ? ' aria-current="true"' : '' ?>><?= $filter_mies !== '' ? h($mies_label($filter_mies)) : 'Wszystkie miesiące' ?><?php if ($filter_mies !== ''): ?><span class="visually-hidden"> (kliknij, żeby pokazać wszystkie miesiące)</span><?php endif; ?></a>
+      <a href="<?= h($list_url(['mies' => $mies_next])) ?>" aria-label="Następny miesiąc: <?= h($mies_label($mies_next)) ?>"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+    </div>
     <div class="form-check mb-0">
       <input type="checkbox" class="form-check-input" name="proformy_bez_faktury" id="f_proformy" value="1" <?= $filter_proformy ? 'checked' : '' ?> onchange="this.form.submit()">
       <label class="form-check-label small" for="f_proformy">Proformy bez faktury końcowej</label>

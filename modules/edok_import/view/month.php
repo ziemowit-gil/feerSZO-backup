@@ -42,6 +42,10 @@ $done = fn(int $k) => in_array($kroki[$k][1], ['gotowe', 'zamknięty'], true);
 <div class="d-flex align-items-center flex-wrap mb-3 gap-2">
   <a href="<?= APP_URL ?>/edok/index.php" class="btn btn-sm btn-outline-secondary" aria-label="Wróć do listy EODoK"><i class="bi bi-arrow-left" aria-hidden="true"></i></a>
   <h1 class="h4 mb-0"><i class="bi bi-calendar2-check" aria-hidden="true"></i> Kreator rozliczenia: <?= h(edokMonthLabel($ym)) ?></h1>
+  <nav class="ms-auto btn-group" aria-label="Przełącznik miesiąca">
+    <a class="btn btn-sm btn-outline-secondary" href="<?= h($stepUrl($krok, $prev)) ?>"><i class="bi bi-chevron-left" aria-hidden="true"></i> <?= h(edokMonthLabel($prev)) ?></a>
+    <a class="btn btn-sm btn-outline-secondary" href="<?= h($stepUrl($krok, $next)) ?>"><?= h(edokMonthLabel($next)) ?> <i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+  </nav>
 </div>
 
 <?= flash_html() ?>
@@ -292,28 +296,77 @@ $done = fn(int $k) => in_array($kroki[$k][1], ['gotowe', 'zamknięty'], true);
     </ol>
     <?php
       $uid = (int)(current_user()['id'] ?? 0);
-      $mine = [];
-      foreach (edok_pending_for_user($uid) as $sk => $list) foreach ($list as $pd) if (edokMonthOfDoc($pd) === $ym) $mine[(int)$pd['id']] = ['doc' => $pd, 'step' => $sk];
+      $rp = edokReconcilePlan($ym, $uid);
       $pinOk = edok_pin_is_set($uid);
+      $doPodpisu = array_filter($rp['sign'], fn($x) => $x['steps']);
+      $maCoRobic = $doPodpisu || $rp['relink'] || $rp['own'] || $rp['date'];
     ?>
-    <?php if ($mine): ?>
-    <form method="post" action="<?= APP_URL ?>/modules/edok_bulk/router.php?_route=/sign" class="border rounded p-2 mb-3" style="max-width:52rem">
-      <input type="hidden" name="_csrf" value="<?= csrf_token() ?>"><input type="hidden" name="back" value="<?= h($stepUrl(6)) ?>">
-      <div class="fw-semibold mb-1">Czeka na Twój podpis (<?= count($mine) ?>)</div>
-      <?php foreach ($mine as $mid => $m): $hint = edok_bank_doc_hint($m['doc']); ?>
-      <div class="form-check"><input type="checkbox" class="form-check-input" name="ids[]" value="<?= $mid ?>" id="acc_<?= $mid ?>" checked>
-        <label class="form-check-label" for="acc_<?= $mid ?>"><a href="<?= h($hint['url']) ?>" target="_blank" rel="noopener" data-doc-tip title="<?= h(edok_bank_doc_title($hint)) ?>"><?= h($hint['number']) ?></a> · <?= h($hint['kontrahent']) ?> · <?= h($hint['kwota']) ?> · etap: <?= h(edok_step_label($m['step'], $m['doc'])) ?></label></div>
-      <?php endforeach; ?>
-      <?php if ($pinOk): ?>
-      <div class="d-flex flex-wrap gap-2 align-items-end mt-2">
-        <div><label class="form-label small mb-1" for="acc_pin">PIN</label><input type="password" id="acc_pin" name="pin" class="form-control form-control-sm" inputmode="numeric" pattern="\d{6}" maxlength="6" autocomplete="one-time-code" required style="width:8rem"></div>
-        <div class="form-check mb-1"><input type="checkbox" class="form-check-input" id="acc_conf" name="confirm" value="1" required><label class="form-check-label" for="acc_conf">Zweryfikowałem każdy zaznaczony dokument</label></div>
-        <button class="btn btn-sm btn-success"><i class="bi bi-pen" aria-hidden="true"></i> Zaakceptuj zaznaczone</button>
-      </div>
-      <?php else: ?>
-      <p class="mb-0 mt-2">Do akceptacji potrzebny jest PIN: <a href="<?= APP_URL ?>/edok/ustaw_pin.php">ustaw PIN</a>.</p>
-      <?php endif; ?>
-    </form>
+    <?php if ($maCoRobic): ?>
+    <p><button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#mApprove"><i class="bi bi-clipboard-check" aria-hidden="true"></i> Zaksięguj i zatwierdź <?= h(edokMonthLabel($ym)) ?></button></p>
+    <div class="modal fade" id="mApprove" tabindex="-1" aria-labelledby="mApproveTitle" aria-hidden="true" data-edok-modal>
+     <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <form method="post" action="<?= h(route('edokMonth.approve')) ?>" class="modal-content"><?= Router::csrfField() ?><input type="hidden" name="ym" value="<?= h($ym) ?>">
+        <div class="modal-header"><h5 class="modal-title" id="mApproveTitle">Podsumowanie: <?= h(edokMonthLabel($ym)) ?></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zamknij"></button></div>
+        <div class="modal-body small">
+          <?php $pv = edokMonthPivot($ym); ?>
+          <h6>Zestawienie miesiąca (tabela przestawna)</h6>
+          <div class="table-responsive"><table class="table table-sm table-bordered mb-3">
+            <caption class="visually-hidden">Przychody i wydatki według rodzaju działalności i projektu</caption>
+            <thead class="table-light"><tr><th scope="col">Rodzaj działalności</th><th scope="col">Projekt</th><th scope="col" class="text-end">Przychody</th><th scope="col" class="text-end">Wydatki</th><th scope="col" class="text-end">Saldo</th><th scope="col" class="text-end">Dok.</th></tr></thead>
+            <tbody>
+            <?php foreach ($pv['rows'] as $r): $saldo = $r['in'] - $r['out']; ?>
+              <tr><th scope="row" class="fw-normal"><?= h($r['rodzaj']) ?></th><td><?= h($r['projekt'] ?: '—') ?></td>
+                <td class="text-end text-success text-nowrap"><?= $r['in'] ? h($fmt($r['in'])) : '' ?></td><td class="text-end text-danger text-nowrap"><?= $r['out'] ? h($fmt($r['out'])) : '' ?></td>
+                <td class="text-end text-nowrap fw-semibold <?= $saldo < 0 ? 'text-danger' : 'text-success' ?>"><?= h($fmt($saldo)) ?></td><td class="text-end"><?= (int)$r['n'] ?></td></tr>
+            <?php endforeach; $saldoAll = $pv['sum']['in'] - $pv['sum']['out']; ?>
+            </tbody>
+            <tfoot class="table-light"><tr><th scope="row" colspan="2">Razem</th><td class="text-end text-success fw-semibold text-nowrap"><?= h($fmt($pv['sum']['in'])) ?></td><td class="text-end text-danger fw-semibold text-nowrap"><?= h($fmt($pv['sum']['out'])) ?></td>
+              <td class="text-end fw-bold text-nowrap <?= $saldoAll < 0 ? 'text-danger' : 'text-success' ?>"><?= h($fmt($saldoAll)) ?></td><td class="text-end"><?= (int)$pv['sum']['n'] ?></td></tr></tfoot>
+          </table></div>
+
+          <?php if ($rp['relink']): ?>
+          <h6>Płatności przepięte na faktury (zdublowany dokument z wyciągu zostanie wycofany)</h6>
+          <div class="table-responsive"><table class="table table-sm mb-3"><thead class="table-light"><tr><th scope="col">Dokument z wyciągu</th><th scope="col">Wpłata</th><th scope="col">Faktura</th><th scope="col">Dopasowanie</th></tr></thead><tbody>
+          <?php foreach ($rp['relink'] as $x): ?><tr><td><?= h($x['doc']['number']) ?></td><td class="text-nowrap"><?= h(number_format((float)$x['tx']['kwota'], 2, ',', ' ')) ?> zł, <?= h(date('d.m.Y', strtotime($x['tx']['data_waluty']))) ?></td><td><strong><?= h($x['invoice']['number']) ?></strong> <?= h($x['invoice']['nr_faktury']) ?></td><td><?= h($x['why']) ?></td></tr><?php endforeach; ?>
+          </tbody></table></div>
+          <?php endif; ?>
+          <?php if ($rp['own']): ?>
+          <h6>Przelewy własne wycofane z przychodów</h6>
+          <div class="table-responsive"><table class="table table-sm mb-3"><thead class="table-light"><tr><th scope="col">Dokument</th><th scope="col" class="text-end">Kwota</th><th scope="col">Tytuł</th></tr></thead><tbody>
+          <?php foreach ($rp['own'] as $x): ?><tr><td><?= h($x['doc']['number']) ?></td><td class="text-end text-nowrap"><?= h(number_format((float)$x['tx']['kwota'], 2, ',', ' ')) ?> zł</td><td><?= h(mb_substr((string)$x['tx']['tytul'], 0, 70)) ?></td></tr><?php endforeach; ?>
+          </tbody></table></div>
+          <?php endif; ?>
+          <?php if ($rp['date']): ?>
+          <h6>Data wpływu = data wystawienia</h6>
+          <div class="table-responsive"><table class="table table-sm mb-3"><thead class="table-light"><tr><th scope="col">Dokument</th><th scope="col">Faktura</th><th scope="col">Było</th><th scope="col">Będzie</th></tr></thead><tbody>
+          <?php foreach ($rp['date'] as $x): ?><tr><td><?= h($x['number']) ?></td><td><?= h($x['nr_faktury']) ?></td><td><?= h($x['data_wplywu'] ?: '—') ?></td><td><?= h($x['data_wystawienia']) ?></td></tr><?php endforeach; ?>
+          </tbody></table></div>
+          <?php endif; ?>
+          <h6>Dokumenty do zatwierdzenia (<?= count($doPodpisu) ?>)</h6>
+          <?php if (!$doPodpisu): ?><p class="text-muted">Brak dokumentów, które możesz teraz podpisać.</p><?php else: ?>
+          <div class="table-responsive"><table class="table table-sm mb-3"><thead class="table-light"><tr><th scope="col">Dokument</th><th scope="col">Kontrahent</th><th scope="col">Wystawiona</th><th scope="col" class="text-end">Kwota</th><th scope="col">Co się stanie</th></tr></thead><tbody>
+          <?php foreach ($doPodpisu as $x): $hint = edok_bank_doc_hint($x['doc']); $err = $x['steps'][0]['errors'] ?? []; $last = end($x['steps']); ?>
+            <tr><td><?= h($hint['number']) ?></td><td><?= h($hint['kontrahent']) ?></td><td class="text-nowrap"><?= h($hint['data']) ?></td><td class="text-end text-nowrap"><?= h($hint['kwota']) ?></td>
+              <td><?= $err ? '<span class="text-danger">nie zostanie podpisany: ' . h(implode(' ', $err)) . '</span>'
+                : '<span class="text-success">' . h(implode(' → ', array_map(fn($p) => $p['label'], array_filter($x['steps'], fn($p) => !$p['errors'])))) . '</span>' . ($last['errors'] ? '<br><span class="text-warning-emphasis">zatrzyma się na „' . h($last['label']) . '”: ' . h(implode(' ', $last['errors'])) . '</span>' : '') ?></td></tr>
+          <?php endforeach; ?>
+          </tbody></table></div>
+          <?php endif; ?>
+          <p class="text-muted mb-0">Miesiąc dokumentu liczy się od daty wystawienia (dla faktur sprzedaży). Decyzje akceptacji zapiszą się z dzisiejszą datą i Twoim podpisem PIN, a każda zmiana trafi do historii dokumentu.</p>
+        </div>
+        <div class="modal-footer flex-wrap">
+          <?php if ($pinOk): ?>
+          <label class="form-label mb-0 me-1" for="ma_pin">PIN</label>
+          <input type="password" id="ma_pin" name="pin" class="form-control form-control-sm" style="width:8rem" inputmode="numeric" pattern="\d{6}" maxlength="6" autocomplete="one-time-code" <?= $doPodpisu ? 'required' : '' ?>>
+          <?php else: ?><span class="me-auto">Do podpisu potrzebny jest PIN: <a href="<?= APP_URL ?>/edok/ustaw_pin.php">ustaw PIN</a>.</span><?php endif; ?>
+          <div class="form-check me-auto ms-2"><input type="checkbox" class="form-check-input" id="ma_chk" name="checked" value="1" required><label class="form-check-label" for="ma_chk">Sprawdziłem podsumowanie</label></div>
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Anuluj</button>
+          <button class="btn btn-success"<?= $pinOk || !$doPodpisu ? '' : ' disabled' ?>><i class="bi bi-check2-all" aria-hidden="true"></i> Sprawdziłem</button>
+        </div>
+      </form>
+     </div>
+    </div>
+    <script>document.addEventListener('DOMContentLoaded', function () { var m = document.getElementById('mApprove'); if (m) document.body.appendChild(m); });</script>
     <?php endif; ?>
     <p>Stan miesiąca: <?= (int)$st['docs'] ?> dokumentów, <span class="text-success fw-semibold">+<?= h($fmt($st['in'])) ?> zł</span>, <span class="text-danger fw-semibold">−<?= h($fmt($st['out'])) ?> zł</span>, operacje z wyciągów rozliczone <?= (int)$st['tx_done'] ?> z <?= (int)$st['tx'] ?>.</p>
 

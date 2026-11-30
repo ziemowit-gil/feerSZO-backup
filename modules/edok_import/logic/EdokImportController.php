@@ -157,6 +157,21 @@ final class EdokImportController
         return $this->monthBack($ym, 6);
     }
 
+    /** „Zaksięguj i zatwierdź”: okienko z podsumowaniem → „Sprawdziłem” + PIN → podpisy i porządki (edokReconcileApply). */
+    public function monthApprove(): ?string {
+        require_once __DIR__ . '/edokChecks.php';
+        $ym = $this->ym();
+        if (empty($_POST['checked'])) { flash_set('danger', 'Zaznacz, że sprawdziłeś podsumowanie.'); return $this->monthBack($ym, 6); }
+        @set_time_limit(600);
+        $r = edokReconcileApply($ym, (array)current_user(), trim((string)($_POST['pin'] ?? '')));
+        if ($r['error'] !== null) { flash_set('danger', 'Nic nie zmieniono: ' . $r['error']); return $this->monthBack($ym, 6); }
+        $msg = 'Zatwierdzono: ' . count($r['signed']) . ' dok.' . ($r['signed'] ? ' (' . implode('; ', array_slice($r['signed'], 0, 6)) . (count($r['signed']) > 6 ? '…' : '') . ')' : '')
+            . ($r['skipped'] ? '. Pominięto: ' . implode('; ', array_map(fn($s) => $s['label'] . ': ' . $s['reason'], array_slice($r['skipped'], 0, 4))) : '')
+            . '. Porządki: przepięte płatności ' . $r['relinked'] . ', przelewy własne ' . $r['own'] . ', daty wpływu ' . $r['dates'] . '.';
+        flash_set($r['skipped'] ? 'warning' : 'success', $msg);
+        return $this->monthBack($ym, 6);
+    }
+
     public function monthReopen(): ?string {
         $ym = $this->ym();
         if (!$this->canReopen()) { flash_set('danger', 'Ponownie otworzyć miesiąc może administrator albo księgowy.'); return $this->monthBack($ym, 6); }
