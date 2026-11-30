@@ -121,6 +121,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $tryb === 'dokument') {
 
     if (!isset(EDOK_TYPES[$typ_dokumentu]))               $errors[] = 'Wybierz typ dokumentu.';
     array_push($errors, ...$proforma_errors, ...$zaplata_errors);
+    if ($kierunek === 'przychod' && ($zw = edok_zawsze_wydatek($kontrahent_nazwa, (string)($_POST['kontrahent_nip'] ?? '')))) {
+        $errors[] = 'Dokumenty od „' . $zw . '” to zawsze wydatek. Zaznacz „Wydatek”.';
+    }
     if (isset(EDOK_TYPES[$typ_dokumentu]) && in_array($typ_dokumentu, EDOK_TYPES_PRZYCHOD, true) !== ($kierunek === 'przychod')) {
         $errors[] = 'Wybrany typ dokumentu nie pasuje do zaznaczonego kierunku (wydatek/przychód).';
     }

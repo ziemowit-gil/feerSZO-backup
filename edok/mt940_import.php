@@ -91,12 +91,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'impor
         foreach ($selected as $idx) {
             $tx = $parsed_import['transactions'][$idx] ?? null;
             if (!$tx || $tx['znak'] !== 'C') continue;
+            if (edok_zawsze_wydatek((string)$tx['kontrahent_nazwa'])) { $pominiete_zw = ($pominiete_zw ?? 0) + 1; continue; }
             $new_id = edok_mt940_create_doc($tx, (int)$user['id']);
             if (!empty($saved_ids[$idx])) edok_bank_assign((int)$saved_ids[$idx], $new_id, 'auto');
             $n++;
         }
         $auto_rest = edok_bank_auto_match();   // pozostałe zapisane operacje (np. wypływy) — też wiązane automatycznie
-        flash_set('success', "Utworzono dokumentów przychodowych: {$n}" . ($auto_rest ? ", dopasowano automatycznie pozostałych operacji: {$auto_rest}" : '') . ". Uzupełnij każdy o skan wyciągu i dekretację przed kontrolą merytoryczną.");
+        flash_set('success', "Utworzono dokumentów przychodowych: {$n}" . (!empty($pominiete_zw) ? " (pominięto wpływy od kontrahentów „zawsze wydatek”, np. sdata.net.pl: {$pominiete_zw}; przypisz je ręcznie)" : '') . ($auto_rest ? ", dopasowano automatycznie pozostałych operacji: {$auto_rest}" : '') . ". Uzupełnij każdy o skan wyciągu i dekretację przed kontrolą merytoryczną.");
         header('Location: ' . APP_URL . '/edok/index.php?kierunek=przychod');
         exit;
     }

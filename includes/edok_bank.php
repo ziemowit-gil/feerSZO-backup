@@ -544,6 +544,7 @@ function edok_bank_auto_create_docs(array $tx_ids, int $user_id): int {
     foreach (array_unique(array_map('intval', $tx_ids)) as $tid) {
         $t = db_one("SELECT * FROM edok_bank_tx WHERE id=? AND doc_id IS NULL AND ignored=0 AND COALESCE(transfer_id,0)=0", [$tid]);
         if (!$t) continue;
+        if ($t['znak'] === 'C' && edok_zawsze_wydatek((string)$t['kontrahent_nazwa'])) continue;   // np. zwrot od sdata.net.pl: bez dokumentu przychodowego, do ręcznego przypisania
         $doc_id = edok_mt940_create_doc($t, $user_id);
         if (edok_bank_assign($tid, $doc_id, 'auto') === null) $n++;
     }

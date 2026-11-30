@@ -215,6 +215,11 @@ function edokImportPdfStage(array $file, string $kierunekHint): array {
     $sellerNip = preg_replace('/\D/', '', (string)$o['kontrahent_nip']);
     $buyerNip  = preg_replace('/\D/', '', (string)($o['nabywca_nip'] ?? ''));
     $kierunek = $kierunekHint;
+    // Wystawca z listy „zawsze wydatek” (np. sdata.net.pl) → zawsze zakup, bez względu na wybór przy wgrywaniu.
+    if ($zw = edok_zawsze_wydatek((string)$o['kontrahent_nazwa'], $sellerNip)) {
+        if ($kierunek !== 'wydatek') $warn[] = 'Wystawca „' . $zw . '” to zawsze wydatek, dokument trafi do kolejki zakupów do opisu.';
+        $kierunek = 'wydatek';
+    }
     if ($kierunek === 'auto') {
         if ($sellerNip !== '' && in_array($sellerNip, $org, true)) $kierunek = 'przychod';
         elseif ($buyerNip !== '' && in_array($buyerNip, $org, true)) $kierunek = 'wydatek';

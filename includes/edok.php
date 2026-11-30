@@ -3483,6 +3483,28 @@ function edok_bank_parsed_accounts(array $parsed): array {
     return array_values($acc);
 }
 
+// ── Kontrahenci „zawsze wydatek” ───────────────────────────────────────────────
+// Polecenie 2026-11-30: „sdata.net.pl to zawsze wydatek” (dostawca poczty kursantów @stud). Dokumenty od/do takiego
+// kontrahenta nie mogą być przychodem: import PDF ustawia wydatek, faktura sprzedaży jest odrzucana, formularz
+// „Nowy dokument” zgłasza błąd, a wpływ z wyciągu nie tworzy sam dokumentu przychodowego. Dodatkowe nazwy lub NIP-y:
+// org_setting('edok_zawsze_wydatek'), po przecinku.
+const EDOK_ZAWSZE_WYDATEK_DOMYSLNE = ['sdata.net.pl', 'sdata'];
+
+/** Dopasowany wpis z listy „zawsze wydatek” (do komunikatu) albo null. */
+function edok_zawsze_wydatek(string $nazwa, string $nip = ''): ?string {
+    $nazwa = mb_strtolower(trim($nazwa));
+    $nip   = preg_replace('/\D/', '', $nip);
+    $lista = array_merge(EDOK_ZAWSZE_WYDATEK_DOMYSLNE, array_map('trim', explode(',', (string)org_setting('edok_zawsze_wydatek'))));
+    foreach ($lista as $w) {
+        $w = mb_strtolower(trim($w));
+        if ($w === '') continue;
+        $wNip = preg_replace('/\D/', '', $w);
+        if (strlen($wNip) === 10 && $wNip === preg_replace('/\D/', '', $w) && $nip === $wNip) return $w;
+        if ($nazwa !== '' && preg_match('/(?<![\p{L}\p{N}])' . preg_quote($w, '/') . '(?![\p{L}\p{N}])/u', $nazwa)) return $w;
+    }
+    return null;
+}
+
 /**
  * Tworzy dokument EODoK typu "wyciąg_bankowy" (kierunek=przychod, status=w_obiegu,
  * bez pliku źródłowego — kontrola merytoryczna i tak wymaga jego dołączenia, więc

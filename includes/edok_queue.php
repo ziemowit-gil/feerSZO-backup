@@ -376,6 +376,9 @@ function edok_xml_is_sales(string $xml): bool {
  */
 function edok_create_sales_doc(array $d, string $rel, string $ref, string $creator, string $zrodlo = 'xml'): int {
     $zPlik = $zrodlo === 'pdf' ? ' odczytana z pliku PDF (OCR) — sprawdź dane z dokumentem' : ' zaimportowana z pliku XML';
+    if ($zw = edok_zawsze_wydatek((string)($d['kontrahent_nazwa'] ?? ''), (string)($d['kontrahent_nip'] ?? ''))) {
+        throw new RuntimeException('kontrahent „' . $zw . '” to zawsze wydatek, faktura sprzedaży nie została założona');
+    }
     $typ = $d['typ_dokumentu'] === 'faktura_korygujaca' ? 'korekta_sprzedazy' : 'faktura_sprzedazy';
     $nabywca = $d['kontrahent_nazwa'] !== '' ? $d['kontrahent_nazwa'] : '(nabywca bez nazwy)';
     $now = date('Y-m-d H:i:s');
