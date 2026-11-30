@@ -117,16 +117,16 @@ function edokImportStage(array $row): int {
  */
 function edokImportPending(int $userId): array {
     // własne pozycje i pobrane przez agenta CRON (created_by NULL — wspólne dla osób z dostępem do importu)
-    $rows = db_all("SELECT * FROM edok_import_staging WHERE (created_by = ? OR created_by IS NULL) AND status IN ('nowy','blad') ORDER BY id", [$userId]);
+    $rows = db_all("SELECT * FROM edok_import_staging WHERE (created_by = ? OR created_by IS NULL) AND status IN ('nowy','blad','ocr') ORDER BY id", [$userId]);
     $seen = [];
     foreach ($rows as &$r) {
         $r['data'] = json_decode((string)$r['data_json'], true) ?: [];
         $r['warnings'] = json_decode((string)$r['warnings_json'], true) ?: [];
-        $r['dups'] = $r['status'] === 'blad' ? [] : edokImportFindDups($r['data'], (string)$r['kierunek'], (string)$r['ksef_reference']);
+        $r['dups'] = $r['status'] !== 'nowy' ? [] : edokImportFindDups($r['data'], (string)$r['kierunek'], (string)$r['ksef_reference']);
         $r['batch_dup'] = null;
         $key = $r['kierunek'] . '|' . edokImportNrNorm((string)($r['data']['nr_faktury'] ?? ''))
             . ($r['kierunek'] === 'wydatek' ? '|' . preg_replace('/\D/', '', (string)($r['data']['kontrahent_nip'] ?? '')) : '');
-        if ($r['status'] !== 'blad' && edokImportNrNorm((string)($r['data']['nr_faktury'] ?? '')) !== '') {
+        if ($r['status'] === 'nowy' && edokImportNrNorm((string)($r['data']['nr_faktury'] ?? '')) !== '') {
             if (isset($seen[$key])) $r['batch_dup'] = $seen[$key]; else $seen[$key] = (int)$r['id'];
         }
     }
@@ -138,7 +138,7 @@ function edokImportPending(int $userId): array {
 function edokImportDiscard(int $userId, array $ids): int {
     $n = 0;
     foreach ($ids as $id) {
-        $r = db_one("SELECT * FROM edok_import_staging WHERE id = ? AND (created_by = ? OR created_by IS NULL) AND status IN ('nowy','blad')", [(int)$id, $userId]);
+        $r = db_one("SELECT * FROM edok_import_staging WHERE id = ? AND (created_by = ? OR created_by IS NULL) AND status IN ('nowy','blad','ocr')", [(int)$id, $userId]);
         if (!$r) continue;
         if ($r['file_path'] !== '' && is_file(UPLOAD_DIR . $r['file_path'])) @unlink(UPLOAD_DIR . $r['file_path']);
         db_exec("DELETE FROM edok_import_staging WHERE id = ?", [(int)$r['id']]);
@@ -194,22 +194,99 @@ function edokImportKsefFetch(string $from, string $to, string $kierunek): array 
  * $kierunekHint: 'auto' | 'przychod' | 'wydatek'.
  * @return array{ok:bool, error?:string, id?:int}
  */
-function edokImportPdfStage(array $file, string $kierunekHint): array {
+function edokImportPdfStage(array $file, string $kierunekHint, bool $split = true): array {
     require_once dirname(__DIR__, 3) . '/includes/edok_invoice_ocr.php';
-    $ext = strtolower(pathinfo((string)($file['name'] ?? ''), PATHINFO_EXTENSION));
+    $name = (string)($file['name'] ?? '');
+    $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
     if ($ext === 'xml') return edokImportXmlStage($file);
     if (!in_array($ext, EDOK_IMPORT_OCR_EXT, true)) return ['ok' => false, 'error' => 'obsługiwane są PDF, JPG i PNG'];
-    if (($file['size'] ?? 0) > EDOK_OCR_MAX_BYTES) return ['ok' => false, 'error' => 'plik większy niż 12 MB'];
+    if (($file['size'] ?? 0) > 40 * 1024 * 1024) return ['ok' => false, 'error' => 'plik większy niż 40 MB'];
     [$rel, $err] = edok_queue_store_upload($file);
     if ($rel === null) return ['ok' => false, 'error' => $err];
+    $kier = $kierunekHint === 'wydatek' ? 'wydatek' : 'przychod';
+    $meta = json_encode(['hint' => $kierunekHint], JSON_UNESCAPED_UNICODE);
 
+    // Wielostronicowy PDF: jedna strona = jedna faktura (polecenie 2026-11-30). Strony czekają w poczekalni na odczyt
+    // (status „ocr”), a przeglądarka zleca odczyt strona po stronie (/ocr) — jeden odczyt to kilkanaście sekund.
+    if ($ext === 'pdf' && $split) {
+        $pages = edokImportSplitPdf(UPLOAD_DIR . $rel);
+        if (count($pages) > 1) {
+            $ids = [];
+            foreach ($pages as $n => $bytes) {
+                $ids[] = edokImportStage(['source' => 'pdf', 'kierunek' => $kier, 'file_path' => edok_queue_save_bytes($bytes, 'pdf'),
+                    'orig_name' => $name . ' (str. ' . ($n + 1) . ')', 'status' => 'ocr', 'data_json' => $meta]);
+            }
+            @unlink(UPLOAD_DIR . $rel);
+            return ['ok' => true, 'pages' => count($ids), 'pending' => $ids];
+        }
+    }
+    if (filesize(UPLOAD_DIR . $rel) > EDOK_OCR_MAX_BYTES) {
+        $id = edokImportStage(['source' => 'pdf', 'kierunek' => $kier, 'file_path' => $rel, 'orig_name' => $name, 'status' => 'blad', 'error' => 'plik większy niż 12 MB, za duży do odczytu']);
+        return ['ok' => false, 'error' => 'plik większy niż 12 MB, za duży do odczytu', 'id' => $id];
+    }
+    $id = edokImportStage(['source' => 'pdf', 'kierunek' => $kier, 'file_path' => $rel, 'orig_name' => $name, 'status' => 'ocr', 'data_json' => $meta]);
+    return edokImportOcrRow($id);
+}
+
+/**
+ * Dzieli PDF na jednostronicowe PDF-y (bajty). [] = jedna strona albo nie udało się podzielić (wtedy plik idzie w całości).
+ * Najpierw FPDI (czysty PHP), a gdy nie umie odczytać pliku (np. skompresowane xref) — qpdf z serwera. Najwyżej 80 stron.
+ */
+function edokImportSplitPdf(string $abs): array {
+    try {
+        require_once dirname(__DIR__, 3) . '/includes/fpdf/fpdf.php';            // FPDI dziedziczy po FPDF (jak edok_build_monthly_combined)
+        require_once dirname(__DIR__, 3) . '/includes/fpdi/autoload_fpdi.php';
+        $src = new \setasign\Fpdi\Fpdi();
+        $n = $src->setSourceFile($abs);
+        if ($n <= 1) return [];
+        $out = [];
+        for ($p = 1; $p <= min($n, 80); $p++) {
+            $pdf = new \setasign\Fpdi\Fpdi();
+            $pdf->setSourceFile($abs);
+            $tpl = $pdf->importPage($p);
+            $sz = $pdf->getTemplateSize($tpl);
+            $pdf->AddPage($sz['orientation'], [$sz['width'], $sz['height']]);
+            $pdf->useTemplate($tpl);
+            $out[] = $pdf->Output('S');
+        }
+        return $out;
+    } catch (\Throwable $e) { /* niżej qpdf */ }
+    $qpdf = '';
+    foreach (['/usr/local/bin/qpdf', '/usr/bin/qpdf', '/opt/homebrew/bin/qpdf'] as $c) if (is_executable($c)) { $qpdf = $c; break; }
+    if ($qpdf === '' || !function_exists('exec')) return [];
+    $o = []; $rc = 1;
+    @exec(escapeshellarg($qpdf) . ' --show-npages ' . escapeshellarg($abs) . ' 2>/dev/null', $o, $rc);
+    $n = (int)($o[0] ?? 0);
+    if ($rc !== 0 || $n <= 1) return [];
+    $dir = rtrim(sys_get_temp_dir(), '/') . '/edok_split_' . bin2hex(random_bytes(5));
+    @mkdir($dir, 0700, true);
+    @exec(escapeshellarg($qpdf) . ' --split-pages ' . escapeshellarg($abs) . ' ' . escapeshellarg($dir . '/s-%d.pdf') . ' 2>/dev/null', $o2, $rc2);
+    $files = glob($dir . '/s-*.pdf') ?: [];
+    natsort($files);
+    $out = [];
+    foreach (array_slice(array_values($files), 0, 80) as $f) $out[] = (string)file_get_contents($f);
+    foreach ($files as $f) @unlink($f);
+    @rmdir($dir);
+    return count($out) > 1 ? $out : [];
+}
+
+/**
+ * Odczyt przez Claude pozycji poczekalni w stanie „ocr” (plik już zapisany): rozpoznanie kierunku po NIP, lista
+ * „zawsze wydatek”, kontrahent sprzedaży = nabywca. Wynik: status „nowy” albo „blad”.
+ * @return array{ok:bool, id:int, error?:string}
+ */
+function edokImportOcrRow(int $id): array {
+    require_once dirname(__DIR__, 3) . '/includes/edok_invoice_ocr.php';
+    $row = db_one("SELECT * FROM edok_import_staging WHERE id = ? AND status = 'ocr'", [$id]);
+    if (!$row) return ['ok' => false, 'id' => $id, 'error' => 'ta pozycja jest już odczytana albo usunięta'];
+    $kierunekHint = (string)((json_decode((string)$row['data_json'], true) ?: [])['hint'] ?? 'auto');
+    $rel = (string)$row['file_path'];
     $r = edok_invoice_ocr(UPLOAD_DIR . $rel);
     require_once dirname(__DIR__, 2) . '/audit_logs/logic/audit_logs.php';   // w tej trasie bootstrap go nie ładuje (był fatal po odczycie PDF)
     audit_log('edok.import_ocr', ['ok' => $r['ok'], 'file' => $rel], (int)(current_user()['id'] ?? 0) ?: null);
     if (!$r['ok']) {
-        $id = edokImportStage(['source' => 'pdf', 'kierunek' => $kierunekHint === 'wydatek' ? 'wydatek' : 'przychod', 'file_path' => $rel,
-            'orig_name' => (string)$file['name'], 'status' => 'blad', 'error' => (string)$r['error']]);
-        return ['ok' => false, 'error' => (string)$r['error'], 'id' => $id];
+        db_exec("UPDATE edok_import_staging SET status = 'blad', error = ? WHERE id = ?", [(string)$r['error'], $id]);
+        return ['ok' => false, 'id' => $id, 'error' => (string)$r['error']];
     }
 
     $o = $r['data'];
@@ -235,8 +312,8 @@ function edokImportPdfStage(array $file, string $kierunekHint): array {
         $d['kontrahent_nip'] = $buyerNip;
         if ($sellerNip !== '' && $org && !in_array($sellerNip, $org, true)) $warn[] = 'Sprzedawcą na dokumencie nie jest organizacja — sprawdź, czy to na pewno faktura sprzedaży.';
     }
-    $id = edokImportStage(['source' => 'pdf', 'kierunek' => $kierunek, 'file_path' => $rel, 'orig_name' => (string)$file['name'],
-        'data_json' => json_encode($d, JSON_UNESCAPED_UNICODE), 'warnings_json' => json_encode(array_values($warn), JSON_UNESCAPED_UNICODE)]);
+    db_exec("UPDATE edok_import_staging SET status = 'nowy', kierunek = ?, data_json = ?, warnings_json = ?, error = '' WHERE id = ?",
+        [$kierunek, json_encode($d, JSON_UNESCAPED_UNICODE), json_encode(array_values($warn), JSON_UNESCAPED_UNICODE), $id]);
     return ['ok' => true, 'id' => $id];
 }
 

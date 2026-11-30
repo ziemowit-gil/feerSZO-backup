@@ -61,7 +61,21 @@ final class EdokImportController
             $f = $_FILES['file'] ?? null;
             if (!$f || ($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) return ['ok' => false, 'error' => 'nie przesłano pliku (kod ' . (int)($f['error'] ?? 4) . ')'];
             $hint = in_array($_POST['kierunek'] ?? '', ['przychod', 'wydatek'], true) ? $_POST['kierunek'] : 'auto';
-            return edokImportPdfStage($f, $hint);
+            return edokImportPdfStage($f, $hint, ($_POST['split'] ?? '1') === '1');
+        });
+    }
+
+    /** AJAX: odczyt jednej strony/pliku czekającego w poczekalni (status „ocr”). */
+    public function ocr(): array {
+        return $this->json(function () {
+            $id = (int)($_POST['id'] ?? 0);
+            $own = db_one("SELECT 1 FROM edok_import_staging WHERE id = ? AND (created_by = ? OR created_by IS NULL)", [$id, $this->userId()]);
+            if (!$own) return ['ok' => false, 'id' => $id, 'error' => 'brak takiej pozycji'];
+            try { return edokImportOcrRow($id); }
+            catch (\Throwable $e) {   // bez tego pozycja zostałaby w „ocr” i strona próbowałaby ją odczytywać w kółko
+                db_exec("UPDATE edok_import_staging SET status = 'blad', error = ? WHERE id = ? AND status = 'ocr'", ['błąd serwera: ' . $e->getMessage(), $id]);
+                throw $e;
+            }
         });
     }
 
@@ -118,16 +132,18 @@ final class EdokImportController
         return edokMonthValid($ym) ? $ym : edokMonthDefault();
     }
 
-    private function monthBack(string $ym, string $anchor = ''): ?string {
-        return Router::redirect(route('edokMonth.index', ['ym' => $ym]) . ($anchor !== '' ? '#' . $anchor : ''));
+    /** Powrót do kreatora na wskazany krok (1 miesiąc, 2 pliki, 3 opis, 4 dopasowanie, 5 braki, 6 zakończenie). */
+    private function monthBack(string $ym, int $krok = 1): ?string {
+        return Router::redirect(route('edokMonth.index', ['ym' => $ym, 'krok' => $krok]));
     }
 
     public function month(): string {
         $ym = $this->ym();
+        $krok = max(1, min(6, (int)($_GET['krok'] ?? 1)));
         $st = edokMonthState($ym);
         $ksefOn = org_setting('kdok_ksef_enabled') === '1';
         $ocrOn = edok_ocr_key_present();
-        return $this->page('Rozlicz miesiąc — EODoK', Router::view(__DIR__ . '/../view/month.php', compact('ym', 'st', 'ksefOn', 'ocrOn')));
+        return $this->page('Kreator rozliczenia — EODoK', Router::view(__DIR__ . '/../view/month.php', compact('ym', 'krok', 'st', 'ksefOn', 'ocrOn')));
     }
 
     public function monthKsef(): ?string {
@@ -136,7 +152,7 @@ final class EdokImportController
         [$from, $to] = edokMonthRange($ym);
         $res = edokImportAutoRun(0, false, $from, min($to, date('Y-m-d')));
         flash_set('info', implode(' ', $res['lines']));
-        return $this->monthBack($ym, 'krok1');
+        return $this->monthBack($ym, 2);
     }
 
     /** AJAX: jeden plik (wyciąg albo faktura) — przeglądarka wysyła pliki po kolei. */
@@ -161,7 +177,7 @@ final class EdokImportController
             edokImportSeqStart($res['doc_ids'], 'Rozliczenie ' . edokMonthLabel($ym));
             return Router::redirect(edokImportSeqUrl($res['doc_ids'][0]));
         }
-        return $this->monthBack($ym, 'krok1');
+        return $this->monthBack($ym, 3);
     }
 
     public function monthStatements(): ?string {
@@ -170,13 +186,13 @@ final class EdokImportController
         $r = edokMonthStatements($_FILES['file'] ?? [], $this->userId());
         flash_set($r['errors'] && !$r['added'] ? 'danger' : 'success', "Wyciągi: nowych operacji {$r['added']}, już zapisanych {$r['duplicates']}, dopasowano automatycznie {$r['matched']}."
             . ($r['errors'] ? ' ' . implode('; ', $r['errors']) : ''));
-        return $this->monthBack($ym, 'krok3');
+        return $this->monthBack($ym, 4);
     }
 
     public function monthMatch(): ?string {
         $ym = $this->ym();
         flash_set('success', 'Dopasowano automatycznie: ' . edok_bank_auto_match() . '.');
-        return $this->monthBack($ym, 'krok3');
+        return $this->monthBack($ym, 4);
     }
 
     public function monthAssign(): ?string {
@@ -190,7 +206,7 @@ final class EdokImportController
         }
         $err = $docId ? edok_bank_assign($txId, $docId) : 'Nie znaleziono dokumentu' . ($num !== '' ? ' „' . $num . '”' : '') . '.';
         flash_set($err ? 'danger' : 'success', $err ?: 'Powiązano operację z dokumentem.');
-        return $this->monthBack($ym, 'krok3');
+        return $this->monthBack($ym, 4);
     }
 
     public function monthIgnore(): ?string {
@@ -198,7 +214,7 @@ final class EdokImportController
         $note = mb_substr(trim((string)($_POST['note'] ?? '')), 0, 200) ?: 'Pominięta przy rozliczeniu ' . edokMonthLabel($ym);
         db_exec("UPDATE edok_bank_tx SET ignored=1, ignore_note=? WHERE id=? AND doc_id IS NULL", [$note, (int)($_POST['tx_id'] ?? 0)]);
         flash_set('info', 'Operację pominięto. Przywrócisz ją na stronie wyciągów, w zakładce „Pominięte”.');
-        return $this->monthBack($ym, 'krok3');
+        return $this->monthBack($ym, 4);
     }
 
     private function page(string $title, string $body): string {

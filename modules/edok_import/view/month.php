@@ -1,8 +1,10 @@
 <?php
 /**
- * „Rozlicz miesiąc”: wrzucenie plików (wyciągi i faktury razem), KSeF za miesiąc, dopasowanie operacji, braki.
- * @var string $ym  RRRR-MM
- * @var array  $st  edokMonthState()
+ * Kreator rozliczenia miesiąca (jeden krok na ekranie):
+ *   1 Miesiąc · 2 Pliki (wyciągi + faktury, KSeF) · 3 Opis nowych dokumentów · 4 Dopasowanie operacji · 5 Braki · 6 Zakończenie.
+ * @var string $ym   RRRR-MM
+ * @var int    $krok 1–6
+ * @var array  $st   edokMonthState()
  * @var bool   $ksefOn
  * @var bool   $ocrOn
  */
@@ -10,35 +12,75 @@ $prev = date('Y-m', strtotime($ym . '-01 -1 month'));
 $next = date('Y-m', strtotime($ym . '-01 +1 month'));
 $fmt = fn(float $v) => number_format(round($v, 2), 2, ',', "\u{00A0}");
 $fmtDate = fn($d) => preg_match('/^(\d{4})-(\d{2})-(\d{2})/', (string)$d, $m) ? "{$m[3]}.{$m[2]}.{$m[1]}" : (string)$d;
-$listUrl = fn(string $kier) => APP_URL . '/edok/index.php?' . http_build_query(['mies' => $ym, 'kierunek' => $kier]);
+$listUrl = fn(string $kier) => APP_URL . '/edok/index.php?' . http_build_query(array_filter(['mies' => $ym, 'kierunek' => $kier]));
+$stepUrl = fn(int $k, ?string $m = null) => route('edokMonth.index', ['ym' => $m ?? $ym, 'krok' => $k]);
 $open = count($st['tx_open']);
+$kroki = [
+    1 => ['Miesiąc', ''],
+    2 => ['Pliki', $st['staging'] ? $st['staging'] . ' w poczekalni' : ''],
+    3 => ['Opis', count($st['to_describe']) ? count($st['to_describe']) . ' do opisania' : 'gotowe'],
+    4 => ['Dopasowanie', $st['tx'] ? ($open ? $open . ' bez dokumentu' : 'gotowe') : 'brak wyciągów'],
+    5 => ['Braki', count($st['docs_open']) ? count($st['docs_open']) . ' bez operacji' : 'gotowe'],
+    6 => ['Zakończenie', $st['in_flow'] ? $st['in_flow'] . ' w obiegu' : ''],
+];
+$done = fn(int $k) => $kroki[$k][1] === 'gotowe';
 ?>
+<style>
+.mk-steps { display: flex; flex-wrap: wrap; gap: .25rem; list-style: none; padding: 0; margin: 0 0 1rem; }
+.mk-steps li { flex: 1 1 9rem; }
+.mk-steps a { display: block; height: 100%; padding: .5rem .75rem; border: 2px solid #ced4da; background: #fff; color: #212529; text-decoration: none; }
+.mk-steps a:hover { background: #f1f5f9; }
+.mk-steps a:focus-visible { outline: 3px solid #0072c6; outline-offset: 1px; }
+.mk-steps a[aria-current="step"] { border-color: #0072c6; background: #e6f1fa; }
+.mk-steps .mk-n { font-weight: 700; margin-right: .35rem; }
+.mk-steps .mk-s { display: block; font-size: .8125rem; color: #495057; }
+.mk-steps .mk-ok .mk-s { color: #146c43; }
+.mk-nav { display: flex; justify-content: space-between; gap: .5rem; margin: 1rem 0 2rem; }
+</style>
+
 <div class="d-flex align-items-center flex-wrap mb-3 gap-2">
   <a href="<?= APP_URL ?>/edok/index.php" class="btn btn-sm btn-outline-secondary" aria-label="Wróć do listy EODoK"><i class="bi bi-arrow-left" aria-hidden="true"></i></a>
-  <h1 class="h4 mb-0"><i class="bi bi-calendar2-check" aria-hidden="true"></i> Rozlicz miesiąc: <?= h(edokMonthLabel($ym)) ?></h1>
-  <nav class="ms-auto d-flex gap-1 align-items-center" aria-label="Wybór miesiąca">
-    <a class="btn btn-sm btn-outline-secondary" href="<?= h(route('edokMonth.index', ['ym' => $prev])) ?>" aria-label="Poprzedni miesiąc: <?= h(edokMonthLabel($prev)) ?>"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
-    <form method="get" action="<?= h(route('edokMonth.index')) ?>" class="d-flex gap-1">
-      <?= route_field('edokMonth.index') ?>
-      <label for="m_ym" class="visually-hidden">Miesiąc</label>
-      <input type="month" id="m_ym" name="ym" value="<?= h($ym) ?>" class="form-control form-control-sm" onchange="this.form.submit()">
-      <noscript><button class="btn btn-sm btn-outline-secondary">Pokaż</button></noscript>
-    </form>
-    <a class="btn btn-sm btn-outline-secondary" href="<?= h(route('edokMonth.index', ['ym' => $next])) ?>" aria-label="Następny miesiąc: <?= h(edokMonthLabel($next)) ?>"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
-  </nav>
+  <h1 class="h4 mb-0"><i class="bi bi-calendar2-check" aria-hidden="true"></i> Kreator rozliczenia: <?= h(edokMonthLabel($ym)) ?></h1>
 </div>
 
 <?= flash_html() ?>
 
-<ul class="list-unstyled row g-2 mb-3" aria-label="Stan miesiąca">
-  <li class="col-6 col-lg-3"><a class="d-block border rounded p-2 h-100 text-decoration-none text-body" href="<?= h($listUrl('')) ?>"><span class="h4 d-block mb-0"><?= (int)$st['docs'] ?></span>dokumentów w miesiącu</a></li>
-  <li class="col-6 col-lg-3"><div class="border rounded p-2 h-100"><a class="d-block text-success fw-semibold text-decoration-none" href="<?= h($listUrl('przychod')) ?>">+<?= h($fmt($st['in'])) ?> zł przychody</a><a class="d-block text-danger fw-semibold text-decoration-none" href="<?= h($listUrl('wydatek')) ?>">−<?= h($fmt($st['out'])) ?> zł wydatki</a></div></li>
-  <li class="col-6 col-lg-3"><a class="d-block border rounded p-2 h-100 text-decoration-none text-body<?= $open ? ' border-warning' : ' border-success' ?>" href="#krok3"><span class="h4 d-block mb-0"><?= (int)$st['tx_done'] ?> / <?= (int)$st['tx'] ?></span>operacji z wyciągów rozliczonych</a></li>
-  <li class="col-6 col-lg-3"><a class="d-block border rounded p-2 h-100 text-decoration-none text-body<?= $st['docs_open'] ? ' border-warning' : '' ?>" href="#krok4"><span class="h4 d-block mb-0"><?= count($st['docs_open']) ?></span>dokumentów bez operacji z wyciągu</a></li>
-</ul>
+<nav aria-label="Kroki rozliczenia">
+  <ol class="mk-steps">
+    <?php foreach ($kroki as $k => [$nazwa, $stan]): ?>
+    <li class="<?= $done($k) ? 'mk-ok' : '' ?>"><a href="<?= h($stepUrl($k)) ?>"<?= $k === $krok ? ' aria-current="step"' : '' ?>>
+      <span class="mk-n"><?= $k ?>.</span><?= h($nazwa) ?><?= $done($k) ? ' <i class="bi bi-check-circle-fill text-success" aria-hidden="true"></i>' : '' ?>
+      <?php if ($stan !== ''): ?><span class="mk-s"><?= h($stan) ?></span><?php endif; ?></a></li>
+    <?php endforeach; ?>
+  </ol>
+</nav>
 
-<section class="card shadow-sm mb-3" id="krok1" aria-labelledby="k1">
-  <div class="card-header py-2"><h2 class="h6 mb-0" id="k1">1. Wrzuć pliki za miesiąc: wyciągi i faktury</h2></div>
+<?php if ($krok === 1): ?>
+<section class="card shadow-sm" aria-labelledby="k1">
+  <div class="card-header py-2"><h2 class="h6 mb-0" id="k1">1. Który miesiąc rozliczasz?</h2></div>
+  <div class="card-body">
+    <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+      <a class="btn btn-sm btn-outline-secondary" href="<?= h($stepUrl(1, $prev)) ?>"><i class="bi bi-chevron-left" aria-hidden="true"></i> <?= h(edokMonthLabel($prev)) ?></a>
+      <form method="get" action="<?= h(route('edokMonth.index')) ?>" class="d-flex gap-1 align-items-center">
+        <?= route_field('edokMonth.index') ?><input type="hidden" name="krok" value="1">
+        <label for="m_ym" class="small">Miesiąc</label>
+        <input type="month" id="m_ym" name="ym" value="<?= h($ym) ?>" class="form-control form-control-sm" onchange="this.form.submit()">
+        <noscript><button class="btn btn-sm btn-outline-secondary">Pokaż</button></noscript>
+      </form>
+      <a class="btn btn-sm btn-outline-secondary" href="<?= h($stepUrl(1, $next)) ?>"><?= h(edokMonthLabel($next)) ?> <i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+    </div>
+    <ul class="list-unstyled row g-2 mb-0" aria-label="Stan miesiąca">
+      <li class="col-6 col-lg-3"><a class="d-block border rounded p-2 h-100 text-decoration-none text-body" href="<?= h($listUrl('')) ?>"><span class="h4 d-block mb-0"><?= (int)$st['docs'] ?></span>dokumentów w miesiącu</a></li>
+      <li class="col-6 col-lg-3"><div class="border rounded p-2 h-100"><a class="d-block text-success fw-semibold text-decoration-none" href="<?= h($listUrl('przychod')) ?>">+<?= h($fmt($st['in'])) ?> zł przychody</a><a class="d-block text-danger fw-semibold text-decoration-none" href="<?= h($listUrl('wydatek')) ?>">−<?= h($fmt($st['out'])) ?> zł wydatki</a></div></li>
+      <li class="col-6 col-lg-3"><div class="border rounded p-2 h-100"><span class="h4 d-block mb-0"><?= (int)$st['tx_done'] ?> / <?= (int)$st['tx'] ?></span>operacji z wyciągów rozliczonych</div></li>
+      <li class="col-6 col-lg-3"><div class="border rounded p-2 h-100"><span class="h4 d-block mb-0"><?= (int)$st['in_flow'] ?></span>dokumentów w obiegu</div></li>
+    </ul>
+  </div>
+</section>
+
+<?php elseif ($krok === 2): ?>
+<section class="card shadow-sm" aria-labelledby="k2">
+  <div class="card-header py-2"><h2 class="h6 mb-0" id="k2">2. Wrzuć pliki za <?= h(edokMonthLabel($ym)) ?>: wyciągi i faktury</h2></div>
   <div class="card-body">
     <form id="mFiles" class="d-flex flex-wrap gap-2 align-items-end">
       <div class="flex-grow-1">
@@ -46,6 +88,10 @@ $open = count($st['tx_open']);
         <input type="file" id="m_files" class="form-control" multiple required accept=".sta,.txt,.mt940,.exp,.pli,.csv,.pdf,.jpg,.jpeg,.png,.xml" aria-describedby="m_files_h">
       </div>
       <button class="btn btn-primary" id="m_btn"><i class="bi bi-upload" aria-hidden="true"></i> Wgraj i rozlicz</button>
+      <div class="w-100"><div class="form-check mb-0">
+        <input type="checkbox" class="form-check-input" id="m_split" checked>
+        <label class="form-check-label small" for="m_split">Jedna strona = jedna faktura (wielostronicowy PDF dzielony na strony)</label>
+      </div></div>
     </form>
     <p class="form-text mb-0" id="m_files_h">System sam rozpozna wyciąg i fakturę. Faktury bez duplikatu staną się dokumentami, a operacje z wyciągów połączą się z nimi automatycznie.<?= $ocrOn ? '' : ' Brak klucza Anthropic API, więc PDF-y nie zostaną odczytane.' ?></p>
     <ol id="m_progress" class="small mt-2 mb-0 ps-3" aria-live="polite"></ol>
@@ -57,30 +103,56 @@ $open = count($st['tx_open']);
       <?php if ($st['staging']): ?>
       <a class="btn btn-sm btn-outline-warning" href="<?= h(route('edokImport.index')) ?>"><i class="bi bi-files" aria-hidden="true"></i> Do sprawdzenia w poczekalni: <?= (int)$st['staging'] ?></a>
       <?php endif; ?>
-      <?php if ($st['queue']): ?>
-      <a class="btn btn-sm btn-outline-secondary" href="<?= APP_URL ?>/edok/queue.php"><i class="bi bi-inboxes" aria-hidden="true"></i> Kolejka do opisu: <?= (int)$st['queue'] ?></a>
-      <?php endif; ?>
     </div>
     <form method="post" action="<?= h(route('edokMonth.commit')) ?>" id="mCommit" class="d-none"><?= Router::csrfField() ?><input type="hidden" name="ym" value="<?= h($ym) ?>"></form>
   </div>
 </section>
 
-<section class="card shadow-sm mb-3" id="krok2" aria-labelledby="k2">
-  <div class="card-header py-2"><h2 class="h6 mb-0" id="k2">2. Opisz nowe dokumenty</h2></div>
-  <div class="card-body small">
-    Nowe dokumenty opiszesz po kolei z <a href="<?= h(route('edokImport.index')) ?>">poczekalni importu</a> („Opisz je po kolei”), a skany zakupów z <a href="<?= APP_URL ?>/edok/queue.php">kolejki do opisu</a>.
+<?php elseif ($krok === 3): ?>
+<section class="card shadow-sm" aria-labelledby="k3">
+  <div class="card-header py-2 d-flex align-items-center gap-2 flex-wrap">
+    <h2 class="h6 mb-0" id="k3">3. Opisz nowe dokumenty</h2>
+    <?php if ($st['to_describe']): ?>
+    <form method="post" action="<?= h(route('edokImport.seqStart')) ?>" class="ms-auto"><?= Router::csrfField() ?>
+      <input type="hidden" name="label" value="Rozliczenie <?= h(edokMonthLabel($ym)) ?>">
+      <?php foreach ($st['to_describe'] as $d): ?><input type="hidden" name="ids[]" value="<?= (int)$d['id'] ?>"><?php endforeach; ?>
+      <button class="btn btn-sm btn-primary"><i class="bi bi-play-fill" aria-hidden="true"></i> Opisz po kolei (<?= count($st['to_describe']) ?>)</button>
+    </form>
+    <?php endif; ?>
   </div>
+  <?php if (!$st['to_describe']): ?>
+  <p class="text-success small m-3"><i class="bi bi-check-circle" aria-hidden="true"></i> Wszystkie dokumenty w obiegu z tego miesiąca mają dekretację.<?= $st['queue'] ? ' W kolejce do opisu czekają jeszcze skany: <a href="' . APP_URL . '/edok/queue.php">' . (int)$st['queue'] . '</a>.' : '' ?></p>
+  <?php else: ?>
+  <p class="small text-muted mx-3 mt-2 mb-1">Dokumenty w obiegu bez opisu i dekretacji (rodzaju działalności). „Opisz po kolei” otwiera je jeden po drugim z okienkiem edycji.<?= $st['queue'] ? ' Skany zakupów czekają w <a href="' . APP_URL . '/edok/queue.php">kolejce do opisu</a> (' . (int)$st['queue'] . ').' : '' ?></p>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0 small">
+      <caption class="visually-hidden">Dokumenty do opisania</caption>
+      <thead class="table-light"><tr><th scope="col">Dokument</th><th scope="col">Kontrahent</th><th scope="col">Data</th><th scope="col" class="text-end">Kwota</th></tr></thead>
+      <tbody>
+      <?php foreach ($st['to_describe'] as $d): $hint = edok_bank_doc_hint($d); $in = ($d['kierunek'] ?? 'wydatek') === 'przychod'; ?>
+        <tr>
+          <td><a href="<?= h($hint['url']) ?>" data-doc-tip title="<?= h(edok_bank_doc_title($hint)) ?>"><?= h($hint['number']) ?></a><div class="text-muted"><?= h($hint['typ']) ?><?= $hint['nr_faktury'] !== '' ? ' ' . h($hint['nr_faktury']) : '' ?></div></td>
+          <td><?= h($hint['kontrahent']) ?></td>
+          <td class="text-nowrap"><?= h($hint['data']) ?></td>
+          <td class="text-end text-nowrap fw-semibold <?= $in ? 'text-success' : 'text-danger' ?>"><?= $in ? '+' : '−' ?><?= h($hint['kwota']) ?></td>
+        </tr>
+      <?php endforeach; ?>
+      </tbody>
+    </table>
+  </div>
+  <?php endif; ?>
 </section>
 
-<section class="card shadow-sm mb-3" id="krok3" aria-labelledby="k3">
+<?php elseif ($krok === 4): ?>
+<section class="card shadow-sm" aria-labelledby="k4">
   <div class="card-header py-2 d-flex align-items-center gap-2 flex-wrap">
-    <h2 class="h6 mb-0" id="k3">3. Dopasuj operacje z wyciągów</h2>
+    <h2 class="h6 mb-0" id="k4">4. Dopasuj operacje z wyciągów</h2>
     <span class="badge <?= $open ? 'bg-warning text-dark' : 'bg-success' ?>"><?= $open ? $open . ' bez dokumentu' : 'wszystkie rozliczone' ?></span>
     <form method="post" action="<?= h(route('edokMonth.match')) ?>" class="ms-auto"><?= Router::csrfField() ?><input type="hidden" name="ym" value="<?= h($ym) ?>">
       <button class="btn btn-sm btn-outline-success"><i class="bi bi-magic" aria-hidden="true"></i> Dopasuj automatycznie</button></form>
   </div>
   <?php if (!$st['tx']): ?>
-  <p class="text-muted small m-3">Brak operacji z wyciągów za ten miesiąc. Wrzuć wyciągi w kroku 1.</p>
+  <p class="text-muted small m-3">Brak operacji z wyciągów za ten miesiąc. Wrzuć wyciągi w <a href="<?= h($stepUrl(2)) ?>">kroku 2</a>.</p>
   <?php elseif (!$open): ?>
   <p class="text-success small m-3"><i class="bi bi-check-circle" aria-hidden="true"></i> Każda operacja ma dokument albo jest pominięta.</p>
   <?php else: ?>
@@ -100,12 +172,12 @@ $open = count($st['tx_open']);
           <td class="text-end text-nowrap fw-semibold font-monospace <?= $wplyw ? 'text-success' : 'text-danger' ?>"><?= $wplyw ? '+' : '−' ?><?= h($fmt((float)$t['kwota'])) ?></td>
           <td><?= h($t['kontrahent_nazwa'] ?: '—') ?><div class="text-muted"><?= h(mb_substr((string)$t['tytul'], 0, 90)) ?></div></td>
           <td>
-            <?php foreach ($cands as $c): $hint = edok_bank_doc_hint($c['doc']); ?>
+            <?php foreach ($cands as $c): $hint = edok_bank_doc_hint($c['doc']); $isPick = $pick && (int)$pick['doc']['id'] === (int)$c['doc']['id']; ?>
             <form method="post" action="<?= h(route('edokMonth.assign')) ?>" class="d-flex align-items-center gap-1 mb-1"><?= Router::csrfField() ?>
               <input type="hidden" name="ym" value="<?= h($ym) ?>"><input type="hidden" name="tx_id" value="<?= (int)$t['id'] ?>"><input type="hidden" name="doc_id" value="<?= (int)$c['doc']['id'] ?>">
-              <button class="btn btn-sm py-0 <?= $pick && (int)$pick['doc']['id'] === (int)$c['doc']['id'] ? 'btn-success' : 'btn-outline-success' ?>" aria-label="Powiąż z <?= h($hint['number']) ?>"><i class="bi bi-link-45deg" aria-hidden="true"></i></button>
+              <button class="btn btn-sm py-0 <?= $isPick ? 'btn-success' : 'btn-outline-success' ?>" aria-label="Powiąż z <?= h($hint['number']) ?>"><i class="bi bi-link-45deg" aria-hidden="true"></i></button>
               <span><a href="<?= h($hint['url']) ?>" target="_blank" rel="noopener" data-doc-tip title="<?= h(edok_bank_doc_title($hint)) ?>"><?= h($hint['number']) ?></a> · <?= h(mb_substr($hint['kontrahent'], 0, 28)) ?> · <?= h($hint['kwota']) ?>
-                <span class="text-muted">(<?= h(implode(', ', $c['reasons'])) ?>)</span><?= $pick && (int)$pick['doc']['id'] === (int)$c['doc']['id'] ? ' <span class="badge text-bg-success">pewne</span>' : '' ?></span>
+                <span class="text-muted">(<?= h(implode(', ', $c['reasons'])) ?>)</span><?= $isPick ? ' <span class="badge text-bg-success">pewne</span>' : '' ?></span>
             </form>
             <?php endforeach; ?>
             <div data-doc-picker data-kierunek="<?= $wplyw ? 'przychod' : 'wydatek' ?>">
@@ -133,8 +205,9 @@ $open = count($st['tx_open']);
   <?php endif; ?>
 </section>
 
-<section class="card shadow-sm mb-3" id="krok4" aria-labelledby="k4">
-  <div class="card-header py-2"><h2 class="h6 mb-0" id="k4">4. Dokumenty bez operacji z wyciągu <span class="badge <?= $st['docs_open'] ? 'bg-warning text-dark' : 'bg-success' ?>"><?= count($st['docs_open']) ?></span></h2></div>
+<?php elseif ($krok === 5): ?>
+<section class="card shadow-sm" aria-labelledby="k5">
+  <div class="card-header py-2"><h2 class="h6 mb-0" id="k5">5. Dokumenty bez operacji z wyciągu <span class="badge <?= $st['docs_open'] ? 'bg-warning text-dark' : 'bg-success' ?>"><?= count($st['docs_open']) ?></span></h2></div>
   <?php if (!$st['docs_open']): ?>
   <p class="text-success small m-3"><i class="bi bi-check-circle" aria-hidden="true"></i> Każdy dokument z tego miesiąca ma operację z wyciągu albo jest opłacony inaczej.</p>
   <?php else: ?>
@@ -159,17 +232,30 @@ $open = count($st['tx_open']);
   <?php endif; ?>
 </section>
 
-<section class="card shadow-sm mb-4" aria-labelledby="k5">
-  <div class="card-header py-2"><h2 class="h6 mb-0" id="k5">5. Zakończ</h2></div>
-  <div class="card-body small d-flex flex-wrap gap-2">
-    <a class="btn btn-sm btn-outline-secondary" href="<?= APP_URL ?>/edok/index.php?status=w_obiegu">Dokumenty w obiegu do akceptacji</a>
-    <a class="btn btn-sm btn-outline-secondary" href="<?= APP_URL ?>/edok/preliminarz.php">Preliminarz płatności</a>
-    <a class="btn btn-sm btn-outline-primary" href="<?= APP_URL ?>/edok/dla_ksiegowego.php">Dla księgowego (PDF/Excel)</a>
+<?php else: ?>
+<section class="card shadow-sm" aria-labelledby="k6">
+  <div class="card-header py-2"><h2 class="h6 mb-0" id="k6">6. Zakończenie</h2></div>
+  <div class="card-body small">
+    <ol class="mb-3">
+      <li>Doprowadź dokumenty do akceptacji: w obiegu jest <?= (int)$st['in_flow'] ?> dok. z tego miesiąca.
+        <a href="<?= APP_URL ?>/edok/pending.php">Czeka na Twoją akceptację</a> · <a href="<?= h(APP_URL . '/edok/index.php?' . http_build_query(['status' => 'w_obiegu', 'mies' => $ym])) ?>">w obiegu z <?= h(edokMonthLabel($ym)) ?></a>.</li>
+      <li>Zapłać zaakceptowane wydatki z <a href="<?= APP_URL ?>/edok/preliminarz.php">Preliminarza płatności</a>, tam też przelew do ZUS.</li>
+      <li>Przekaż księgowości: <a href="<?= APP_URL ?>/edok/dla_ksiegowego.php">Dla księgowego (PDF/Excel)</a>.</li>
+    </ol>
+    <p class="mb-0">Stan miesiąca: <?= (int)$st['docs'] ?> dokumentów, <span class="text-success fw-semibold">+<?= h($fmt($st['in'])) ?> zł</span>, <span class="text-danger fw-semibold">−<?= h($fmt($st['out'])) ?> zł</span>, operacje z wyciągów rozliczone <?= (int)$st['tx_done'] ?> z <?= (int)$st['tx'] ?>.</p>
   </div>
 </section>
+<?php endif; ?>
+
+<nav class="mk-nav" aria-label="Nawigacja kreatora">
+  <?php if ($krok > 1): ?><a class="btn btn-outline-secondary" href="<?= h($stepUrl($krok - 1)) ?>"><i class="bi bi-arrow-left" aria-hidden="true"></i> Wstecz: <?= h($kroki[$krok - 1][0]) ?></a><?php else: ?><span></span><?php endif; ?>
+  <?php if ($krok < 6): ?><a class="btn btn-primary" href="<?= h($stepUrl($krok + 1)) ?>">Dalej: <?= h($kroki[$krok + 1][0]) ?> <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+  <?php else: ?><a class="btn btn-primary" href="<?= APP_URL ?>/edok/index.php">Wróć do listy EODoK</a><?php endif; ?>
+</nav>
 
 <script src="<?= APP_URL ?>/modules/edok_import/view/docPicker.js?v=1" data-url="<?= h(APP_URL . '/modules/edok_import/router.php?_route=/docs') ?>"></script>
 <script>
+function strony(n) { return n === 1 ? 'strona' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'strony' : 'stron'); }
 document.querySelectorAll('form[data-busy]').forEach(function (f) {
   f.addEventListener('submit', function () {
     var b = f.querySelector('button');
@@ -179,7 +265,13 @@ document.querySelectorAll('form[data-busy]').forEach(function (f) {
 (function () {
   var form = document.getElementById('mFiles');
   if (!form) return;
-  var url = <?= json_encode(route('edokMonth.file')) ?>, csrf = <?= json_encode(Router::csrfToken()) ?>;
+  var url = <?= json_encode(route('edokMonth.file')) ?>, ocrUrl = <?= json_encode(route('edokImport.ocr')) ?>, csrf = <?= json_encode(Router::csrfToken()) ?>;
+  async function post(u, fd) {
+    var res = await fetch(u, { method: 'POST', body: fd, credentials: 'same-origin' });
+    var txt = await res.text();
+    try { return JSON.parse(txt); }
+    catch (pe) { return { ok: false, msg: 'serwer zwrócił ' + res.status + ': ' + txt.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 300) }; }
+  }
   form.addEventListener('submit', async function (e) {
     e.preventDefault();
     var files = Array.prototype.slice.call(document.getElementById('m_files').files);
@@ -194,13 +286,22 @@ document.querySelectorAll('form[data-busy]').forEach(function (f) {
       li.textContent = files[i].name + ': wczytuję…';
       list.appendChild(li);
       var fd = new FormData();
-      fd.append('_csrf', csrf); fd.append('file', files[i]);
+      fd.append('_csrf', csrf); fd.append('file', files[i]); fd.append('split', document.getElementById('m_split').checked ? '1' : '0');
       try {
-        var res = await fetch(url, { method: 'POST', body: fd, credentials: 'same-origin' });
-        var txt = await res.text(), j;
-        try { j = JSON.parse(txt); } catch (pe) { j = { ok: false, msg: 'serwer zwrócił ' + res.status + ': ' + txt.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 300) }; }
-        li.textContent = files[i].name + ': ' + (j.ok ? j.msg : 'błąd: ' + (j.msg || j.error || 'nieznany'));
-        if (j.ok) okN++; else { li.className = 'text-danger'; bad++; }
+        var j = await post(url, fd);
+        if (j.ok && j.pending && j.pending.length) {
+          var pb = 0;
+          for (var k = 0; k < j.pending.length; k++) {
+            li.textContent = files[i].name + ': ' + j.msg + ', odczyt strony ' + (k + 1) + ' z ' + j.pending.length + '…';
+            var f2 = new FormData(); f2.append('_csrf', csrf); f2.append('id', j.pending[k]);
+            try { var r2 = await post(ocrUrl, f2); if (!r2.ok) pb++; } catch (e2) { pb++; }
+          }
+          li.textContent = files[i].name + ': ' + j.pending.length + ' ' + strony(j.pending.length) + ', odczytano ' + (j.pending.length - pb) + (pb ? ', z błędem ' + pb : '');
+          if (pb === j.pending.length) { li.className = 'text-danger'; bad++; } else okN++;
+        } else {
+          li.textContent = files[i].name + ': ' + (j.ok ? j.msg : 'błąd: ' + (j.msg || j.error || 'nieznany'));
+          if (j.ok) okN++; else { li.className = 'text-danger'; bad++; }
+        }
       } catch (err) { li.textContent = files[i].name + ': błąd połączenia'; li.className = 'text-danger'; bad++; }
     }
     var done = document.createElement('li');

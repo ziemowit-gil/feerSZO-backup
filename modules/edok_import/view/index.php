@@ -79,6 +79,10 @@ $fmtDate = fn($d) => preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', (string)$d, $m) ?
             </select>
           </div>
           <div class="col-sm-2"><button class="btn btn-sm btn-primary w-100" id="pi_btn"><i class="bi bi-magic" aria-hidden="true"></i> Odczytaj</button></div>
+          <div class="col-12"><div class="form-check mb-0">
+            <input type="checkbox" class="form-check-input" id="pi_split" checked>
+            <label class="form-check-label small" for="pi_split">Jedna strona = jedna faktura (wielostronicowy PDF dzielony na strony)</label>
+          </div></div>
         </form>
         <p class="form-text small mb-0 mt-2" id="pi_help">PDF i zdjęcia czyta Claude (kilkanaście sekund na plik), XML system odczytuje sam. Zakupy z PDF trafią do kolejki do opisu.</p>
         <ol id="pi_progress" class="small mt-2 mb-0 ps-3" aria-live="polite"></ol>
@@ -112,11 +116,12 @@ $fmtDate = fn($d) => preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', (string)$d, $m) ?
         <?php foreach ($rows as $r):
             $d = $r['data'];
             $pewny = array_filter($r['dups'], fn($x) => $x['level'] === 'pewny');
-            $blocked = $r['status'] === 'blad';
+            $waiting = $r['status'] === 'ocr';
+            $blocked = $r['status'] === 'blad' || $waiting;
             $clean = !$blocked && !$r['dups'] && !$r['batch_dup'];
             $cbId = 'st_' . (int)$r['id'];
         ?>
-          <tr class="<?= $blocked ? 'table-secondary' : ($pewny ? 'table-danger' : ($r['dups'] || $r['batch_dup'] ? 'table-warning' : '')) ?>">
+          <tr class="<?= $blocked ? 'table-secondary' : ($pewny ? 'table-danger' : ($r['dups'] || $r['batch_dup'] ? 'table-warning' : '')) ?>"<?= $waiting ? ' data-ocr-id="' . (int)$r['id'] . '"' : '' ?>>
             <td><input type="checkbox" class="form-check-input st-sel" name="ids[]" value="<?= (int)$r['id'] ?>" id="<?= $cbId ?>"
                        data-clean="<?= $clean ? 1 : 0 ?>" <?= $clean ? 'checked' : '' ?>
                        aria-label="Importuj <?= h(($d['nr_faktury'] ?? '') ?: $r['orig_name']) ?>"></td>
@@ -127,7 +132,9 @@ $fmtDate = fn($d) => preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', (string)$d, $m) ?
             <td class="text-nowrap"><?= h($fmtDate($d['data_wystawienia'] ?? '')) ?></td>
             <td class="text-end font-monospace text-nowrap"><?= h($d['kwota_brutto'] ?? '') ?> <?= h($d['waluta'] ?? '') ?></td>
             <td>
-              <?php if ($blocked): ?>
+              <?php if ($waiting): ?>
+                <span class="badge bg-info text-dark ocr-state">Czeka na odczyt</span>
+              <?php elseif ($blocked): ?>
                 <span class="badge bg-secondary">Błąd odczytu</span> <?= h($r['error']) ?>
               <?php elseif ($clean): ?>
                 <span class="badge bg-success">Nowa</span>
@@ -156,6 +163,7 @@ $fmtDate = fn($d) => preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', (string)$d, $m) ?
 </section>
 
 <script>
+function strony(n) { return n === 1 ? 'strona' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'strony' : 'stron'); }
 (function () {
   var all = document.getElementById('stAll');
   if (all) all.addEventListener('change', function () {
@@ -170,9 +178,32 @@ $fmtDate = fn($d) => preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', (string)$d, $m) ?
     if (dup.length && !confirm('Zaznaczono ' + dup.length + ' poz. oznaczonych jako duplikat lub możliwy duplikat. Zaimportować je mimo to?')) e.preventDefault();
   });
 
+  var csrf = <?= json_encode(Router::csrfToken()) ?>, ocrUrl = <?= json_encode(route('edokImport.ocr')) ?>;
+  // Odczyt stron czekających w poczekalni (status „ocr”), jedna po drugiej. Zwraca liczbę błędów.
+  async function ocrPending(ids, onStep) {
+    var bad = 0;
+    for (var k = 0; k < ids.length; k++) {
+      if (onStep) onStep(k + 1, ids.length);
+      var fd = new FormData(); fd.append('_csrf', csrf); fd.append('id', ids[k]);
+      try { var r = await fetch(ocrUrl, { method: 'POST', body: fd, credentials: 'same-origin' }); var j = JSON.parse(await r.text()); if (!j.ok) bad++; }
+      catch (e) { bad++; }
+    }
+    return bad;
+  }
+  // Zaległe strony (np. przerwane wgrywanie): dokończ odczyt po otwarciu strony.
+  var tries = {}; try { tries = JSON.parse(sessionStorage.getItem('edokOcrTries') || '{}'); } catch (e) {}
+  var waiting = Array.prototype.map.call(document.querySelectorAll('tr[data-ocr-id]'), function (tr) { return tr.dataset.ocrId; })
+    .filter(function (id) { return (tries[id] || 0) < 2; });
+  waiting.forEach(function (id) { tries[id] = (tries[id] || 0) + 1; });
+  try { sessionStorage.setItem('edokOcrTries', JSON.stringify(tries)); } catch (e) {}
+  if (waiting.length) {
+    var lst = document.getElementById('pi_progress'), info = document.createElement('li');
+    if (lst) { lst.appendChild(info); }
+    ocrPending(waiting, function (k, n) { info.textContent = 'Odczytuję zaległe strony: ' + k + ' z ' + n + '…'; }).then(function () { location.reload(); });
+  }
   var form = document.getElementById('pdfForm');
   if (!form) return;
-  var url = <?= json_encode(route('edokImport.pdf')) ?>, csrf = <?= json_encode(Router::csrfToken()) ?>;
+  var url = <?= json_encode(route('edokImport.pdf')) ?>;
   form.addEventListener('submit', async function (e) {
     e.preventDefault();
     var files = Array.prototype.slice.call(document.getElementById('pi_files').files);
@@ -186,12 +217,19 @@ $fmtDate = fn($d) => preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', (string)$d, $m) ?
       list.appendChild(li);
       var fd = new FormData();
       fd.append('_csrf', csrf); fd.append('file', files[i]); fd.append('kierunek', document.getElementById('pi_kier').value);
+      fd.append('split', document.getElementById('pi_split').checked ? '1' : '0');
       try {
         var res = await fetch(url, { method: 'POST', body: fd, credentials: 'same-origin' });
         var txt = await res.text(), j;
         try { j = JSON.parse(txt); } catch (pe) { j = { ok: false, error: 'serwer zwrócił ' + res.status + ': ' + txt.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 300) }; }
-        li.textContent = files[i].name + (j.ok ? ': odczytano' : ': błąd: ' + (j.error || 'nieznany'));
-        if (j.ok) ok++; else li.className = 'text-danger';
+        if (j.ok && j.pending && j.pending.length) {
+          var bad = await ocrPending(j.pending, function (k, n) { li.textContent = files[i].name + ': odczyt strony ' + k + ' z ' + n + '…'; });
+          li.textContent = files[i].name + ': ' + j.pages + ' ' + strony(j.pages) + ', odczytano ' + (j.pages - bad) + (bad ? ', z błędem ' + bad : '');
+          if (bad) li.className = 'text-danger'; else ok++;
+        } else {
+          li.textContent = files[i].name + (j.ok ? ': odczytano' : ': błąd: ' + (j.error || 'nieznany'));
+          if (j.ok) ok++; else li.className = 'text-danger';
+        }
       } catch (err) { li.textContent = files[i].name + ': błąd połączenia'; li.className = 'text-danger'; }
     }
     var done = document.createElement('li');

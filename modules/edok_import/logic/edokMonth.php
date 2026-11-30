@@ -31,7 +31,13 @@ function edokMonthState(string $ym): array {
     [$from, $to] = edokMonthRange($ym);
     $mies = "substr(COALESCE(NULLIF(d.data_wplywu,''), NULLIF(d.data_wystawienia,''), d.created_at), 1, 7) = ?";
     $docs = db_all("SELECT d.* FROM edok_documents d WHERE {$mies} AND d.status NOT IN ('odrzucony','wycofany')", [$ym]);
-    $st = ['docs' => count($docs), 'in' => 0.0, 'out' => 0.0, 'tx' => 0, 'tx_done' => 0, 'tx_open' => [], 'docs_open' => [], 'staging' => 0, 'queue' => 0];
+    $st = ['docs' => count($docs), 'in' => 0.0, 'out' => 0.0, 'tx' => 0, 'tx_done' => 0, 'tx_open' => [], 'docs_open' => [], 'staging' => 0, 'queue' => 0,
+           'to_describe' => [], 'in_flow' => 0];
+    // Do opisania: w obiegu i bez dekretacji (rodzaju działalności) — tak wyglądają dokumenty z importu i automatu.
+    foreach ($docs as $d) {
+        if ($d['status'] === 'w_obiegu') $st['in_flow']++;
+        if ($d['status'] === 'w_obiegu' && trim((string)$d['rodzaj_dzialalnosci']) === '') $st['to_describe'][] = $d;
+    }
     foreach ($docs as $d) {
         $kw = _edok_kwota_float((string)$d['kwota_brutto']);
         if (($d['kierunek'] ?? 'wydatek') === 'przychod') $st['in'] += $kw; else $st['out'] += $kw;
@@ -93,9 +99,16 @@ function edokMonthFile(array $file, int $userId): array {
         $m = edok_bank_auto_match();
         return ['ok' => true, 'kind' => 'wyciag', 'msg' => "wyciąg: nowych operacji {$r['added']}, już zapisanych {$r['duplicates']}, dopasowano {$m}"];
     }
-    $r = edokImportPdfStage($file, 'auto');
+    $r = edokImportPdfStage($file, 'auto', ($_POST['split'] ?? '1') === '1');
     if (!$r['ok']) return ['ok' => false, 'kind' => 'faktura', 'msg' => (string)($r['error'] ?? 'błąd odczytu')];
+    if (!empty($r['pending'])) return ['ok' => true, 'kind' => 'faktura', 'msg' => 'PDF ma ' . $r['pages'] . ' ' . edokMonthStrony((int)$r['pages']) . ', każda to osobna faktura', 'pending' => $r['pending']];
     $row = db_one("SELECT kierunek, data_json FROM edok_import_staging WHERE id = ?", [(int)$r['id']]);
     $d = json_decode((string)($row['data_json'] ?? '{}'), true) ?: [];
     return ['ok' => true, 'kind' => 'faktura', 'msg' => (($row['kierunek'] ?? '') === 'przychod' ? 'sprzedaż' : 'zakup') . ' ' . ($d['nr_faktury'] ?? '') . ' · ' . ($d['kontrahent_nazwa'] ?? '')];
+}
+
+/** Odmiana „strona”: 1 strona, 2–4 strony (bez 12–14), 5 stron. */
+function edokMonthStrony(int $n): string {
+    if ($n === 1) return 'strona';
+    return ($n % 10 >= 2 && $n % 10 <= 4 && ($n % 100 < 12 || $n % 100 > 14)) ? 'strony' : 'stron';
 }

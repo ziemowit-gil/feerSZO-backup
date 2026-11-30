@@ -29,6 +29,7 @@ $r->group(['auth', 'edokUpload'], function (Router $r) {
     $r->get('/dups', [EdokImportController::class, 'dups'])->name('edokImport.dups');
     $r->post('/ksef', [EdokImportController::class, 'ksef'])->name('edokImport.ksef');
     $r->post('/pdf', [EdokImportController::class, 'pdf'])->name('edokImport.pdf');
+    $r->post('/ocr', [EdokImportController::class, 'ocr'])->name('edokImport.ocr');
     $r->post('/commit', [EdokImportController::class, 'commit'])->name('edokImport.commit');
     $r->post('/discard', [EdokImportController::class, 'discard'])->name('edokImport.discard');
     $r->post('/seq/start', [EdokImportController::class, 'seqStart'])->name('edokImport.seqStart');
