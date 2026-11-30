@@ -2,7 +2,7 @@
 /**
  * inc/loginShell/authUi.php — jasny wygląd ekranów wejścia do SZO (przebudowa 2026-11-14).
  *
- * Jedna biała karta na jasnoszarym tle, logo Fundacji u góry karty, czcionka systemowa, granatowy akcent,
+ * Od 2026-11-30 w stylu biurka: zdjęcie biurka z ciemną nakładką, białe logo nad kartą, biała karta z cieniem; czcionka systemowa, granatowy akcent,
  * duże pola (48 px) i przyciski. Używa go tryb 'light' powłoki includes/auth_screen.php, a przez nią:
  * logowanie (auth/login.php), CPL (tozsamosc/cpl.php), bramka IKA (contracts/ika_gate.php), 2FA, nowe logowanie,
  * ustawianie hasła, hasło awaryjne, rejestracja, odzyskiwanie dostępu i dawne logowanie Tożsamości (?stary=1).
@@ -24,6 +24,10 @@
 /** Arkusz stylów jasnego wyglądu (bez znacznika <style>). $cardWidth — maks. szerokość karty w px. */
 function authUiCss(int $cardWidth = 480): string {
     $col = max(360, min($cardWidth, 960));
+    // 2026-11-30 („logowanie w stylu jak biurko”): tło ze zdjęciem biurka i ciemną nakładką jak biurko.feer.org.pl,
+    // białe logo nad kartą, karta z zaokrągleniem i cieniem. Ścieżka względna od katalogu aplikacji.
+    $base = defined('APP_URL') ? rtrim((string)(parse_url(APP_URL, PHP_URL_PATH) ?? ''), '/') : '';
+    $bgImg = $base . '/assets/img/desk-bg.jpg';
     return <<<CSS
 :root{
   --au-bg:#fff;--au-card:#fff;--au-line:#e5e7eb;--au-line2:#d1d5db;--au-field:#6b7280;
@@ -33,7 +37,7 @@ function authUiCss(int $cardWidth = 480): string {
   --au-err:#b91c1c;--au-err-ink:#7f1d1d;--au-err-bg:#fef2f2;--au-err-line:#fecaca;
   --au-ok:#15803d;--au-ok-ink:#14532d;--au-ok-bg:#f0fdf4;--au-ok-line:#bbf7d0;
   --au-warn:#b45309;--au-warn-ink:#78350f;--au-warn-bg:#fffbeb;--au-warn-line:#fde68a;
-  --au-r:0;--au-rs:0;--au-col:{$col}px;
+  --au-r:12px;--au-rs:8px;--au-col:{$col}px;
   /* Zgodność: zmienne, których używa treść starszych ekranów (style w atrybutach, modale logowania, bramka IKA). */
   --c:var(--au-acc);--c-dark:var(--au-acc-h);--c-darker:var(--au-acc-h);--c-light:var(--au-acc-line);--c-text:#fff;
   --c-ring:rgba(30,58,138,.18);--c-bg:var(--au-acc-soft);
@@ -45,7 +49,8 @@ html{font-size:16px}
 html[data-fs="L"]{font-size:18px}
 html[data-fs="XL"]{font-size:20px}
 html,body{margin:0;padding:0}
-body.au{min-height:100vh;display:flex;flex-direction:column;background:var(--au-bg);color:var(--au-ink);
+body.au{min-height:100vh;display:flex;flex-direction:column;color:var(--au-ink);
+  background:linear-gradient(rgba(8,12,30,.55),rgba(8,12,30,.72)),#0b1026 url("{$bgImg}") center/cover fixed;
   font-family:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;font-size:1rem;line-height:1.5;
   -webkit-font-smoothing:antialiased}
 .au :focus-visible{outline:3px solid var(--au-focus)!important;outline-offset:2px!important;box-shadow:none!important}
@@ -60,10 +65,13 @@ body.au{min-height:100vh;display:flex;flex-direction:column;background:var(--au-
 
 /* ── Układ: karta na środku, pod nią stopka ─────────────────────────────── */
 .au-wrap{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2.5rem 1rem 2rem}
-.au-card{width:100%;max-width:var(--au-col);background:var(--au-card);border:0;border-radius:0;box-shadow:none;padding:2.5rem 2.25rem 2.1rem}
-.au-brand{display:flex;align-items:center;gap:.75rem;min-height:40px;margin:0 0 1.75rem}
-.au-brand img{display:block;height:40px;width:auto;max-width:220px;object-fit:contain}
-.au-brand__name{font-size:1rem;font-weight:700;color:var(--au-ink)}
+.au-card{width:100%;max-width:var(--au-col);background:var(--au-card);border:0;border-radius:var(--au-r);box-shadow:0 14px 34px rgba(0,0,0,.4);padding:2.5rem 2.25rem 2.1rem}
+/* Białe logo nad kartą, na ciemnym tle (jak biurko) */
+.au-brand{display:flex;align-items:center;justify-content:center;gap:.75rem;min-height:56px;margin:0 0 1.5rem}
+.au-brand img{display:block;height:56px;width:auto;max-width:240px;object-fit:contain}
+.au-brand__name{font-size:1.25rem;font-weight:700;color:#fff}
+/* Druga kolumna (informacja) też jako biały panel na zdjęciu */
+.au-two>:not(.au-card){background:#fff;border-radius:var(--au-r);box-shadow:0 14px 34px rgba(0,0,0,.4);padding:1.75rem 1.75rem 1.5rem}
 .au-kicker{margin:0 0 .35rem;font-size:.78rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--au-acc)}
 /* Dwie kolumny (logowanie: informacja + karta). W DOM najpierw karta; szeroko informacja po lewej. */
 .au-two{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:"card" "aside";gap:1.25rem;width:100%;max-width:var(--au-col)}
@@ -74,7 +82,8 @@ body.au{min-height:100vh;display:flex;flex-direction:column;background:var(--au-
 }
 @media(max-width:520px){
   .au-wrap{padding:1rem .75rem 1.5rem}
-  .au-card{padding:1.75rem 1.25rem 1.5rem;border-radius:0}
+  .au-card{padding:1.75rem 1.25rem 1.5rem}
+  .au-two>:not(.au-card){padding:1.25rem}
 }
 
 /* ── Nagłówki ───────────────────────────────────────────────────────────── */
@@ -175,9 +184,11 @@ body.au{min-height:100vh;display:flex;flex-direction:column;background:var(--au-
 @media(max-width:400px){.au .lg-new{grid-template-columns:1fr}}
 
 /* ── Stopka strony ──────────────────────────────────────────────────────── */
-.au-foot{padding:0 1rem 1.5rem;font-size:.875rem;line-height:1.6;text-align:center;color:var(--au-muted)}
-.au-foot a{color:var(--au-muted);text-decoration:underline;text-underline-offset:2px}
-.au-foot a:hover{color:var(--au-ink)}
+.au-foot{padding:0 1rem 1.5rem;font-size:.9rem;line-height:1.6;text-align:center;color:#e2e8f0}
+.au-foot a{color:#fff;text-decoration:underline;text-underline-offset:2px}
+.au-foot a:hover{text-decoration-thickness:2px}
+/* Fokus na ciemnym tle (poza kartą): żółty jak na biurku */
+.au .skip-link:focus-visible,.au-foot a:focus-visible{outline-color:#ffd400!important}
 
 /* ── Okna dialogowe (logowanie kodem, SMS, certyfikatem) ────────────────── */
 .au .modal-content{border:0;border-radius:var(--au-r);box-shadow:0 24px 48px -20px rgba(17,24,39,.4)}
@@ -228,7 +239,9 @@ body.au{min-height:100vh;display:flex;flex-direction:column;background:var(--au-
 /* ── Wysoki kontrast (zapamiętany wybór z dawnego paska ułatwień) ───────── */
 html[data-theme="hc"] body.au{--au-bg:#fff;--au-line:#000;--au-line2:#000;--au-field:#000;--au-muted:#000;--au-ink2:#000;
   --au-acc:#000;--au-acc-h:#000;--au-acc-soft:#fff;--au-acc-line:#000}
-html[data-theme="hc"] .au-card{border:2px solid #000;box-shadow:none}
+html[data-theme="hc"] body.au{background:#000}
+html[data-theme="hc"] .au-card,html[data-theme="hc"] .au-two>:not(.au-card){border:2px solid #fff;box-shadow:none}
+html[data-theme="hc"] .au-foot,html[data-theme="hc"] .au-foot a{color:#ffd400}
 html[data-theme="hc"] .au .form-control,html[data-theme="hc"] .au .ks-btn{border-width:2px}
 
 @media(prefers-reduced-motion:reduce){.au *,.au *::before,.au *::after{transition:none!important;animation:none!important}}

@@ -965,11 +965,13 @@ function auth_screen_head_light(array $o, array $b, string $org_name, string $ti
 <div role="alert"  aria-live="assertive" aria-atomic="true" id="login-alert" class="sr"></div>
 
 <main class="au-wrap" id="<?= h($main_id) ?>" tabindex="-1">
+<?php // 2026-11-30: białe logo nad kartą, na zdjęciu biurka (jak biurko.feer.org.pl) ?>
+  <div class="au-brand">
+    <?php $__auLogo = rtrim((string)(parse_url(APP_URL, PHP_URL_PATH) ?? ''), '/') . '/assets/img/feer-logo-white.png'; ?>
+    <img src="<?= h($__auLogo) ?>" alt="<?= h($org_name) ?>" width="171" height="56">
+  </div>
 <?php if ($aside !== ''): ?><div class="au-two"><?php endif; ?>
   <div class="au-card">
-    <div class="au-brand">
-      <?php if (!empty($b['logo_url'])): ?><img src="<?= h($b['logo_url']) ?>" alt="<?= h($org_name) ?>"><?php else: ?><span class="au-brand__name"><?= h($org_name) ?></span><?php endif; ?>
-    </div>
     <div class="ks-shell">
 <?php
 }
