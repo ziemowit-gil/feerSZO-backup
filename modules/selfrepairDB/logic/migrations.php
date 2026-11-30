@@ -2723,4 +2723,14 @@ return [
             itPortalEdokImportApply(ITP_SZO_URL);
         },
     ],
+
+    // Artykuł eodok/import-faktur (2026-11-30): kreator rozliczenia (6 kroków) i „Jedna strona = jedna faktura”.
+    '2026-11_it_portal_edok_kreator' => [
+        'desc' => 'Portal Usług IT: artykuł EODoK z kreatorem rozliczenia miesiąca',
+        'run'  => static function () use ($ROOT): void {
+            require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
+            require_once $ROOT . '/modules/it_portal/lib/itPortalEdokImportSeed.php';
+            itPortalEdokImportApply(ITP_SZO_URL);
+        },
+    ],
 ];

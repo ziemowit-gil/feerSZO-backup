@@ -59,20 +59,26 @@ function itPortalEdokImportArticles(string $app): array {
             . 'opis po kolei, opisywanie faktur, zapisz i następny, poczekalnia, księgowość, dokumenty księgowe, okienko, edycja dokumentu, lista płac, wypłacono, '
             . 'ten miesiąc, przychody za miesiąc, wydatki za miesiąc, suma, suma kwot, filtr miesiąca, miesiąc dokumentu, '
             . 'wyciąg, wyciąg bankowy, mt940, elixir, elixir-0, import wyciągu, powiąż z dokumentem, podpowiedzi, nazwa kontrahenta, dopasowanie, inna kwota, pewne, odepnij, '
-            . 'rozlicz miesiąc, rozliczenie miesiąca, dodaj dokumenty, automat, pomiń, xml', [
-            $t('<p>Cały miesiąc rozliczysz na stronie ' . $mies . ': wrzucasz wyciągi i faktury, a system zakłada dokumenty i łączy je z operacjami. '
-                . 'Pojedyncze faktury dodasz na stronie ' . $imp . '. Oba przyciski są na górze listy EODoK. Potrzebujesz roli EODoK „Może dodawać dokumenty”.</p>'),
+            . 'rozlicz miesiąc, rozliczenie miesiąca, kreator, kreator rozliczenia, dodaj dokumenty, automat, pomiń, xml, wielostronicowy pdf, jedna strona jedna faktura', [
+            $t('<p>Cały miesiąc rozliczysz w kreatorze ' . $mies . ': wrzucasz wyciągi i faktury, a system zakłada dokumenty i łączy je z operacjami. '
+                . 'Pojedyncze faktury dodasz na stronie ' . $imp . '. Oba przyciski są na górze listy EODoK. Potrzebujesz roli EODoK „Może dodawać dokumenty”.</p>'
+                . '<p>Kreator ma sześć kroków. Na górze widać pasek kroków, a przy każdym jego stan, na przykład „3 do opisania” albo „gotowe”. '
+                . 'Między krokami przechodzisz przyciskami „Dalej” i „Wstecz” na dole albo klikając krok na pasku.</p>'),
 
-            ['type' => 'wizard', 'title' => 'Rozlicz miesiąc', 'intro' => '', 'steps' => [
-                $step('Wybierz miesiąc', '<p>Na górze strony zmienisz miesiąc strzałkami albo w polu miesiąca. Do 15. dnia otwiera się poprzedni miesiąc, potem bieżący.</p>'),
-                $step('Wrzuć wszystkie pliki', '<p>W polu „Wrzuć pliki za miesiąc” zaznacz naraz wyciągi (MT940, Elixir) i faktury (PDF, zdjęcia, XML), potem kliknij „Wgraj i rozlicz”. '
-                    . 'System sam rozpozna, co jest wyciągiem, a co fakturą. Nie zamykaj strony, dopóki nie skończy.</p>'),
-                $step('Sprawdź, co zrobił system', '<p>Faktury bez duplikatu są już dokumentami EODoK, a operacje z wyciągów połączone z nimi tam, gdzie dopasowanie było pewne. '
-                    . 'Podejrzane duplikaty czekają pod przyciskiem „Do sprawdzenia w poczekalni”.</p>'),
-                $step('Dopasuj resztę operacji', '<p>W kroku 3 przy każdej operacji bez dokumentu kliknij przycisk przy właściwej podpowiedzi, wyszukaj dokument albo kliknij „Pomiń”, '
-                    . 'gdy operacja nie wymaga dokumentu, na przykład przelew między kontami Fundacji.</p>'),
-                $step('Sprawdź braki', '<p>Krok 4 pokazuje dokumenty z miesiąca, do których nie ma operacji z wyciągu. Wydatek zwykle czeka na zapłatę w Preliminarzu, '
-                    . 'przychód na wpłatę. Na górze strony widać sumy przychodów i wydatków oraz ile operacji jest rozliczonych.</p>'),
+            ['type' => 'wizard', 'title' => 'Kreator rozliczenia miesiąca', 'intro' => '', 'steps' => [
+                $step('1. Miesiąc', '<p>Wybierz miesiąc strzałkami albo w polu miesiąca. Do 15. dnia otwiera się poprzedni miesiąc, potem bieżący. '
+                    . 'Pod spodem widać liczbę dokumentów, sumy przychodów i wydatków oraz ile operacji z wyciągów jest rozliczonych.</p>'),
+                $step('2. Pliki', '<p>W polu plików zaznacz naraz wyciągi (MT940, Elixir) i faktury (PDF, zdjęcia, XML), potem kliknij „Wgraj i rozlicz”. '
+                    . 'System sam rozpozna, co jest wyciągiem, a co fakturą. Nie zamykaj strony, dopóki nie skończy.</p>'
+                    . '<p>Przy zaznaczonej opcji „Jedna strona = jedna faktura” wielostronicowy PDF jest dzielony na strony i każda strona staje się osobną fakturą. '
+                    . 'Odznacz ją, jeśli faktura zajmuje kilka stron.</p>'
+                    . '<p>Przycisk „Pobierz faktury z KSeF za …” pobierze faktury z wybranego miesiąca od razu.</p>'),
+                $step('3. Opis', '<p>Lista dokumentów z miesiąca, które nie mają jeszcze opisu i dekretacji. Kliknij „Opisz po kolei”: otworzy się pierwszy dokument '
+                    . 'z okienkiem edycji, a „Zapisz i następny” przeprowadzi Cię przez wszystkie.</p>'),
+                $step('4. Dopasowanie', '<p>Operacje z wyciągów bez dokumentu. Kliknij przycisk przy właściwej podpowiedzi, wyszukaj dokument albo kliknij „Pomiń”, '
+                    . 'gdy operacja nie wymaga dokumentu, na przykład przelew między kontami Fundacji. „Dopasuj automatycznie” powiąże pewne dopasowania.</p>'),
+                $step('5. Braki', '<p>Dokumenty z miesiąca, do których nie ma operacji z wyciągu. Wydatek zwykle czeka na zapłatę w Preliminarzu, przychód na wpłatę.</p>'),
+                $step('6. Zakończenie', '<p>Doprowadź dokumenty do akceptacji, zapłać zaakceptowane wydatki z Preliminarza i przekaż dokumenty księgowości („Dla księgowego”).</p>'),
             ]],
             $box('info', '<p>Faktury z KSeF z ostatnich 30 dni system pobiera sam co 3 godziny. Przycisk „Pobierz faktury z KSeF za …” na stronie miesiąca pobierze je od razu.</p>'),
 
@@ -87,7 +93,8 @@ function itPortalEdokImportArticles(string $app): array {
             ]],
 
             ['type' => 'wizard', 'title' => 'Faktury z plików', 'intro' => '', 'steps' => [
-                $step('Wybierz pliki', '<p>W ramce „Pliki: PDF, zdjęcia, XML” wybierz pliki. Możesz zaznaczyć wiele naraz. Pliki XML system odczytuje sam, bez Claude.</p>'),
+                $step('Wybierz pliki', '<p>W ramce „Pliki: PDF, zdjęcia, XML” wybierz pliki. Możesz zaznaczyć wiele naraz. Pliki XML system odczytuje sam, bez Claude.</p>'
+                    . '<p>Opcja „Jedna strona = jedna faktura” dzieli wielostronicowy PDF na strony. Strony, których odczyt przerwiesz, system dokończy przy następnym otwarciu strony.</p>'),
                 $step('Wskaż rodzaj', '<p>W polu „To są faktury” zostaw „rozpoznaj po NIP”. System sprawdzi, czy sprzedawcą albo nabywcą jest Fundacja. '
                     . 'Jeśli wszystkie pliki to sprzedaż, możesz od razu wybrać „sprzedaży”.</p>'),
                 $step('Kliknij „Odczytaj”', '<p>Claude czyta pliki po kolei, kilkanaście sekund każdy. Pod przyciskiem widać, który plik jest gotowy. '
