@@ -116,7 +116,8 @@ function edokImportStage(array $row): int {
  * — w EODoK oraz w tej samej paczce (dwa pliki tej samej faktury).
  */
 function edokImportPending(int $userId): array {
-    $rows = db_all("SELECT * FROM edok_import_staging WHERE created_by = ? AND status IN ('nowy','blad') ORDER BY id", [$userId]);
+    // własne pozycje i pobrane przez agenta CRON (created_by NULL — wspólne dla osób z dostępem do importu)
+    $rows = db_all("SELECT * FROM edok_import_staging WHERE (created_by = ? OR created_by IS NULL) AND status IN ('nowy','blad') ORDER BY id", [$userId]);
     $seen = [];
     foreach ($rows as &$r) {
         $r['data'] = json_decode((string)$r['data_json'], true) ?: [];
@@ -137,7 +138,7 @@ function edokImportPending(int $userId): array {
 function edokImportDiscard(int $userId, array $ids): int {
     $n = 0;
     foreach ($ids as $id) {
-        $r = db_one("SELECT * FROM edok_import_staging WHERE id = ? AND created_by = ? AND status IN ('nowy','blad')", [(int)$id, $userId]);
+        $r = db_one("SELECT * FROM edok_import_staging WHERE id = ? AND (created_by = ? OR created_by IS NULL) AND status IN ('nowy','blad')", [(int)$id, $userId]);
         if (!$r) continue;
         if ($r['file_path'] !== '' && is_file(UPLOAD_DIR . $r['file_path'])) @unlink(UPLOAD_DIR . $r['file_path']);
         db_exec("DELETE FROM edok_import_staging WHERE id = ?", [(int)$r['id']]);
@@ -249,7 +250,7 @@ function edokImportCommit(int $userId, array $ids): array {
     $res = ['doc_ids' => [], 'queued' => 0, 'errors' => []];
     $creator = (string)(current_user()['name'] ?? '');
     foreach ($ids as $id) {
-        $r = db_one("SELECT * FROM edok_import_staging WHERE id = ? AND created_by = ? AND status = 'nowy'", [(int)$id, $userId]);
+        $r = db_one("SELECT * FROM edok_import_staging WHERE id = ? AND (created_by = ? OR created_by IS NULL) AND status = 'nowy'", [(int)$id, $userId]);
         if (!$r) continue;
         $d = json_decode((string)$r['data_json'], true) ?: [];
         $label = ($d['nr_faktury'] ?? '') !== '' ? $d['nr_faktury'] : $r['orig_name'];
@@ -326,6 +327,45 @@ function edokImportExistingDupGroups(string $kierunek = ''): array {
         $groups[] = ['kierunek' => $docs[0]['kierunek'], 'reason' => 'ten sam kontrahent, data i kwota brutto (różne numery)', 'docs' => $docs];
     }
     return $groups;
+}
+
+// ── Automat (agent CRON edok_ksef_auto) ────────────────────────────────────
+
+/**
+ * Pobiera z KSeF faktury sprzedaży i zakupu z ostatnich $dni dni do poczekalni, zakłada dokumenty z tych bez żadnego
+ * duplikatu (w EODoK ani w paczce), a podejrzane zostawia w poczekalni do decyzji. Na koniec ponownie dopasowuje
+ * operacje z wyciągów (dokument mógł dojść po imporcie wyciągu). Pozycje i dokumenty bez autora (created_by NULL).
+ * @return array{lines:list<string>, docs:int, waiting:int, matched:int}
+ */
+function edokImportAutoRun(int $dni = 30, bool $dry = false): array {
+    edokImportMigrate();
+    $out = ['lines' => [], 'docs' => 0, 'waiting' => 0, 'matched' => 0];
+    if (org_setting('kdok_ksef_enabled') !== '1') { $out['lines'][] = 'Integracja KSeF wyłączona — nic do pobrania.'; return $out; }
+    $from = date('Y-m-d', strtotime('-' . max(1, $dni) . ' days')); $to = date('Y-m-d');
+    $before = (int)(db_one("SELECT COALESCE(MAX(id),0) AS m FROM edok_import_staging")['m'] ?? 0);
+    if ($dry) { $out['lines'][] = "Podgląd: pobrałbym faktury {$from} – {$to} (sprzedaż i zakupy)."; return $out; }
+    foreach (['przychod' => 'sprzedaż', 'wydatek' => 'zakupy'] as $kier => $lbl) {
+        try {
+            $r = edokImportKsefFetch($from, $to, $kier);
+            $out['lines'][] = "KSeF {$lbl} {$from} – {$to}: nowych {$r['staged']}, już w EODoK {$r['known']}, w poczekalni {$r['pending']}"
+                . ($r['errors'] ? '; błędy: ' . implode('; ', array_slice($r['errors'], 0, 3)) : '');
+        } catch (\Throwable $e) { $out['lines'][] = "KSeF {$lbl}: " . $e->getMessage(); }
+    }
+    $clean = [];
+    foreach (edokImportPending(0) as $r) {
+        if ((int)$r['id'] <= $before || $r['source'] !== 'ksef' || $r['created_by'] !== null || $r['status'] !== 'nowy') continue;
+        if ($r['dups'] || $r['batch_dup']) { $out['waiting']++; continue; }
+        $clean[] = (int)$r['id'];
+    }
+    if ($clean) {
+        $res = edokImportCommit(0, $clean);
+        $out['docs'] = count($res['doc_ids']);
+        foreach ($res['errors'] as $e) $out['lines'][] = 'Nie zaimportowano: ' . $e;
+    }
+    require_once dirname(__DIR__, 3) . '/includes/edok_bank.php';
+    $out['matched'] = edok_bank_auto_match();
+    $out['lines'][] = "Założono dokumentów: {$out['docs']}, czeka w poczekalni (możliwy duplikat): {$out['waiting']}, dopasowano operacji z wyciągów: {$out['matched']}.";
+    return $out;
 }
 
 // ── Opis po kolei ──────────────────────────────────────────────────────────

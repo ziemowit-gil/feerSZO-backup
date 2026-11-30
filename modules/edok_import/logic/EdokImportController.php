@@ -21,7 +21,7 @@ final class EdokImportController
         $ksefOn = org_setting('kdok_ksef_enabled') === '1';
         $ocrOn = edok_ocr_key_present();
         $recent = db_all("SELECT s.doc_id, d.number, d.nr_faktury, d.kontrahent_nazwa FROM edok_import_staging s JOIN edok_documents d ON d.id = s.doc_id
-            WHERE s.created_by = ? AND s.status = 'zaimportowany' AND s.created_at >= ? ORDER BY s.id", [$this->userId(), date('Y-m-d H:i:s', strtotime('-2 days'))]);
+            WHERE (s.created_by = ? OR s.created_by IS NULL) AND s.status = 'zaimportowany' AND s.created_at >= ? ORDER BY s.id", [$this->userId(), date('Y-m-d H:i:s', strtotime('-2 days'))]);
         return $this->page('Import faktur z kontrolą duplikatów', Router::view(__DIR__ . '/../view/index.php', compact('rows', 'ksefOn', 'ocrOn', 'recent')));
     }
 
