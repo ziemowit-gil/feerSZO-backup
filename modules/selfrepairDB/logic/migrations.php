@@ -2652,4 +2652,14 @@ return [
             itPortalBiurkoApply(ITP_SZO_URL);
         },
     ],
+
+    // Biurko FEER (2026-11-30): artykuł o Microsoft 365 przepisany na aktywację i reset hasła z biurka (m365.php) i /nowehaslo; bez poczty.
+    '2026-11_it_portal_biurko_m365' => [
+        'desc' => 'Portal Usług IT, „Biurko FEER”: Microsoft 365 (Office) — aktywacja konta i hasło z biurka',
+        'run'  => static function () use ($ROOT): void {
+            require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
+            require_once $ROOT . '/modules/it_portal/lib/itPortalBiurkoSeed.php';
+            itPortalBiurkoApply(ITP_SZO_URL);
+        },
+    ],
 ];

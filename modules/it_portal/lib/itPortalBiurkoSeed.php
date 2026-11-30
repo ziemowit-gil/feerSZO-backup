@@ -1,8 +1,8 @@
 <?php
 /**
  * modules/it_portal/lib/itPortalBiurkoSeed.php — usługa „Biurko FEER” w Portalu Usług IT (/uslugi-it/uslugi/biurko).
- * Polecenie 2026-11-30: „przygotuj też instrukcje dla biurka w uslugi-IT” (razem z kafelkiem „Microsoft 365” na biurku,
- * który prowadzi do samodzielnej aktywacji konta w SZO /panel/m365.php, zob. modules/m365_self).
+ * Polecenie 2026-11-30: „przygotuj też instrukcje dla biurka w uslugi-IT”; artykuł microsoft-365 przepisany tego samego dnia
+ * na aktywację i reset hasła z biurka (docker/biurko/m365.php) i /nowehaslo (cel m365) — migracja '2026-11_it_portal_biurko_m365'.
  * Biurko: docker/biurko (biurko.feer.org.pl, logowanie Logto, dane z SZO api/internal/nc_pulpit.php?profile=1).
  * Forma wg zasad pomocy: bez tabel i myślników, nazwy przycisków w „cudzysłowie”, tekst wg skilla humanizer.
  * Bezpieczny do ponownego uruchomienia. Używają: migracja '2026-11_it_portal_biurko', cli/it_portal_biurko_seed.php.
@@ -144,7 +144,7 @@ function itPortalBiurkoArticles(string $app): array {
                 ])),
 
                 $t('<h2>Konto Microsoft</h2>' . $ul([
-                    'Microsoft 365, czyli Teams, Word, Excel i OneDrive. Konto aktywujesz samodzielnie, zob. ' . $a('microsoft-365', 'Jak aktywować konto Microsoft 365 z biurka') . '.',
+                    'Microsoft 365 (Office), czyli Word, Excel, PowerPoint, Teams i OneDrive, bez poczty. Hasło ustawisz na biurku, zob. ' . $a('microsoft-365', 'Microsoft 365 (Office): aktywacja konta i hasło z biurka') . '.',
                     'Canva. Na stronie Canvy wybierz „Kontynuuj z Microsoft” i podaj adres @feer.org.pl, zob. '
                         . '<a href="' . $app . '/uslugi-it/uslugi/microsoft-365/canva-logowanie">Canva: logowanie kontem Microsoft</a>.',
                 ]) . '<p>Hasło do konta Microsoft może być inne niż hasło logowania jednokrotnego.</p>'),
@@ -153,35 +153,37 @@ function itPortalBiurkoArticles(string $app): array {
                     . 'Jeśli musisz komuś przekazać dane logowania, użyj <a href="' . $app . '/uslugi-it/uslugi/sekrety">Sekretów</a>.</p>'),
             ]],
 
-        'microsoft-365' => ['Jak aktywować konto Microsoft 365 z biurka',
-            'microsoft 365, m365, office 365, office, teams, word, excel, onedrive, aktywacja, aktywuj konto, załóż konto, konto microsoft, '
-            . 'hasło tymczasowe, reset hasła microsoft, biurko',
+        'microsoft-365' => ['Microsoft 365 (Office): aktywacja konta i hasło z biurka',
+            'microsoft 365, m365, office 365, office, teams, word, excel, powerpoint, onedrive, aktywacja, aktywuj konto, włącz konto, konto microsoft, '
+            . 'hasło microsoft, reset hasła microsoft, zapomniałem hasła, office.com, biurko, poczta',
             [
-                $t('<p>Konto Microsoft 365 Fundacji daje Ci Teams, Word, Excel i OneDrive. Zakładasz je samodzielnie przez kafelek „Microsoft 365” na biurku, '
-                    . 'bez zgłoszenia do IT.</p>'),
+                $box('warn', '<p>Ważne: w Microsoft 365 Fundacji są Word, Excel, PowerPoint, Teams i OneDrive. Poczty tam nie ma. '
+                    . 'Poczta @feer.org.pl działa na <a href="https://poczta.feer.org.pl">poczta.feer.org.pl</a> i ma osobne hasło.</p>'),
 
-                $box('warn', '<p>Ważne: login i hasło tymczasowe zobaczysz tylko raz, zaraz po założeniu konta. Skopiuj je od razu. '
-                    . 'Przy pierwszym logowaniu Microsoft poprosi o ustawienie własnego hasła. To hasło jest inne niż hasło do biurka i hasło do poczty.</p>'),
+                $t('<p>Hasło do konta Microsoft 365 ustawisz samodzielnie na ' . $bu . ', bez zgłoszenia do IT. Tak samo zresetujesz zapomniane hasło. '
+                    . 'Jeśli konto jest wyłączone, a Twoja umowa trwa, włączymy je przy okazji.</p>'),
 
-                ['type' => 'wizard', 'title' => 'Jak aktywować konto', 'intro' => '', 'steps' => [
-                    $step('Kliknij kafelek', '<p>Na ' . $bu . ', w grupie „Codzienna praca”, kliknij kafelek „Microsoft 365”.</p>'),
-                    $step('Zaloguj się do SZO', '<p>Otworzy się strona „Moje konto Microsoft 365” w SZO. Jeśli SZO poprosi o logowanie, użyj logowania jednokrotnego.</p>'),
-                    $step('Załóż konto', '<p>Kliknij „Załóż konto Microsoft 365” i potwierdź. Zakładanie trwa kilka sekund.</p>'),
-                    $step('Zapisz login i hasło', '<p>Kliknij „Kopiuj” przy haśle tymczasowym i zapisz je razem z loginem, najlepiej w '
-                        . '<a href="' . $app . '/uslugi-it/uslugi/menedzer-hasel">menedżerze haseł</a>.</p>'),
-                    $step('Pierwsze logowanie', '<p>Wejdź na <a href="https://www.office.com">office.com</a>, wpisz login i hasło tymczasowe, '
-                        . 'a potem ustaw własne hasło. Od tej chwili możesz używać Teams, Worda, Excela i OneDrive.</p>'),
+                ['type' => 'wizard', 'title' => 'Jak ustawić hasło na biurku', 'intro' => '', 'steps' => [
+                    $step('Otwórz stronę Microsoft 365', '<p>Na biurku, w grupie „Narzędzia”, pod kafelkiem „Microsoft 365 (Office)” kliknij „Ustaw albo zresetuj hasło Microsoft 365”.</p>'),
+                    $step('Sprawdź login', '<p>Zobaczysz login do Microsoft 365 i stan konta. Jeśli biurko poprosi o ponowne zalogowanie, zaloguj się. '
+                        . 'Tak sprawdzamy, że to Ty, zanim zmienisz hasło.</p>'),
+                    $step('Wpisz nowe hasło', '<p>Wpisz hasło dwa razy. Musi mieć co najmniej 12 znaków, małe i wielkie litery oraz cyfrę. '
+                        . 'Musi też być inne niż hasło do poczty i hasło logowania jednokrotnego. Możesz zamiast tego wybrać „Wyślij mi losowe SMS-em”.</p>'),
+                    $step('Zaloguj się do Office', '<p>Kliknij „Ustaw nowe hasło” (albo „Włącz konto i ustaw hasło”). Dostaniesz SMS i e-mail z potwierdzeniem. '
+                        . 'Potem wejdź na <a href="https://www.office.com">office.com</a> i zaloguj się loginem z biurka i nowym hasłem.</p>'),
                 ]],
 
-                $t('<h2>Zamiast przycisku widzisz komunikat</h2><p>SZO pokazuje wtedy, czego brakuje.</p>' . $ul([
-                    '„Najpierw zaakceptuj regulamin korzystania z panelu” albo „Najpierw podpisz oświadczenie o ochronie danych”. Zrób to w SZO i wróć na tę stronę.',
-                    '„Konto będzie można założyć od dnia rozpoczęcia umowy”. Wróć w dniu, od którego obowiązuje umowa.',
-                    '„Nie znaleźliśmy umowy” albo „Samodzielne zakładanie kont jest wyłączone”. Napisz do <a href="' . $hd . '">Helpdesku IT</a>, konto założy dział IT.',
-                ])),
+                $t('<h2>Bez biurka</h2><p>To samo zrobisz na stronie <a href="' . $app . '/nowehaslo">Nowe hasło</a> w SZO. Wybierz „Microsoft 365 (Office)”. '
+                    . 'Jeśli nie możesz się zalogować, wpisz tam prywatny e-mail albo PESEL i adres w domenie feer.org.pl. Potwierdzisz to kodem SMS '
+                    . 'na numer z SZO albo z umowy.</p>'),
 
-                $t('<h2>Masz już konto</h2><p>Kafelek „Microsoft 365” pokaże Twój login, status konta i skróty do aplikacji. '
-                    . 'Gdy zapomnisz hasła do Microsoft, kliknij tam „Resetuj hasło”. Nowe hasło też zobaczysz tylko raz.</p>'
-                    . '<p>Hasła do Microsoft nie zmieniaj na stronie Nowe hasło w SZO. Ta strona zmienia tylko hasło logowania jednokrotnego.</p>'),
+                $t('<h2>Gdy się nie udaje</h2>' . $ul([
+                    '„Nie masz konta Microsoft 365 w Fundacji”. Konta nie założysz samodzielnie. Jeśli go potrzebujesz, napisz do <a href="' . $hd . '">Helpdesku IT</a>.',
+                    '„Konto jest wyłączone i nie możemy go włączyć samodzielnie”. Zwykle umowa się skończyła albo jeszcze się nie zaczęła. Napisz do Helpdesku IT.',
+                    '„Konto administratora”. Administratorzy zmieniają hasło na <a href="https://myaccount.microsoft.com">myaccount.microsoft.com</a> albo przez Helpdesk IT.',
+                    '„Brak licencji”. Hasło działa, ale Word czy Teams jeszcze się nie uruchomią. Helpdesk IT dostaje o tym informację sam.',
+                    '„Microsoft 365 nie przyjął hasła”. Wpisz dłuższe hasło, niepodobne do poprzedniego, albo wybierz losowe.',
+                ])),
             ]],
     ];
 }
