@@ -131,6 +131,7 @@ function apps(): array
             ['Ankieter', 'https://formularz.feer.org.pl/', 'Ankiety i formularze', '#047857', true],
             ['Audytor', 'https://audytor.feer.org.pl/', 'Audyty i tajemniczy klient', '#9D174D', true],
             ['Marketing', 'https://marketing.feer.org.pl/', 'Kampanie e-mail (Mautic)', '#C2410C', true],
+            ['Canva', 'https://www.canva.com/login', 'Grafiki, plakaty i prezentacje. Wybierz „Kontynuuj z Microsoft” i zaloguj się kontem Microsoft Fundacji (adres @feer.org.pl).', '#7D2AE8', 'microsoft'],
             ['Panel subskrypcji Claude', 'https://stud-cloude.feer.org.pl/admin/', 'Konta @stud i licencje Claude (tylko administratorzy)', '#6D28D9', true],
             ['Strona FEER', 'https://feer.org.pl/', 'Strona internetowa Fundacji', '#1E6DFF', true],
         ],
