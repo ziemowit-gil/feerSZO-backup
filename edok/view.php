@@ -54,6 +54,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $action = $_POST['action'] ?? '';
 
+    if ($action === 'delete_test_doc') {
+        $num = (string)$doc['number'];
+        $err = edok_delete_test_doc($id);
+        flash_set($err ? 'danger' : 'success', $err ?? 'Usunięto dokument testowy ' . $num . '.');
+        header('Location: ' . APP_URL . ($err ? '/edok/view.php?id=' . $id : '/edok/index.php'));
+        exit;
+    }
+
     // Szybka edycja inline jednego pola karty — odpowiedź JSON.
     if ($action === 'inline_field') {
         header('Content-Type: application/json; charset=utf-8');
@@ -692,6 +700,13 @@ $current_review = $current_key ? edok_step_review_fields($current_key, $doc) : [
     <button class="edok-btn edok-btn-ghost" type="button" data-bs-toggle="modal" data-bs-target="#unlockModal">
       <i class="bi bi-arrow-counterclockwise"></i> Cofnij decyzję
     </button>
+    <?php endif; ?>
+    <?php if (is_admin() && edok_is_test_number((string)$doc['number'])): ?>
+    <form method="post" onsubmit="return confirm('Usunąć dokument testowy <?= h($doc['number']) ?> na stałe? Znikną też jego etapy, historia i pliki. Tego nie można cofnąć.');" class="tw-inline">
+      <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
+      <input type="hidden" name="action" value="delete_test_doc">
+      <button class="edok-btn edok-btn-danger" type="submit"><i class="bi bi-trash" aria-hidden="true"></i> Usuń dokument testowy</button>
+    </form>
     <?php endif; ?>
     <?php if (!$is_terminal && (is_admin() || (int)$doc['created_by'] === (int)($user['id'] ?? 0))): ?>
     <form method="post" onsubmit="return confirm('Wycofać dokument z obiegu?');" class="tw-inline">

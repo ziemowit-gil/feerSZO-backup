@@ -665,6 +665,47 @@ function edok_is_test_number(string $number): bool {
 }
 
 /**
+ * Trwałe usunięcie dokumentu TESTOWEGO (numer EODoK-TEST/…) razem z etapami, historią, wypłatami, przeniesieniami
+ * i wygenerowanymi PDF-ami; powiązania z operacjami banku, importem i kolejkami są zdejmowane (operacje zostają).
+ * Tylko administrator. Prawdziwych dokumentów nie usuwa nigdy. Pliki z uploads/ znikają, gdy nie używa ich inny dokument.
+ * W dzienniku systemowym (audit_logs) zostaje jedna linia „usunięto dokument testowy”. Zwraca komunikat błędu albo null.
+ */
+function edok_delete_test_doc(int $id): ?string {
+    if (!is_admin()) return 'Dokumenty testowe usuwa tylko administrator.';
+    $doc = db_one("SELECT * FROM edok_documents WHERE id = ?", [$id]);
+    if (!$doc) return 'Nie ma takiego dokumentu.';
+    if (!edok_is_test_number((string)$doc['number'])) return 'Usunąć można tylko dokument testowy (numer EODoK-TEST/…).';
+    $files = array_filter([(string)$doc['file_path'], (string)($doc['dowod_zaplaty_path'] ?? '')]);
+    try { foreach (db_all("SELECT file_path FROM edok_generated_pdf WHERE doc_id = ?", [$id]) as $g) if ($g['file_path'] !== '') $files[] = $g['file_path']; } catch (\Throwable $e) {}
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        foreach (['edok_steps', 'edok_events', 'edok_wyplaty', 'edok_generated_pdf', 'edok_przeniesienia'] as $t) {
+            try { db_exec("DELETE FROM {$t} WHERE doc_id = ?", [$id]); } catch (\Throwable $e) { if (!str_contains($e->getMessage(), 'no such table')) throw $e; }
+        }
+        foreach (['edok_bank_tx', 'edok_import_staging', 'edok_ksef_queue', 'edok_zus_przelewy', 'edok_mailbox_log'] as $t) {
+            try { db_exec("UPDATE {$t} SET doc_id = NULL WHERE doc_id = ?", [$id]); } catch (\Throwable $e) { if (!str_contains($e->getMessage(), 'no such')) throw $e; }
+        }
+        db_exec("UPDATE edok_documents SET proforma_id = NULL WHERE proforma_id = ?", [$id]);
+        db_exec("DELETE FROM edok_documents WHERE id = ?", [$id]);
+        $pdo->commit();
+    } catch (\Throwable $e) {
+        $pdo->rollBack();
+        return 'Nie usunięto: ' . $e->getMessage();
+    }
+    foreach (array_unique($files) as $f) {
+        $used = db_one("SELECT 1 FROM edok_documents WHERE file_path = ? OR dowod_zaplaty_path = ? LIMIT 1", [$f, $f]);
+        $abs = rtrim(UPLOAD_DIR, '/') . '/' . ltrim($f, '/');
+        if (!$used && !str_contains($f, '..') && is_file($abs)) @unlink($abs);
+    }
+    try {
+        require_once dirname(__DIR__) . '/modules/audit_logs/logic/audit_logs.php';
+        audit_log('edok.test_delete', ['number' => $doc['number']]);
+    } catch (\Throwable $e) {}
+    return null;
+}
+
+/**
  * Usuwa wszystkie dokumenty testowe (i powiązane etapy/audyt/wygenerowane PDF-y,
  * łącznie z plikami na dysku, best-effort). Zwraca liczbę usuniętych dokumentów.
  */
