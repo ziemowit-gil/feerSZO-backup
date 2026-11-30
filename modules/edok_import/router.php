@@ -5,6 +5,7 @@
  * Adresy: …/router.php?_route=/ (poczekalnia), /ksef (POST: pobierz z KSeF), /pdf (POST AJAX: jeden plik + OCR),
  * /commit (POST: importuj zaznaczone), /discard (POST: usuń z poczekalni), /dups (GET: duplikaty już w EODoK),
  * /seq/start (POST: opis po kolei dla wskazanych dokumentów), /seq/end (POST),
+ * /miesiac (Rozlicz miesiąc: /miesiac/ksef, /commit, /wyciag, /match, /assign, /ignore — POST),
  * /docs (GET JSON: wyszukiwarka dokumentów do powiązania z operacją z wyciągu; wystarczy dostęp do EODoK).
  * Wymaga roli EODoK „upload” (jak synchronizacja KSeF i kolejka do opisu).
  */
@@ -31,6 +32,15 @@ $r->group(['auth', 'edokUpload'], function (Router $r) {
     $r->post('/commit', [EdokImportController::class, 'commit'])->name('edokImport.commit');
     $r->post('/discard', [EdokImportController::class, 'discard'])->name('edokImport.discard');
     $r->post('/seq/start', [EdokImportController::class, 'seqStart'])->name('edokImport.seqStart');
+    // Rozlicz miesiąc: zbieranie dokumentów, wyciągi, dopasowanie
+    $r->get('/miesiac', [EdokImportController::class, 'month'])->name('edokMonth.index');
+    $r->post('/miesiac/ksef', [EdokImportController::class, 'monthKsef'])->name('edokMonth.ksef');
+    $r->post('/miesiac/plik', [EdokImportController::class, 'monthFile'])->name('edokMonth.file');
+    $r->post('/miesiac/commit', [EdokImportController::class, 'monthCommit'])->name('edokMonth.commit');
+    $r->post('/miesiac/wyciag', [EdokImportController::class, 'monthStatements'])->name('edokMonth.statements');
+    $r->post('/miesiac/match', [EdokImportController::class, 'monthMatch'])->name('edokMonth.match');
+    $r->post('/miesiac/assign', [EdokImportController::class, 'monthAssign'])->name('edokMonth.assign');
+    $r->post('/miesiac/ignore', [EdokImportController::class, 'monthIgnore'])->name('edokMonth.ignore');
 });
 // Wyszukiwarka dokumentów do powiązania z operacją z wyciągu (podgląd importu, strona wyciągów) — JSON.
 $r->aliasMiddleware('edokAccess', function () { edok_require_access(); edok_migrate(); });

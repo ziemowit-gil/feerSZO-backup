@@ -5,6 +5,7 @@
  */
 
 require_once __DIR__ . '/edokImport.php';
+require_once __DIR__ . '/edokMonth.php';
 
 final class EdokImportController
 {
@@ -22,7 +23,7 @@ final class EdokImportController
         $ocrOn = edok_ocr_key_present();
         $recent = db_all("SELECT s.doc_id, d.number, d.nr_faktury, d.kontrahent_nazwa FROM edok_import_staging s JOIN edok_documents d ON d.id = s.doc_id
             WHERE (s.created_by = ? OR s.created_by IS NULL) AND s.status = 'zaimportowany' AND s.created_at >= ? ORDER BY s.id", [$this->userId(), date('Y-m-d H:i:s', strtotime('-2 days'))]);
-        return $this->page('Import faktur z kontrolą duplikatów', Router::view(__DIR__ . '/../view/index.php', compact('rows', 'ksefOn', 'ocrOn', 'recent')));
+        return $this->page('Dodaj dokumenty — EODoK', Router::view(__DIR__ . '/../view/index.php', compact('rows', 'ksefOn', 'ocrOn', 'recent')));
     }
 
     public function dups(): string {
@@ -96,6 +97,95 @@ final class EdokImportController
         edokImportSeqEnd();
         $back = (string)($_POST['back'] ?? '');
         return Router::redirect(str_starts_with($back, '/') && !str_starts_with($back, '//') ? $back : APP_URL . '/edok/index.php');
+    }
+
+    // ── Rozlicz miesiąc ──────────────────────────────────────────────────
+
+    private function ym(): string {
+        $ym = (string)($_POST['ym'] ?? $_GET['ym'] ?? '');
+        return edokMonthValid($ym) ? $ym : edokMonthDefault();
+    }
+
+    private function monthBack(string $ym, string $anchor = ''): ?string {
+        return Router::redirect(route('edokMonth.index', ['ym' => $ym]) . ($anchor !== '' ? '#' . $anchor : ''));
+    }
+
+    public function month(): string {
+        $ym = $this->ym();
+        $st = edokMonthState($ym);
+        $ksefOn = org_setting('kdok_ksef_enabled') === '1';
+        $ocrOn = edok_ocr_key_present();
+        return $this->page('Rozlicz miesiąc — EODoK', Router::view(__DIR__ . '/../view/month.php', compact('ym', 'st', 'ksefOn', 'ocrOn')));
+    }
+
+    public function monthKsef(): ?string {
+        $ym = $this->ym();
+        @set_time_limit(900);
+        [$from, $to] = edokMonthRange($ym);
+        $res = edokImportAutoRun(0, false, $from, min($to, date('Y-m-d')));
+        flash_set('info', implode(' ', $res['lines']));
+        return $this->monthBack($ym, 'krok1');
+    }
+
+    /** AJAX: jeden plik (wyciąg albo faktura) — przeglądarka wysyła pliki po kolei. */
+    public function monthFile(): array {
+        @set_time_limit(180);
+        $f = $_FILES['file'] ?? null;
+        return $f ? edokMonthFile($f, $this->userId()) : ['ok' => false, 'kind' => '', 'msg' => 'nie przesłano pliku'];
+    }
+
+    /** Zakłada dokumenty ze wszystkich pozycji poczekalni bez podejrzenia duplikatu. */
+    public function monthCommit(): ?string {
+        $ym = $this->ym();
+        $ids = [];
+        foreach (edokImportPending($this->userId()) as $r) if ($r['status'] === 'nowy' && !$r['dups'] && !$r['batch_dup']) $ids[] = (int)$r['id'];
+        $res = $ids ? edokImportCommit($this->userId(), $ids) : ['doc_ids' => [], 'queued' => 0, 'errors' => []];
+        $matched = edok_bank_auto_match();
+        flash_set($res['errors'] ? 'warning' : 'success', 'Założono dokumentów: ' . count($res['doc_ids'])
+            . ($res['queued'] ? ', zakupy z PDF w kolejce do opisu: ' . $res['queued'] : '') . ', dopasowano operacji z wyciągów: ' . $matched . '.'
+            . ($res['errors'] ? ' Nie zaimportowano: ' . implode('; ', array_slice($res['errors'], 0, 3)) : ''));
+        if ($res['doc_ids'] && !empty($_POST['seq'])) {
+            edokImportSeqStart($res['doc_ids'], 'Rozliczenie ' . edokMonthLabel($ym));
+            return Router::redirect(edokImportSeqUrl($res['doc_ids'][0]));
+        }
+        return $this->monthBack($ym, 'krok1');
+    }
+
+    public function monthStatements(): ?string {
+        $ym = $this->ym();
+        @set_time_limit(300);
+        $r = edokMonthStatements($_FILES['file'] ?? [], $this->userId());
+        flash_set($r['errors'] && !$r['added'] ? 'danger' : 'success', "Wyciągi: nowych operacji {$r['added']}, już zapisanych {$r['duplicates']}, dopasowano automatycznie {$r['matched']}."
+            . ($r['errors'] ? ' ' . implode('; ', $r['errors']) : ''));
+        return $this->monthBack($ym, 'krok3');
+    }
+
+    public function monthMatch(): ?string {
+        $ym = $this->ym();
+        flash_set('success', 'Dopasowano automatycznie: ' . edok_bank_auto_match() . '.');
+        return $this->monthBack($ym, 'krok3');
+    }
+
+    public function monthAssign(): ?string {
+        $ym = $this->ym();
+        $txId = (int)($_POST['tx_id'] ?? 0);
+        $docId = (int)($_POST['doc_id'] ?? 0);
+        $num = trim((string)($_POST['doc_number'] ?? ''));
+        if (!$docId && $num !== '') {
+            $d = db_one("SELECT id FROM edok_documents WHERE UPPER(REPLACE(number,' ','')) = UPPER(REPLACE(?,' ',''))", [$num]);
+            $docId = $d ? (int)$d['id'] : 0;
+        }
+        $err = $docId ? edok_bank_assign($txId, $docId) : 'Nie znaleziono dokumentu' . ($num !== '' ? ' „' . $num . '”' : '') . '.';
+        flash_set($err ? 'danger' : 'success', $err ?: 'Powiązano operację z dokumentem.');
+        return $this->monthBack($ym, 'krok3');
+    }
+
+    public function monthIgnore(): ?string {
+        $ym = $this->ym();
+        $note = mb_substr(trim((string)($_POST['note'] ?? '')), 0, 200) ?: 'Pominięta przy rozliczeniu ' . edokMonthLabel($ym);
+        db_exec("UPDATE edok_bank_tx SET ignored=1, ignore_note=? WHERE id=? AND doc_id IS NULL", [$note, (int)($_POST['tx_id'] ?? 0)]);
+        flash_set('info', 'Operację pominięto. Przywrócisz ją na stronie wyciągów, w zakładce „Pominięte”.');
+        return $this->monthBack($ym, 'krok3');
     }
 
     private function page(string $title, string $body): string {

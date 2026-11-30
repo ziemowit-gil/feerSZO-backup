@@ -15,7 +15,7 @@
 require_once dirname(__DIR__, 3) . '/includes/edok.php';
 require_once dirname(__DIR__, 3) . '/includes/edok_queue.php';
 
-const EDOK_IMPORT_OCR_EXT = ['pdf', 'jpg', 'jpeg', 'png'];
+const EDOK_IMPORT_OCR_EXT = ['pdf', 'jpg', 'jpeg', 'png'];   // + xml (bez OCR, edokImportXmlStage)
 const EDOK_IMPORT_SEQ_KEY = 'edok_import_seq';
 
 function edokImportMigrate(): void {
@@ -197,6 +197,7 @@ function edokImportKsefFetch(string $from, string $to, string $kierunek): array 
 function edokImportPdfStage(array $file, string $kierunekHint): array {
     require_once dirname(__DIR__, 3) . '/includes/edok_invoice_ocr.php';
     $ext = strtolower(pathinfo((string)($file['name'] ?? ''), PATHINFO_EXTENSION));
+    if ($ext === 'xml') return edokImportXmlStage($file);
     if (!in_array($ext, EDOK_IMPORT_OCR_EXT, true)) return ['ok' => false, 'error' => 'obsługiwane są PDF, JPG i PNG'];
     if (($file['size'] ?? 0) > EDOK_OCR_MAX_BYTES) return ['ok' => false, 'error' => 'plik większy niż 12 MB'];
     [$rel, $err] = edok_queue_store_upload($file);
@@ -238,6 +239,22 @@ function edokImportPdfStage(array $file, string $kierunekHint): array {
     return ['ok' => true, 'id' => $id];
 }
 
+/** Plik XML faktury (FA z KSeF albo systemu fakturowego): bez OCR; sprzedaż, gdy sprzedawcą jest organizacja. */
+function edokImportXmlStage(array $file): array {
+    if (($file['size'] ?? 0) > 5 * 1024 * 1024) return ['ok' => false, 'error' => 'plik XML większy niż 5 MB'];
+    $xml = (string)@file_get_contents((string)$file['tmp_name']);
+    $seller = edok_parse_invoice_xml($xml, 'Podmiot1');
+    if (!$seller) return ['ok' => false, 'error' => 'to nie jest faktura ustrukturyzowana (FA)'];
+    $sales = in_array(preg_replace('/\D/', '', (string)$seller['kontrahent_nip']), edok_org_nips(), true)
+        && !edok_zawsze_wydatek((string)$seller['kontrahent_nazwa'], (string)$seller['kontrahent_nip']);
+    $d = $sales ? edok_parse_invoice_xml($xml, 'Podmiot2') : $seller;
+    [$rel, $err] = edok_queue_store_upload($file);
+    if ($rel === null) return ['ok' => false, 'error' => $err];
+    $id = edokImportStage(['source' => 'xml', 'kierunek' => $sales ? 'przychod' : 'wydatek', 'file_path' => $rel, 'orig_name' => (string)$file['name'],
+        'data_json' => json_encode($d, JSON_UNESCAPED_UNICODE)]);
+    return ['ok' => true, 'id' => $id];
+}
+
 // ── Import zaznaczonych ────────────────────────────────────────────────────
 
 /**
@@ -263,7 +280,7 @@ function edokImportCommit(int $userId, array $ids): array {
                     'data_wystawienia' => '', 'data_sprzedazy' => '', 'kwota_netto' => '', 'stawka_vat' => '', 'kwota_vat' => '', 'kwota_brutto' => '',
                     'waluta' => 'PLN', 'termin_platnosci' => ''];
                 $docId = edok_create_sales_doc($d, (string)$r['file_path'], $ref,
-                    $r['source'] === 'ksef' ? 'KSeF (import faktur sprzedaży)' : $creator . ' (import PDF sprzedaży, OCR)', $r['source'] === 'pdf' ? 'pdf' : 'xml');
+                    $r['source'] === 'ksef' ? 'KSeF (import faktur sprzedaży)' : $creator . ($r['source'] === 'xml' ? ' (import XML sprzedaży)' : ' (import PDF sprzedaży, OCR)'), $r['source'] === 'pdf' ? 'pdf' : 'xml');
             } elseif ($r['source'] === 'ksef') {
                 $xml = (string)@file_get_contents(UPLOAD_DIR . $r['file_path']);
                 db_exec("INSERT OR IGNORE INTO edok_ksef_queue (ksef_reference, invoice_number, seller_name, seller_nip, gross_value, currency, issue_date, ksef_date, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
@@ -337,11 +354,11 @@ function edokImportExistingDupGroups(string $kierunek = ''): array {
  * operacje z wyciągów (dokument mógł dojść po imporcie wyciągu). Pozycje i dokumenty bez autora (created_by NULL).
  * @return array{lines:list<string>, docs:int, waiting:int, matched:int}
  */
-function edokImportAutoRun(int $dni = 30, bool $dry = false): array {
+function edokImportAutoRun(int $dni = 30, bool $dry = false, ?string $from = null, ?string $to = null): array {
     edokImportMigrate();
     $out = ['lines' => [], 'docs' => 0, 'waiting' => 0, 'matched' => 0];
     if (org_setting('kdok_ksef_enabled') !== '1') { $out['lines'][] = 'Integracja KSeF wyłączona — nic do pobrania.'; return $out; }
-    $from = date('Y-m-d', strtotime('-' . max(1, $dni) . ' days')); $to = date('Y-m-d');
+    $from = $from ?: date('Y-m-d', strtotime('-' . max(1, $dni) . ' days')); $to = $to ?: date('Y-m-d');
     $before = (int)(db_one("SELECT COALESCE(MAX(id),0) AS m FROM edok_import_staging")['m'] ?? 0);
     if ($dry) { $out['lines'][] = "Podgląd: pobrałbym faktury {$from} – {$to} (sprzedaż i zakupy)."; return $out; }
     foreach (['przychod' => 'sprzedaż', 'wydatek' => 'zakupy'] as $kier => $lbl) {
@@ -353,7 +370,7 @@ function edokImportAutoRun(int $dni = 30, bool $dry = false): array {
     }
     $clean = [];
     foreach (edokImportPending(0) as $r) {
-        if ((int)$r['id'] <= $before || $r['source'] !== 'ksef' || $r['created_by'] !== null || $r['status'] !== 'nowy') continue;
+        if ((int)$r['id'] <= $before || $r['source'] !== 'ksef' || $r['status'] !== 'nowy') continue;
         if ($r['dups'] || $r['batch_dup']) { $out['waiting']++; continue; }
         $clean[] = (int)$r['id'];
     }

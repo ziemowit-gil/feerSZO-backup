@@ -153,6 +153,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
+// Uproszczenie 2026-11-30: jedno wejście „Dodaj dokumenty” (modules/edok_import) — KSeF z podglądem i kontrolą duplikatów.
+// Akcje POST tej strony zostają (stare formularze i zakładki), samo wejście przekierowuje.
+if (empty($_GET['stara'])) { header('Location: ' . APP_URL . '/modules/edok_import/router.php'); exit; }
 $queue = db_all("SELECT * FROM edok_ksef_queue ORDER BY id DESC LIMIT 50");
 
 $PAGE_TITLE = 'Synchronizacja KSeF — EODoK';

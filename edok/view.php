@@ -515,6 +515,12 @@ $current_review = $current_key ? edok_step_review_fields($current_key, $doc) : [
 .edok-alert-warning { @apply tw-border-[#b45f06]; }
 
 .edok-card { @apply tw-bg-neutral-100 tw-border-0 tw-border-l-[6px] tw-border-solid tw-border-[#0072c6] tw-mb-3; }
+.edok-fold > summary { @apply tw-cursor-pointer tw-list-none tw-pb-3; }
+.edok-fold > summary::-webkit-details-marker { display: none; }
+.edok-fold > summary::after { content: '▸'; @apply tw-ml-auto tw-text-base tw-text-neutral-500; }
+.edok-fold[open] > summary::after { content: '▾'; }
+.edok-fold > summary:focus-visible { @apply tw-outline tw-outline-2 tw-outline-[#0072c6]; }
+.edok-fold__n { @apply tw-text-sm tw-font-semibold tw-text-neutral-600 tw-bg-neutral-100 tw-px-2 tw-rounded; }
 .edok-card__hd { @apply tw-flex tw-items-center tw-gap-2 tw-px-4 tw-pt-3 tw-pb-1 tw-font-light tw-text-neutral-900 tw-text-xl; }
 .edok-card__bd { @apply tw-px-4 tw-pb-4 tw-pt-3; }
 
@@ -1351,8 +1357,8 @@ $current_review = $current_key ? edok_step_review_fields($current_key, $doc) : [
     $decided_steps = array_filter($doc['steps'], fn($s) => in_array($s['status'], ['ok', 'uwagi', 'odrzucono'], true));
     if ($decided_steps):
     ?>
-    <div class="edok-card">
-      <div class="edok-card__hd"><i class="bi bi-list-check"></i> Decyzje podjęte</div>
+    <details class="edok-card edok-fold">
+      <summary class="edok-card__hd"><i class="bi bi-list-check" aria-hidden="true"></i> Decyzje podjęte <span class="edok-fold__n"><?= count($decided_steps) ?></span></summary>
       <div class="edok-card__bd tw-py-1">
         <?php foreach ($steps_config as $sk => $cfg): $s = $doc['steps'][$sk] ?? null; if (!$s || !in_array($s['status'], ['ok', 'uwagi', 'odrzucono'], true)) continue; ?>
         <div class="edok-history-item">
@@ -1370,7 +1376,7 @@ $current_review = $current_key ? edok_step_review_fields($current_key, $doc) : [
         </div>
         <?php endforeach; ?>
       </div>
-    </div>
+    </details>
     <?php endif; ?>
 
     <?php require_once __DIR__ . '/../includes/edok_bank.php';
@@ -1405,26 +1411,27 @@ $current_review = $current_key ? edok_step_review_fields($current_key, $doc) : [
     <?php endif; ?>
 
     <?php if ($prints = edok_print_pdfs($id)): ?>
-    <div class="edok-card">
-      <div class="edok-card__hd"><i class="bi bi-file-earmark-pdf"></i> Zapisane eksporty PDF</div>
+    <details class="edok-card edok-fold">
+      <summary class="edok-card__hd"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> Zapisane eksporty PDF <span class="edok-fold__n"><?= count($prints) ?></span></summary>
       <div class="edok-card__bd small">
         <?php foreach ($prints as $pr): ?>
         <div><a href="<?= APP_URL ?>/edok/file.php?id=<?= $id ?>&type=print&gid=<?= (int)$pr['id'] ?>" target="_blank"><?= h(date_pl($pr['created_at'])) ?> <?= h(date('H:i', strtotime($pr['created_at']))) ?></a>
           · <?= h($pr['gen_name']) ?> · <?= h(number_format($pr['file_size'] / 1024, 0, ',', ' ')) ?> KB · <span class="font-monospace text-muted" title="SHA-256"><?= h(substr($pr['file_sha256'], 0, 12)) ?>…</span></div>
         <?php endforeach; ?>
       </div>
-    </div>
+    </details>
     <?php endif; ?>
 
     <!-- Historia / audyt -->
-    <div class="edok-card">
-      <div class="edok-card__hd"><i class="bi bi-clock-history"></i> Historia obiegu (audyt)</div>
+    <?php $edok_ev = edok_events($id); ?>
+    <details class="edok-card edok-fold">
+      <summary class="edok-card__hd"><i class="bi bi-clock-history" aria-hidden="true"></i> Historia obiegu (audyt) <span class="edok-fold__n"><?= count($edok_ev) ?></span></summary>
       <div class="edok-card__bd tw-p-0">
         <div class="table-responsive">
           <table class="table table-sm mb-0 small">
             <thead><tr><th>Kiedy</th><th>Kto</th><th>Zdarzenie</th></tr></thead>
             <tbody>
-              <?php foreach (edok_events($id) as $ev): ?>
+              <?php foreach ($edok_ev as $ev): ?>
               <tr>
                 <td class="text-nowrap font-monospace"><?= date_pl($ev['created_at']) ?> <?= date('H:i', strtotime($ev['created_at'])) ?></td>
                 <td><?= h($ev['actor_name']) ?><?= $ev['actor_role'] ? ' <span class="text-muted">(' . h($ev['actor_role']) . ')</span>' : '' ?></td>
@@ -1435,7 +1442,7 @@ $current_review = $current_key ? edok_step_review_fields($current_key, $doc) : [
           </table>
         </div>
       </div>
-    </div>
+    </details>
   </div>
 </div>
 </div><!-- /.edok-page -->

@@ -12,14 +12,14 @@ $fmtDate = fn($d) => preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', (string)$d, $m) ?
 ?>
 <div class="d-flex align-items-center flex-wrap mb-3 gap-2">
   <a href="<?= APP_URL ?>/edok/index.php" class="btn btn-sm btn-outline-secondary" aria-label="Wróć do listy EODoK"><i class="bi bi-arrow-left" aria-hidden="true"></i></a>
-  <h1 class="h4 mb-0"><i class="bi bi-inboxes" aria-hidden="true"></i> Import faktur z kontrolą duplikatów</h1>
+  <h1 class="h4 mb-0"><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i> Dodaj dokumenty</h1>
   <a href="<?= APP_URL ?>/uslugi-it/uslugi/eodok/import-faktur" class="btn btn-sm btn-outline-secondary ms-auto" target="_blank" rel="noopener"><i class="bi bi-question-circle" aria-hidden="true"></i> Instrukcja<span class="visually-hidden"> (otwiera się w nowej karcie)</span></a>
   <a href="<?= h(route('edokImport.dups')) ?>" class="btn btn-sm btn-outline-danger"><i class="bi bi-files" aria-hidden="true"></i> Duplikaty już w EODoK</a>
 </div>
 
 <?= flash_html() ?>
 
-<p class="text-muted small mb-3">Faktury najpierw trafiają tutaj. System sprawdza, czy nie ma ich już w EODoK (ten sam numer KSeF, ten sam numer faktury albo ten sam kontrahent, data i kwota). Zaznaczasz, co zaimportować, a potem opisujesz dokumenty jeden po drugim.</p>
+<p class="text-muted small mb-3">Faktury trafiają najpierw tutaj i system sprawdza, czy nie ma ich już w EODoK. Faktury z KSeF pobierają się też same co 3 godziny, a załączniki z <a href="<?= APP_URL ?>/edok/mailbox.php">skrzynki faktur</a> trafiają do <a href="<?= APP_URL ?>/edok/queue.php">kolejki do opisu</a>.</p>
 
 <?php if ($recent): ?>
 <div class="alert alert-info d-flex flex-wrap align-items-center gap-2 py-2">
@@ -60,15 +60,15 @@ $fmtDate = fn($d) => preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', (string)$d, $m) ?
   </div>
   <div class="col-lg-6">
     <section class="card shadow-sm h-100" aria-labelledby="pdfHd">
-      <div class="card-header py-2"><h2 class="h6 mb-0" id="pdfHd"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> Pliki PDF — odczyt przez Claude</h2></div>
+      <div class="card-header py-2"><h2 class="h6 mb-0" id="pdfHd"><i class="bi bi-file-earmark-arrow-up" aria-hidden="true"></i> Pliki: PDF, zdjęcia, XML</h2></div>
       <div class="card-body">
         <?php if (!$ocrOn): ?>
         <p class="small mb-0">Brak klucza Anthropic API (Admin → Ustawienia AI), więc odczyt PDF jest niedostępny.</p>
         <?php else: ?>
         <form id="pdfForm" class="row g-2 align-items-end">
           <div class="col-sm-6">
-            <label class="form-label small mb-1" for="pi_files">Pliki (PDF, JPG, PNG)</label>
-            <input type="file" id="pi_files" class="form-control form-control-sm" accept=".pdf,.jpg,.jpeg,.png" multiple required aria-describedby="pi_help">
+            <label class="form-label small mb-1" for="pi_files">Pliki (PDF, JPG, PNG, XML)</label>
+            <input type="file" id="pi_files" class="form-control form-control-sm" accept=".pdf,.jpg,.jpeg,.png,.xml" multiple required aria-describedby="pi_help">
           </div>
           <div class="col-sm-4">
             <label class="form-label small mb-1" for="pi_kier">To są faktury</label>
@@ -80,7 +80,7 @@ $fmtDate = fn($d) => preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', (string)$d, $m) ?
           </div>
           <div class="col-sm-2"><button class="btn btn-sm btn-primary w-100" id="pi_btn"><i class="bi bi-magic" aria-hidden="true"></i> Odczytaj</button></div>
         </form>
-        <p class="form-text small mb-0 mt-2" id="pi_help">Każdy plik czyta Claude (kilkanaście sekund na plik). Odczytane dane sprawdzisz przy opisie. Zakupy z PDF trafią do kolejki do opisu.</p>
+        <p class="form-text small mb-0 mt-2" id="pi_help">PDF i zdjęcia czyta Claude (kilkanaście sekund na plik), XML system odczytuje sam. Zakupy z PDF trafią do kolejki do opisu.</p>
         <ol id="pi_progress" class="small mt-2 mb-0 ps-3" aria-live="polite"></ol>
         <?php endif; ?>
       </div>

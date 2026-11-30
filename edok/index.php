@@ -345,19 +345,8 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
     <?php endif; ?>
 
     <?php if ($can_upload): ?>
-    <div class="dropdown">
-      <button class="btn btn-outline-secondary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i> Import</button>
-      <ul class="dropdown-menu dropdown-menu-end">
-        <li><h6 class="dropdown-header">Faktury</h6></li>
-        <li><a class="dropdown-item" href="<?= APP_URL ?>/modules/edok_import/router.php"><i class="bi bi-inboxes" aria-hidden="true"></i> Import z kontrolą duplikatów (KSeF, PDF)</a></li>
-        <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/mailbox.php"><i class="bi bi-envelope-paper" aria-hidden="true"></i> Skrzynka faktur</a></li>
-        <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#salesXmlModal"><i class="bi bi-file-earmark-code" aria-hidden="true"></i> Import sprzedaży z plików XML</button></li>
-        <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/ksef_sync.php"><i class="bi bi-cloud-arrow-down" aria-hidden="true"></i> Synchronizacja KSeF (zakupy)</a></li>
-        <li><hr class="dropdown-divider"></li>
-        <li><h6 class="dropdown-header">Inne</h6></li>
-        <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/szablony.php"><i class="bi bi-file-earmark-richtext" aria-hidden="true"></i> Szablony</a></li>
-      </ul>
-    </div>
+    <a href="<?= APP_URL ?>/modules/edok_import/router.php?_route=/miesiac" class="btn btn-outline-primary btn-sm"><i class="bi bi-calendar2-check" aria-hidden="true"></i> Rozlicz miesiąc</a>
+    <a href="<?= APP_URL ?>/modules/edok_import/router.php" class="btn btn-outline-secondary btn-sm"><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i> Dodaj dokumenty</a>
     <?php endif; ?>
 
     <div class="dropdown">
@@ -371,10 +360,6 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
         <?php endif; ?>
         <li><h6 class="dropdown-header">Płatności</h6></li>
         <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/preliminarz.php"><i class="bi bi-calendar-check" aria-hidden="true"></i> Preliminarz płatności</a></li>
-        <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/transfers.php"><i class="bi bi-arrow-left-right" aria-hidden="true"></i> Przelewy własne fundacji</a></li>
-        <?php if ($can_fin): ?>
-        <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/zaplacone_przed.php"><i class="bi bi-cash-coin" aria-hidden="true"></i> Zapłacone przed akceptacją</a></li>
-        <?php endif; ?>
       </ul>
     </div>
 
@@ -384,7 +369,6 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
         <li><h6 class="dropdown-header">Raporty</h6></li>
         <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/index.php?<?= h(http_build_query(array_merge($_GET, ['export' => 'csv']))) ?>"><i class="bi bi-filetype-csv" aria-hidden="true"></i> Eksport listy (CSV)</a></li>
         <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/dla_ksiegowego.php"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i> Dla księgowego (PDF/Excel)</a></li>
-        <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/raport_analityczny.php"><i class="bi bi-bar-chart-line" aria-hidden="true"></i> Tabela analityczna</a></li>
         <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/archiwum.php"><i class="bi bi-archive" aria-hidden="true"></i> Archiwum miesięczne</a></li>
         <li><hr class="dropdown-divider"></li>
         <li><h6 class="dropdown-header">Za miesiąc</h6></li>
@@ -411,8 +395,18 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
     </div>
 
     <div class="dropdown">
-      <button class="btn btn-outline-secondary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Więcej"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
+      <button class="btn btn-outline-secondary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Więcej"><i class="bi bi-three-dots" aria-hidden="true"></i> Więcej</button>
       <ul class="dropdown-menu dropdown-menu-end">
+        <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/raport_analityczny.php"><i class="bi bi-bar-chart-line" aria-hidden="true"></i> Tabela analityczna</a></li>
+        <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/transfers.php"><i class="bi bi-arrow-left-right" aria-hidden="true"></i> Przelewy własne fundacji</a></li>
+        <?php if ($can_fin): ?>
+        <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/zaplacone_przed.php"><i class="bi bi-cash-coin" aria-hidden="true"></i> Zapłacone przed akceptacją</a></li>
+        <?php endif; ?>
+        <?php if ($can_upload): ?>
+        <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/szablony.php"><i class="bi bi-file-earmark-richtext" aria-hidden="true"></i> Szablony</a></li>
+        <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/mailbox.php"><i class="bi bi-envelope-paper" aria-hidden="true"></i> Skrzynka faktur</a></li>
+        <?php endif; ?>
+        <li><hr class="dropdown-divider"></li>
         <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/ustaw_pin.php"><i class="bi bi-shield-lock" aria-hidden="true"></i> Twój PIN</a></li>
         <?php if ($can_ksieg): ?>
         <li><form method="post" onsubmit="return confirm('Przeliczyć tytuły przelewów wszystkich niezaakceptowanych dokumentów do aktualnego formatu?');">
@@ -704,20 +698,6 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
 </script>
 <?php $edbBack = $_SERVER['REQUEST_URI'] ?? ''; if ($docs) include __DIR__ . '/../modules/edok_bulk/view/modals.php'; ?>
 
-<?php if (is_admin() || edok_has_role('upload')): ?>
-<div class="modal fade" id="salesXmlModal" tabindex="-1" aria-labelledby="salesXmlLabel" aria-hidden="true">
-  <div class="modal-dialog"><form method="post" action="<?= APP_URL ?>/edok/ksef_sync.php" enctype="multipart/form-data" class="modal-content">
-    <input type="hidden" name="_csrf" value="<?= csrf_token() ?>"><input type="hidden" name="action" value="sales_xml"><input type="hidden" name="return" value="index">
-    <div class="modal-header"><h5 class="modal-title" id="salesXmlLabel">Import sprzedaży z plików XML</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zamknij"></button></div>
-    <div class="modal-body">
-      <p class="small text-muted">Faktury sprzedaży i korekty wystawione przez organizację (FA z KSeF lub z systemu fakturowego). Powstają jako dokumenty przychodowe; faktury o tym samym numerze są pomijane.</p>
-      <label class="form-label small mb-1" for="sx_files">Pliki XML</label>
-      <input type="file" id="sx_files" name="xml_files[]" class="form-control" accept=".xml" multiple required>
-    </div>
-    <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Anuluj</button><button class="btn btn-primary"><i class="bi bi-upload"></i> Importuj</button></div>
-  </form></div>
-</div>
-<?php endif; ?>
 <?php if ($bank_pin_ok): ?>
 <!-- ═══ MODAL — zbiorcze zatwierdzenie operacji banku (jeden rodzaj działalności, jeden PIN) ═══ -->
 <div class="modal fade" id="bankQuickModal" tabindex="-1" aria-labelledby="bankQuickLabel">
