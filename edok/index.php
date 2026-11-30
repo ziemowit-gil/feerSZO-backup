@@ -256,7 +256,9 @@ $mies_teraz   = date('Y-m');
 $mies_nazwy  = ['01' => 'styczeń', '02' => 'luty', '03' => 'marzec', '04' => 'kwiecień', '05' => 'maj', '06' => 'czerwiec', '07' => 'lipiec', '08' => 'sierpień', '09' => 'wrzesień', '10' => 'październik', '11' => 'listopad', '12' => 'grudzień'];
 $mies_label  = fn(string $ym): string => ($mies_nazwy[substr($ym, 5, 2)] ?? '') . ' ' . substr($ym, 0, 4);
 
-$PAGE_TITLE = 'EODoK — Elektroniczny Obieg Dokumentów Księgowych';
+$PAGE_TITLE = 'EdEK — Edekretacja';
+require_once dirname(__DIR__) . '/modules/edok_uepik/logic/edokUepik.php';
+$uepik_do = edokUepikPendingCount();
 require_once __DIR__ . '/../includes/header.php';
 
 $can_upload = is_admin() || edok_has_role('upload');
@@ -332,6 +334,8 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
 .edl-paid--zlec { background:#dcebf7; color:#00497f; }
 .edl-paid--zwrot { background:#fbe9d7; color:#7a3f03; }
 .edl-paid--na { background:transparent; color:#595959; font-weight:400; }
+.edl-uepik-alert { display:inline-flex; align-items:center; gap:.35rem; margin-top:.35rem; padding:.2rem .6rem; background:#fde8ea; color:#a20025; font-size:.85rem; text-decoration:none; }
+.edl-uepik-alert:hover, .edl-uepik-alert:focus-visible { background:#f9d0d6; color:#7a001c; }
 .edl-kp { display:inline-flex; align-items:center; justify-content:center; width:1.6rem; height:1.6rem; font-weight:700; font-size:.85rem; }
 .edl-kp--k { background:#fde8ea; color:#a20025; }
 .edl-kp--p { background:#e3f2e6; color:#0f6b31; }
@@ -376,7 +380,8 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
 
 <div class="edl-page">
 <div class="edl-head">
-  <h1 class="edl-title">EODoK <span class="edl-subtitle">Elektroniczny Obieg Dokumentów Księgowych</span></h1>
+  <h1 class="edl-title">EdEK <span class="edl-subtitle">Edekretacja</span></h1>
+  <?php if ($uepik_do): ?><a class="edl-uepik-alert" href="<?= APP_URL ?>/modules/edok_uepik/router.php"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i> Do wpisania w UEPIK: <strong><?= $uepik_do ?></strong></a><?php endif; ?>
   <div class="edl-actions">
     <?php if ($bank_pin_ok): ?>
     <button type="button" class="btn btn-warning btn-sm" data-bs-toggle="modal" data-bs-target="#bankQuickModal" id="bankQuickBtn" title="Rozpoznane operacje banku w obiegu albo dokumenty zaznaczone na liście">
@@ -441,6 +446,7 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
         <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/zestawienie_wydatkow.php"><i class="bi bi-printer" aria-hidden="true"></i> Zestawienie przychodów i wydatków wg działania</a></li>
         <li><a class="dropdown-item" href="<?= APP_URL ?>/modules/edok_przeniesienia/router.php"><i class="bi bi-arrow-left-right" aria-hidden="true"></i> Przeniesienia kosztów</a></li>
         <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/rozliczenie_umowy.php"><i class="bi bi-clipboard-data" aria-hidden="true"></i> Rozliczenie umowy: wpływy i wydatki</a></li>
+        <li><a class="dropdown-item" href="<?= APP_URL ?>/modules/edok_uepik/router.php"><i class="bi bi-clipboard-check" aria-hidden="true"></i> Kontrola miesiąca: UEPIK i wyciągi</a></li>
         <li><a class="dropdown-item" href="<?= APP_URL ?>/modules/edok_dzialania/router.php"><i class="bi bi-diagram-2" aria-hidden="true"></i> Słownik działań (jak w UEPIK)</a></li>
         <li><a class="dropdown-item" href="<?= APP_URL ?>/edok/transfers.php"><i class="bi bi-arrow-left-right" aria-hidden="true"></i> Przelewy własne fundacji</a></li>
         <?php if ($can_fin): ?>
@@ -632,12 +638,13 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
         <th scope="col">Status</th>
         <th scope="col" title="Etapy akceptacji: M — merytoryczny, F — formalny, R — rachunkowy, D — dekretacja, Z — zatwierdzenie">Etapy M·F·R·D·Z</th>
         <th scope="col">Dodano</th>
+        <th scope="col" title="Czy zaakceptowany dokument jest wpisany do UEPIK NGO">UEPIK</th>
         <th scope="col"><span class="visually-hidden">Otwórz</span></th>
       </tr>
     </thead>
     <tbody>
       <?php if (!$docs): ?>
-      <tr><td colspan="11" class="edl-empty"><i class="bi bi-inbox tw-text-3xl tw-block tw-mb-2" aria-hidden="true"></i>Brak dokumentów<?= $filters_any ? ' dla wybranych filtrów' : '' ?>.</td></tr>
+      <tr><td colspan="12" class="edl-empty"><i class="bi bi-inbox tw-text-3xl tw-block tw-mb-2" aria-hidden="true"></i>Brak dokumentów<?= $filters_any ? ' dla wybranych filtrów' : '' ?>.</td></tr>
       <?php endif; ?>
       <?php foreach ($docs as $doc):
         $kier = ($doc['kierunek'] ?? 'wydatek') === 'przychod' ? 'przychod' : 'wydatek';
@@ -695,6 +702,7 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
           <?php endif; ?>
         </td>
         <td class="tw-whitespace-nowrap" title="Dodano <?= h(date('d.m.Y H:i', strtotime((string)$doc['created_at']))) ?><?= !empty($doc['creator_name']) ? ' — ' . h($doc['creator_name']) : '' ?>"><?= date_pl($doc['created_at']) ?></td>
+        <td><?php if (!empty($doc['uepik_at'])): ?><span class="edl-paid edl-paid--tak" title="Wpisane do UEPIK <?= h(date('d.m.Y', strtotime((string)$doc['uepik_at']))) ?> (<?= h((string)$doc['uepik_name']) ?>)">Tak</span><?php elseif ($doc['status'] === 'zaakceptowany' && !edok_is_test_number((string)$doc['number']) && $doc['typ_dokumentu'] !== 'proforma'): ?><span class="edl-paid edl-paid--po" title="Zaakceptowany, nie wpisany do UEPIK">Nie</span><?php else: ?><span class="tw-text-neutral-400" aria-label="nie dotyczy">—</span><?php endif; ?></td>
         <td><a href="<?= h($view_url) ?>" class="edl-open" title="Otwórz dokument" aria-label="Otwórz dokument <?= h($doc['number']) ?>"><i class="bi bi-arrow-right" aria-hidden="true"></i></a></td>
       </tr>
       <?php endforeach; ?>
@@ -703,6 +711,7 @@ $bank_docs_pending = $bank_pin_ok ? edok_bank_docs_pending() : [];
 </div>
 <p class="edl-legend">
   <span><strong>K/P:</strong> K — koszt (wydatek), P — przychód.</span>
+  <span><strong>UEPIK</strong>: Tak — wpisany do UEPIK NGO, Nie — zaakceptowany, a jeszcze nie wpisany.</span>
   <span><strong>Zapłacone</strong> (tylko koszty): Tak, Nie (na czerwono po terminie), Zlecone w banku, Do zwrotu osobie, która zapłaciła.</span>
   <span><strong>Etapy:</strong> M — merytoryczny, F — formalny, R — rachunkowy, D — dekretacja, Z — zatwierdzenie do zapłaty.</span>
   <span>✓ zielony — zatwierdzone, ! pomarańczowy — z uwagami, ✗ czerwony — odrzucone, niebieska ramka — bieżący etap, szara ramka — oczekuje.</span>
