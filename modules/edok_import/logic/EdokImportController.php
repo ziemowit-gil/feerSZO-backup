@@ -57,11 +57,23 @@ final class EdokImportController
 
     /** AJAX: jeden plik na żądanie (OCR trwa do kilkudziesięciu sekund, więc przeglądarka wysyła pliki po kolei). */
     public function pdf(): array {
+        return $this->json(function () {
+            $f = $_FILES['file'] ?? null;
+            if (!$f || ($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) return ['ok' => false, 'error' => 'nie przesłano pliku (kod ' . (int)($f['error'] ?? 4) . ')'];
+            $hint = in_array($_POST['kierunek'] ?? '', ['przychod', 'wydatek'], true) ? $_POST['kierunek'] : 'auto';
+            return edokImportPdfStage($f, $hint);
+        });
+    }
+
+    /** Odpowiedź JSON bez ostrzeżeń PHP w treści; wyjątek → czytelny błąd (i wpis w logu PHP). */
+    private function json(callable $fn): array {
+        @ini_set('display_errors', '0');
         @set_time_limit(180);
-        $f = $_FILES['file'] ?? null;
-        if (!$f || ($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) return ['ok' => false, 'error' => 'nie przesłano pliku'];
-        $hint = in_array($_POST['kierunek'] ?? '', ['przychod', 'wydatek'], true) ? $_POST['kierunek'] : 'auto';
-        return edokImportPdfStage($f, $hint);
+        try { return $fn(); }
+        catch (\Throwable $e) {
+            error_log('[edok_import] ' . get_class($e) . ': ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
+            return ['ok' => false, 'error' => 'błąd serwera: ' . $e->getMessage(), 'msg' => 'błąd serwera: ' . $e->getMessage()];
+        }
     }
 
     public function commit(): ?string {
@@ -129,9 +141,10 @@ final class EdokImportController
 
     /** AJAX: jeden plik (wyciąg albo faktura) — przeglądarka wysyła pliki po kolei. */
     public function monthFile(): array {
-        @set_time_limit(180);
-        $f = $_FILES['file'] ?? null;
-        return $f ? edokMonthFile($f, $this->userId()) : ['ok' => false, 'kind' => '', 'msg' => 'nie przesłano pliku'];
+        return $this->json(function () {
+            $f = $_FILES['file'] ?? null;
+            return $f ? edokMonthFile($f, $this->userId()) : ['ok' => false, 'kind' => '', 'msg' => 'nie przesłano pliku'];
+        });
     }
 
     /** Zakłada dokumenty ze wszystkich pozycji poczekalni bez podejrzenia duplikatu. */

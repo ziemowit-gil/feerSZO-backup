@@ -204,6 +204,7 @@ function edokImportPdfStage(array $file, string $kierunekHint): array {
     if ($rel === null) return ['ok' => false, 'error' => $err];
 
     $r = edok_invoice_ocr(UPLOAD_DIR . $rel);
+    require_once dirname(__DIR__, 2) . '/audit_logs/logic/audit_logs.php';   // w tej trasie bootstrap go nie ładuje (był fatal po odczycie PDF)
     audit_log('edok.import_ocr', ['ok' => $r['ok'], 'file' => $rel], (int)(current_user()['id'] ?? 0) ?: null);
     if (!$r['ok']) {
         $id = edokImportStage(['source' => 'pdf', 'kierunek' => $kierunekHint === 'wydatek' ? 'wydatek' : 'przychod', 'file_path' => $rel,

@@ -186,6 +186,7 @@ document.querySelectorAll('form[data-busy]').forEach(function (f) {
     if (!files.length) return;
     var btn = document.getElementById('m_btn'), list = document.getElementById('m_progress');
     btn.disabled = true; list.innerHTML = '';
+    var okN = 0, bad = 0;
     // wyciągi najpierw: faktury założone potem dopasują się do już zapisanych operacji
     files.sort(function (a, b) { var s = /\.(sta|txt|mt940|exp|pli|csv)$/i; return (s.test(b.name) ? 1 : 0) - (s.test(a.name) ? 1 : 0); });
     for (var i = 0; i < files.length; i++) {
@@ -196,15 +197,18 @@ document.querySelectorAll('form[data-busy]').forEach(function (f) {
       fd.append('_csrf', csrf); fd.append('file', files[i]);
       try {
         var res = await fetch(url, { method: 'POST', body: fd, credentials: 'same-origin' });
-        var j = await res.json();
-        li.textContent = files[i].name + ': ' + (j.ok ? j.msg : 'błąd: ' + (j.msg || 'nieznany'));
-        if (!j.ok) li.className = 'text-danger';
-      } catch (err) { li.textContent = files[i].name + ': błąd połączenia'; li.className = 'text-danger'; }
+        var txt = await res.text(), j;
+        try { j = JSON.parse(txt); } catch (pe) { j = { ok: false, msg: 'serwer zwrócił ' + res.status + ': ' + txt.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 300) }; }
+        li.textContent = files[i].name + ': ' + (j.ok ? j.msg : 'błąd: ' + (j.msg || j.error || 'nieznany'));
+        if (j.ok) okN++; else { li.className = 'text-danger'; bad++; }
+      } catch (err) { li.textContent = files[i].name + ': błąd połączenia'; li.className = 'text-danger'; bad++; }
     }
     var done = document.createElement('li');
-    done.textContent = 'Zakładam dokumenty i dopasowuję wyciągi…';
+    btn.disabled = false;
+    if (!okN) { done.textContent = 'Żaden plik się nie wczytał, nic nie zostało zapisane.'; list.appendChild(done); return; }
+    done.textContent = 'Zakładam dokumenty i dopasowuję wyciągi…' + (bad ? ' (pliki z błędem są wyżej na liście, wrzuć je jeszcze raz)' : '');
     list.appendChild(done);
-    document.getElementById('mCommit').submit();
+    setTimeout(function () { document.getElementById('mCommit').submit(); }, bad ? 4000 : 300);
   });
 })();
 </script>

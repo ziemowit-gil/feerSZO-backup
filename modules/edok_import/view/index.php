@@ -188,15 +188,16 @@ $fmtDate = fn($d) => preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', (string)$d, $m) ?
       fd.append('_csrf', csrf); fd.append('file', files[i]); fd.append('kierunek', document.getElementById('pi_kier').value);
       try {
         var res = await fetch(url, { method: 'POST', body: fd, credentials: 'same-origin' });
-        var j = await res.json();
-        li.textContent = files[i].name + (j.ok ? ' — odczytano' : ' — błąd: ' + (j.error || 'nieznany'));
-        if (j.ok) ok++;
-      } catch (err) { li.textContent = files[i].name + ' — błąd połączenia'; }
+        var txt = await res.text(), j;
+        try { j = JSON.parse(txt); } catch (pe) { j = { ok: false, error: 'serwer zwrócił ' + res.status + ': ' + txt.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 300) }; }
+        li.textContent = files[i].name + (j.ok ? ': odczytano' : ': błąd: ' + (j.error || 'nieznany'));
+        if (j.ok) ok++; else li.className = 'text-danger';
+      } catch (err) { li.textContent = files[i].name + ': błąd połączenia'; li.className = 'text-danger'; }
     }
     var done = document.createElement('li');
-    done.textContent = 'Gotowe: ' + ok + ' z ' + files.length + '. Odświeżam listę…';
-    list.appendChild(done);
-    setTimeout(function () { location.reload(); }, 800);
+    btn.disabled = false;
+    if (ok === files.length) { done.textContent = 'Gotowe: ' + ok + ' z ' + files.length + '. Odświeżam listę…'; list.appendChild(done); setTimeout(function () { location.reload(); }, 800); }
+    else { done.innerHTML = 'Wczytano ' + ok + ' z ' + files.length + '. <a href="">Odśwież listę</a>'; list.appendChild(done); }
   });
 })();
 </script>
