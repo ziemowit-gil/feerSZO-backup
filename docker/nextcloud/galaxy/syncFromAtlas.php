@@ -45,9 +45,13 @@ $occ = static function (array $args, array $env = []) use ($localOcc, $dry, $log
 };
 
 $aUsers = json(run(array_merge($ssh, [$atlasOcc . ' user:list --info --output=json'])), 'atlas user:list');
-$aGroups = json(run(array_merge($ssh, [$atlasOcc . ' group:list --output=json'])), 'atlas group:list');
+$aGroupsInfo = json(run(array_merge($ssh, [$atlasOcc . ' group:list --info --output=json'])), 'atlas group:list');
+$aGroups = $aNames = [];
+foreach ($aGroupsInfo as $g => $i) { $aGroups[(string)$g] = $i['users'] ?? []; $aNames[(string)$g] = (string)($i['displayName'] ?? $g); }
 $gUsers = json(run(array_merge($localOcc, ['user:list', '--info', '--output=json'])), 'galaxy user:list');
-$gGroups = json(run(array_merge($localOcc, ['group:list', '--output=json'])), 'galaxy group:list');
+$gGroupsInfo = json(run(array_merge($localOcc, ['group:list', '--info', '--output=json'])), 'galaxy group:list');
+$gGroups = $gNames = [];
+foreach ($gGroupsInfo as $g => $i) { $gGroups[(string)$g] = $i['users'] ?? []; $gNames[(string)$g] = (string)($i['displayName'] ?? $g); }
 
 $sync = [];
 foreach ($aUsers as $uid => $i) {
@@ -86,11 +90,25 @@ foreach ($gUsers as $uid => $i) {
 foreach ($aGroups as $g => $members) {
     $g = (string)$g;
     if (in_array($g, SKIP_GROUPS, true)) continue;
-    if (!array_key_exists($g, $gGroups)) { if ($occ(['group:add', $g])) { $n['grp']++; $gGroups[$g] = []; } }
+    if (!array_key_exists($g, $gGroups)) {
+        if ($occ(['group:add', '--display-name=' . $aNames[$g], $g])) { $n['grp']++; $gGroups[$g] = []; }
+    } elseif (($gNames[$g] ?? $g) !== $aNames[$g]) {
+        $rename[$g] = $aNames[$g];   // nazwa wyświetlana zmieniona w SZO/atlasie
+    }
     $want = array_values(array_intersect(array_map('strval', $members), array_keys($sync)));
     $have = array_map('strval', $gGroups[$g] ?? []);
     foreach (array_diff($want, $have) as $uid) if (isset($gUsers[$uid]) && $occ(['group:adduser', $g, $uid])) $n['add']++;
     foreach (array_diff($have, $want) as $uid) if (isset($sync[$uid]) || !isset($aUsers[$uid])) { if (!in_array($uid, SKIP, true) && $occ(['group:removeuser', $g, $uid])) $n['rm']++; }
+}
+// nazwy grup: occ nie ma polecenia zmiany nazwy, więc przez API Nextclouda (ten sam PHP co occ)
+if (!empty($rename) && !$dry) {
+    $code = '<?php require "' . $home . '/domains/galaxy.feer.org.pl/public_html/lib/base.php"; $gm = \\OCP\\Server::get(\\OCP\\IGroupManager::class);'
+          . ' foreach (json_decode(stream_get_contents(STDIN), true) as $g => $name) { $x = $gm->get($g); if ($x) { $x->setDisplayName($name); echo "nazwa $g\\n"; } }';
+    $tmp = tempnam(sys_get_temp_dir(), 'ncgrp'); file_put_contents($tmp, $code);
+    $p = proc_open(['/usr/local/bin/php84', '-d', 'apc.enable_cli=1', $tmp], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pp);
+    fwrite($pp[0], json_encode($rename)); fclose($pp[0]);
+    $o = stream_get_contents($pp[1]) . stream_get_contents($pp[2]); fclose($pp[1]); fclose($pp[2]); proc_close($p); unlink($tmp);
+    $log('nazwy grup: ' . count($rename) . ' ' . trim(substr($o, 0, 300)));
 }
 $log(sprintf('atlas→galaxy: kont %d, nowe %d, wyłączone %d, włączone %d, nowe grupy %d, dopisani %d, wypisani %d%s',
     count($sync), $n['new'], $n['off'], $n['on'], $n['grp'], $n['add'], $n['rm'], $dry ? ' (próba)' : ''));
