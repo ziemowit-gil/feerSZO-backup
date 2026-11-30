@@ -175,6 +175,7 @@ final class EdokImportController
 
     /** Uzupełnienie brakującej dekretacji z kroku 1 kreatora. */
     public function monthDekretacja(): ?string {
+        require_once __DIR__ . '/edokChecks.php';
         $ym = $this->ym();
         $err = edokMonthUzupelnijDekretacje((int)($_POST['doc_id'] ?? 0), (string)($_POST['dzialanie'] ?? ''), (int)(current_user()['id'] ?? 0), trim((string)($_POST['pin'] ?? '')));
         flash_set($err ? 'danger' : 'success', $err ?? 'Uzupełniono dekretację.');
