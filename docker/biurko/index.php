@@ -19,7 +19,7 @@ $hello = $hour < 5 ? 'Dobry wieczór' : ($hour < 18 ? 'Dzień dobry' : 'Dobry wi
 <meta name="robots" content="noindex">
 <title>Biurko FEER</title>
 <meta name="description" content="Miejsce startowe Fundacji FEER: aplikacje z logowaniem jednokrotnym, komunikaty i zadania z SZO.">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <a class="skip" href="#tresc">Przejdź do treści</a>
@@ -111,13 +111,14 @@ $hello = $hour < 5 ? 'Dobry wieczór' : ($hour < 18 ? 'Dzień dobry' : 'Dobry wi
     <section class="apps" aria-labelledby="g-<?= md5($group) ?>">
       <h3 id="g-<?= md5($group) ?>"><?= h($group) ?></h3>
       <ul class="grid">
-        <?php foreach ($list as [$name, $url, $desc, $color, $sso]): ?>
-          <li class="app" style="--c: <?= h($color) ?>">
+        <?php foreach ($list as $app): [$name, $url, $desc, $color, $sso] = $app; $extra = $app[5] ?? null; ?>
+          <li class="app<?= $extra ? ' has-extra' : '' ?>" style="--c: <?= h($color) ?>">
             <a href="<?= h($url) ?>">
               <span class="app-name"><?= h($name) ?></span>
               <span class="app-desc"><?= h($desc) ?></span>
               <span class="tag"><?= $sso === 'biurko' ? 'W biurku' : ($sso === 'microsoft' ? 'Konto Microsoft' : ($sso ? 'Logowanie jednokrotne' : 'Osobne hasło')) ?></span>
             </a>
+            <?php if ($extra): ?><a class="app-extra" href="<?= h($extra[1]) ?>"><?= h($extra[0]) ?></a><?php endif; ?>
           </li>
         <?php endforeach; ?>
       </ul>
@@ -127,7 +128,7 @@ $hello = $hour < 5 ? 'Dobry wieczór' : ($hour < 18 ? 'Dzień dobry' : 'Dobry wi
   <section class="panel" aria-labelledby="h-sso">
     <h2 id="h-sso">Jedno konto do wszystkiego</h2>
     <p>Aplikacje oznaczone „Logowanie jednokrotne” otwierasz tym samym loginem i hasłem. Zalogujesz się raz, a kolejne aplikacje rozpoznają Cię same. Poczta i archiwum Sea mają na razie osobne hasła.</p>
-    <p>Konto Microsoft 365 aktywujesz samodzielnie: kliknij kafelek „Microsoft 365”, zaloguj się do SZO i wybierz „Załóż konto Microsoft 365”. Login i hasło tymczasowe zobaczysz tylko raz, więc od razu je zapisz.</p>
+    <p>Konto Microsoft 365 daje Word, Excel, PowerPoint, Teams i OneDrive. Poczty tam nie ma: poczta @feer.org.pl jest na poczta.feer.org.pl i ma osobne hasło. Hasło do Microsoft 365 ustawisz albo zresetujesz na stronie <a href="m365.php">Microsoft 365</a>, tutaj na biurku.</p>
     <p>Do Canvy logujesz się kontem Microsoft Fundacji: na stronie Canvy wybierz „Kontynuuj z Microsoft” i podaj swój adres @feer.org.pl. To konto Microsoft 365, nie logowanie jednokrotne FEER, więc hasło może być inne.</p>
     <p>Instrukcje biurka znajdziesz w <a href="<?= h(SZO_URL) ?>/uslugi-it/uslugi/biurko">Portalu Usług IT</a>. Nikt z Fundacji nie poprosi Cię o hasło.</p>
   </section>

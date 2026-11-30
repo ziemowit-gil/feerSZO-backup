@@ -80,7 +80,7 @@ function unit_html(array $u, array $kids, array $statusLabel, int $level): strin
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Struktura organizacyjna · Biurko FEER</title>
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <a class="skip" href="#tresc">Przejdź do treści</a>

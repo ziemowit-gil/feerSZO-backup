@@ -127,3 +127,30 @@ html.a11y-hc .org li.unit > details { border-left-color: #FFD400; }
 html.a11y-hc .org .pill { background: #FFD400; color: #000000; }
 html.a11y-hc .org .u-head, html.a11y-hc .org ul.people li { color: #FFFFFF; border-color: #FFFFFF; }
 html.a11y-hc .org-search input { background: #000000; color: #FFFFFF; border-color: #FFFFFF; }
+
+/* Kafel z dodatkowym linkiem (Microsoft 365: „Ustaw albo zresetuj hasło”) */
+.app.has-extra { display: flex; flex-direction: column; }
+.app.has-extra > a:first-child { height: auto; flex: 1; border-radius: 12px 12px 0 0; }
+.app .app-extra { display: block; height: auto; border: 0; border-radius: 0 0 12px 12px; padding: 10px 18px; background: #EAF1FF; color: #1550C4; font-weight: 600; font-size: .93rem; text-decoration: underline; box-shadow: 0 10px 26px rgba(0,0,0,.3); }
+.app .app-extra:hover { transform: none; background: #DCE8FF; }
+html.a11y-hc .app .app-extra { background: #000000; color: #FFD400; border: 2px solid #FFFFFF; border-top: 0; }
+
+/* Strona Microsoft 365 (m365.php) */
+.imp { margin: 0 0 18px; padding: 14px 18px; background: #FFF7E6; color: #3D2A00; border-left: 6px solid #B45309; border-radius: 8px; }
+.imp strong { color: #7C2D12; }
+.ok-msg { background: #ECFDF3; color: #14532D; border-left: 4px solid #15803D; padding: 12px 16px; border-radius: 8px; margin: 0 0 18px; }
+.m365 dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 8px 0 0; }
+.m365 dt { font-weight: 600; }
+.m365 dd { margin: 0; word-break: break-all; }
+.m365 fieldset { border: 0; margin: 12px 0; padding: 0; }
+.m365 legend { font-weight: 600; margin-bottom: 6px; }
+.m365 .opt { display: flex; gap: 10px; align-items: flex-start; margin: 6px 0; cursor: pointer; }
+.m365 .opt input { width: 1.2rem; height: 1.2rem; margin-top: 2px; accent-color: #1550C4; }
+.m365 label.fld { display: block; font-weight: 600; margin: 12px 0 4px; }
+.m365 input[type=password], .m365 input[type=text].pw { width: 100%; max-width: 26rem; box-sizing: border-box; font-size: 1.05rem; padding: 10px 12px; border: 2px solid #64748B; border-radius: 8px; }
+.m365 input:focus-visible { outline: 3px solid #FFD400; outline-offset: 2px; border-color: #1550C4; }
+.m365 button.btn { border: 0; cursor: pointer; margin-top: 16px; font: inherit; font-weight: 600; }
+.m365 button.btn:disabled { opacity: .7; cursor: wait; }
+html.a11y-hc .imp, html.a11y-hc .ok-msg { background: #000000; color: #FFFFFF; border: 2px solid #FFFFFF; }
+html.a11y-hc .imp strong { color: #FFD400; }
+html.a11y-hc .m365 input { background: #000000; color: #FFFFFF; border-color: #FFFFFF; }

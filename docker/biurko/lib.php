@@ -5,7 +5,10 @@
  *
  * config.php (na serwerze, poza repozytorium, chmod 600):
  *   <?php return ['logto_client_id' => '…', 'logto_client_secret' => '…',
- *                 'szo_key' => '<ustawienie SZO roundcube_signature_key>'];
+ *                 'szo_key' => '<ustawienie SZO roundcube_signature_key>',
+ *                 'm365_key' => '<ustawienie SZO biurko_m365_key, cli/biurko_m365_key.php>'];
+ * Microsoft 365 (m365.php): token dostępu Logto z logowania trzymamy w sesji (ok. 1 h) i przekazujemy do SZO
+ * (api/internal/biurko_m365.php), który sam pyta Logto, kim jest osoba. Po wygaśnięciu tokenu strona prosi o ponowne logowanie.
  * Adres powrotu w Logto: https://biurko.feer.org.pl/callback.php, po wylogowaniu: https://biurko.feer.org.pl/
  */
 
@@ -43,11 +46,15 @@ function b64url(string $b): string { return rtrim(strtr(base64_encode($b), '+/',
 
 function redirect_uri(): string { return 'https://' . ($_SERVER['HTTP_HOST'] ?? 'biurko.feer.org.pl') . '/callback.php'; }
 
-function sso_start(): never
+/** Strony, na które wolno wrócić po logowaniu (login.php?wroc=…). */
+const BACK_PAGES = ['m365' => '/m365.php'];
+
+function sso_start(string $back = ''): never
 {
     sess();
     $v = b64url(random_bytes(48));
-    $_SESSION['flow'] = ['state' => b64url(random_bytes(24)), 'nonce' => b64url(random_bytes(24)), 'v' => $v, 'at' => time()];
+    $_SESSION['flow'] = ['state' => b64url(random_bytes(24)), 'nonce' => b64url(random_bytes(24)), 'v' => $v, 'at' => time(),
+                         'back' => BACK_PAGES[$back] ?? '/'];
     header('Location: ' . LOGTO_ISSUER . '/auth?' . http_build_query([
         'client_id' => cfg('logto_client_id'), 'redirect_uri' => redirect_uri(), 'response_type' => 'code',
         'scope' => 'openid profile email', 'state' => $_SESSION['flow']['state'], 'nonce' => $_SESSION['flow']['nonce'],
@@ -62,6 +69,7 @@ function sso_finish(): string
     sess();
     $f = $_SESSION['flow'] ?? null;
     unset($_SESSION['flow']);
+    $GLOBALS['sso_back'] = is_array($f) && in_array($f['back'] ?? '', BACK_PAGES, true) ? $f['back'] : '/';
     if (!empty($_GET['error'])) return 'Logowanie przerwane.';
     if (!is_array($f) || time() - (int)$f['at'] > 900 || !hash_equals((string)$f['state'], (string)($_GET['state'] ?? ''))) return 'Sesja logowania wygasła. Spróbuj jeszcze raz.';
     $ch = curl_init(LOGTO_ISSUER . '/token');
@@ -83,6 +91,8 @@ function sso_finish(): string
         || (int)($c['exp'] ?? 0) < time() - 60 || !hash_equals((string)$f['nonce'], (string)($c['nonce'] ?? ''))) return 'Nieprawidłowy token logowania.';
     session_regenerate_id(true);
     $_SESSION['me'] = ['email' => strtolower((string)($c['email'] ?? '')), 'name' => (string)($c['name'] ?? ''), 'at' => time()];
+    // Token dostępu (do /oidc/me) — SZO potwierdza nim tożsamość przy zmianie hasła Microsoft 365
+    $_SESSION['tok'] = !empty($t['access_token']) ? ['v' => (string)$t['access_token'], 'exp' => time() + max(60, (int)($t['expires_in'] ?? 3600))] : null;
     return '';
 }
 
@@ -124,6 +134,35 @@ function szo_structure(array $me): array
     return [$j, ''];
 }
 
+/** Ważny token dostępu Logto (z zapasem 2 minut) albo ''. */
+function access_token(): string
+{
+    sess();
+    $t = $_SESSION['tok'] ?? null;
+    return is_array($t) && (int)$t['exp'] > time() + 120 ? (string)$t['v'] : '';
+}
+
+/**
+ * Konto Microsoft 365 przez SZO (api/internal/biurko_m365.php): $action 'status' | 'change'. Zwraca [HTTP, odpowiedź].
+ * HTTP 401 = token nieważny (trzeba się zalogować jeszcze raz), 403 = brak klucza m365_key.
+ */
+function szo_m365(string $action, array $data = []): array
+{
+    $tok = access_token();
+    if ($tok === '') return [401, ['ok' => false, 'relogin' => true]];
+    if (cfg('m365_key') === '') return [403, ['ok' => false]];
+    $ch = curl_init(SZO_URL . '/api/internal/biurko_m365.php');
+    curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => http_build_query(['action' => $action] + $data),
+        CURLOPT_HTTPHEADER => ['X-Internal-Key: ' . cfg('m365_key'), 'Authorization: Bearer ' . $tok, 'Accept: application/json'],
+        CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 40]);
+    $j = json_decode((string)curl_exec($ch), true);
+    $http = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    if ($http === 401) $_SESSION['tok'] = null;
+    if (!is_array($j)) { error_log('[biurko] m365 ' . $action . ' HTTP ' . $http); return [$http ?: 502, ['ok' => false]]; }
+    return [$http, $j];
+}
+
 /** SZO: główny system Fundacji (na biurku osobna, duża karta). */
 function szo_main(): array
 {
@@ -137,7 +176,6 @@ function apps(): array
         'Codzienna praca' => [
             ['Struktura organizacyjna', 'struktura.php', 'Jednostki, zespoły i osoby z SZO, tylko do przeglądania', '#1E6DFF', 'biurko'],
             ['Zadania', SZO_URL . '/tasks/', 'Moje zadania, obszary pracy, terminy i kalendarz (moduł SZO)', '#1E6DFF', true],
-            ['Microsoft 365', SZO_URL . '/panel/m365.php', 'Aktywacja konta Microsoft 365 (Teams, Word, Excel, OneDrive) i zmiana hasła do niego', '#0078D4', 'microsoft'],
             ['Poczta', 'https://poczta.feer.org.pl/', 'Poczta @feer.org.pl w przeglądarce (osobne hasło do poczty)', '#475569', false],
             ['TI · panel prowadzącego', 'https://ti.feer.org.pl/', 'Zajęcia, dziennik, materiały i godziny prowadzących', '#B45309', true],
             ['CRM', 'https://crm.feer.org.pl/', 'Kontakty, sprawy i korespondencja z beneficjentami', '#0E7490', true],
@@ -153,6 +191,9 @@ function apps(): array
             ['Ankieter', 'https://formularz.feer.org.pl/', 'Ankiety i formularze', '#047857', true],
             ['Audytor', 'https://audytor.feer.org.pl/', 'Audyty i tajemniczy klient', '#9D174D', true],
             ['Marketing', 'https://marketing.feer.org.pl/', 'Kampanie e-mail (Mautic)', '#C2410C', true],
+            // Microsoft 365 = tylko aplikacje Office, bez poczty (polecenie 2026-11-30); hasło: m365.php na biurku
+            ['Microsoft 365 (Office)', 'https://www.office.com/', 'Word, Excel, PowerPoint, Teams i OneDrive. Bez poczty: poczta jest na poczta.feer.org.pl.', '#0078D4', 'microsoft',
+                ['Ustaw albo zresetuj hasło Microsoft 365', 'm365.php']],
             ['Canva', 'https://www.canva.com/login', 'Grafiki, plakaty i prezentacje. Wybierz „Kontynuuj z Microsoft” i zaloguj się kontem Microsoft Fundacji (adres @feer.org.pl).', '#7D2AE8', 'microsoft'],
             ['Panel subskrypcji Claude', 'https://stud-cloude.feer.org.pl/admin/', 'Konta @stud i licencje Claude (tylko administratorzy)', '#6D28D9', true],
             ['Strona FEER', 'https://feer.org.pl/', 'Strona internetowa Fundacji', '#1E6DFF', true],
