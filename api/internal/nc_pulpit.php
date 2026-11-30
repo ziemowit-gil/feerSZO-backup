@@ -7,6 +7,7 @@
  * → {"items":[{id,title,date,kategoria,pinned,read,url}], "all_url":"…", "unread":N,
  *    "tasks":[{id,title,due,overdue,ws,url}], "tasks_url":"…", "tasks_total":N, "szo_url":"…",
  *    "teams":[{id,name,unit,members,url}], "teams_url":"…"}
+ * ?profile=1 (biurko.feer.org.pl): dodatkowo "profile":{name,first_name,email,role,job_title,unit}.
  * Zespoły: aktywne zespoły osoby (task_team_members) ze Struktury (org/teams.php), z jednostką.
  *
  * Osoba: sso_accounts.cloud_uid = uid, a gdy brak — users.email = email (aktywne konto).
@@ -64,6 +65,23 @@ if (!$user && filter_var($email, FILTER_VALIDATE_EMAIL)) {
     } catch (\Throwable $e) {
         $user = null;
     }
+}
+
+// Biurko (biurko.feer.org.pl, od 2026-12-01) prosi ?profile=1: imię, nazwisko, stanowisko, jednostka, rola w SZO.
+if ($user && ($_GET['profile'] ?? '') === '1') {
+    try {
+        $p = db_one(
+            "SELECT u.name, u.first_name, u.last_name, u.email, u.role, u.crm_job_title, ou.name AS unit_name
+             FROM users u LEFT JOIN org_units ou ON ou.id = u.org_unit_id WHERE u.id = ?", [(int)$user['id']]) ?: [];
+        $out['profile'] = [
+            'name'       => trim((string)($p['name'] ?? '')) ?: trim(($p['first_name'] ?? '') . ' ' . ($p['last_name'] ?? '')),
+            'first_name' => (string)($p['first_name'] ?? ''),
+            'email'      => (string)($p['email'] ?? ''),
+            'role'       => (string)($p['role'] ?? ''),
+            'job_title'  => (string)($p['crm_job_title'] ?? ''),
+            'unit'       => (string)($p['unit_name'] ?? ''),
+        ];
+    } catch (\Throwable $e) {}
 }
 
 if ($user) {
