@@ -127,6 +127,7 @@ $hello = $hour < 5 ? 'Dobry wieczór' : ($hour < 18 ? 'Dzień dobry' : 'Dobry wi
   <section class="panel" aria-labelledby="h-sso">
     <h2 id="h-sso">Jedno konto do wszystkiego</h2>
     <p>Aplikacje oznaczone „Logowanie jednokrotne” otwierasz tym samym loginem i hasłem. Zalogujesz się raz, a kolejne aplikacje rozpoznają Cię same. Poczta i archiwum Sea mają na razie osobne hasła.</p>
+    <p>Konto Microsoft 365 aktywujesz samodzielnie: kliknij kafelek „Microsoft 365”, zaloguj się do SZO i wybierz „Załóż konto Microsoft 365”. Login i hasło tymczasowe zobaczysz tylko raz, więc od razu je zapisz.</p>
     <p>Do Canvy logujesz się kontem Microsoft Fundacji: na stronie Canvy wybierz „Kontynuuj z Microsoft” i podaj swój adres @feer.org.pl. To konto Microsoft 365, nie logowanie jednokrotne FEER, więc hasło może być inne.</p>
     <p>Pomoc znajdziesz w <a href="<?= h(SZO_URL) ?>/uslugi-it">Portalu Usług IT</a>. Nikt z Fundacji nie poprosi Cię o hasło.</p>
   </section>
