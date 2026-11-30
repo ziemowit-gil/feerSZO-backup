@@ -5,8 +5,12 @@
  *
  * GET ?email=<e-mail osoby zalogowanej w biurku>
  * → {"units":[{id,parent_id,code,name,short_name,description,email,phone,location,
- *              members:[{name,position,head,status}], teams:[{id,name,code,type,goal,members:[{name,role}]}]}],
- *    "teams_free":[…zespoły bez jednostki…], "szo_url":"…"}
+ *              members:[{id,name,position,head,status}], teams:[{id,name,code,type,goal,members:[{id,name,role}]}]}],
+ *    "teams_free":[…zespoły bez jednostki…], "szo_url":"…",
+ *    "people":{"<id>":{name,position,unit,email,phone,bio,skills:[],avatar:bool,profile_url}}}
+ * Wizytówka jak w katalogu SZO (directory/profile.php): telefon tylko przy zgodzie osoby (user_profiles.phone_public),
+ * zdjęcie tylko zatwierdzone.
+ * GET ?email=…&avatar=<id> → zatwierdzone zdjęcie profilowe osoby (obraz), 404 gdy brak.
  *
  * Tylko aktywne jednostki wewnętrzne, aktualni członkowie (valid_to puste albo w przyszłości),
  * aktywne zespoły (is_active=1, status 'active'). Bez danych prywatnych: bez telefonów i adresów osób.
@@ -55,7 +59,31 @@ if (!module_enabled('org_enabled')) {
     exit;
 }
 
-$out = ['units' => [], 'teams_free' => [], 'szo_url' => rtrim(APP_URL, '/') . '/'];
+// Zdjęcie profilowe (tylko zatwierdzone, jak directory/avatar_thumb.php).
+if (isset($_GET['avatar'])) {
+    $row = null;
+    try {
+        $row = db_one("SELECT up.avatar_file FROM user_profiles up JOIN users u ON u.id = up.user_id AND u.is_active = 1
+                       WHERE up.user_id = ?", [(int)$_GET['avatar']]);
+    } catch (\Throwable $e) {}
+    $file = basename((string)($row['avatar_file'] ?? ''));
+    $path = dirname(__DIR__, 2) . '/uploads/avatars/' . $file;
+    $mime = ['jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp', 'gif' => 'image/gif'];
+    $ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
+    if ($file === '' || !isset($mime[$ext]) || !is_file($path)) {
+        http_response_code(404);
+        echo json_encode(['error' => 'no_avatar']);
+        exit;
+    }
+    header('Content-Type: ' . $mime[$ext]);
+    header('Content-Length: ' . filesize($path));
+    readfile($path);
+    exit;
+}
+
+$base = rtrim(APP_URL, '/');
+$out = ['units' => [], 'teams_free' => [], 'szo_url' => $base . '/', 'people' => []];
+$uids = [];
 
 $cur = "(m.valid_to IS NULL OR m.valid_to >= date('now'))";
 try {
@@ -90,7 +118,7 @@ foreach ($byId as $id => $u) {
 
 try {
     $rows = db_all(
-        "SELECT m.unit_id, m.is_head, m.status, COALESCE(NULLIF(m.position_name, ''), p.name, '') AS position,
+        "SELECT m.unit_id, m.user_id, m.is_head, m.status, COALESCE(NULLIF(m.position_name, ''), p.name, '') AS position,
                 COALESCE(NULLIF(TRIM(u.name), ''), TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, ''))) AS name
          FROM org_members m
          JOIN users u ON u.id = m.user_id AND u.is_active = 1
@@ -100,7 +128,9 @@ try {
     foreach ($rows as $r) {
         $uid = (int)$r['unit_id'];
         if (!isset($byId[$uid])) continue;
+        $uids[(int)$r['user_id']] = true;
         $byId[$uid]['members'][] = [
+            'id'       => (int)$r['user_id'],
             'name'     => (string)$r['name'],
             'position' => (string)$r['position'],
             'head'     => (bool)(int)$r['is_head'],
@@ -115,13 +145,14 @@ try {
         "SELECT id, name, code, type, goal, unit_id FROM task_teams
          WHERE is_active = 1 AND COALESCE(status, 'active') = 'active' ORDER BY name");
     $tm = db_all(
-        "SELECT m.team_id, COALESCE(m.role, 'member') AS role,
+        "SELECT m.team_id, m.user_id, COALESCE(m.role, 'member') AS role,
                 COALESCE(NULLIF(TRIM(u.name), ''), TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, ''))) AS name
          FROM task_team_members m JOIN users u ON u.id = m.user_id AND u.is_active = 1
          ORDER BY CASE COALESCE(m.role, 'member') WHEN 'leader' THEN 0 WHEN 'member' THEN 1 ELSE 2 END, u.name");
     $members = [];
     foreach ($tm as $r) {
-        $members[(int)$r['team_id']][] = ['name' => (string)$r['name'], 'role' => $roleLabels[$r['role']] ?? 'Członek'];
+        $uids[(int)$r['user_id']] = true;
+        $members[(int)$r['team_id']][] = ['id' => (int)$r['user_id'], 'name' => (string)$r['name'], 'role' => $roleLabels[$r['role']] ?? 'Członek'];
     }
     foreach ($teams as $t) {
         $item = [
@@ -137,6 +168,50 @@ try {
         else $out['teams_free'][] = $item;
     }
 } catch (\Throwable $e) {}
+
+// Wizytówki osób ze struktury i zespołów (jak directory_get_profile, jednym zapytaniem).
+if ($uids) {
+    $ids = implode(',', array_map('intval', array_keys($uids)));
+    try {
+        $hasProfiles = true;
+        try { db_one("SELECT 1 FROM user_profiles LIMIT 1"); } catch (\Throwable $e) { $hasProfiles = false; }
+        $prof = $hasProfiles
+            ? "COALESCE(up.bio, '') AS bio, COALESCE(up.phone_public, 0) AS phone_public, COALESCE(up.skills, '') AS skills, COALESCE(up.avatar_file, '') AS avatar_file"
+            : "'' AS bio, 0 AS phone_public, '' AS skills, '' AS avatar_file";
+        $join = $hasProfiles ? "LEFT JOIN user_profiles up ON up.user_id = u.id" : "";
+        $rows = db_all(
+            "SELECT u.id, u.email, u.phone_number,
+                    COALESCE(NULLIF(TRIM(u.name), ''), TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, ''))) AS name,
+                    $prof
+             FROM users u $join WHERE u.id IN ($ids) AND u.is_active = 1");
+        // Główne przypisanie: is_primary najpierw, potem najnowsze.
+        $mem = [];
+        foreach (db_all(
+            "SELECT m.user_id, m.phone_direct, m.phone_mobile, ou.name AS unit_name,
+                    COALESCE(NULLIF(m.position_name, ''), p.name, '') AS position
+             FROM org_members m LEFT JOIN org_units ou ON ou.id = m.unit_id LEFT JOIN org_positions p ON p.id = m.position_id
+             WHERE m.user_id IN ($ids) AND m.status = 'active' AND $cur
+             ORDER BY m.is_primary DESC, m.id DESC") as $m) {
+            $mem[(int)$m['user_id']] ??= $m;
+        }
+        foreach ($rows as $u) {
+            $id = (int)$u['id'];
+            $m = $mem[$id] ?? [];
+            $skills = json_decode((string)$u['skills'], true);
+            $out['people'][(string)$id] = [
+                'name'        => (string)$u['name'],
+                'position'    => (string)($m['position'] ?? ''),
+                'unit'        => (string)($m['unit_name'] ?? ''),
+                'email'       => (string)$u['email'],
+                'phone'       => (int)$u['phone_public'] ? (string)(($m['phone_direct'] ?? '') ?: (($m['phone_mobile'] ?? '') ?: ($u['phone_number'] ?? ''))) : '',
+                'bio'         => (string)$u['bio'],
+                'skills'      => is_array($skills) ? array_values(array_filter(array_map('strval', $skills), 'strlen')) : [],
+                'avatar'      => $u['avatar_file'] !== '',
+                'profile_url' => $base . '/directory/profile.php?id=' . $id,
+            ];
+        }
+    } catch (\Throwable $e) {}
+}
 
 $out['units'] = array_values($byId);
 echo json_encode($out, JSON_UNESCAPED_UNICODE);
