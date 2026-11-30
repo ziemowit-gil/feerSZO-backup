@@ -101,7 +101,8 @@ function szo_data(array $me): array
 {
     sess();
     $c = $_SESSION['szo'] ?? null;
-    if (is_array($c) && (int)$c['at'] > time() - 300) return $c['d'];
+    // Odpowiedź sprzed pól kierownika i profilu (brak 'heads' u znanej osoby) pobieramy od nowa.
+    if (is_array($c) && (int)$c['at'] > time() - 300 && (empty($c['d']['profile']) || array_key_exists('heads', $c['d']))) return $c['d'];
     $d = [];
     if (cfg('szo_key') !== '' && $me['email'] !== '') {
         $ch = curl_init(SZO_URL . '/api/internal/nc_pulpit.php?' . http_build_query(['email' => $me['email'], 'profile' => 1, 'limit' => 6]));
