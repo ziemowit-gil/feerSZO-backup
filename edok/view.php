@@ -24,9 +24,84 @@ $locked_rachunkowa = in_array($doc['steps']['rachunkowa']['status'] ?? null, ['o
 $locked_dekretacja = in_array($doc['steps']['dekretacja']['status'] ?? null, ['ok', 'uwagi', 'odrzucono'], true);
 $is_terminal       = in_array($doc['status'], ['zaakceptowany', 'odrzucony', 'wycofany'], true);
 
+// Szybka edycja inline na karcie (polecenie 2026-11-30): pole => [etap blokujący, typ]. Te same blokady co w okienku
+// „Edytuj dane dokumentu”: pole zamyka się po decyzji na swoim etapie. Kwoty list płac i rachunków tylko w okienku.
+$inline_can = !$is_terminal && (is_admin() || edok_has_role('upload') || edok_has_role('dekretacja'));
+$inline_money = !edok_typ_rachunek($doc['typ_dokumentu']) && $doc['typ_dokumentu'] !== 'lista_plac';
+$INLINE = [
+    'description'         => [$locked_meryt, 'textarea', 'Opis'],
+    'kontrahent_nazwa'    => [$locked_formal, 'text', 'Kontrahent'],
+    'kontrahent_nip'      => [$locked_formal, 'text', 'NIP'],
+    'nr_faktury'          => [$locked_formal, 'text', 'Numer dokumentu'],
+    'zrodlo_przychodu'    => [$locked_formal, 'text', 'Źródło przychodu'],
+    'data_wystawienia'    => [$locked_formal, 'date', 'Data wystawienia'],
+    'data_sprzedazy'      => [$locked_formal, 'date', 'Data sprzedaży'],
+    'data_wplywu'         => [$locked_formal, 'date', 'Data wpływu'],
+    'rodzaj_dzialalnosci' => [$locked_dekretacja, 'select', 'Rodzaj działalności'],
+    'projekt'             => [$locked_dekretacja, 'text', 'Projekt / działanie'],
+    'mpk'                 => [$locked_dekretacja, 'text', 'MPK'],
+];
+if ($inline_money) $INLINE += ['kwota_netto' => [$locked_rachunkowa, 'money', 'Netto'], 'kwota_vat' => [$locked_rachunkowa, 'money', 'VAT'], 'kwota_brutto' => [$locked_rachunkowa, 'money', 'Brutto']];
+/** Wartość na karcie z możliwością edycji inline (albo sam tekst, gdy pole zablokowane / brak uprawnień). */
+$ie = function (string $f, string $html) use ($INLINE, $inline_can, $doc): string {
+    if (!$inline_can || !isset($INLINE[$f]) || $INLINE[$f][0]) return $html;
+    return '<span class="edok-ie" role="button" tabindex="0" data-f="' . h($f) . '" data-t="' . h($INLINE[$f][1]) . '" data-v="' . h((string)($doc[$f] ?? '')) . '"'
+        . ' aria-label="Edytuj: ' . h($INLINE[$f][2]) . '" title="Kliknij, żeby edytować">' . ($html !== '' ? $html : '<span class="edok-ie__empty">uzupełnij</span>')
+        . '<i class="bi bi-pencil edok-ie__ico" aria-hidden="true"></i></span>';
+};
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $action = $_POST['action'] ?? '';
+
+    // Szybka edycja inline jednego pola karty — odpowiedź JSON.
+    if ($action === 'inline_field') {
+        header('Content-Type: application/json; charset=utf-8');
+        $f = (string)($_POST['field'] ?? '');
+        $v = trim((string)($_POST['value'] ?? ''));
+        $fail = function (string $m) { echo json_encode(['ok' => false, 'msg' => $m], JSON_UNESCAPED_UNICODE); exit; };
+        if (!$inline_can) $fail('Brak uprawnień do edycji tego dokumentu.');
+        if (!isset($INLINE[$f])) $fail('Tego pola nie można edytować w ten sposób.');
+        if ($INLINE[$f][0]) $fail('Pole jest zablokowane, bo jego etap ma już decyzję.');
+        $typ = $INLINE[$f][1];
+        if ($typ === 'date' && $v !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $v)) $fail('Podaj datę w formacie RRRR-MM-DD.');
+        if ($typ === 'money') {
+            $v = str_replace(["\u{00A0}", ' '], '', $v);
+            if ($v !== '' && !preg_match('/^-?\d+([.,]\d{1,2})?$/', $v)) $fail('Podaj kwotę, np. 1234,56.');
+            if ($v !== '') $v = number_format((float)str_replace(',', '.', $v), 2, ',', ' ');
+        }
+        if ($f === 'kontrahent_nip') { $v = preg_replace('/\D/', '', $v); if ($v !== '' && strlen($v) !== 10) $fail('NIP ma 10 cyfr.'); }
+        if ($f === 'rodzaj_dzialalnosci' && $v !== '' && !isset(EDOK_RODZAJ_DZIALALNOSCI[$v])) $fail('Wybierz rodzaj działalności z listy.');
+        $v = mb_substr($v, 0, $typ === 'textarea' ? 4000 : 300);
+        $old = (string)($doc[$f] ?? '');
+        if ($v === $old) { echo json_encode(['ok' => true, 'same' => true], JSON_UNESCAPED_UNICODE); exit; }
+        $openErr = function (array $d): array {   // braki etapów bez decyzji — zmiana = odśwież stronę (komunikaty u góry)
+            $e = [];
+            foreach (edok_step_order() as $sk) if (!in_array($d['steps'][$sk]['status'] ?? null, ['ok', 'uwagi', 'odrzucono'], true)) $e = array_merge($e, edok_step_validation_errors($d, $sk));
+            return $e;
+        };
+        $errBefore = $openErr($doc);
+        $set = [$f => $v];
+        // Tytuł przelewu wygenerowany automatycznie przeliczamy z nowymi danymi (ręcznie zmieniony zostaje).
+        if ($doc['kierunek'] !== 'przychod' && (string)$doc['tytul_przelewu'] === edok_generate_tytul_przelewu($doc)) {
+            $set['tytul_przelewu'] = edok_generate_tytul_przelewu(array_merge($doc, $set));
+        }
+        $cols = implode(', ', array_map(fn($c) => $c . ' = ?', array_keys($set)));
+        db_exec("UPDATE edok_documents SET {$cols}, updated_at = datetime('now') WHERE id = ?", array_merge(array_values($set), [$id]));
+        $lbl = $INLINE[$f][2];
+        $show = fn(string $x) => $f === 'rodzaj_dzialalnosci' ? (EDOK_RODZAJ_DZIALALNOSCI[$x] ?? ($x ?: 'brak')) : ($x !== '' ? $x : 'puste');
+        edok_log($id, 'edit', '', $doc['status'], $doc['status'], 'Edycja na karcie: ' . $lbl . ': ' . mb_strimwidth($show($old), 0, 120, '…') . ' → ' . mb_strimwidth($show($v), 0, 120, '…') . '.');
+        $docNew = edok_get($id);
+        $errAfter = $openErr($docNew);
+        $html = match ($typ) {
+            'date'     => $v !== '' ? date_pl($v) : '',
+            'textarea' => nl2br(h($v)),
+            'select'   => h(EDOK_RODZAJ_DZIALALNOSCI[$v] ?? $v),
+            default    => h($v),
+        };
+        echo json_encode(['ok' => true, 'value' => $v, 'html' => $html, 'reload' => $errBefore !== $errAfter || isset($set['tytul_przelewu']) || $typ === 'money'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
 
     // Edycja danych dokumentu — pola blokują się jedna po drugiej wraz z postępem obiegu,
     // żeby nie dało się zmienić danych na etapie już zdecydowanym (integralność decyzji).
@@ -740,12 +815,12 @@ $current_review = $current_key ? edok_step_review_fields($current_key, $doc) : [
       <div class="edok-card__bd">
         <table class="edok-kv tw-mb-3">
           <tbody>
-            <tr><td>Kontrahent</td><td><?= h($doc['kontrahent_nazwa']) ?></td></tr>
-            <?php if ($doc['kontrahent_nip']): ?><tr><td>NIP</td><td class="tw-font-mono"><?= h($doc['kontrahent_nip']) ?></td></tr><?php endif; ?>
-            <tr><td>Numer dokumentu</td><td class="tw-font-mono"><?= h($doc['nr_faktury']) ?></td></tr>
-            <?php if ($doc['data_wystawienia']): ?><tr><td>Data wystawienia</td><td><?= date_pl($doc['data_wystawienia']) ?></td></tr><?php endif; ?>
-            <?php if ($doc['data_sprzedazy']): ?><tr><td>Data sprzedaży/wykonania</td><td><?= date_pl($doc['data_sprzedazy']) ?></td></tr><?php endif; ?>
-            <?php if ($doc['data_wplywu']): ?><tr><td>Data wpływu</td><td><?= date_pl($doc['data_wplywu']) ?></td></tr><?php endif; ?>
+            <tr><td>Kontrahent</td><td><?= $ie('kontrahent_nazwa', h($doc['kontrahent_nazwa'])) ?></td></tr>
+            <?php if ($doc['kontrahent_nip'] || $inline_can): ?><tr><td>NIP</td><td class="tw-font-mono"><?= $ie('kontrahent_nip', h($doc['kontrahent_nip'])) ?></td></tr><?php endif; ?>
+            <tr><td>Numer dokumentu</td><td class="tw-font-mono"><?= $ie('nr_faktury', h($doc['nr_faktury'])) ?></td></tr>
+            <?php if ($doc['data_wystawienia'] || $inline_can): ?><tr><td>Data wystawienia</td><td><?= $ie('data_wystawienia', $doc['data_wystawienia'] ? date_pl($doc['data_wystawienia']) : '') ?></td></tr><?php endif; ?>
+            <?php if ($doc['data_sprzedazy']): ?><tr><td>Data sprzedaży/wykonania</td><td><?= $ie('data_sprzedazy', date_pl($doc['data_sprzedazy'])) ?></td></tr><?php endif; ?>
+            <?php if ($doc['data_wplywu'] || $inline_can): ?><tr><td>Data wpływu</td><td><?= $ie('data_wplywu', $doc['data_wplywu'] ? date_pl($doc['data_wplywu']) : '') ?></td></tr><?php endif; ?>
             <?php if ($doc['okres'] !== ''): ?><tr><td>Okres wynagrodzenia</td><td><?= h(edok_okres_label($doc['okres'])) ?></td></tr><?php endif; ?>
             <?php if ($doc['umowa_numer'] !== ''): ?>
             <tr><td><?= $doc['kierunek'] === 'przychod' ? 'Wpływ na podstawie umowy' : 'Umowa nr' ?></td><td class="tw-font-mono">
@@ -789,7 +864,7 @@ $current_review = $current_key ? edok_step_review_fields($current_key, $doc) : [
             </td></tr>
             <?php endif; ?>
             <?php if ($doc['kierunek'] === 'przychod' && $doc['zrodlo_przychodu']): ?>
-            <tr><td>Źródło przychodu</td><td><?= h($doc['zrodlo_przychodu']) ?></td></tr>
+            <tr><td>Źródło przychodu</td><td><?= $ie('zrodlo_przychodu', h($doc['zrodlo_przychodu'])) ?></td></tr>
             <?php endif; ?>
             <?php if ($doc['tytul_przelewu'] && $doc['kierunek'] !== 'przychod'): ?>
             <tr>
@@ -810,16 +885,16 @@ $current_review = $current_key ? edok_step_review_fields($current_key, $doc) : [
           <table class="edok-kv">
             <tbody>
               <?php if (!edok_przychod_prosty($doc)): ?>
-              <tr><td>Netto</td><td class="tw-text-right tw-font-mono"><?= h($doc['kwota_netto']) ?></td></tr>
-              <tr><td>VAT</td><td class="tw-text-right tw-font-mono"><?= h($doc['kwota_vat']) ?></td></tr>
+              <tr><td>Netto</td><td class="tw-text-right tw-font-mono"><?= $ie('kwota_netto', h($doc['kwota_netto'])) ?></td></tr>
+              <tr><td>VAT</td><td class="tw-text-right tw-font-mono"><?= $ie('kwota_vat', h($doc['kwota_vat'])) ?></td></tr>
               <?php endif; ?>
-              <tr class="total"><td><?= edok_przychod_prosty($doc) ? 'Kwota' : 'Brutto' ?></td><td class="tw-text-right tw-font-mono"><?= edok_korekta_danych($doc) ? '<span class="tw-font-sans tw-text-sm">bez zmiany kwot (korekta danych)</span>' : h($doc['kwota_brutto']) . ' ' . h($doc['waluta']) ?></td></tr>
+              <tr class="total"><td><?= edok_przychod_prosty($doc) ? 'Kwota' : 'Brutto' ?></td><td class="tw-text-right tw-font-mono"><?= $ie('kwota_brutto', edok_korekta_danych($doc) ? '<span class="tw-font-sans tw-text-sm">bez zmiany kwot (korekta danych)</span>' : h($doc['kwota_brutto']) . ' ' . h($doc['waluta'])) ?></td></tr>
             </tbody>
           </table>
         </div>
 
-        <?php if ($doc['description']): ?>
-        <p class="tw-text-sm tw-mb-3"><strong><?= $doc['kierunek'] === 'przychod' ? 'Opis przychodu:' : 'Opis wydatku:' ?></strong> <?= nl2br(h($doc['description'])) ?></p>
+        <?php if ($doc['description'] || $inline_can): ?>
+        <p class="tw-text-sm tw-mb-3"><strong><?= $doc['kierunek'] === 'przychod' ? 'Opis przychodu:' : 'Opis wydatku:' ?></strong> <?= $ie('description', nl2br(h($doc['description']))) ?></p>
         <?php endif; ?>
 
         <?php if ($doc['file_path']): ?>
@@ -834,12 +909,12 @@ $current_review = $current_key ? edok_step_review_fields($current_key, $doc) : [
     <div class="edok-card">
       <div class="edok-card__hd"><i class="bi bi-journal-bookmark"></i> Dekretacja</div>
       <div class="edok-card__bd">
-        <?php if ($doc['rodzaj_dzialalnosci'] || $doc['projekt'] || $doc['mpk']): ?>
+        <?php $dek_edit = $inline_can && !$locked_dekretacja; if ($doc['rodzaj_dzialalnosci'] || $doc['projekt'] || $doc['mpk'] || $dek_edit): ?>
         <table class="edok-kv">
           <tbody>
-            <?php if ($doc['rodzaj_dzialalnosci']): ?><tr><td>Rodzaj działalności</td><td><?= h(EDOK_RODZAJ_DZIALALNOSCI[$doc['rodzaj_dzialalnosci']] ?? $doc['rodzaj_dzialalnosci']) ?></td></tr><?php endif; ?>
-            <?php if ($doc['projekt']): ?><tr><td>Projekt / działanie</td><td class="tw-font-mono"><?= h($doc['projekt']) ?></td></tr><?php endif; ?>
-            <?php if ($doc['mpk']): ?><tr><td>MPK</td><td class="tw-font-mono"><?= h($doc['mpk']) ?></td></tr><?php endif; ?>
+            <?php if ($doc['rodzaj_dzialalnosci'] || $dek_edit): ?><tr><td>Rodzaj działalności</td><td><?= $ie('rodzaj_dzialalnosci', $doc['rodzaj_dzialalnosci'] ? h(EDOK_RODZAJ_DZIALALNOSCI[$doc['rodzaj_dzialalnosci']] ?? $doc['rodzaj_dzialalnosci']) : '') ?></td></tr><?php endif; ?>
+            <?php if ($doc['projekt'] || $dek_edit): ?><tr><td>Projekt / działanie</td><td class="tw-font-mono"><?= $ie('projekt', h($doc['projekt'])) ?></td></tr><?php endif; ?>
+            <?php if ($doc['mpk'] || $dek_edit): ?><tr><td>MPK</td><td class="tw-font-mono"><?= $ie('mpk', h($doc['mpk'])) ?></td></tr><?php endif; ?>
           </tbody>
         </table>
         <?php else: ?>
@@ -1783,4 +1858,74 @@ function edokViewSuggestTytul() {
 </script>
 
 <?php if (can_edit() && ($doc['kierunek'] ?? '') === 'przychod') include __DIR__ . '/_umowa_modal.php'; ?>
+<?php if ($inline_can): ?>
+<style>
+.edok-ie{cursor:pointer;border-bottom:1px dashed #8a8a8a;padding:0 .1rem}
+.edok-ie:hover,.edok-ie:focus-visible{background:#eef4ff;outline:none}
+.edok-ie:focus-visible{outline:2px solid #1E6DFF;outline-offset:1px}
+.edok-ie__ico{font-size:.7rem;color:#1E6DFF;margin-left:.3rem;opacity:.55}
+.edok-ie:hover .edok-ie__ico,.edok-ie:focus-visible .edok-ie__ico{opacity:1}
+.edok-ie__empty{color:#6c757d;font-style:italic}
+.edok-ie-edit{display:flex;flex-wrap:wrap;gap:.25rem;align-items:flex-start}
+.edok-ie-edit .form-control,.edok-ie-edit .form-select{min-width:10rem;flex:1 1 12rem}
+.edok-ie-msg{flex-basis:100%;font-size:.75rem}
+</style>
+<script>
+(function () {
+  var URL_ = <?= json_encode(APP_URL . '/edok/view.php?id=' . $id) ?>, CSRF = <?= json_encode(csrf_token()) ?>;
+  var RODZAJE = <?= json_encode(EDOK_RODZAJ_DZIALALNOSCI, JSON_UNESCAPED_UNICODE) ?>;
+  var PROJ = <?= json_encode(array_values(array_filter(array_map('trim', array_column(db_all("SELECT DISTINCT projekt FROM edok_documents WHERE TRIM(projekt) <> '' ORDER BY projekt LIMIT 300"), 'projekt')))), JSON_UNESCAPED_UNICODE) ?>;
+  function open(el) {
+    if (el.dataset.editing) return;
+    el.dataset.editing = '1';
+    var t = el.dataset.t, f = el.dataset.f, v = el.dataset.v || '', label = (el.getAttribute('aria-label') || '').replace('Edytuj: ', '');
+    var box = document.createElement('span'); box.className = 'edok-ie-edit';
+    var inp;
+    if (t === 'textarea') { inp = document.createElement('textarea'); inp.rows = 3; inp.className = 'form-control form-control-sm'; inp.value = v; }
+    else if (t === 'select') {
+      inp = document.createElement('select'); inp.className = 'form-select form-select-sm';
+      inp.add(new Option('(brak)', ''));
+      Object.keys(RODZAJE).forEach(function (k) { inp.add(new Option(RODZAJE[k], k, false, k === v)); });
+    } else {
+      inp = document.createElement('input'); inp.className = 'form-control form-control-sm';
+      inp.type = t === 'date' ? 'date' : 'text'; inp.value = v;
+      if (t === 'money') inp.inputMode = 'decimal';
+      if (f === 'projekt') { inp.setAttribute('list', 'edokIeProj'); if (!document.getElementById('edokIeProj')) { var dl = document.createElement('datalist'); dl.id = 'edokIeProj'; PROJ.forEach(function (p) { dl.appendChild(new Option(p)); }); document.body.appendChild(dl); } }
+    }
+    inp.setAttribute('aria-label', label);
+    var ok = document.createElement('button'); ok.type = 'button'; ok.className = 'btn btn-sm btn-primary'; ok.innerHTML = '<i class="bi bi-check-lg" aria-hidden="true"></i>'; ok.setAttribute('aria-label', 'Zapisz');
+    var no = document.createElement('button'); no.type = 'button'; no.className = 'btn btn-sm btn-outline-secondary'; no.innerHTML = '<i class="bi bi-x-lg" aria-hidden="true"></i>'; no.setAttribute('aria-label', 'Anuluj');
+    var msg = document.createElement('span'); msg.className = 'edok-ie-msg text-danger'; msg.setAttribute('role', 'alert');
+    box.append(inp, ok, no, msg);
+    el.style.display = 'none'; el.after(box); inp.focus();
+    function close() { box.remove(); el.style.display = ''; delete el.dataset.editing; el.focus(); }
+    function save() {
+      ok.disabled = true; msg.textContent = '';
+      var fd = new FormData(); fd.append('_csrf', CSRF); fd.append('action', 'inline_field'); fd.append('field', f); fd.append('value', inp.value);
+      fetch(URL_, { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+        .then(function (r) { return r.json(); })
+        .then(function (r) {
+          ok.disabled = false;
+          if (!r.ok) { msg.textContent = r.msg || 'Nie zapisano.'; inp.focus(); return; }
+          if (r.same) { close(); return; }
+          if (r.reload) { location.reload(); return; }
+          el.dataset.v = r.value;
+          el.innerHTML = (r.html !== '' ? r.html : '<span class="edok-ie__empty">uzupełnij</span>') + '<i class="bi bi-pencil edok-ie__ico" aria-hidden="true"></i>';
+          close();
+          el.style.background = '#e6f4ea'; setTimeout(function () { el.style.background = ''; }, 1200);
+        })
+        .catch(function () { ok.disabled = false; msg.textContent = 'Błąd sieci. Spróbuj ponownie.'; });
+    }
+    ok.addEventListener('click', save);
+    no.addEventListener('click', close);
+    inp.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { e.preventDefault(); close(); }
+      if (e.key === 'Enter' && (t !== 'textarea' || e.ctrlKey || e.metaKey)) { e.preventDefault(); save(); }
+    });
+  }
+  document.addEventListener('click', function (e) { var el = e.target.closest('.edok-ie'); if (el && !e.target.closest('a')) open(el); });
+  document.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('edok-ie')) { e.preventDefault(); open(e.target); } });
+})();
+</script>
+<?php endif; ?>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>
