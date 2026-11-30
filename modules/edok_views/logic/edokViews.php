@@ -17,6 +17,7 @@ const EDOK_VIEW_COLS = [
     'status'     => ['Status', 8],
     'etapy'      => ['Etapy M·F·R·D·Z', 9],
     'dodano'     => ['Dodano', 10],
+    'uepik'      => ['UEPIK', 11],
 ];
 
 function edokViewsMigrate(): void {

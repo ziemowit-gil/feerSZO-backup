@@ -132,10 +132,11 @@ function edokMonthOfDoc(array $d): string {
 }
 
 /** Zamyka miesiąc: zapis kto/kiedy, podsumowanie i PDF. Zwraca ścieżkę PDF (względną do UPLOAD_DIR). */
-function edokMonthClose(string $ym, array $user): string {
+function edokMonthClose(string $ym, array $user, string $override = '', int $blokady = 0): string {
     $st = edokMonthState($ym);
     $sum = ['docs' => $st['docs'], 'in' => round($st['in'], 2), 'out' => round($st['out'], 2), 'tx' => $st['tx'], 'tx_done' => $st['tx_done'],
-            'tx_open' => count($st['tx_open']), 'docs_open' => count($st['docs_open']), 'to_describe' => count($st['to_describe']), 'in_flow' => $st['in_flow']];
+            'tx_open' => count($st['tx_open']), 'docs_open' => count($st['docs_open']), 'to_describe' => count($st['to_describe']), 'in_flow' => $st['in_flow']]
+         + ($override !== '' ? ['zamkniete_mimo_brakow' => $blokady, 'powod' => $override] : []);
     $pdf = edokMonthPdf($ym, $user['name'] ?? '');
     db_exec("INSERT OR REPLACE INTO edok_month_close (ym, closed_by, closed_name, closed_at, summary_json, pdf_path, sent_to, sent_at) VALUES (?,?,?,?,?,?,'','')",
         [$ym, (int)($user['id'] ?? 0) ?: null, (string)($user['name'] ?? ''), date('Y-m-d H:i:s'), json_encode($sum), $pdf]);
@@ -230,6 +231,7 @@ function edokDigest(): array {
     $lines = ["Do zapłaty w ciągu 3 dni albo po terminie: " . count($due) . ($po ? " (po terminie: {$po})" : '')];
     foreach ($due as $d) $lines[] = '  • ' . $d['number'] . ' · ' . mb_substr((string)$d['kontrahent_nazwa'], 0, 40) . ' · ' . $d['kwota_brutto'] . ' ' . ($d['waluta'] ?: 'PLN') . ' · termin ' . date('d.m', strtotime($d['termin_platnosci']));
     $lines = array_merge($lines, ["Nowe dokumenty w ostatniej dobie: {$new}", "Do opisania (bez dekretacji): {$opis}", "W obiegu akceptacji: {$obieg}",
+              "Zaakceptowane, niewpisane do UEPIK: " . (function () { require_once dirname(__DIR__, 2) . '/edok_uepik/logic/edokUepik.php'; return edokUepikPendingCount(); })(),
               "Operacje z wyciągów bez dokumentu: {$tx}", "W poczekalni importu: {$staging}", "Skany w kolejce do opisu: {$queue}"]);
     return ['lines' => $lines, 'any' => ($new + $opis + $tx + $staging + $queue + count($due)) > 0];
 }

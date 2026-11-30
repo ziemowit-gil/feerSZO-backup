@@ -39,6 +39,7 @@ html body .edb-modal .btn{border-radius:0}
     <?php require_once dirname(__DIR__, 2) . '/edok_przeniesienia/logic/edokPrzeniesienia.php'; if (edokPrzCanMove()): ?>
     <button type="button" class="edb-act" data-bs-toggle="modal" data-bs-target="#przBulkModal"><i class="bi bi-arrow-left-right" aria-hidden="true"></i>Przenieś koszt</button>
     <?php endif; ?>
+    <button type="submit" class="edb-act" form="edbUepikForm" title="Oznacz zaznaczone zaakceptowane dokumenty jako wpisane do UEPIK NGO"><i class="bi bi-journal-check" aria-hidden="true"></i>Wpisane do UEPIK</button>
     <button type="button" class="edb-act" data-bs-toggle="modal" data-bs-target="#edbWithdrawModal"><i class="bi bi-x-octagon" aria-hidden="true"></i>Wycofaj</button>
     <button type="button" class="edb-act edb-act--end" id="edbClear"><i class="bi bi-x-lg" aria-hidden="true"></i>Odznacz</button>
   </div>

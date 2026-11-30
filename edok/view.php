@@ -706,6 +706,20 @@ $current_review = $current_key ? edok_step_review_fields($current_key, $doc) : [
       <i class="bi bi-arrow-counterclockwise"></i> Cofnij decyzję
     </button>
     <?php endif; ?>
+    <?php require_once dirname(__DIR__) . '/modules/edok_uepik/logic/edokUepik.php'; edokUepikMigrate(); $doc_u = db_one("SELECT uepik_at, uepik_name FROM edok_documents WHERE id = ?", [$id]); ?>
+    <?php if (edokUepikWymagany($doc) && (is_admin() || edok_has_role('upload') || edok_has_role('dekretacja') || edok_has_role('zatwierdza'))): ?>
+    <form method="post" action="<?= APP_URL ?>/modules/edok_uepik/router.php?_route=/mark" class="tw-inline">
+      <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
+      <input type="hidden" name="ids[]" value="<?= $id ?>">
+      <input type="hidden" name="on" value="<?= empty($doc_u['uepik_at']) ? 1 : 0 ?>">
+      <input type="hidden" name="back" value="<?= h((string)parse_url(APP_URL, PHP_URL_PATH) . '/edok/view.php?id=' . $id) ?>">
+      <?php if (empty($doc_u['uepik_at'])): ?>
+      <button class="edok-btn edok-btn-primary" type="submit" title="Zaakceptowany dokument nie jest jeszcze wpisany do UEPIK NGO"><i class="bi bi-journal-check" aria-hidden="true"></i> Wpisane do UEPIK</button>
+      <?php else: ?>
+      <button class="edok-btn edok-btn-ghost" type="submit" title="Wpisane <?= h(date('d.m.Y H:i', strtotime($doc_u['uepik_at']))) ?> (<?= h($doc_u['uepik_name']) ?>). Kliknij, żeby cofnąć." onclick="return confirm('Cofnąć oznaczenie „wpisane do UEPIK”?');"><i class="bi bi-journal-check" aria-hidden="true"></i> W UEPIK od <?= h(date('d.m.Y', strtotime($doc_u['uepik_at']))) ?></button>
+      <?php endif; ?>
+    </form>
+    <?php endif; ?>
     <?php if (is_admin() && edok_is_test_number((string)$doc['number'])): ?>
     <form method="post" onsubmit="return confirm('Usunąć dokument testowy <?= h($doc['number']) ?> na stałe? Znikną też jego etapy, historia i pliki. Tego nie można cofnąć.');" class="tw-inline">
       <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">

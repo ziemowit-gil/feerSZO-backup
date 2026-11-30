@@ -57,6 +57,12 @@ $edbToday   = date('Y-m-d');
   </div>
 </div>
 
+<form method="post" action="<?= h(rtrim(APP_URL, '/') . '/modules/edok_uepik/router.php?_route=/mark') ?>" id="edbUepikForm" class="d-none" data-edb-ids onsubmit="return confirm('Oznaczyć zaznaczone dokumenty jako wpisane do UEPIK NGO?');">
+  <input type="hidden" name="_csrf" value="<?= h(csrf_token()) ?>">
+  <input type="hidden" name="on" value="1">
+  <input type="hidden" name="back" value="<?= h((string)parse_url($edbBack, PHP_URL_PATH) . (parse_url($edbBack, PHP_URL_QUERY) ? '?' . parse_url($edbBack, PHP_URL_QUERY) : '')) ?>">
+</form>
+
 <!-- Okno: wycofanie zbiorcze -->
 <div class="modal fade edb-modal" id="edbWithdrawModal" tabindex="-1" aria-labelledby="edbWithdrawTitle" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">

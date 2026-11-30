@@ -151,8 +151,24 @@ final class EdokImportController
     public function monthClose(): ?string {
         $ym = $this->ym();
         if (edokMonthClosed($ym)) { flash_set('info', 'Miesiąc jest już zamknięty.'); return $this->monthBack($ym, 6); }
+        // Kontrola miesiąca (modules/edok_uepik): bez wpisania do UEPIK, dokończonych akceptacji i dokumentów do operacji z wyciągu
+        // miesiąca nie zamykamy. Administrator może zamknąć mimo to — z powodem zapisanym w dzienniku zamknięcia.
+        require_once dirname(__DIR__, 2) . '/edok_uepik/logic/edokUepik.php';
+        $blok = edokUepikBlokady($ym);
+        $override = '';
+        if ($blok) {
+            $powod = trim((string)($_POST['powod'] ?? ''));
+            if (!(is_admin() && !empty($_POST['override']) && mb_strlen($powod) >= 10)) {
+                $ile = [];
+                foreach ($blok as $b) $ile[$b['kind']] = ($ile[$b['kind']] ?? 0) + 1;
+                $opis = implode(', ', array_map(fn($k, $n) => mb_strtolower(EDOK_UEPIK_KIND[$k] ?? $k) . ': ' . $n, array_keys($ile), $ile));
+                flash_set('danger', 'Nie zamknięto ' . edokMonthLabel($ym) . '. Najpierw: ' . $opis . '. Szczegóły i analiza: Kontrola miesiąca (UEPIK i wyciągi).');
+                return Router::redirect(rtrim(APP_URL, '/') . '/modules/edok_uepik/router.php?ym=' . $ym);
+            }
+            $override = $powod;
+        }
         @set_time_limit(300);
-        try { edokMonthClose($ym, (array)current_user()); flash_set('success', 'Zamknięto ' . edokMonthLabel($ym) . '. PDF podsumowania jest gotowy.'); }
+        try { edokMonthClose($ym, (array)current_user(), $override, count($blok)); flash_set('success', 'Zamknięto ' . edokMonthLabel($ym) . '. PDF podsumowania jest gotowy.' . ($override !== '' ? ' Zamknięto mimo braków (' . count($blok) . ').' : '')); }
         catch (\Throwable $e) { flash_set('danger', 'Nie udało się zamknąć miesiąca: ' . $e->getMessage()); }
         return $this->monthBack($ym, 6);
     }
