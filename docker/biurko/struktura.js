@@ -99,7 +99,7 @@
       if (norm([p.name, p.position, p.unit, p.email].join(' ')).indexOf(v) !== -1) hits.push({ t: p.name, s: [p.position, p.unit].filter(Boolean).join(' · '), person: id });
     });
     (data.units || []).forEach(function (u) {
-      if (norm(u.name + ' ' + u.code).indexOf(v) !== -1) hits.push({ t: u.name, s: 'jednostka', unit: u.id });
+      if (norm(u.name + ' ' + u.code).indexOf(v) !== -1) hits.push({ t: u.name, s: u.ext ? 'podmiot zewnętrzny' : 'jednostka', unit: u.id });
     });
     (data.teams || []).forEach(function (t) {
       if (norm(t.name).indexOf(v) !== -1) hits.push({ t: t.name, s: 'zespół' + (unitName[t.unit] ? ' · ' + unitName[t.unit] : ''), unit: t.unit });

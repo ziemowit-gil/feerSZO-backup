@@ -7,6 +7,8 @@
  * → {"units":[{id,parent_id,code,name,short_name,description,email,phone,location,
  *              members:[{id,name,position,head,status}], teams:[{id,name,code,type,goal,members:[{id,name,role}]}]}],
  *    "teams_free":[…zespoły bez jednostki…], "szo_url":"…",
+ *    "external":[{id,code,name,description,type,status,legal_form,www,email,phone,location,contact_person,contact_role,
+ *                 contact_email,contact_phone,from,to,members:[…],teams:[…]}],  ← podmioty zewnętrzne (partnerzy), aktywne i zawieszone
  *    "people":{"<id>":{name,position,unit,email,phone,bio,skills:[],avatar:bool,profile_url}}}
  * Wizytówka jak w katalogu SZO (directory/profile.php): telefon tylko przy zgodzie osoby (user_profiles.phone_public),
  * zdjęcie tylko zatwierdzone.
@@ -111,6 +113,30 @@ foreach ($units as $u) {
         'teams'       => [],
     ];
 }
+// Podmioty zewnętrzne (partnerzy): aktywne i zawieszone, poza drzewem jednostek.
+$extTypes = ['partner' => 'Organizacja partnerska', 'instytucja' => 'Instytucja publiczna', 'sponsor' => 'Sponsor / darczyńca',
+             'podwykonawca' => 'Podwykonawca', 'oswiata' => 'Placówka oświatowa', 'nadzor' => 'Organ nadzorczy', 'inna' => 'Inna'];
+$extById = [];
+try {
+    foreach (db_all(
+        "SELECT id, code, name, description, status, email, phone, location, legal_form, www, cooperation_type,
+                contact_person, contact_role, contact_email, contact_phone, cooperation_from, cooperation_to
+         FROM org_units WHERE kind = 'external' AND status IN ('active', 'suspended') ORDER BY name") as $u) {
+        $ct = (string)$u['cooperation_type'];
+        $extById[(int)$u['id']] = [
+            'id' => (int)$u['id'], 'code' => (string)$u['code'], 'name' => (string)$u['name'],
+            'description' => (string)$u['description'], 'type' => $extTypes[$ct] ?? $ct,
+            'status' => $u['status'] === 'suspended' ? 'współpraca zawieszona' : '',
+            'legal_form' => (string)$u['legal_form'], 'www' => (string)$u['www'],
+            'email' => (string)$u['email'], 'phone' => (string)$u['phone'], 'location' => (string)$u['location'],
+            'contact_person' => (string)$u['contact_person'], 'contact_role' => (string)$u['contact_role'],
+            'contact_email' => (string)$u['contact_email'], 'contact_phone' => (string)$u['contact_phone'],
+            'from' => (string)($u['cooperation_from'] ?? ''), 'to' => (string)($u['cooperation_to'] ?? ''),
+            'members' => [], 'teams' => [],
+        ];
+    }
+} catch (\Throwable $e) {}
+
 // Rodzic spoza listy (np. nieaktywny) → jednostka ląduje na najwyższym poziomie.
 foreach ($byId as $id => $u) {
     if ($u['parent_id'] !== null && !isset($byId[$u['parent_id']])) $byId[$id]['parent_id'] = null;
@@ -127,15 +153,18 @@ try {
          ORDER BY m.is_head DESC, m.sort_order ASC, u.name");
     foreach ($rows as $r) {
         $uid = (int)$r['unit_id'];
-        if (!isset($byId[$uid])) continue;
+        if (isset($byId[$uid])) $ref = &$byId[$uid];
+        elseif (isset($extById[$uid])) $ref = &$extById[$uid];
+        else continue;
         $uids[(int)$r['user_id']] = true;
-        $byId[$uid]['members'][] = [
+        $ref['members'][] = [
             'id'       => (int)$r['user_id'],
             'name'     => (string)$r['name'],
             'position' => (string)$r['position'],
             'head'     => (bool)(int)$r['is_head'],
             'status'   => (string)$r['status'],
         ];
+        unset($ref);
     }
 } catch (\Throwable $e) {}
 
@@ -165,6 +194,7 @@ try {
         ];
         $uid = (int)($t['unit_id'] ?? 0);
         if ($uid && isset($byId[$uid])) $byId[$uid]['teams'][] = $item;
+        elseif ($uid && isset($extById[$uid])) $extById[$uid]['teams'][] = $item;
         else $out['teams_free'][] = $item;
     }
 } catch (\Throwable $e) {}
@@ -214,4 +244,5 @@ if ($uids) {
 }
 
 $out['units'] = array_values($byId);
+$out['external'] = array_values($extById);
 echo json_encode($out, JSON_UNESCAPED_UNICODE);

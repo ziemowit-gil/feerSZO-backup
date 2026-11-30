@@ -25,6 +25,17 @@ foreach ($units as $u) {
     foreach ($u['teams'] as $t) $teamIdx[] = ['name' => $t['name'], 'unit' => $u['id']];
 }
 foreach ($free as $t) $teamIdx[] = ['name' => $t['name'], 'unit' => 0];
+$ext = $org['external'] ?? [];
+foreach ($ext as $e) foreach ($e['teams'] as $t) $teamIdx[] = ['name' => $t['name'], 'unit' => $e['id']];
+
+/** Adres strony partnera: tylko http(s), bez schematu dopisujemy https://. */
+function www(string $u): string
+{
+    $u = trim($u);
+    if ($u === '') return '';
+    if (!preg_match('#^https?://#i', $u)) $u = 'https://' . $u;
+    return filter_var($u, FILTER_VALIDATE_URL) ? $u : '';
+}
 
 const ORG_STATUS = ['leave' => 'urlop', 'sick' => 'zwolnienie', 'inactive' => 'nieaktywny'];
 
@@ -132,9 +143,9 @@ function crumbs(array $u, array $byId): string
     <?php include __DIR__ . '/profileNotice.php'; ?>
     <section class="panel org" aria-labelledby="h-org">
       <h2 id="h-org">Schemat</h2>
-      <p class="muted">Jednostki: <?= count($units) ?> · osoby: <?= count($people) ?> · zespoły: <?= count($teamIdx) ?></p>
+      <p class="muted">Jednostki: <?= count($units) ?> · osoby: <?= count($people) ?> · zespoły: <?= count($teamIdx) ?><?= $ext ? ' · podmioty zewnętrzne: ' . count($ext) : '' ?></p>
       <div class="org-search" hidden>
-        <label for="org-q">Szukaj osoby, jednostki albo zespołu</label>
+        <label for="org-q">Szukaj osoby, jednostki, zespołu albo partnera</label>
         <input type="search" id="org-q" autocomplete="off" aria-describedby="org-count" aria-controls="org-results">
         <p id="org-count" class="muted" aria-live="polite"></p>
         <ul id="org-results" class="results"></ul>
@@ -191,13 +202,53 @@ function crumbs(array $u, array $byId): string
       <?php endif; ?>
     </section>
 
+    <?php if ($ext): ?>
+    <section class="panel org ext-panel" aria-labelledby="h-ext">
+      <h2 id="h-ext">Podmioty zewnętrzne</h2>
+      <p class="muted">Organizacje i instytucje, z którymi współpracuje Fundacja.</p>
+      <ul class="ext-grid">
+        <?php foreach ($ext as $e):
+          $site = www($e['www']);
+          $meta = array_filter([$e['type'], $e['legal_form'], $e['location']]);
+          $period = trim(($e['from'] !== '' ? 'od ' . substr($e['from'], 0, 10) : '') . ($e['to'] !== '' ? ' do ' . substr($e['to'], 0, 10) : '')); ?>
+          <li class="ext-card" id="j<?= $e['id'] ?>">
+            <h3 id="hj<?= $e['id'] ?>" tabindex="-1"><?= h($e['name']) ?></h3>
+            <?php if ($meta): ?><p class="muted"><?= h(implode(' · ', $meta)) ?></p><?php endif; ?>
+            <?php if ($e['status'] !== ''): ?><p class="ext-status"><?= h(ucfirst($e['status'])) ?></p><?php endif; ?>
+            <?php if ($e['description'] !== ''): ?><p><?= h($e['description']) ?></p><?php endif; ?>
+            <dl class="vc-dl">
+              <?php if ($period !== ''): ?><dt>Współpraca</dt><dd><?= h($period) ?></dd><?php endif; ?>
+              <?php if ($site !== ''): ?><dt>Strona</dt><dd><a href="<?= h($site) ?>" rel="noopener"><?= h(preg_replace('#^https?://#i', '', rtrim($site, '/'))) ?></a></dd><?php endif; ?>
+              <?php if ($e['email'] !== ''): ?><dt>E-mail</dt><dd><a href="mailto:<?= h($e['email']) ?>"><?= h($e['email']) ?></a></dd><?php endif; ?>
+              <?php if ($e['phone'] !== ''): ?><dt>Telefon</dt><dd><a href="tel:<?= h(preg_replace('/[^\d+]/', '', $e['phone'])) ?>"><?= h($e['phone']) ?></a></dd><?php endif; ?>
+              <?php if ($e['contact_person'] !== ''): ?><dt>Kontakt</dt><dd><?= h($e['contact_person']) ?><?= $e['contact_role'] !== '' ? ', ' . h($e['contact_role']) : '' ?>
+                <?php if ($e['contact_email'] !== ''): ?><br><a href="mailto:<?= h($e['contact_email']) ?>"><?= h($e['contact_email']) ?></a><?php endif; ?>
+                <?php if ($e['contact_phone'] !== ''): ?><br><a href="tel:<?= h(preg_replace('/[^\d+]/', '', $e['contact_phone'])) ?>"><?= h($e['contact_phone']) ?></a><?php endif; ?></dd><?php endif; ?>
+            </dl>
+            <?php if ($e['members']): ?>
+              <h4>Osoby z Fundacji</h4>
+              <ul class="people-grid">
+                <?php foreach ($e['members'] as $m): ?><li><?= person((int)($m['id'] ?? 0), $m['name'], $m['position'], $people, $m['head']) ?></li><?php endforeach; ?>
+              </ul>
+            <?php endif; ?>
+            <?php if ($e['teams']): ?>
+              <h4>Zespoły</h4>
+              <ul class="teams"><?php foreach ($e['teams'] as $t) echo team($t, $people); ?></ul>
+            <?php endif; ?>
+          </li>
+        <?php endforeach; ?>
+      </ul>
+    </section>
+    <?php endif; ?>
+
     <dialog id="card" class="vcard" aria-labelledby="card-name">
       <button type="button" class="vc-close" id="card-close">Zamknij</button>
       <div id="card-body"></div>
     </dialog>
     <script type="application/json" id="org-data"><?= json_encode([
         'people' => (object)$people,
-        'units'  => array_map(fn($u) => ['id' => $u['id'], 'name' => $u['name'], 'code' => $u['code']], $units),
+        'units'  => array_merge(array_map(fn($u) => ['id' => $u['id'], 'name' => $u['name'], 'code' => $u['code']], $units),
+                                array_map(fn($e) => ['id' => $e['id'], 'name' => $e['name'], 'code' => $e['code'], 'ext' => true], $ext)),
         'teams'  => $teamIdx,
     ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
   <?php endif; ?>

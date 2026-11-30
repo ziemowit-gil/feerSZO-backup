@@ -121,7 +121,7 @@ function szo_structure(array $me): array
     sess();
     $c = $_SESSION['szo_org'] ?? null;
     // Odpowiedź sprzed wizytówek (bez 'people', osoby bez 'id') pobieramy od nowa.
-    if (is_array($c) && (int)$c['at'] > time() - 600 && isset($c['d']['people'])) return [$c['d'], ''];
+    if (is_array($c) && (int)$c['at'] > time() - 600 && isset($c['d']['people'], $c['d']['external'])) return [$c['d'], ''];
     if (cfg('szo_key') === '' || $me['email'] === '') return [[], 'Biurko nie ma jeszcze połączenia z SZO.'];
     $ch = curl_init(SZO_URL . '/api/internal/biurko_struktura.php?' . http_build_query(['email' => $me['email']]));
     curl_setopt_array($ch, [CURLOPT_HTTPHEADER => ['X-Internal-Key: ' . cfg('szo_key')], CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 10]);
