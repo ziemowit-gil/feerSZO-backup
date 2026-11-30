@@ -7,7 +7,8 @@
  * → {"items":[{id,title,date,kategoria,pinned,read,url}], "all_url":"…", "unread":N,
  *    "tasks":[{id,title,due,overdue,ws,url}], "tasks_url":"…", "tasks_total":N, "szo_url":"…",
  *    "teams":[{id,name,unit,members,url}], "teams_url":"…"}
- * ?profile=1 (biurko.feer.org.pl): dodatkowo "profile":{name,first_name,email,role,job_title,unit}.
+ * ?profile=1 (biurko.feer.org.pl): dodatkowo "profile":{name,first_name,email,role,job_title,unit,
+ *   complete,missing:[etykiety],edit_url} — kompletność profilu w Katalogu jak na pulpicie SZO (directoryProfileStatus).
  * Zespoły: aktywne zespoły osoby (task_team_members) ze Struktury (org/teams.php), z jednostką.
  *
  * Osoba: sso_accounts.cloud_uid = uid, a gdy brak — users.email = email (aktywne konto).
@@ -81,6 +82,17 @@ if ($user && ($_GET['profile'] ?? '') === '1') {
             'job_title'  => (string)($p['crm_job_title'] ?? ''),
             'unit'       => (string)($p['unit_name'] ?? ''),
         ];
+    } catch (\Throwable $e) {}
+    // Profil w Katalogu współpracowników: biurko prosi o uzupełnienie, gdy brakuje wymaganych pól.
+    try {
+        require_once dirname(__DIR__, 2) . '/includes/directory.php';
+        require_once dirname(__DIR__, 2) . '/modules/directory_profile/lib/directoryProfile.php';
+        if (isset($out['profile'])) {
+            $st = directoryProfileStatus((int)$user['id']);
+            $out['profile']['complete'] = (bool)$st['complete'];
+            $out['profile']['missing']  = array_values($st['missing']);
+            $out['profile']['edit_url'] = $base . '/directory/profile_edit.php';
+        }
     } catch (\Throwable $e) {}
 }
 

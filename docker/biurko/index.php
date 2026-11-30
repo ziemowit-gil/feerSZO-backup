@@ -50,6 +50,7 @@ $hello = $hour < 5 ? 'Dobry wieczór' : ($hour < 18 ? 'Dzień dobry' : 'Dobry wi
 
   <div id="tresc" tabindex="-1">
   <?php if ($err !== ''): ?><p class="alert" role="alert"><?= h($err) ?></p><?php endif; ?>
+  <?php if ($me) { $prof = $p; include __DIR__ . '/profileNotice.php'; } ?>
 
   <?php if (!$me): ?>
     <section class="panel login" aria-labelledby="h-login">
