@@ -42,7 +42,8 @@ function zw_dzialanie(array $d): string {
 }
 
 $dataExpr = "substr(COALESCE(NULLIF(data_wplywu,''), NULLIF(data_wystawienia,''), created_at), 1, 10)";
-$where = ["COALESCE(kierunek,'wydatek') <> 'przychod'", "{$dataExpr} BETWEEN ? AND ?",
+require_once dirname(__DIR__) . '/modules/edok_podzial/logic/edokPodzial.php'; edokPodzialMigrate();
+$where = ["COALESCE(kierunek,'wydatek') <> 'przychod'", "COALESCE(rozrachunek,0) = 0", "{$dataExpr} BETWEEN ? AND ?",
           $zakres === 'zaakceptowane' ? "status = 'zaakceptowany'" : "status NOT IN ('odrzucony','wycofany')"];
 $rows = db_all("SELECT id, number, typ_dokumentu, title, description, kontrahent_nazwa, kontrahent_nip, nr_faktury,
                        data_wystawienia, data_wplywu, created_at, kwota_netto, kwota_vat, kwota_brutto, waluta,
@@ -93,21 +94,33 @@ $groupsP = []; $totalP = ['netto' => 0.0, 'vat' => 0.0, 'brutto' => 0.0, 'n' => 
 if ($pokazP) {
     $whereP = ["COALESCE(kierunek,'wydatek') = 'przychod'", "{$dataExpr} BETWEEN ? AND ?",
                $zakres === 'zaakceptowane' ? "status = 'zaakceptowany'" : "status NOT IN ('odrzucony','wycofany')"];
-    foreach (db_all("SELECT id, number, typ_dokumentu, title, description, kontrahent_nazwa, kontrahent_nip, nr_faktury, zrodlo_przychodu,
+    $rowsP = db_all("SELECT id, number, typ_dokumentu, title, description, kontrahent_nazwa, kontrahent_nip, nr_faktury, zrodlo_przychodu,
                             data_wystawienia, data_wplywu, created_at, kwota_netto, kwota_vat, kwota_brutto, waluta,
                             rodzaj_dzialalnosci, projekt, mpk, umowa_numer, status, status_platnosci, data_zaplaty, {$dataExpr} AS data_dok
-                       FROM edok_documents WHERE " . implode(' AND ', $whereP) . " ORDER BY data_dok, id", [$data_od, $data_do]) as $d) {
-        $g = zw_dzialanie($d);
-        if (!in_array($g, $all_labels, true)) $all_labels[] = $g;
-        if ($dzialanie !== '' && $g !== $dzialanie) continue;
-        $d['_netto'] = _edok_kwota_float((string)$d['kwota_netto']); $d['_vat'] = _edok_kwota_float((string)$d['kwota_vat']); $d['_brutto'] = _edok_kwota_float((string)$d['kwota_brutto']);
-        if ($d['_netto'] == 0.0 && $d['_vat'] == 0.0) $d['_netto'] = $d['_brutto'];
-        if ((string)$d['kontrahent_nazwa'] === '' && (string)$d['zrodlo_przychodu'] !== '') $d['kontrahent_nazwa'] = $d['zrodlo_przychodu'];
-        $groupsP[$g] ??= ['label' => $g, 'docs' => [], 'netto' => 0.0, 'vat' => 0.0, 'brutto' => 0.0];
-        $groupsP[$g]['docs'][] = $d;
-        foreach (['netto', 'vat', 'brutto'] as $k) { $groupsP[$g][$k] += $d['_' . $k]; $totalP[$k] += $d['_' . $k]; }
-        $totalP['n']++;
+                       FROM edok_documents WHERE " . implode(' AND ', $whereP) . " ORDER BY data_dok, id", [$data_od, $data_do]);
+    $alokP = edokPrzAlokacjaMany(array_column($rowsP, null, 'id'));   // podział dekretacji po kwocie
+    $idsP = [];
+    foreach ($rowsP as $d0) {
+        $d0['_netto'] = _edok_kwota_float((string)$d0['kwota_netto']); $d0['_vat'] = _edok_kwota_float((string)$d0['kwota_vat']); $d0['_brutto'] = _edok_kwota_float((string)$d0['kwota_brutto']);
+        if ($d0['_netto'] == 0.0 && $d0['_vat'] == 0.0) $d0['_netto'] = $d0['_brutto'];
+        if ((string)$d0['kontrahent_nazwa'] === '' && (string)$d0['zrodlo_przychodu'] !== '') $d0['kontrahent_nazwa'] = $d0['zrodlo_przychodu'];
+        $czesci = [];
+        $al = $alokP[(int)$d0['id']] ?? [];
+        if (count($al) > 1 && $d0['_brutto'] != 0.0) {
+            foreach ($al as $key => $kw) { [$rz, $pz] = edokPrzSplitKey($key); $c = $d0; $f = $kw / $d0['_brutto'];
+                $c['_grp'] = zw_dzialanie(['rodzaj_dzialalnosci' => $rz, 'projekt' => $pz]); $c['_brutto'] = $kw; $c['_netto'] = round($d0['_netto'] * $f, 2); $c['_vat'] = round($kw - $c['_netto'], 2); $c['_czesc'] = true; $czesci[] = $c; }
+        } else { $d0['_grp'] = zw_dzialanie($d0); $czesci[] = $d0; }
+        foreach ($czesci as $d) {
+            $g = $d['_grp'];
+            if (!in_array($g, $all_labels, true)) $all_labels[] = $g;
+            if ($dzialanie !== '' && $g !== $dzialanie) continue;
+            $groupsP[$g] ??= ['label' => $g, 'docs' => [], 'netto' => 0.0, 'vat' => 0.0, 'brutto' => 0.0];
+            $groupsP[$g]['docs'][] = $d;
+            foreach (['netto', 'vat', 'brutto'] as $k) { $groupsP[$g][$k] += $d['_' . $k]; $totalP[$k] += $d['_' . $k]; }
+            $idsP[(int)$d['id']] = 1;
+        }
     }
+    $totalP['n'] = count($idsP);
     uksort($groupsP, fn($a, $b) => [$a === ZW_BEZ, mb_strtolower($a)] <=> [$b === ZW_BEZ, mb_strtolower($b)]);
 }
 if (!$pokazW) { $groups = []; $total = ['netto' => 0.0, 'vat' => 0.0, 'brutto' => 0.0, 'n' => 0]; }
@@ -122,7 +135,7 @@ $platnosc = function (array $d) use ($dpl): string {
     if ($s === 'oplacony') return 'opłacono' . ($d['data_zaplaty'] ? ' ' . $dpl($d['data_zaplaty']) : '');
     return mb_strtolower(EDOK_STATUS_PLATNOSCI[$s]['label'] ?? $s);
 };
-$opis = fn(array $d) => trim((string)($d['title'] ?: $d['description'])) . ($d['umowa_numer'] ? ' (umowa ' . $d['umowa_numer'] . ')' : '') . (!empty($d['_czesc']) ? ' [część kosztu po przeniesieniu]' : '');
+$opis = fn(array $d) => trim((string)($d['title'] ?: $d['description'])) . ($d['umowa_numer'] ? ' (umowa ' . $d['umowa_numer'] . ')' : '') . (!empty($d['_czesc']) ? ' [część kwoty dokumentu]' : '');
 $fname = 'Zestawienie_' . $rodzaj . '_' . $data_od . '_' . $data_do;
 
 /** Tabela zestawienia (ta sama na ekranie, w wydruku i w PDF). */

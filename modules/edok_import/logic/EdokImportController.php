@@ -177,7 +177,17 @@ final class EdokImportController
     public function monthDekretacja(): ?string {
         require_once __DIR__ . '/edokChecks.php';
         $ym = $this->ym();
-        $err = edokMonthUzupelnijDekretacje((int)($_POST['doc_id'] ?? 0), (string)($_POST['dzialanie'] ?? ''), (int)(current_user()['id'] ?? 0), trim((string)($_POST['pin'] ?? '')));
+        // Widżet podziału (modules/edok_podzial): dzialanie[] + dzialanie_kwota[]; jedna część = zwykła dekretacja.
+        require_once dirname(__DIR__, 2) . '/edok_podzial/logic/edokPodzial.php';
+        $docId = (int)($_POST['doc_id'] ?? 0);
+        $d = db_one("SELECT * FROM edok_documents WHERE id = ?", [$docId]);
+        if (!$d) $err = 'Nie ma takiego dokumentu.';
+        elseif (trim((string)$d['rodzaj_dzialalnosci']) !== '') $err = 'Dokument ma już dekretację.';
+        elseif (!(is_admin() || edok_has_role('upload') || edok_has_role('dekretacja'))) $err = 'Dekretację uzupełnia administrator albo osoba z rolą „Dodawanie” lub „Dekretacja”.';
+        else {
+            [$rows, $err] = edokPodzialFromPost((array)($_POST['dzialanie'] ?? []), (array)($_POST['dzialanie_kwota'] ?? []), _edok_kwota_float((string)$d['kwota_brutto']));
+            if ($err === null) $err = edokPodzialSave($docId, $rows, (int)(current_user()['id'] ?? 0), trim((string)($_POST['pin'] ?? '')));
+        }
         flash_set($err ? 'danger' : 'success', $err ?? 'Uzupełniono dekretację.');
         return $this->monthBack($ym, 1);
     }

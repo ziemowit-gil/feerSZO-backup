@@ -56,7 +56,7 @@ if ($umowa) {
     }
 
     $all = db_all("SELECT *, {$dataExpr} AS data_dok FROM edok_documents WHERE {$statusSql}{$okresSql} ORDER BY data_dok, id");
-    $alok = edokPrzAlokacjaMany(array_column(array_filter($all, fn($d) => ($d['kierunek'] ?? 'wydatek') !== 'przychod'), null, 'id'));
+    $alok = edokPrzAlokacjaMany(array_column($all, null, 'id'));   // podział dekretacji po kwocie i przeniesienia kosztu
     foreach ($all as $d) {
         $isLinked = ($d['contract_type'] ?? '') === $ctype && (int)($d['contract_id'] ?? 0) === $cid;
         $brutto = _edok_kwota_float((string)$d['kwota_brutto']);
@@ -64,13 +64,18 @@ if ($umowa) {
         $vat    = _edok_kwota_float((string)$d['kwota_vat']);
         if ($netto == 0.0 && $vat == 0.0) $netto = $brutto;
         if (($d['kierunek'] ?? 'wydatek') === 'przychod') {
-            $naProjekt = $projekty && isset($projekty[$norm((string)$d['projekt'])]);
-            if (!$isLinked && !$naProjekt) continue;
-            $d['_kw'] = $brutto;
-            $d['_powod'] = $isLinked ? 'z umowy' : 'projekt ' . trim((string)$d['projekt']);
+            $czP = 0.0; $gdzieP = [];
+            foreach (($alok[(int)$d['id']] ?? [edokPrzKey((string)$d['rodzaj_dzialalnosci'], (string)$d['projekt']) => $brutto]) as $k => $kwP) {
+                [, $pz] = edokPrzSplitKey($k);
+                if ($projekty && isset($projekty[$norm($pz)])) { $czP += $kwP; $gdzieP[] = trim($pz); }
+            }
+            if (!$isLinked && $czP == 0.0) continue;
+            $d['_kw'] = $czP != 0.0 ? round($czP, 2) : $brutto;
+            $d['_powod'] = $czP != 0.0 ? 'projekt ' . implode(', ', array_unique($gdzieP)) . ($isLinked ? ' · z umowy' : '') . (abs($d['_kw'] - $brutto) > 0.005 ? ' (część dokumentu)' : '') : 'z umowy';
             $wplywy[] = $d;
             continue;
         }
+        if (!empty($d['rozrachunek'])) continue;   // rozrachunek (PIT, ZUS pracownika) — nie koszt
         // Wydatek: część kosztu na wybranych projektach (po przeniesieniach) albo cały, gdy powiązany z umową.
         $podzial = $alok[(int)$d['id']] ?? [edokPrzKey((string)$d['rodzaj_dzialalnosci'], (string)$d['projekt']) => $brutto];
         $czesc = 0.0; $gdzie = [];

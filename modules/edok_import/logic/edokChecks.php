@@ -179,7 +179,7 @@ function edokMonthByProject(string $ym): array {
     require_once dirname(__DIR__, 2) . '/edok_przeniesienia/logic/edokPrzeniesienia.php';
     $docs = db_all("SELECT * FROM edok_documents
         WHERE substr(COALESCE(NULLIF(data_wplywu,''), NULLIF(data_wystawienia,''), created_at), 1, 7) = ? AND status NOT IN ('wycofany','odrzucony')", [$ym]);
-    $alok = edokPrzAlokacjaMany(array_column(array_filter($docs, fn($d) => ($d['kierunek'] ?? 'wydatek') !== 'przychod'), null, 'id'));
+    $alok = edokPrzAlokacjaMany(array_column($docs, null, 'id'));   // podział dekretacji i przeniesienia (wydatki i przychody)
     $g = [];
     $add = function (string $k, string $r, string $p, float $kw) use (&$g) {
         $key = $k . '|' . $r . '|' . trim($p);
@@ -189,6 +189,7 @@ function edokMonthByProject(string $ym): array {
     };
     foreach ($docs as $d) {
         $k = $d['kierunek'] ?: 'wydatek';
+        if ($k !== 'przychod' && !empty($d['rozrachunek'])) continue;   // rozrachunek (PIT, ZUS pracownika) — nie koszt
         if (!empty($alok[(int)$d['id']])) {
             foreach ($alok[(int)$d['id']] as $key => $kw) { [$r, $p] = edokPrzSplitKey($key); $add($k, $r, $p, $kw); }
         } else {
@@ -306,8 +307,9 @@ function edokMonthPivot(string $ym): array {
 
 /** Dokumenty miesiąca bez rodzaju działalności (nieodrzucone, niewycofane, nie testowe). */
 function edokMonthBezDekretacji(string $ym): array {
+    require_once dirname(__DIR__, 2) . '/edok_podzial/logic/edokPodzial.php'; edokPodzialMigrate();
     return db_all("SELECT * FROM edok_documents WHERE substr(COALESCE(NULLIF(data_wplywu,''), NULLIF(data_wystawienia,''), created_at), 1, 7) = ?
-                     AND status NOT IN ('odrzucony','wycofany') AND COALESCE(rodzaj_dzialalnosci,'') = '' AND number NOT LIKE 'EODoK-TEST/%' ORDER BY number", [$ym]);
+                     AND status NOT IN ('odrzucony','wycofany') AND COALESCE(rodzaj_dzialalnosci,'') = '' AND COALESCE(rozrachunek,0) = 0 AND number NOT LIKE 'EODoK-TEST/%' ORDER BY number", [$ym]);
 }
 
 /**

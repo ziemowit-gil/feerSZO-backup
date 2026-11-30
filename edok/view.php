@@ -275,6 +275,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ]);
         }
 
+        if (!$locked_dekretacja && ($rodzaj !== (string)$doc['rodzaj_dzialalnosci'] || $projekt !== (string)$doc['projekt'])) {
+            require_once __DIR__ . '/../modules/edok_podzial/logic/edokPodzial.php';
+            if (edokPodzialGet($id)) { edokPodzialClear($id); edok_log($id, 'edit', 'dekretacja', $doc['status'], $doc['status'], 'Zmiana dekretacji w okienku edycji: podział na działania usunięty.'); }
+        }
         db_exec(
             "UPDATE edok_documents SET description=?, kontrahent_nazwa=?, kontrahent_nip=?, nr_faktury=?, nr_transakcji_bramki=?, zrodlo_przychodu=?,
                 kwota_netto=?, kwota_vat=?, kwota_brutto=?, rodzaj_dzialalnosci=?, projekt=?, mpk=?, tytul_przelewu=?,
@@ -310,6 +314,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($action === 'pin_session_end') {
         edok_pin_session_end();
         flash_set('success', 'Sesja PIN zakończona — kolejna akceptacja wymaga PIN-u.');
+        header('Location: ' . APP_URL . '/edok/view.php?id=' . $id);
+        exit;
+    }
+
+    // „Rozrachunek, nie koszt” (PIT-4R, ZUS pracownika itp.).
+    if ($action === 'rozrachunek' && (is_admin() || edok_has_role('upload') || edok_has_role('dekretacja'))) {
+        require_once __DIR__ . '/../modules/edok_podzial/logic/edokPodzial.php';
+        $on = edokRozrachunekToggle($id, !empty($_POST['on']));
+        flash_set('success', $on ? 'Oznaczono jako rozrachunek: dokument nie wejdzie do kosztów w zestawieniach i rozliczeniach.' : 'Dokument znów liczy się jako koszt.');
+        header('Location: ' . APP_URL . '/edok/view.php?id=' . $id);
+        exit;
+    }
+
+    // Reklasyfikacja: administrator, w drodze wyjątku, także po zatwierdzonej dekretacji (powód + PIN).
+    if ($action === 'reklasyfikacja' && is_admin()) {
+        require_once __DIR__ . '/../modules/edok_podzial/logic/edokPodzial.php';
+        [$rows, $err] = edokPodzialFromPost((array)($_POST['dzialanie'] ?? []), (array)($_POST['dzialanie_kwota'] ?? []), _edok_kwota_float((string)$doc['kwota_brutto']));
+        if ($err === null) $err = edokPodzialReklasyfikacja($id, $rows, (int)$user['id'], trim((string)($_POST['pin'] ?? '')), (string)($_POST['powod'] ?? ''));
+        flash_set($err ? 'danger' : 'success', $err ?? 'Reklasyfikacja zapisana. Wpis jest w historii dokumentu i na wydruku karty.');
+        header('Location: ' . APP_URL . '/edok/view.php?id=' . $id);
+        exit;
+    }
+
+    // Podział dekretacji po kwocie (modules/edok_podzial).
+    if ($action === 'podzial_save' && (is_admin() || edok_has_role('upload') || edok_has_role('dekretacja'))) {
+        require_once __DIR__ . '/../modules/edok_podzial/logic/edokPodzial.php';
+        [$rows, $err] = edokPodzialFromPost((array)($_POST['dzialanie'] ?? []), (array)($_POST['dzialanie_kwota'] ?? []), _edok_kwota_float((string)$doc['kwota_brutto']));
+        if ($err === null) $err = edokPodzialSave($id, $rows, (int)$user['id'], trim((string)($_POST['pin'] ?? '')));
+        flash_set($err ? 'danger' : 'success', $err ?? (count($rows) > 1 ? 'Zapisano podział na ' . count($rows) . ' działania.' : 'Zapisano dekretację.'));
         header('Location: ' . APP_URL . '/edok/view.php?id=' . $id);
         exit;
     }
@@ -981,11 +1014,75 @@ $current_review = $current_key ? edok_step_review_fields($current_key, $doc) : [
             <?php if ($dek_edit): ?><tr><td>Rodzaj i działanie</td><td><?= $ie('dzialanie', $doc['rodzaj_dzialalnosci'] ? h(edok_transfer_label_klasyfikacja((string)$doc['rodzaj_dzialalnosci'], (string)$doc['projekt'])) : '') ?></td></tr><?php endif; ?>
             <?php if ($doc['rodzaj_dzialalnosci'] && !$dek_edit): ?><tr><td>Rodzaj działalności</td><td><?= $ie('rodzaj_dzialalnosci', $doc['rodzaj_dzialalnosci'] ? h(EDOK_RODZAJ_DZIALALNOSCI[$doc['rodzaj_dzialalnosci']] ?? $doc['rodzaj_dzialalnosci']) : '') ?></td></tr><?php endif; ?>
             <?php if ($doc['projekt'] && !$dek_edit): ?><tr><td>Projekt / działanie</td><td class="tw-font-mono"><?= $ie('projekt', $doc['projekt'] !== '' ? h((function ($d) { require_once dirname(__DIR__) . '/modules/edok_dzialania/logic/edokDzialania.php'; return edokDzLabel((string)$d['projekt'], (string)$d['rodzaj_dzialalnosci']); })($doc)) : '') ?></td></tr><?php endif; ?>
+            <?php require_once __DIR__ . '/../modules/edok_podzial/logic/edokPodzial.php'; $pdz = edokPodzialGet($id); if ($pdz): ?>
+            <tr><td>Podział kwoty</td><td><ul class="tw-list-none tw-p-0 tw-m-0"><?php foreach ($pdz as $c): ?><li class="tw-flex tw-justify-between tw-gap-3"><span><?= h(edok_transfer_label_klasyfikacja((string)$c['rodzaj'], (string)$c['projekt'])) ?></span><span class="tw-font-mono"><?= number_format((float)$c['kwota'], 2, ',', ' ') ?></span></li><?php endforeach; ?></ul></td></tr>
+            <?php endif; ?>
             <?php if ($doc['mpk'] || $dek_edit): ?><tr><td>MPK</td><td class="tw-font-mono"><?= $ie('mpk', h($doc['mpk'])) ?></td></tr><?php endif; ?>
           </tbody>
         </table>
         <?php else: ?>
         <p class="tw-text-sm tw-text-slate-500 tw-mb-0">Nie uzupełniono — wymagane przed zaakceptowaniem etapu „Dekretacja i alokacja kosztów lub przychodu”.</p>
+        <?php endif; ?>
+        <?php require_once __DIR__ . '/../modules/edok_podzial/logic/edokPodzial.php'; edokPodzialMigrate();
+        $rozr = (int)(db_one("SELECT rozrachunek FROM edok_documents WHERE id = ?", [$id])['rozrachunek'] ?? 0);
+        if (($doc['kierunek'] ?? 'wydatek') !== 'przychod' && !in_array($doc['status'], ['odrzucony', 'wycofany'], true) && (is_admin() || edok_has_role('upload') || edok_has_role('dekretacja'))): ?>
+        <form method="post" class="tw-mt-2 tw-text-sm">
+          <input type="hidden" name="_csrf" value="<?= csrf_token() ?>"><input type="hidden" name="action" value="rozrachunek"><input type="hidden" name="on" value="<?= $rozr ? '' : '1' ?>">
+          <?php if ($rozr): ?>
+          <span class="badge text-bg-info">Rozrachunek, nie koszt</span> <button type="submit" class="btn btn-link btn-sm p-0">licz jako koszt</button>
+          <?php else: ?>
+          <button type="submit" class="btn btn-link btn-sm p-0" title="Np. przelew PIT-4R albo ZUS części pracownika: kwota jest już w brutto wynagrodzeń"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Oznacz: rozrachunek, nie koszt</button>
+          <?php if (edokPodzialZusUsRodzaj($doc) !== ''): ?><span class="tw-text-xs tw-text-slate-500">(przelew <?= edokPodzialZusUsRodzaj($doc) === 'pit' ? 'PIT' : 'ZUS' ?>: sprawdź z księgową)</span><?php endif; ?>
+          <?php endif; ?>
+        </form>
+        <?php endif; ?>
+        <?php [$pdzOk, $pdzPin] = edokPodzialMozna($doc);
+        if ($pdzOk && (is_admin() || edok_has_role('upload') || edok_has_role('dekretacja')) && abs(_edok_kwota_float((string)$doc['kwota_brutto'])) >= 0.01): ?>
+        <button type="button" class="btn btn-link btn-sm p-0 tw-mt-2" data-bs-toggle="modal" data-bs-target="#podzialModal"><i class="bi bi-diagram-3" aria-hidden="true"></i> <?= edokPodzialGet($id) ? 'Zmień podział na działania' : 'Podziel kwotę na kilka działań' ?></button>
+        <div class="modal fade" id="podzialModal" tabindex="-1" aria-labelledby="podzialModalT" aria-hidden="true">
+          <div class="modal-dialog modal-dialog-centered modal-lg">
+            <form method="post" class="modal-content" style="border:0;border-top:6px solid #1E6DFF;border-radius:0">
+              <input type="hidden" name="_csrf" value="<?= csrf_token() ?>"><input type="hidden" name="action" value="podzial_save">
+              <div class="modal-header"><h2 class="modal-title h6 mb-0" id="podzialModalT">Dekretacja z podziałem kwoty: <?= h($doc['kwota_brutto']) ?> <?= h($doc['waluta'] ?: 'PLN') ?></h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Anuluj"></button></div>
+              <div class="modal-body">
+                <p class="small text-muted">Wybierz działania i wpisz kwotę brutto każdej części. Wiersz bez kwoty dostanie resztę. Suma musi być równa kwocie dokumentu.</p>
+                <?php $pdzZus = $doc['rodzaj_dzialalnosci'] === '' ? edokPodzialZusUs($doc) : null;
+                $pdzRows = edokPodzialGet($id) ?: ($doc['rodzaj_dzialalnosci'] !== '' ? [['rodzaj' => $doc['rodzaj_dzialalnosci'], 'projekt' => $doc['projekt'], 'kwota' => null]] : ($pdzZus['rows'] ?? []));
+                if ($pdzZus): ?><p class="small text-success"><i class="bi bi-lightbulb" aria-hidden="true"></i> Podpowiedź: podział <?= h($pdzZus['why']) ?>.</p><?php endif;
+                echo edokPodzialWidget('podzialW', _edok_kwota_float((string)$doc['kwota_brutto']), $pdzRows); ?>
+                <?php if ($pdzPin && edok_pin_session_until((int)$user['id']) <= 0): ?>
+                <label class="form-label small fw-semibold mt-3" for="pdz_pin">PIN EdEK (dokument jest zaakceptowany)</label>
+                <input type="password" class="form-control form-control-sm" id="pdz_pin" name="pin" inputmode="numeric" pattern="\d{6}" maxlength="6" autocomplete="off" required style="max-width:10rem">
+                <?php endif; ?>
+              </div>
+              <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Anuluj</button><button type="submit" class="btn btn-primary">Zapisz</button></div>
+            </form>
+          </div>
+        </div>
+        <script>document.addEventListener('DOMContentLoaded', function () { var m = document.getElementById('podzialModal'); if (m) document.body.appendChild(m); });</script>
+        <?php elseif (is_admin() && !in_array($doc['status'], ['odrzucony', 'wycofany'], true) && abs(_edok_kwota_float((string)$doc['kwota_brutto'])) >= 0.01): ?>
+        <button type="button" class="btn btn-link btn-sm p-0 tw-mt-2 text-danger" data-bs-toggle="modal" data-bs-target="#reklasModal"><i class="bi bi-shield-exclamation" aria-hidden="true"></i> Reklasyfikacja (wyjątek, administrator)</button>
+        <div class="modal fade" id="reklasModal" tabindex="-1" aria-labelledby="reklasModalT" aria-hidden="true">
+          <div class="modal-dialog modal-dialog-centered modal-lg">
+            <form method="post" class="modal-content" style="border:0;border-top:6px solid #a20025;border-radius:0">
+              <input type="hidden" name="_csrf" value="<?= csrf_token() ?>"><input type="hidden" name="action" value="reklasyfikacja">
+              <div class="modal-header"><h2 class="modal-title h6 mb-0" id="reklasModalT">Reklasyfikacja dokumentu <?= h($doc['number']) ?></h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Anuluj"></button></div>
+              <div class="modal-body">
+                <div class="alert alert-warning small py-2">Dekretacja jest już zatwierdzona. Reklasyfikacja to wyjątek: zmienia działania mimo decyzji, a wpis z powodem trafi do historii dokumentu i na wydruk karty akceptacji.</div>
+                <?php $rkRows = edokPodzialGet($id) ?: [['rodzaj' => $doc['rodzaj_dzialalnosci'], 'projekt' => $doc['projekt'], 'kwota' => null]];
+                echo edokPodzialWidget('reklasW', _edok_kwota_float((string)$doc['kwota_brutto']), $rkRows); ?>
+                <label class="form-label small fw-semibold mt-3" for="rk_powod">Powód reklasyfikacji</label>
+                <textarea class="form-control form-control-sm" id="rk_powod" name="powod" rows="2" minlength="10" maxlength="1000" required placeholder="Na przykład: błędne przypisanie do projektu, korekta po uzgodnieniu z księgową"></textarea>
+                <?php if (edok_pin_session_until((int)$user['id']) <= 0): ?>
+                <label class="form-label small fw-semibold mt-3" for="rk_pin">PIN EdEK</label>
+                <input type="password" class="form-control form-control-sm" id="rk_pin" name="pin" inputmode="numeric" pattern="\d{6}" maxlength="6" autocomplete="off" required style="max-width:10rem">
+                <?php endif; ?>
+              </div>
+              <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Anuluj</button><button type="submit" class="btn btn-danger">Zapisz reklasyfikację</button></div>
+            </form>
+          </div>
+        </div>
+        <script>document.addEventListener('DOMContentLoaded', function () { var m = document.getElementById('reklasModal'); if (m) document.body.appendChild(m); });</script>
         <?php endif; ?>
       </div>
     </div>

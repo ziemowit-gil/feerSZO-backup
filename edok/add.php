@@ -158,6 +158,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $tryb === 'dokument') {
     if ($ksef_file_path === '' && empty($_FILES['file']['tmp_name']) && !in_array($typ_dokumentu, EDOK_TYPY_BEZ_SKANU, true) && $kierunek !== 'przychod') {
         $errors[] = 'Skan dokumentu źródłowego jest wymagany — bez niego kontrola merytoryczna nie może się rozpocząć.';
     }
+    // Podział kwoty na kilka działań (modules/edok_podzial): główna dekretacja = część o największej kwocie.
+    $podzial_rows = [];
+    if (!empty($_POST['podzial_on'])) {
+        require_once dirname(__DIR__) . '/modules/edok_podzial/logic/edokPodzial.php';
+        [$podzial_rows, $perr] = edokPodzialFromPost((array)($_POST['dzialanie'] ?? []), (array)($_POST['dzialanie_kwota'] ?? []), (float)str_replace([' ', ','], ['', '.'], $kwota_brutto));
+        if ($perr !== null) $errors[] = 'Podział kwoty: ' . $perr;
+        elseif ($podzial_rows) { $rodzaj = $podzial_rows[0]['rodzaj']; $projekt = $podzial_rows[0]['projekt']; }
+    }
     if (!isset(EDOK_RODZAJ_DZIALALNOSCI[$rodzaj]))          $errors[] = 'Wybierz rodzaj działalności (projekt/działanie, statutowa odpłatna lub nieodpłatna).';
     if ($rodzaj === 'projekt' && $projekt === '')           $errors[] = 'Przy rodzaju „Projekt / działanie” podaj nazwę projektu.';
     if ($stawka_vat !== '' && !isset(CRM_OFFER_VAT_RATES[$stawka_vat])) $errors[] = 'Nieprawidłowa stawka VAT.';
@@ -248,6 +256,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $tryb === 'dokument') {
         }
 
         if ($queue_item) db_exec("DELETE FROM edok_queue WHERE id = ?", [(int)$queue_item['id']]);
+        if (count($podzial_rows) > 1) edokPodzialSave((int)$doc_id, $podzial_rows, (int)($user['id'] ?? 0), '', false);
 
         edok_log($doc_id, 'submit', '', 'draft', 'w_obiegu', 'Dokument ' . $number . ' złożony do obiegu akceptacji przez ' . ($user['name'] ?? '—') . '.');
 
@@ -569,6 +578,25 @@ require_once __DIR__ . '/../includes/header.php';
           <label class="form-label">Nazwa projektu / działania</label>
           <input type="text" name="projekt" class="form-control" maxlength="200" value="<?= h($_POST['projekt'] ?? '') ?>">
         </div>
+      </div>
+      <div class="mb-3">
+        <div class="form-check"><input class="form-check-input" type="checkbox" name="podzial_on" value="1" id="podzial_on" <?= !empty($_POST['podzial_on']) ? 'checked' : '' ?> onchange="document.getElementById('podzial_box').hidden = !this.checked; document.getElementById('rodzaj_dzialalnosci').required = !this.checked;">
+          <label class="form-check-label" for="podzial_on">Podziel kwotę na kilka działań</label></div>
+        <div id="podzial_box" class="mt-2 p-2 border bg-light" <?= !empty($_POST['podzial_on']) ? '' : 'hidden' ?>>
+          <p class="small text-muted mb-2">Wybierz działania i wpisz kwotę brutto każdej części. Wiersz bez kwoty dostanie resztę. Rodzaj działalności wyżej ustawi się z największej części.</p>
+          <?php require_once dirname(__DIR__) . '/modules/edok_podzial/logic/edokPodzial.php';
+          $pRows = [];
+          foreach ((array)($_POST['dzialanie'] ?? []) as $pi => $pv) { [$pr, $pp] = array_pad(explode('|', (string)$pv, 2), 2, ''); $pRows[] = ['rodzaj' => $pr, 'projekt' => $pp, 'kwota' => ($_POST['dzialanie_kwota'][$pi] ?? '') !== '' ? (float)str_replace([' ', ','], ['', '.'], $_POST['dzialanie_kwota'][$pi]) : null]; }
+          if (!$pRows) $pRows = [['rodzaj' => '', 'projekt' => '', 'kwota' => null], ['rodzaj' => '', 'projekt' => '', 'kwota' => null]];
+          echo edokPodzialWidget('podzialAdd', (float)str_replace([' ', ','], ['', '.'], (string)($_POST['kwota_brutto'] ?? '0')), $pRows); ?>
+        </div>
+        <script>
+        (function () {
+          var b = document.querySelector('[name="kwota_brutto"]'), w = document.getElementById('podzialAdd');
+          if (!b || !w) return;
+          b.addEventListener('input', function () { w.dataset.brutto = String(parseFloat((b.value || '0').replace(/\s/g, '').replace(',', '.')) || 0); if (window.edokPodzialSync) window.edokPodzialSync(w); });
+        })();
+        </script>
       </div>
       <div class="mb-3">
         <label class="form-label">MPK <span class="text-muted fw-normal">(opcjonalnie)</span></label>

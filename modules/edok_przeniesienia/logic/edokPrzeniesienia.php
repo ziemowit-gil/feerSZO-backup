@@ -80,9 +80,13 @@ function edokPrzList(int $docId, bool $zAnulowanymi = false): array {
  * Bieżący podział kosztu dokumentu: klucz działania => kwota brutto (zaokrąglona do grosza, bez zer).
  * $pominId — liczy tak, jakby tego przeniesienia nie było (sprawdzenie przed anulowaniem).
  */
-function edokPrzAlokacja(array $doc, ?array $lista = null, int $pominId = 0): array {
+function edokPrzAlokacja(array $doc, ?array $lista = null, int $pominId = 0, ?array $podzial = null): array {
     $lista ??= edokPrzList((int)$doc['id']);
-    $a = [edokPrzKey((string)($doc['rodzaj_dzialalnosci'] ?? ''), (string)($doc['projekt'] ?? '')) => _edok_kwota_float((string)($doc['kwota_brutto'] ?? '0'))];
+    // Podział dekretacji po kwocie (modules/edok_podzial) zastępuje jedną pozycję z dekretacji.
+    if ($podzial === null) { require_once dirname(__DIR__, 2) . '/edok_podzial/logic/edokPodzial.php'; $podzial = edokPodzialGet((int)$doc['id']); }
+    $a = [];
+    if ($podzial) { foreach ($podzial as $c) { $k = edokPrzKey((string)$c['rodzaj'], (string)$c['projekt']); $a[$k] = ($a[$k] ?? 0) + (float)$c['kwota']; } }
+    else $a = [edokPrzKey((string)($doc['rodzaj_dzialalnosci'] ?? ''), (string)($doc['projekt'] ?? '')) => _edok_kwota_float((string)($doc['kwota_brutto'] ?? '0'))];
     foreach ($lista as $p) {
         if ((int)$p['id'] === $pominId || !empty($p['anulowane_at'])) continue;
         $z  = edokPrzKey($p['rodzaj_z'], $p['projekt_z']);
@@ -102,8 +106,10 @@ function edokPrzAlokacjaMany(array $docsById): array {
     $rows = db_all("SELECT * FROM edok_przeniesienia WHERE anulowane_at IS NULL AND doc_id IN (" . implode(',', $ids) . ") ORDER BY id");
     $by = [];
     foreach ($rows as $r) $by[(int)$r['doc_id']][] = $r;
+    require_once dirname(__DIR__, 2) . '/edok_podzial/logic/edokPodzial.php';
+    $pod = edokPodzialMany($ids);
     $out = [];
-    foreach ($by as $id => $lista) $out[$id] = edokPrzAlokacja($docsById[$id], $lista);
+    foreach (array_unique(array_merge(array_keys($by), array_keys($pod))) as $id) $out[$id] = edokPrzAlokacja($docsById[$id], $by[$id] ?? [], 0, $pod[$id] ?? []);
     return $out;
 }
 

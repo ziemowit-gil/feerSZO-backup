@@ -1441,6 +1441,16 @@ function edok_print_html(array $doc): string {
         . '<td class="l">Rodzaj działalności</td><td>' . h(EDOK_RODZAJ_DZIALALNOSCI[$doc['rodzaj_dzialalnosci']] ?? '—') . '</td>'
         . '<td class="l">Projekt / MPK</td><td>' . h($doc['projekt'] ?: $doc['mpk'] ?: '—') . '</td>'
         . '</tr></table>';
+    // Podział kwoty na działania i reklasyfikacje (modules/edok_podzial).
+    try {
+        require_once dirname(__DIR__) . '/modules/edok_podzial/logic/edokPodzial.php';
+        if ($pdz = edokPodzialGet((int)$doc['id'])) {
+            $html .= '<table class="head-table"><tr><td class="l">Podział kwoty</td><td>' . implode('<br>', array_map(fn($c) => h(edok_transfer_label_klasyfikacja((string)$c['rodzaj'], (string)$c['projekt'])) . ': ' . number_format((float)$c['kwota'], 2, ',', ' '), $pdz)) . '</td></tr></table>';
+        }
+        foreach (db_all("SELECT actor_name, created_at, comment FROM edok_events WHERE doc_id = ? AND event_type = 'reklasyfikacja' ORDER BY id", [(int)$doc['id']]) as $rk) {
+            $html .= '<div class="desc" style="border:1px solid #a20025;padding:3px 5px;margin-top:4px"><strong>Reklasyfikacja</strong> ' . h(date('d.m.Y H:i', strtotime((string)$rk['created_at']))) . ', ' . h((string)$rk['actor_name']) . ': ' . h(preg_replace('/^REKLASYFIKACJA \\([^)]*\\): /', '', (string)$rk['comment'])) . '</div>';
+        }
+    } catch (\Throwable $e) {}
 
     // Przelew / wpłata własna: jedna linia akceptacji uproszczonej zamiast tabeli pięciu etapów.
     $uproszczona = edok_doc_wlasny($doc) && !edok_is_papierowy($doc);
