@@ -241,16 +241,16 @@ function itPortalCloudSlowNote(): string {
  * Adresy chmury. Od 2026-11-30 (polecenie: „nc.feer.org.pl ma pytać, gdzie chcesz się zalogować; galaxy dla plików wolo
  * i mniej istotnych, na webh administracyjne”): nc.feer.org.pl = strona wyboru, atlas.feer.org.pl = chmura administracyjna
  * (dotychczasowe pliki), galaxy.feer.org.pl = mniejsza chmura na projekty i wolontariat, 10 GB na konto. Konta na obu, jedno logowanie.
+ * Od 2026-11-30 po południu (polecenie: „usuwamy galaxy.feer.org.pl -> atlas.feer.org.pl”): galaxy wyłączona, adres przekierowuje
+ * na atlas, który przejmuje projekty i pliki wolontariuszy. Jeden serwer Nextcloud, obok niego archiwum EZD w Sea.
  */
 function itPortalCloudAddresses(): string {
-    return '<p>Fundacja ma dwa serwery chmury. Na oba logujesz się tym samym kontem i hasłem (logowanie jednokrotne IAM), '
-         . 'a konto masz od razu na każdym z nich.</p>'
-         . '<ul><li><a href="https://atlas.feer.org.pl/">atlas.feer.org.pl</a>: chmura administracyjna, dokumenty biura, umowy, finanse i foldery zespołów. '
-         . 'Tu są wszystkie pliki z dawnego adresu nc.feer.org.pl.</li>'
-         . '<li><a href="https://galaxy.feer.org.pl/">galaxy.feer.org.pl</a>: mniejsza chmura na projekty, wydarzenia i pliki wolontariuszy, 10 GB na konto.</li></ul>'
-         . '<p>Pod adresem <a href="https://nc.feer.org.pl/">nc.feer.org.pl</a> jest teraz strona, na której wybierasz serwer. '
-         . 'Programy do synchronizacji, kalendarze i kontakty ustawione na nc.feer.org.pl same trafiają do Atlasa, ale przy nowej konfiguracji '
-         . 'wpisz od razu atlas.feer.org.pl albo galaxy.feer.org.pl. Atlas rozpoznasz po niebieskim kolorze, Galaxy po fioletowym.</p>';
+    return '<p>Chmura Fundacji działa pod adresem <a href="https://atlas.feer.org.pl/">atlas.feer.org.pl</a>. Logujesz się kontem FEER '
+         . '(logowanie jednokrotne IAM). Na Atlasie są dokumenty biura, umowy, finanse, foldery zespołów, materiały projektów i pliki wolontariuszy, '
+         . 'a także wszystkie pliki z dawnego adresu nc.feer.org.pl.</p>'
+         . '<p>Serwer Galaxy wyłączyliśmy 30 listopada 2026 r., adres galaxy.feer.org.pl przenosi na Atlas. '
+         . 'Pod adresem <a href="https://nc.feer.org.pl/">nc.feer.org.pl</a> jest strona z logowaniem do Atlasa i do archiwum EZD (Sea). '
+         . 'Programy ustawione na nc.feer.org.pl albo galaxy.feer.org.pl same trafiają do Atlasa, ale przy nowej konfiguracji wpisz od razu atlas.feer.org.pl.</p>';
 }
 
 /**

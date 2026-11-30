@@ -1,4 +1,4 @@
-# nc.feer.org.pl = strona wyboru serwera chmury (Atlas / Galaxy), od 2026-11.
+# nc.feer.org.pl = strona wyboru serwera chmury (Atlas i archiwum Sea), od 2026-11; galaxy.feer.org.pl wyłączona 2026-11-30.
 # Dotychczasowy Nextcloud przeniesiony na atlas.feer.org.pl: adresy API, synchronizacji,
 # udostępnień i logowania przekierowane tam (308 zachowuje metodę i treść żądania).
 DirectoryIndex index.html

@@ -121,7 +121,7 @@ function itPortalBiurkoArticles(string $app): array {
             ]],
 
         'aplikacje' => ['Aplikacje na biurku i logowanie do nich',
-            'biurko, aplikacje, kafelki, logowanie jednokrotne, osobne hasło, konto microsoft, poczta, sea, canva, atlas, galaxy, ezd, crm, ti, '
+            'biurko, aplikacje, kafelki, logowanie jednokrotne, osobne hasło, konto microsoft, poczta, sea, canva, atlas, ezd, crm, ti, '
             . 'sekrety, ankieter, audytor, marketing, zadania',
             [
                 $t('<p>Na każdym kafelku jest etykieta, która mówi, jak się zalogujesz: „Logowanie jednokrotne”, „Osobne hasło” albo „Konto Microsoft”.</p>'),
@@ -131,8 +131,7 @@ function itPortalBiurkoArticles(string $app): array {
                         'SZO i Zadania (moduł SZO)',
                         'TI, panel prowadzącego',
                         'CRM',
-                        'Atlas, chmura administracyjna z dokumentami biura i folderami zespołów',
-                        'Galaxy, chmura projektów i wolontariatu',
+                        'Atlas, chmura Fundacji z dokumentami biura, folderami zespołów, projektami i plikami wolontariuszy',
                         'EZD, pisma i sprawy',
                         'Sekrety, Ankieter, Audytor i Marketing',
                     ])),

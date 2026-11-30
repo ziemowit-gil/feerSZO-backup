@@ -178,7 +178,6 @@ function app_icon(string $name): string
         'TI · panel prowadzącego' => '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5M22 9v6"/>',
         'CRM'                     => '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.2a5 5 0 0 1 5.5 5.8"/>',
         'Atlas'                   => '<path d="M7 18h10a4 4 0 0 0 .6-8 6 6 0 0 0-11.4 1.5A3.3 3.3 0 0 0 7 18z"/><path d="M12 15v-4m-2 2 2-2 2 2"/>',
-        'Galaxy'                  => '<path d="M7 18h10a4 4 0 0 0 .6-8 6 6 0 0 0-11.4 1.5A3.3 3.3 0 0 0 7 18z"/><path d="m12 10.5.9 1.8 2 .3-1.4 1.4.3 2-1.8-1-1.8 1 .3-2-1.4-1.4 2-.3z"/>',
         'EZD'                     => '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6M9 9h2"/>',
         'Sea'                     => '<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/>',
         'Sekrety'                 => '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9m-3 3 3 3m-6 0 2 2"/>',
@@ -212,8 +211,7 @@ function apps(): array
             ['CRM', 'https://crm.feer.org.pl/', 'Kontakty z beneficjentami, ich sprawy i korespondencja', '#0E7490', true],
         ],
         'Pliki i dokumenty' => [
-            ['Atlas', 'https://atlas.feer.org.pl/', 'Chmura biura: dokumenty administracyjne i foldery zespołów', '#1E6DFF', true],
-            ['Galaxy', 'https://galaxy.feer.org.pl/', 'Chmura dla projektów i wolontariuszy, 10 GB na osobę', '#7C3AED', true],
+            ['Atlas', 'https://atlas.feer.org.pl/', 'Chmura Fundacji: dokumenty biura, foldery zespołów, projekty i pliki wolontariuszy', '#1E6DFF', true],
             ['EZD', 'https://ezd.feer.org.pl/', 'Pisma i sprawy w elektronicznym obiegu dokumentów', '#334155', true],
             ['Sea', 'https://sd136.sdata.net.pl:8027/', 'Archiwum dokumentacji EZD w Seafile', '#0F766E', false],
         ],

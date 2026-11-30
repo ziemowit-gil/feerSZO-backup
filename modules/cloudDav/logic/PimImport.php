@@ -336,7 +336,7 @@ final class PimImport
     // ── faza 2: import do chmury ─────────────────────────────────────────────
 
     /**
-     * Import na każdy serwer chmury z NcPim::targets() (atlas + galaxy). Postęp osobno na serwer ($st['impt'][nazwa]),
+     * Import na każdy serwer chmury z NcPim::targets() (od 2026-11-30 tylko atlas). Postęp osobno na serwer ($st['impt'][nazwa]),
      * liczniki wspólne w $st['imp']. Serwer, na którym nie ma konta, jest pomijany z notatką (konto powstaje przy pierwszym
      * logowaniu albo synchronizacji kont) — import tam można powtórzyć „Importuj ponownie”.
      */

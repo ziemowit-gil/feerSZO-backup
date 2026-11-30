@@ -848,6 +848,18 @@ return [
     // Portal Usług IT, „Chmura plików”: logowanie przez IAM już działa (polecenie 2026-11-13 „zaktualizuj, że już obsługuje IAM”) —
     // wstęp usługi i oba artykuły (nextcloud, instalacja-aplikacji): kroki z logowaniem jednokrotnym, ramka „Chmura obsługuje już IAM”.
     // Portal Usług IT: dwa serwery chmury od 2026-11-30 (atlas administracyjny, galaxy projektowy 10 GB, nc.feer.org.pl = strona wyboru).
+    // Galaxy wyłączona 2026-11-30 (polecenie „usuwamy galaxy.feer.org.pl -> atlas.feer.org.pl”): atlas przejmuje projekty i wolontariat.
+    '2026-11_it_portal_cloud_bez_galaxy' => [
+        'desc' => 'Portal Usług IT: chmura tylko na Atlasie (Galaxy wyłączona), biurko bez Galaxy',
+        'run'  => static function () use ($ROOT): void {
+            require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
+            require_once $ROOT . '/modules/it_portal/lib/itPortalCloudSeed.php';
+            require_once $ROOT . '/modules/it_portal/lib/itPortalBiurkoSeed.php';
+            itPortalCloudApply(ITP_SZO_URL);
+            itPortalBiurkoApply(ITP_SZO_URL);
+        },
+    ],
+
     '2026-11_it_portal_cloud_atlas_galaxy' => [
         'desc' => 'Portal Usług IT: chmura na dwóch serwerach (Atlas i Galaxy), nc.feer.org.pl jako strona wyboru',
         'run'  => static function () use ($ROOT): void {

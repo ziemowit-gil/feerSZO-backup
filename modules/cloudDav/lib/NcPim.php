@@ -6,14 +6,14 @@ require_once dirname(__DIR__, 2) . '/sso_logto/lib/SsoConfig.php';
 /**
  * modules/cloudDav/lib/NcPim.php — zapis kalendarzy i kontaktów do Nextcloud po stronie serwera (bez haseł użytkowników).
  *
- * Serwer chmury lokalny (SZO i Nextcloud na jednym koncie, galaxy na MyDevil) albo zdalny przez SSH (atlas na webh.pl):
+ * Serwer chmury lokalny (SZO i Nextcloud na jednym koncie) albo zdalny przez SSH (atlas na webh.pl):
  * w trybie SSH skrypt i pliki idą przez scp do ~/.szo-pim na serwerze chmury i są tam kasowane po użyciu.
  *   - wydarzenia: occ calendar:import <uid> <uri> <plik> --supersede (Nextcloud 35; ten sam UID = nadpisanie);
  *   - kalendarz z nazwą, książka adresowa i karty vCard: modules/cloudDav/nc/szoNcPim.php uruchamiany PHP Nextclouda.
  * Ustawienia (settings, opcjonalne): cloud_occ_path (domyślnie ~/nextcloud/bin/occ), cloud_nc_php (/usr/local/bin/php84
  * albo bieżące PHP), cloud_nc_root (~/domains/{host chmury}/public_html). Testy: stałe PIM_OCC, PIM_NC_PHP, PIM_NC_ROOT
  * albo NcPim::$exec (atrapa uruchamiania).
- * Kilka serwerów (od 2026-11-30: atlas + galaxy): ustawienie cloud_pim_targets = JSON lista
+ * Kilka serwerów: ustawienie cloud_pim_targets = JSON lista (od 2026-11-30 po wyłączeniu galaxy na prod tylko atlas)
  *   [{"name":"atlas","root":"/var/www/u283683/data/www/atlas.feer.org.pl","occ":"php /var/www/…/occ","php":"php",
  *     "ssh":"u283683@web-008.webh.cloud:9022","key":"~/.ssh/szo_webh_ed25519"},
  *    {"name":"galaxy","root":"~/domains/galaxy.feer.org.pl/public_html","occ":"~/nextcloud-galaxy/bin/occ"}]

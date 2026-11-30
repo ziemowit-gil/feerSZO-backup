@@ -1,6 +1,6 @@
 :root {
   --text: #14213D; --muted: #475569; --card: #FFFFFF;
-  --atlas: #1E6DFF; --atlas-dark: #1550C4; --galaxy: #7C3AED; --galaxy-dark: #5B21B6; --sea: #0F766E; --sea-dark: #115E59;
+  --atlas: #1E6DFF; --atlas-dark: #1550C4; --sea: #0F766E; --sea-dark: #115E59;
 }
 * { box-sizing: border-box; }
 body {
