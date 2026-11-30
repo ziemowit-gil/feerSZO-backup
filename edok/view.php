@@ -40,12 +40,13 @@ $INLINE = [
     'rodzaj_dzialalnosci' => [$locked_dekretacja, 'select', 'Rodzaj działalności'],
     'projekt'             => [$locked_dekretacja, 'text', 'Projekt / działanie'],
     'mpk'                 => [$locked_dekretacja, 'text', 'MPK'],
+    'dzialanie'           => [$locked_dekretacja, 'dzialanie', 'Rodzaj i działanie'],   // rodzaj + projekt jednym wyborem ze słownika
 ];
 if ($inline_money) $INLINE += ['kwota_netto' => [$locked_rachunkowa, 'money', 'Netto'], 'kwota_vat' => [$locked_rachunkowa, 'money', 'VAT'], 'kwota_brutto' => [$locked_rachunkowa, 'money', 'Brutto']];
 /** Wartość na karcie z możliwością edycji inline (albo sam tekst, gdy pole zablokowane / brak uprawnień). */
 $ie = function (string $f, string $html) use ($INLINE, $inline_can, $doc): string {
     if (!$inline_can || !isset($INLINE[$f]) || $INLINE[$f][0]) return $html;
-    return '<span class="edok-ie" role="button" tabindex="0" data-f="' . h($f) . '" data-t="' . h($INLINE[$f][1]) . '" data-v="' . h((string)($doc[$f] ?? '')) . '"'
+    return '<span class="edok-ie" role="button" tabindex="0" data-f="' . h($f) . '" data-t="' . h($INLINE[$f][1]) . '" data-v="' . h($f === 'dzialanie' ? (string)$doc['rodzaj_dzialalnosci'] . '|' . (string)$doc['projekt'] : (string)($doc[$f] ?? '')) . '"'
         . ' aria-label="Edytuj: ' . h($INLINE[$f][2]) . '" title="Kliknij, żeby edytować">' . ($html !== '' ? $html : '<span class="edok-ie__empty">uzupełnij</span>')
         . '<i class="bi bi-pencil edok-ie__ico" aria-hidden="true"></i></span>';
 };
@@ -84,6 +85,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $set_rodzaj = null;
         if ($f === 'projekt' && str_contains($v, '|')) { [$rr, $v] = explode('|', $v, 2); if (isset(EDOK_RODZAJ_DZIALALNOSCI[$rr])) $set_rodzaj = $rr; }
         $v = mb_substr($v, 0, $typ === 'textarea' ? 4000 : 300);
+        if ($f === 'dzialanie') {   // „rodzaj|projekt” — oba pola dekretacji jednym zapisem
+            [$nr, $np] = array_pad(explode('|', $v, 2), 2, '');
+            if ($nr !== '' && !isset(EDOK_RODZAJ_DZIALALNOSCI[$nr])) $fail('Wybierz rodzaj działalności z listy.');
+            $np = trim($np);
+            if ($nr === 'projekt' && $np === '') $fail('Przy projekcie wybierz zadanie publiczne albo projekt.');
+            if ($nr === (string)$doc['rodzaj_dzialalnosci'] && $np === trim((string)$doc['projekt'])) { echo json_encode(['ok' => true, 'same' => true]); exit; }
+            db_exec("UPDATE edok_documents SET rodzaj_dzialalnosci = ?, projekt = ?, updated_at = datetime('now') WHERE id = ?", [$nr, $np, $id]);
+            $lab = fn($r, $p) => $r === '' ? 'brak' : edok_transfer_label_klasyfikacja($r, $p);
+            edok_log($id, 'edit', '', $doc['status'], $doc['status'], 'Edycja na karcie: dekretacja: ' . $lab((string)$doc['rodzaj_dzialalnosci'], (string)$doc['projekt']) . ' → ' . $lab($nr, $np) . '.');
+            echo json_encode(['ok' => true, 'value' => $nr . '|' . $np, 'html' => h($lab($nr, $np)), 'reload' => true], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
         $old = (string)($doc[$f] ?? '');
         if ($v === $old) { echo json_encode(['ok' => true, 'same' => true], JSON_UNESCAPED_UNICODE); exit; }
         $openErr = function (array $d): array {   // braki etapów bez decyzji — zmiana = odśwież stronę (komunikaty u góry)
@@ -793,11 +806,12 @@ $current_review = $current_key ? edok_step_review_fields($current_key, $doc) : [
 <style>
 .edok-tl{list-style:none;margin:0 0 1.25rem;padding:.75rem .5rem .5rem;display:flex;background:#fff;border:1px solid #dee2e6}
 .edok-tl__item{position:relative;flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center;padding:0 .4rem}
-.edok-tl__item::before{content:"";position:absolute;top:1.125rem;left:-50%;width:100%;height:4px;background:#c8c8c8;z-index:0}
+.edok-tl__item::before{content:"";position:absolute;top:1.125rem;top:calc(1.25rem - 2px);left:-50%;width:100%;height:4px;background:#c8c8c8;z-index:0}
 .edok-tl__item:first-child::before{display:none}
 .edok-tl__item.is-done::before,.edok-tl__item.is-uwagi::before,.edok-tl__item.is-rejected::before,.edok-tl__item.is-current::before{background:#128a3f}
-.edok-tl__dot{position:relative;z-index:1;width:2.25rem;height:2.25rem;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:1rem;background:#fff;color:#595959;border:3px solid #c8c8c8}
+.edok-tl__dot{position:relative;z-index:1;width:2.5rem;height:2.5rem;border-radius:50% !important;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:1rem;background:#fff;color:#595959;border:3px solid #c8c8c8}
 .edok-tl__item.is-done .edok-tl__dot{background:#128a3f;border-color:#128a3f;color:#fff}
+.edok-tl__dot .bi{font-size:1.35rem;line-height:1;-webkit-text-stroke:1px currentColor}
 .edok-tl__item.is-uwagi .edok-tl__dot{background:#b45f06;border-color:#b45f06;color:#fff}
 .edok-tl__item.is-rejected .edok-tl__dot{background:#c4262e;border-color:#c4262e;color:#fff}
 .edok-tl__item.is-current .edok-tl__dot{background:#0072c6;border-color:#0072c6;color:#fff;box-shadow:0 0 0 5px rgba(0,114,198,.2)}
@@ -946,8 +960,9 @@ $current_review = $current_key ? edok_step_review_fields($current_key, $doc) : [
         <?php $dek_edit = $inline_can && !$locked_dekretacja; if ($doc['rodzaj_dzialalnosci'] || $doc['projekt'] || $doc['mpk'] || $dek_edit): ?>
         <table class="edok-kv">
           <tbody>
-            <?php if ($doc['rodzaj_dzialalnosci'] || $dek_edit): ?><tr><td>Rodzaj działalności</td><td><?= $ie('rodzaj_dzialalnosci', $doc['rodzaj_dzialalnosci'] ? h(EDOK_RODZAJ_DZIALALNOSCI[$doc['rodzaj_dzialalnosci']] ?? $doc['rodzaj_dzialalnosci']) : '') ?></td></tr><?php endif; ?>
-            <?php if ($doc['projekt'] || $dek_edit): ?><tr><td>Projekt / działanie</td><td class="tw-font-mono"><?= $ie('projekt', $doc['projekt'] !== '' ? h((function ($d) { require_once dirname(__DIR__) . '/modules/edok_dzialania/logic/edokDzialania.php'; return edokDzLabel((string)$d['projekt'], (string)$d['rodzaj_dzialalnosci']); })($doc)) : '') ?></td></tr><?php endif; ?>
+            <?php if ($dek_edit): ?><tr><td>Rodzaj i działanie</td><td><?= $ie('dzialanie', $doc['rodzaj_dzialalnosci'] ? h(edok_transfer_label_klasyfikacja((string)$doc['rodzaj_dzialalnosci'], (string)$doc['projekt'])) : '') ?></td></tr><?php endif; ?>
+            <?php if ($doc['rodzaj_dzialalnosci'] && !$dek_edit): ?><tr><td>Rodzaj działalności</td><td><?= $ie('rodzaj_dzialalnosci', $doc['rodzaj_dzialalnosci'] ? h(EDOK_RODZAJ_DZIALALNOSCI[$doc['rodzaj_dzialalnosci']] ?? $doc['rodzaj_dzialalnosci']) : '') ?></td></tr><?php endif; ?>
+            <?php if ($doc['projekt'] && !$dek_edit): ?><tr><td>Projekt / działanie</td><td class="tw-font-mono"><?= $ie('projekt', $doc['projekt'] !== '' ? h((function ($d) { require_once dirname(__DIR__) . '/modules/edok_dzialania/logic/edokDzialania.php'; return edokDzLabel((string)$d['projekt'], (string)$d['rodzaj_dzialalnosci']); })($doc)) : '') ?></td></tr><?php endif; ?>
             <?php if ($doc['mpk'] || $dek_edit): ?><tr><td>MPK</td><td class="tw-font-mono"><?= $ie('mpk', h($doc['mpk'])) ?></td></tr><?php endif; ?>
           </tbody>
         </table>
@@ -1916,6 +1931,20 @@ function edokViewSuggestTytul() {
     var box = document.createElement('span'); box.className = 'edok-ie-edit';
     var inp;
     if (t === 'textarea') { inp = document.createElement('textarea'); inp.rows = 3; inp.className = 'form-control form-control-sm'; inp.value = v; }
+    else if (t === 'dzialanie' && window.EDOK_DZ) {   // jeden wybór: rodzaj działalności albo działanie ze słownika (ustawia oba pola)
+      inp = document.createElement('select'); inp.className = 'form-select form-select-sm';
+      inp.add(new Option('(brak dekretacji)', '|'));
+      var R = <?= json_encode(EDOK_RODZAJ_DZIALALNOSCI, JSON_UNESCAPED_UNICODE) ?>, cur = v.toLowerCase(), hit = false;
+      ['nieodplatna', 'odplatna', 'pozostala', 'projekt'].forEach(function (g) {
+        if (!R[g]) return;
+        var og = document.createElement('optgroup'); og.label = g === 'projekt' ? 'Zadania publiczne / projekty' : R[g];
+        if (g !== 'projekt') { var o0 = new Option(R[g] + ' (bez subkategorii)', g + '|'); if (cur === (g + '|')) { o0.selected = true; hit = true; } og.appendChild(o0); }
+        window.EDOK_DZ.filter(function (d) { return d.r === g; }).forEach(function (d) { var val = g + '|' + d.n, o = new Option(d.k + ' ' + d.n, val); if (!hit && val.toLowerCase() === cur) { o.selected = true; hit = true; } og.appendChild(o); });
+        inp.appendChild(og);
+      });
+      if (!hit && v !== '|' && v !== '') inp.add(new Option(v.replace('|', ': ') + ' (spoza słownika)', v, true, true));
+      setTimeout(function () { if (inp.showPicker) { try { inp.showPicker(); } catch (e) {} } }, 50);
+    }
     else if (f === 'projekt' && window.EDOK_DZ) {   // słownik działań: wybór z listy (rodzaj ustawi się sam)
       inp = document.createElement('select'); inp.className = 'form-select form-select-sm';
       inp.add(new Option('(bez działania)', ''));
