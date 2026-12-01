@@ -63,7 +63,7 @@ $stateTxt = ['done' => 'zrobione', 'current' => 'bieżący krok', 'next' => 'nas
             <input type="hidden" name="forma_ack" id="formaAck" value="">
             <div class="form-check mb-1">
               <input class="form-check-input" type="checkbox" name="read" value="1" id="read" required aria-describedby="readHelp">
-              <label class="form-check-label small" for="read">Zapoznałem(-am) się z treścią dokumentu i składam pod nim oświadczenie woli w formie dokumentowej.</label>
+              <label class="form-check-label small" for="read"><?= h(ESign::DECLARATION) ?></label>
             </div>
             <div id="readHelp" class="form-text mb-2">Bez zaznaczenia podpis nie zostanie złożony.</div>
             <label class="form-label fw-semibold small" for="code">Kod z <?= $me['auth'] === 'sms' ? 'SMS' : 'e-maila' ?></label>
@@ -111,6 +111,13 @@ $stateTxt = ['done' => 'zrobione', 'current' => 'bieżący krok', 'next' => 'nas
         </div>
       </div></section>
 
+      <section class="card mb-3" aria-labelledby="hRodo"><div class="card-body">
+        <details>
+          <summary id="hRodo" class="small fw-semibold">Ochrona danych przy podpisie</summary>
+          <div class="small text-body-secondary mt-2"><?php foreach (ESign::privacyNotice() as $p): ?><p class="mb-1"><?= h($p) ?></p><?php endforeach; ?></div>
+        </details>
+      </div></section>
+
       <?php if ($turn && !$done): ?>
       <section class="card mb-3" id="odrzuc" aria-labelledby="hDecl"><div class="card-body">
         <details>
@@ -153,6 +160,7 @@ $stateTxt = ['done' => 'zrobione', 'current' => 'bieżący krok', 'next' => 'nas
         <li class="mb-1">To <b>nie jest</b> kwalifikowany podpis elektroniczny ani podpis zaufany. Nie zastępuje formy pisemnej tam, gdzie wymaga jej prawo.</li>
         <li class="mb-1">System zapisuje: imię i nazwisko, czas, adres IP, przeglądarkę, sposób wysłania kodu i skrót SHA-256 dokumentu. Po podpisach wszystkich osób plik dostaje kartę podpisów i pieczęć systemową, a Ty swój egzemplarz e-mailem.</li>
         <li class="mb-1">Jeśli nie zgadzasz się z treścią, nie podpisuj. Możesz odrzucić dokument z uzasadnieniem albo napisać do nadawcy.</li>
+        <li class="mb-1">Dane przy podpisie przetwarzamy zgodnie z informacją „Ochrona danych przy podpisie” na tej stronie.</li>
       </ul>
     </div>
     <div class="form-check mt-3">

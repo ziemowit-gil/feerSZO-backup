@@ -487,27 +487,116 @@ final class ESign
         return $m->Output('', \Mpdf\Output\Destination::STRING_RETURN);
     }
 
+    /** Treść oświadczenia, które każda osoba zaznacza przed podpisem (strona podpisu i karta podpisów). */
+    public const DECLARATION = 'Zapoznałem(-am) się z treścią dokumentu i składam pod nim oświadczenie woli w formie dokumentowej.';
+    /** Pouczenie potwierdzane w okienku przed podpisem (skrót do karty podpisów). */
+    public const FORM_NOTICE = 'Rozumiem, czym jest podpis w formie dokumentowej: wpisanie kodu jest moim podpisem i wiąże mnie treścią dokumentu; nie jest to kwalifikowany podpis elektroniczny.';
+
+    public const EVENT_LABELS = [
+        'utworzono' => 'Dokument przygotowany do podpisu', 'zaproszenie' => 'Wysłano zaproszenie do podpisu', 'przypomnienie' => 'Wysłano przypomnienie',
+        'link_dla_zalogowanego' => 'Otwarto podpis z panelu SZO', 'otwarto' => 'Otwarto dokument', 'kod_wyslany' => 'Wysłano kod jednorazowy',
+        'kod_bledny' => 'Wpisano błędny kod', 'podpisano' => 'Złożono podpis', 'odrzucono' => 'Odrzucono dokument', 'wszyscy_podpisali' => 'Podpisały wszystkie osoby',
+        'termin_nadawca' => 'Ostrzeżenie nadawcy przed terminem', 'zmiana_kanalu' => 'Kod przełączony na e-mail', 'nowa_wersja' => 'Korekta danych — nowa wersja dokumentu',
+        'podpis_uniewazniony' => 'Podpis unieważniony (nowa wersja)', 'dokument_koncowy' => 'Złożono dokument końcowy z pieczęcią',
+    ];
+
+    /** Informacja o przetwarzaniu danych przy podpisie (art. 13 RODO) — strona podpisu i karta podpisów. @return list<string> */
+    public static function privacyNotice(): array
+    {
+        $org = defined('ORG_NAME') ? ORG_NAME : 'Fundacja Edukacji Empatii Rozwoju „FEER”';
+        $mail = function_exists('org_setting') ? (trim(org_setting('org_email')) ?: 'kontakt@feer.pl') : 'kontakt@feer.pl';
+        return [
+            'Administratorem danych jest ' . $org . ', kontakt: ' . $mail . '.',
+            'Przy podpisie przetwarzamy: imię i nazwisko, adres e-mail, numer telefonu (gdy kod idzie SMS-em), adres IP, informacje o przeglądarce, czas czynności i skrót dokumentu.',
+            'Cel i podstawa: zawarcie i wykonanie umowy (art. 6 ust. 1 lit. b RODO) oraz wykazanie, kto i kiedy złożył oświadczenie, i obrona przed roszczeniami — prawnie uzasadniony interes administratora (art. 6 ust. 1 lit. f RODO).',
+            'Dane przechowujemy razem z dokumentem: przez okres jego przechowywania wynikający z przepisów, nie krócej niż do upływu terminu przedawnienia roszczeń.',
+            'Odbiorcy: dostawcy usług poczty elektronicznej, SMS i hostingu działający na zlecenie administratora; pozostałe osoby podpisujące ten dokument otrzymują kartę podpisów.',
+            'Masz prawo dostępu do danych, ich sprostowania, ograniczenia przetwarzania, sprzeciwu oraz skargi do Prezesa Urzędu Ochrony Danych Osobowych.',
+        ];
+    }
+
+    /**
+     * Poświadczenie złożenia oświadczeń w formie dokumentowej (karta podpisów) — ostatnie strony dokumentu końcowego.
+     * Zawiera to, co pozwala ustalić osobę składającą oświadczenie (art. 77² k.c.): imię i nazwisko, adres e-mail, kanał i czas
+     * potwierdzenia kodem, IP i przeglądarkę, skrót treści, na którą złożono podpis, treść oświadczenia i pouczenia; historię zdarzeń
+     * (łańcuch skrótów), opis pieczęci elektronicznej i sposób weryfikacji.
+     */
     public static function evidenceHtml(array $e, array $signers, int $pages): string
     {
-        $fmt = fn($d) => $d ? date('d.m.Y H:i:s', (int)strtotime((string)$d)) : '—';
-        $rows = '';
+        $tz = date('T');
+        $fmt = fn($d) => $d ? date('d.m.Y, H:i:s', (int)strtotime((string)$d)) . ' ' . $tz : '—';
+        $org = defined('ORG_NAME') ? ORG_NAME : 'Fundacja Edukacji Empatii Rozwoju „FEER”';
+        $mono = fn(string $s, int $w = 32) => '<span class="mono">' . h(trim(chunk_split($s, $w, ' '))) . '</span>';
+        $ua = function (string $u): string {
+            $b = preg_match('/(Edg|OPR|Firefox|Chrome|Safari)\/([\d.]+)/', $u, $m) ? str_replace(['Edg', 'OPR'], ['Edge', 'Opera'], $m[1]) . ' ' . strtok($m[2], '.') : '';
+            $o = preg_match('/Windows NT|Mac OS X|Android|iPhone|iPad|Linux/', $u, $m2) ? strtr($m2[0], ['Windows NT' => 'Windows', 'Mac OS X' => 'macOS']) : '';
+            return trim($b . ($o !== '' ? ', ' . $o : '')) ?: mb_strimwidth($u, 0, 60, '…');
+        };
+        $verify = self::verifyUrl((string)$e['public_code']);
+        $names = []; foreach ($signers as $s) $names[(int)$s['id']] = $s['name'];
+
+        $css = '<style>
+            body{font-family:dejavusans;font-size:8.6pt;color:#1b1f24;line-height:1.35}
+            .band{background:#0B2A5B;color:#fff;padding:3mm 4mm}
+            .band .org{font-size:7.5pt;letter-spacing:1.2pt;text-transform:uppercase;color:#cfd9ec}
+            .band h1{font-size:13.5pt;margin:1mm 0 0;color:#fff;font-weight:bold}
+            .band .sub{font-size:8pt;color:#dfe6f3}
+            .ok{border:0.35mm solid #1f7a45;color:#1f5f38;background:#eef7f1;padding:2mm 3mm;margin:3mm 0;font-weight:bold}
+            h2{font-size:9.5pt;color:#0B2A5B;text-transform:uppercase;letter-spacing:0.8pt;border-bottom:0.4mm solid #0B2A5B;padding-bottom:1mm;margin:5mm 0 2mm}
+            table.kv{border-collapse:collapse;width:100%} table.kv th{width:42mm;text-align:left;font-weight:normal;color:#4a5260;padding:1.2mm 2mm 1.2mm 0;vertical-align:top}
+            table.kv td{padding:1.2mm 0;vertical-align:top} table.kv tr{border-bottom:0.2mm solid #e1e5eb}
+            .signer{border:0.3mm solid #c8cfd9;border-left:1.2mm solid #0B2A5B;padding:2.5mm 3mm;margin:0 0 3mm;page-break-inside:avoid}
+            .signer .nm{font-size:10.5pt;font-weight:bold} .signer .rl{color:#4a5260}
+            .mono{font-family:dejavusansmono;font-size:7pt;color:#333}
+            table.log{border-collapse:collapse;width:100%} table.log th{background:#eef2f7;text-align:left;font-size:7.2pt;padding:0.9mm 1.4mm;border-bottom:0.3mm solid #b9c2cf}
+            table.log td{font-size:7.2pt;padding:0.7mm 1.4mm;border-bottom:0.2mm solid #e1e5eb;vertical-align:top}
+            .muted{color:#4a5260;font-size:7.6pt} .law div{margin:0 0 1.4mm}
+        </style>';
+
+        $h = $css . '<div class="band"><div class="org">' . h($org) . '</div><h1>Poświadczenie złożenia oświadczeń w formie dokumentowej</h1>'
+           . '<div class="sub">Karta podpisów · nr weryfikacyjny ' . h($e['public_code']) . '</div></div>';
+        $h .= '<div class="ok">Dokument podpisały wszystkie osoby (' . count($signers) . '). Zakończono: ' . h($fmt($e['completed_at'])) . '.</div>';
+
+        $h .= '<h2>Dokument</h2><table class="kv">'
+            . '<tr><th>Tytuł</th><td><b>' . h($e['title']) . '</b></td></tr>'
+            . '<tr><th>Treść objęta podpisami</th><td>strony 1–' . $pages . ' niniejszego pliku (plik oryginalny: ' . h((string)$e['original_name']) . ')</td></tr>'
+            . '<tr><th>Skrót SHA-256 treści</th><td>' . $mono((string)$e['original_sha256']) . '</td></tr>'
+            . '<tr><th>Nadawca</th><td>' . h($e['created_by_name'] !== '' ? $e['created_by_name'] . ', ' : '') . h($org) . '</td></tr>'
+            . '<tr><th>Wysłano do podpisu</th><td>' . h($fmt($e['created_at'])) . '</td></tr>'
+            . '<tr><th>Numer weryfikacyjny</th><td><b>' . h($e['public_code']) . '</b> · ' . h($verify) . '</td></tr></table>';
+
+        $h .= '<h2>Osoby podpisujące</h2>';
         foreach ($signers as $i => $s) {
-            $rows .= '<tr><td style="width:6mm">' . ($i + 1) . '.</td><td><b>' . h($s['name']) . '</b>' . ($s['role_label'] !== '' ? '<br><span style="color:#555">' . h($s['role_label']) . '</span>' : '')
-                . '<br>' . h(self::maskEmail((string)$s['email'])) . ($s['auth'] === 'sms' ? '<br>tel. ' . h(self::maskPhone((string)$s['phone'])) : '') . '</td>'
-                . '<td>' . ($s['auth'] === 'sms' ? 'kod SMS' : 'kod e-mail') . '<br>' . $fmt($s['signed_at']) . '<br>IP ' . h((string)$s['ip']) . '</td>'
-                . '<td style="font-family:dejavusansmono;font-size:6.5pt;word-break:break-all">' . h(chunk_split((string)$s['sign_hash'], 32, ' ')) . '</td></tr>';
+            $ch = $s['auth'] === 'sms' ? 'kod jednorazowy SMS na numer ' . self::maskPhone((string)$s['phone']) : 'kod jednorazowy wysłany na adres e-mail osoby';
+            $h .= '<div class="signer"><div><span class="nm">' . ($i + 1) . '. ' . h($s['name']) . '</span>' . ($s['role_label'] !== '' ? ' <span class="rl">· ' . h($s['role_label']) . '</span>' : '') . '</div>'
+                . '<table class="kv" style="margin-top:1mm">'
+                . '<tr><th>Adres e-mail</th><td>' . h((string)$s['email']) . '</td></tr>'
+                . '<tr><th>Ustalenie tożsamości</th><td>link imienny wysłany na adres e-mail; ' . h($ch) . '</td></tr>'
+                . '<tr><th>Złożone oświadczenie</th><td>„' . h(self::DECLARATION) . '”<br><span class="muted">Pouczenie przyjęte przed podpisem: „' . h(self::FORM_NOTICE) . '”</span></td></tr>'
+                . '<tr><th>Czas podpisu</th><td><b>' . h($fmt($s['signed_at'])) . '</b></td></tr>'
+                . '<tr><th>Adres IP · przeglądarka</th><td>' . h((string)$s['ip']) . ' · ' . h($ua((string)$s['user_agent'])) . '</td></tr>'
+                . '<tr><th>Skrót podpisanej treści</th><td>' . $mono((string)$s['doc_sha256']) . (hash_equals((string)$e['original_sha256'], (string)$s['doc_sha256']) ? ' <span class="muted">(zgodny z treścią dokumentu)</span>' : '') . '</td></tr>'
+                . '<tr><th>Identyfikator podpisu</th><td>' . $mono((string)$s['sign_hash']) . '</td></tr>'
+                . '</table></div>';
         }
-        $org = defined('ORG_NAME') ? ORG_NAME : 'Fundacja FEER';
-        return '<style>body{font-size:9pt;color:#111} h1{font-size:14pt;margin:0 0 2mm} table.t{border-collapse:collapse;width:100%} table.t td,table.t th{border:0.3mm solid #999;padding:1.6mm;vertical-align:top;font-size:8.2pt} table.t th{background:#eef2f7;text-align:left} .muted{color:#555}</style>'
-            . '<h1>Karta podpisów w formie dokumentowej</h1>'
-            . '<p class="muted">Dokument złożony w formie dokumentowej (art. 77<sup>2</sup> Kodeksu cywilnego). Każda osoba potwierdziła zapoznanie się z treścią i złożenie oświadczenia woli jednorazowym kodem wysłanym na jej telefon albo adres e-mail.</p>'
-            . '<table class="t" style="margin-bottom:4mm"><tr><th style="width:38mm">Dokument</th><td>' . h($e['title']) . '</td></tr>'
-            . '<tr><th>Numer weryfikacyjny</th><td><b>' . h($e['public_code']) . '</b> — sprawdzenie: ' . h(self::verifyUrl((string)$e['public_code'])) . '</td></tr>'
-            . '<tr><th>Treść podpisana</th><td>strony 1–' . $pages . ' tego pliku; SHA-256 oryginału:<br><span style="font-family:dejavusansmono;font-size:7.5pt">' . h((string)$e['original_sha256']) . '</span></td></tr>'
-            . '<tr><th>Wysłano do podpisu</th><td>' . $fmt($e['created_at']) . ($e['created_by_name'] !== '' ? ' przez ' . h($e['created_by_name']) : '') . ', ' . h($org) . '</td></tr>'
-            . '<tr><th>Zakończono</th><td>' . $fmt($e['completed_at']) . '</td></tr></table>'
-            . '<table class="t"><tr><th></th><th>Osoba</th><th>Potwierdzenie</th><th>Skrót podpisu (SHA-256)</th></tr>' . $rows . '</table>'
-            . '<p class="muted" style="margin-top:4mm">Po złożeniu wszystkich podpisów plik został opatrzony pieczęcią systemową (podpis elektroniczny certyfikatem organizacji). Każda zmiana pliku po tym momencie unieważnia pieczęć — sprawdzisz to w czytniku PDF (panel podpisów). Pełny dziennik zdarzeń przechowuje system SZO.</p>';
+
+        $h .= '<h2>Historia dokumentu</h2><table class="log"><tr><th style="width:41mm">Czas</th><th>Zdarzenie</th><th style="width:38mm">Osoba</th><th style="width:24mm">Adres IP</th></tr>';
+        foreach (self::events((int)$e['id']) as $ev) {
+            if (in_array($ev['event'], ['dokument_koncowy', 'wyslano_egzemplarze', 'pieczec_blad', 'finalizacja_blad', 'hak_blad', 'umowa_blad'], true)) continue;
+            $h .= '<tr><td>' . h($fmt($ev['at'])) . '</td><td>' . h(self::EVENT_LABELS[$ev['event']] ?? $ev['event']) . '</td><td>' . h($names[(int)$ev['signer_id']] ?? ($ev['event'] === 'utworzono' ? (string)$e['created_by_name'] : '—')) . '</td><td>' . h($ev['ip'] === 'cli' ? 'system' : (string)$ev['ip']) . '</td></tr>';
+        }
+        $h .= '</table><p class="muted">Każdy wpis historii zawiera skrót wpisu poprzedniego (łańcuch skrótów SHA-256) — zmiana dowolnego wpisu w systemie jest wykrywalna. Ostatni skrót łańcucha w chwili złożenia dokumentu: '
+            . $mono((string)(db_one("SELECT hash FROM esign_events WHERE envelope_id = ? ORDER BY id DESC LIMIT 1", [(int)$e['id']])['hash'] ?? ''), 64) . '</p>';
+
+        $h .= '<h2>Podstawa prawna i weryfikacja</h2><table style="width:100%"><tr><td class="law" style="vertical-align:top;padding-right:4mm">'
+            . '<div style="padding-bottom:1.3mm"><b>Forma dokumentowa.</b> Do zachowania dokumentowej formy czynności prawnej wystarcza złożenie oświadczenia woli w postaci dokumentu w sposób umożliwiający ustalenie osoby składającej oświadczenie (art. 77<sup>2</sup> Kodeksu cywilnego). Dokumentem jest nośnik informacji umożliwiający zapoznanie się z jej treścią (art. 77<sup>3</sup> k.c.).</div>'
+            . '<div style="padding-bottom:1.3mm"><b>Ustalenie osoby.</b> Każda osoba otrzymała imienny link na swój adres e-mail i potwierdziła oświadczenie jednorazowym kodem wysłanym na swój adres e-mail albo numer telefonu. Kod był ważny 10 minut i dotyczył tylko tej osoby i tej treści.</div>'
+            . '<div style="padding-bottom:1.3mm"><b>Integralność.</b> Plik został opatrzony elektroniczną pieczęcią ' . h($org) . ' (art. 3 pkt 25 rozporządzenia eIDAS nr 910/2014). Pieczęci elektronicznej nie można odmówić skutku prawnego ani dopuszczalności jako dowodu tylko dlatego, że nie jest kwalifikowana (art. 35 ust. 1 eIDAS). Zmianę pliku po złożeniu pieczęci pokaże czytnik PDF w panelu podpisów.</div>'
+            . '<div style="padding-bottom:1.3mm"><b>Czego dokument nie zastępuje.</b> Podpis w formie dokumentowej nie jest kwalifikowanym podpisem elektronicznym ani podpisem zaufanym i nie zastępuje formy pisemnej, gdy przepisy jej wymagają.</div>'
+            . '<div style="padding-bottom:1.3mm"><b>Trwały nośnik.</b> Każda osoba otrzymała ten plik e-mailem po złożeniu wszystkich podpisów.</div>'
+            . '</td><td style="width:34mm;vertical-align:top;text-align:center"><barcode code="' . h($verify) . '" type="QR" size="0.9" error="M" disableborder="1" /><div class="muted" style="margin-top:1mm">Zeskanuj, aby sprawdzić dokument po numerze <b>' . h($e['public_code']) . '</b></div></td></tr></table>';
+        $h .= '<h2>Ochrona danych</h2><div class="muted law">' . implode('', array_map(fn($p) => '<div>' . h($p) . '</div>', self::privacyNotice())) . '</div>';
+        return $h;
     }
 
     /** Pieczęć systemowa. Certyfikat: certs/esign-seal.crt/.key (np. pieczęć kwalifikowana), inaczej certyfikat instalacyjny aplikacji. */
