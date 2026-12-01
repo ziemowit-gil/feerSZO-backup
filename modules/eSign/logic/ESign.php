@@ -329,6 +329,7 @@ final class ESign
             [$now, mb_substr($reason, 0, 2000), self::ip(), mb_substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 400), (int)$signer['id']]);
         db_exec("UPDATE esign_envelopes SET status = 'odrzucona', updated_at = ? WHERE id = ?", [$now, (int)$env['id']]);
         self::event((int)$env['id'], (int)$signer['id'], 'odrzucono', ['powod' => $reason]);
+        self::syncRegistry((int)$env['id'], 'odrzucona');
         self::notifyOwner($env, 'Dokument odrzucony: ' . $env['title'], $signer['name'] . ' odrzucił(a) dokument „' . $env['title'] . '”. Powód: ' . $reason);
     }
 
@@ -339,6 +340,7 @@ final class ESign
         db_exec("UPDATE esign_envelopes SET status = 'anulowana', updated_at = ? WHERE id = ?", [self::now(), $envId]);
         db_exec("UPDATE esign_signers SET token_hash = NULL, otp_hash = NULL WHERE envelope_id = ? AND status <> 'podpisal'", [$envId]);
         self::event($envId, null, 'anulowano', ['przez' => (string)($by['name'] ?? ''), 'powod' => $reason]);
+        self::syncRegistry($envId, 'anulowana');
     }
 
     // ── Finalizacja: karta podpisów + pieczęć systemowa ─────────────────────────
@@ -468,10 +470,28 @@ final class ESign
     /** Po podpisaniu: status źródła (dokument generatora → „Podpisany”). */
     private static function onCompleted(array $e): void
     {
+        self::syncRegistry((int)$e['id'], 'podpisana');
         if ($e['source_type'] === 'gen_doc' && !empty($e['source_id'])) {
             try { db_exec("UPDATE gen_documents SET status = 'podpisany' WHERE id = ?", [(int)$e['source_id']]); } catch (\Throwable $ex) {}
         }
         self::notifyOwner($e, 'Dokument podpisany: ' . $e['title'], 'Wszystkie osoby podpisały dokument „' . $e['title'] . '”.', false);
+    }
+
+    /**
+     * Status umowy w Rejestrze Umów dla typów z własnych modułów (CONTRACT_REGISTRY_EXTRA z 'esign_col', includes/functions.php):
+     * podpisana → „podpisana”, odrzucona/anulowana → „anulowana”, wygasła → „wygasła”.
+     */
+    public static function syncRegistry(int $envId, string $envStatus): void
+    {
+        if (!defined('CONTRACT_REGISTRY_EXTRA')) return;
+        $map = ['podpisana' => 'podpisana', 'odrzucona' => 'anulowana', 'anulowana' => 'anulowana', 'wygasla' => 'wygasła'];
+        if (!isset($map[$envStatus])) return;
+        foreach (CONTRACT_REGISTRY_EXTRA as $x) {
+            if (empty($x['esign_col'])) continue;
+            try {
+                db_exec("UPDATE {$x['table']} SET status = ?, updated_at = ? WHERE {$x['esign_col']} = ?", [$map[$envStatus], self::now(), $envId]);
+            } catch (\Throwable $ex) {}
+        }
     }
 
     private static function notifyOwner(array $e, string $subject, string $text, bool $mail = true): void
@@ -491,6 +511,7 @@ final class ESign
         if ($e['status'] === 'w_toku' && !empty($e['expires_at']) && strtotime((string)$e['expires_at']) < time()) {
             db_exec("UPDATE esign_envelopes SET status = 'wygasla', updated_at = ? WHERE id = ? AND status = 'w_toku'", [self::now(), (int)$e['id']]);
             self::event((int)$e['id'], null, 'wygasla', []);
+            self::syncRegistry((int)$e['id'], 'wygasla');
             $e['status'] = 'wygasla';
         }
         return $e;

@@ -326,6 +326,8 @@ function _menu_editor(): array {
         $it = _mi($ct_label($s), "/contracts/$s/list.php", $ct_icon($s), ['match'=>"/contracts/$s/", 'kw'=>"umowa $s"]);
         if ($col === 'o') $um_osoby[] = $it; else $um_inne[] = $it;
     }
+    if (can_edit())   // umowy z kreatora (wzór generatora) z wpisem w RU i podpisem w formie dokumentowej — modules/umowyWeryfikacja
+        $um_osoby[] = _mi('Weryfikacja ulg i uprawnień', '/umowy-weryfikacja', 'bi-patch-check', ['match'=>'/umowy-weryfikacja', 'kw'=>'weryfikacja ulg uprawnień zniżki oprogramowanie goodstack techsoup beneficjent wu']);
     $um_g = [];
     if ($um_osoby) $um_g[] = ['label'=>'Osoby fizyczne i szkolenia','items'=>$um_osoby];
     if ($um_inne)  $um_g[] = ['label'=>'Podmioty i inne','items'=>$um_inne];
@@ -334,7 +336,7 @@ function _menu_editor(): array {
              || _menu_hit('/admin/applications.php') || _menu_hit('/admin/application.php') || _menu_hit('/modules/app_workflow/') || _menu_hit('/generator/') || _menu_hit('/podpis/') || _menu_hit('/kreator-umow');
     $nodes[] = [
         'id'=>'umowy','label'=>'Umowy','icon'=>'bi-file-text',
-        'active'=>_menu_hit('/contracts/') && !$doc_hit && !_menu_hit('/contracts/wolontariat') && !_menu_hit('/contracts/rekrutacja'),
+        'active'=>(_menu_hit('/contracts/') || _menu_hit('/umowy-weryfikacja')) && !$doc_hit && !_menu_hit('/contracts/wolontariat') && !_menu_hit('/contracts/rekrutacja'),
         'groups'=>$um_g,
         'search'=>_menu_contract_more($cnt),   // zestawienia / promocje / ustawienia SZK — tylko w wyszukiwarce (Ctrl+K) i na stronach SZK
         'compact'=>false,

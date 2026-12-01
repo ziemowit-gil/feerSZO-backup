@@ -752,7 +752,11 @@ const CONTRACT_REGISTRY_FIELDS = [
 
 // Dodatkowe źródła Rejestru Umów spoza CONTRACT_TYPES (własne moduły, własny widok umowy). Liczą się do globalnego
 // licznika RU (count_where — np. bez umów testowych) i pokazują się w contracts/rejestr.php; {id} w url = id umowy.
-const CONTRACT_REGISTRY_EXTRA = [];
+// 'esign_col' — kolumna z id koperty podpisu (modules/eSign): status umowy ustawia ESign::syncRegistry() po podpisie/odrzuceniu.
+const CONTRACT_REGISTRY_EXTRA = [
+    'weryfikacja' => ['table' => 'umowy_weryfikacja', 'label' => 'Weryfikacja ulg i uprawnień', 'name_col' => 'strona_umowy', 'opiekun_col' => 'opiekun',
+                      'url' => '/umowy-weryfikacja/{id}', 'esign_col' => 'esign_id'],
+];
 
 /**
  * Rejestr Umów (RU) — wszystkie umowy z przydzielonym numerem rejestru (nr_rejestru),

@@ -10,6 +10,7 @@ require_once dirname(__DIR__, 2) . '/doc_generator/logic/docGenStore.php';
 require_once dirname(__DIR__, 2) . '/eSign/logic/ESign.php';
 require_once dirname(__DIR__, 2) . '/eSign/logic/ESignSources.php';
 require_once dirname(__DIR__, 2) . '/eSign/logic/ESignPanelController.php';
+require_once __DIR__ . '/WizardHooks.php';
 
 final class ContractWizardController
 {
@@ -71,6 +72,8 @@ final class ContractWizardController
         $state = ['values' => $values, 'title' => (string)($_POST['title'] ?? ''), 'signers' => $this->signerRows($signers), 'message' => (string)($_POST['message'] ?? ''),
                   'expires' => (int)($_POST['expires_days'] ?? 14), 'doc_id' => $docId];
 
+        $hook = WizardHooks::for((string)$t['slug']);
+        if ($send && $hook) $errs = array_merge($errs, $hook::validate($values));
         $hard = array_values(array_filter($errs, fn($e) => str_contains($e, 'format daty')));
         if ($hard || ($send && $errs)) return $this->form($tpl, $state + ['errors' => $send ? $errs : $hard, 'step' => 'dane']);
         if ($send) {
@@ -86,10 +89,12 @@ final class ContractWizardController
             return null;
         }
         try {
+            if ($hook) $values = $hook::beforeSend($docId, $values, $me);   // np. numer umowy i wpis w Rejestrze Umów — przed złożeniem PDF
             $src = ESignSources::genDocPdf($docId);
             $envId = ESign::create(['title' => $title, 'message' => $state['message'], 'source_type' => 'gen_doc', 'source_id' => $docId,
                                     'expires_days' => $state['expires'], 'original_name' => ESign::fileName($title) . '.pdf'],
                                    $src['pdf'], $signers, ['id' => $me['id'], 'name' => $me['name']]);
+            if ($hook) $hook::afterSend($docId, $envId);
         } catch (\Throwable $e) {
             return $this->form($tpl, array_merge($state, ['doc_id' => $docId, 'errors' => ['Dokument zapisano, ale nie wysłano do podpisu: ' . $e->getMessage()], 'step' => 'podpis']));
         }

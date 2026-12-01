@@ -228,7 +228,7 @@ final class DocGenStore
     /** Domyślny tytuł dokumentu: nazwa wzoru + pierwsze „nazwowe” pole (uczeń / rodzic / strona). */
     public static function defaultTitle(array $template, array $values): string
     {
-        foreach (['uczen_nazwa', 'rodzic_nazwa', 'strona', 'imie_nazwisko', 'nazwa'] as $k) if (!empty($values[$k])) return mb_substr($template['name'], 0, 120) . ' — ' . $values[$k];
+        foreach (['uczen_nazwa', 'rodzic_nazwa', 'strona', 'strona_nazwa', 'imie_nazwisko', 'nazwa'] as $k) if (!empty($values[$k])) return mb_substr($template['name'], 0, 120) . ' — ' . $values[$k];
         return (string)$template['name'];
     }
 }
