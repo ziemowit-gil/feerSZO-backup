@@ -83,6 +83,13 @@ final class WardenEngine
         return filter_var($u, FILTER_VALIDATE_URL) ? $u : 'https://szo.feer.org.pl';
     }
 
+    /** Strona „Odzyskaj dostęp” (/dostep) na tym samym serwerze co adres logowania. */
+    public static function dostepUrl(): string
+    {
+        $p = parse_url(self::loginUrl());
+        return ($p['scheme'] ?? 'https') . '://' . ($p['host'] ?? 'szo.feer.org.pl') . (isset($p['port']) ? ':' . $p['port'] : '') . '/dostep';
+    }
+
     // ── Przebieg ─────────────────────────────────────────────────────────────────────────
 
     /**
@@ -340,7 +347,7 @@ final class WardenEngine
     {
         $pdo = WardenDatabase::pdo();
         $done = array_flip(array_map('intval', $pdo->query('SELECT user_id FROM warden_announcements')->fetchAll(\PDO::FETCH_COLUMN)));
-        $msg = WardenTemplates::announcement(['inactivity_days' => self::inactivityDays()]);
+        $msg = WardenTemplates::announcement(['inactivity_days' => self::inactivityDays(), 'dostep_url' => self::dostepUrl()]);
         $ins = $pdo->prepare('INSERT OR IGNORE INTO warden_announcements (user_id, email, mail_id) VALUES (?, ?, ?)');
         $n = 0;
         foreach ($this->szo->activeUsersForAnnouncement() as $u) {
@@ -371,6 +378,7 @@ final class WardenEngine
             'login_url' => self::loginUrl(),
             'inactivity' => WardenTemplates::inactivityLabel($days),
             'inactivity_days' => (string)$days,
+            'dostep_url' => self::dostepUrl(),
         ];
     }
 

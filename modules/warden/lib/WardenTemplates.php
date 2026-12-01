@@ -7,7 +7,7 @@ namespace Feer\Szo\Warden;
  * modules/warden/lib/WardenTemplates.php — treść wiadomości WARDEN (2x e-mail + 1x SMS).
  *
  * Zmienne: {{first_name}}, {{deadline_date}} (d.m.Y, czas Europe/Warsaw), {{login_url}}, {{inactivity}} (np. „dwóch miesięcy”),
- * {{inactivity_days}} (liczba dni progu). Próg ustawia administrator (panel, domyślnie 30 dni; decyzja 2026-11-15).
+ * {{inactivity_days}} (liczba dni progu), {{dostep_url}} (strona „Odzyskaj dostęp” w SZO: hasło i samodzielne odblokowanie, 2026-12-02). Próg ustawia administrator (panel, domyślnie 30 dni; decyzja 2026-11-15).
  * Treść e-maili przeszła przez humanizer (polecenie 2026-11-14): bez myślników, bez urzędowych ozdobników.
  * SMS: tylko ASCII, najwyżej 160 znaków (pilnuje AsciiSms::prepare()).
  */
@@ -26,9 +26,9 @@ Jeśli nadal potrzebujesz dostępu, zaloguj się do {{deadline_date}}:
 
 Nieużywane konta wyłączamy ze względów bezpieczeństwa i żeby utrzymać porządek w naszych zasobach.
 
-Nie pamiętasz hasła? Zresetujesz je na stronie logowania. Instrukcje znajdziesz też w portalu pomocy IT: https://feer.org.pl/uslugi-it
+Nie pamiętasz hasła? Ustawisz je na stronie {{dostep_url}}
 
-Jeśli Twój udział w projektach Fundacji już się zakończył i konto nie jest Ci potrzebne, nic nie rób. Po {{deadline_date}} wyłączymy je automatycznie.
+Jeśli Twój udział w projektach Fundacji już się zakończył i konto nie jest Ci potrzebne, nic nie rób. Po {{deadline_date}} wyłączymy je automatycznie. Gdy wrócisz, odblokujesz je sam(a) na tej samej stronie.
 
 Masz pytania albo kłopot z logowaniem? Odpowiedz na tę wiadomość.
 
@@ -46,7 +46,8 @@ kilka dni temu pisaliśmy, że od ponad {{inactivity}} nie logowałeś/aś się 
 Jeśli nie zalogujesz się do {{deadline_date}}, wyłączymy konto, a z nim dostęp do SZO i Nextclouda. Wystarczy jedno logowanie:
 {{login_url}}
 
-Hasło zresetujesz na stronie logowania, a instrukcje są w portalu pomocy IT: https://feer.org.pl/uslugi-it
+Nie pamiętasz hasła? Ustawisz je na stronie {{dostep_url}}
+Tam też odblokujesz konto, jeśli wyłączymy je przed Twoim logowaniem.
 
 Jeśli konto nie jest Ci już potrzebne, nic nie rób.
 
@@ -87,7 +88,7 @@ Czy musisz coś zrobić?
 
 Jeśli regularnie zaglądasz do SZO albo Nextclouda, nie. Mietek działa w tle.
 
-Jeśli wrócisz do nas po dłuższej przerwie i konto będzie zablokowane, napisz do nas, a odblokujemy je od ręki.
+Jeśli wrócisz do nas po dłuższej przerwie i konto będzie zablokowane, odblokujesz je sam(a) na stronie {{dostep_url}}
 
 Pomoc przy logowaniu znajdziesz na https://feer.org.pl/uslugi-it
 
