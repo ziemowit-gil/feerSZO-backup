@@ -63,13 +63,24 @@ final class ESignContracts
         finally { $html = (string)ob_get_clean(); $_GET = $keep; }
         if (trim($html) === '') throw new RuntimeException('Nie udało się przygotować wydruku umowy.');
         $html = preg_replace('#<script\b.*?</script>#is', '', $html);
+        // wydruk jest pisany pod przeglądarkę (flex, grid, kartka 210×297 mm, stopka absolute) — mPDF tego nie zna i robi setki pustych stron
+        $html = preg_replace('#<div class="action-bar.*?</div>\s*#is', '', $html, 1);
+        $html = preg_replace('#@page\s*\{[^}]*\}#', '', $html);   // @page{margin:0} z wydruku = ponad 1800 pustych stron w mPDF
+        $fix = '<style>.page{width:auto!important;min-height:0!important;padding:0!important;position:static!important}'
+             . '.page-footer{position:static!important;margin-top:12pt}.action-bar,.no-print{display:none!important}'
+             . '.org-header,.party-row,.esig-row{display:block!important}.org-details,.org-name{text-align:left}'
+             . '.parties,.signatures{display:block!important}.parties>div,.signatures>div{float:left;width:47%;margin-right:3%}'
+             . '.stamp-area{display:block!important}</style>';
+        $html = stripos($html, '</head>') !== false ? preg_replace('#</head>#i', $fix . '</head>', $html, 1) : $fix . $html;
         require_once dirname(__DIR__, 3) . '/vendor/autoload.php';
         $tmp = UPLOAD_DIR . 'mpdf_tmp';
         if (!is_dir($tmp)) @mkdir($tmp, 0755, true);
         $m = new \Mpdf\Mpdf(['mode' => 'utf-8', 'format' => 'A4', 'default_font' => 'dejavuserif', 'tempDir' => $tmp,
                              'margin_left' => 20, 'margin_right' => 20, 'margin_top' => 16, 'margin_bottom' => 18]);
         $m->SetTitle(self::title($type, $row));
-        $m->WriteHTML($html);
+        $html = str_replace('src="' . rtrim(APP_URL, '/') . '/uploads/', 'src="' . UPLOAD_DIR, $html);   // logo z dysku, bez pobierania przez HTTP
+        $er = error_reporting(error_reporting() & ~E_WARNING & ~E_DEPRECATED);   // mPDF sypie ostrzeżeniami przy niektórych tabelach wydruku
+        try { $m->WriteHTML($html); } finally { error_reporting($er); }
         return $m->Output('', \Mpdf\Output\Destination::STRING_RETURN);
     }
 
