@@ -32,6 +32,12 @@ final class ESignSources
              . '.dg-mp{margin:0 0 6pt 20pt;text-indent:-20pt;text-align:justify}.dg-mps{margin:0 0 6pt 42pt;text-indent:-20pt;text-align:justify}';
         $body = preg_replace_callback('#<p class="dg-num( dg-sub)?"><span>(.*?)</span><span>(.*?)</span></p>#s',
             fn($x) => '<p class="' . ($x[1] !== '' ? 'dg-mps' : 'dg-mp') . '">' . $x[2] . str_repeat('&nbsp;', 2) . $x[3] . '</p>', DocGenEngine::bodyHtml($built['blocks']));
+        // podpisy: mPDF gubi pustą linię .dg-line z marginesem — w PDF miejsce na podpis, linia (krawędź komórki), pod nią opis; odstęp przed dalszym tekstem
+        $body = preg_replace('#(<table class="dg-signs">.*?</table>)#s', '$1<div style="height:8mm">&nbsp;</div>', $body);   // przed zmianą komórek (potem są w niej tabele zagnieżdżone)
+        $body = str_replace('<table class="dg-signs">', '<table class="dg-signs" style="width:100%;border-collapse:collapse;margin-top:6mm;page-break-inside:avoid">', $body);
+        $body = preg_replace_callback('#<td><div class="dg-sl">(.*?)</div><div class="dg-line"></div>(.*?)</td>#s',
+            fn($x) => '<td style="vertical-align:top;padding:0 5mm"><table width="100%" style="border-collapse:collapse"><tr><td style="height:18mm;border-bottom:0.3mm solid #000">&nbsp;</td></tr></table>'
+                . '<div style="font-size:9pt;text-align:center;padding-top:1mm">' . $x[1] . '</div>' . str_replace('class="dg-sc"', 'style="font-size:8.5pt;text-align:center;color:#333"', $x[2]) . '</td>', $body);
         // krój szeryfowy DejaVu nie ma znaków pól wyboru — ☐/☒ z DejaVu Sans
         $body = str_replace(['☐', '☒'], ['<span style="font-family:dejavusans">☐</span>', '<span style="font-family:dejavusans">☒</span>'], $body);
         $m->WriteHTML('<style>' . $css . '</style><div class="dg-page">' . $body . '</div>');
