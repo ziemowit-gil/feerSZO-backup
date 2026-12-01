@@ -2937,4 +2937,17 @@ return [
             IsbnRpw::teczka($uid);
         },
     ],
+
+    // Rejestr wniosków ISBN (2026-12-01): słownik statusów isbn_statusy (Nowy, Weryfikacja, Nadano ISBN, Zakończone, odrzucony).
+    '2026-12_dictionary_isbn_statusy' => [
+        'desc' => 'Słownik Centralny: statusy wniosków ISBN',
+        'run'  => static function () use ($ROOT): void {
+            require_once $ROOT . '/modules/dictionary/lib/dictionaryApi.php';
+            require_once $ROOT . '/modules/isbnPakiet/logic/IsbnController.php';
+            $all = json_decode(IsbnController::dictionarySeed(), true);
+            $all['dictionaries'] = array_values(array_filter($all['dictionaries'], fn($d) => in_array($d['code'], ['isbn', 'isbn_statusy'], true)));
+            $res = dictTransfer()->import(json_encode($all, JSON_UNESCAPED_UNICODE), 'json');
+            foreach ($res as $r) if ($r['errors']) throw new \RuntimeException('Słownik ' . $r['dictionary'] . ': ' . implode('; ', $r['errors']));
+        },
+    ],
 ];

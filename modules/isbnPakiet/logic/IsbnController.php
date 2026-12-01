@@ -13,6 +13,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__) . '/lib/IsbnPdf.php';
 require_once dirname(__DIR__) . '/lib/IsbnRpw.php';
 require_once dirname(__DIR__) . '/lib/IsbnRegistry.php';
+require_once dirname(__DIR__) . '/lib/IsbnCase.php';
 
 final class IsbnController
 {
@@ -209,7 +210,12 @@ final class IsbnController
         $refs = trim(($reg['nr'] !== '' ? 'Rejestr: ' . $reg['nr'] . '. ' : '') . ($reg['kro'] !== '' ? 'KRO: ' . $reg['kro'] . '.' : ''));
         // 1: EZD — przesyłka wpływająca ze skanem i sprawa
         $rpw = IsbnRpw::register($name, $email, $title, $znak, trim($refs . ' ' . $note), $att, $acc);
-        if ($reg['id']) { try { IsbnRegistry::linkEzd((int)$reg['id'], $rpw); } catch (\Throwable $e) { error_log('[isbn] rejestr↔EZD: ' . $e->getMessage()); } }
+        $link = '';
+        if ($reg['id']) {
+            try { IsbnRegistry::linkEzd((int)$reg['id'], $rpw); } catch (\Throwable $e) { error_log('[isbn] rejestr↔EZD: ' . $e->getMessage()); }
+            try { $link = IsbnCase::applicantUrl(['token' => IsbnCase::start((int)$reg['id'], $acc['id'] ?? null)]); }   // status „Nowy” + prywatny link
+            catch (\Throwable $e) { error_log('[isbn] status: ' . $e->getMessage()); }
+        }
         $rpwNr = $rpw ? (string)$rpw['label'] : '';
         $sprawa = $rpw ? (string)$rpw['znak'] : '';
         // numer dla składającego — ZAWSZE jakiś: znak sprawy, bez sprawy numer RPW, bez EZD znak pakietu z PDF, a w ostateczności własny
@@ -232,8 +238,8 @@ final class IsbnController
             error_log('[isbn] ' . $e->getMessage());
             return $fail('Nie udało się wysłać. Spróbuj ponownie albo wyślij skan e-mailem na ' . self::TO . '.');
         }
-        try { self::confirm($name, $email, $title, $nums, count($att)); } catch (\Throwable $e) { error_log('[isbn] potwierdzenie: ' . $e->getMessage()); }
-        if (session_status() === PHP_SESSION_ACTIVE) $_SESSION['isbn_sent'] = $nums + ['rpw' => $rpwNr, 'jrwa' => $rpw['jrwa'] ?? null, 'email' => $email];
+        try { self::confirm($name, $email, $title, $nums + ['link' => $link], count($att)); } catch (\Throwable $e) { error_log('[isbn] potwierdzenie: ' . $e->getMessage()); }
+        if (session_status() === PHP_SESSION_ACTIVE) $_SESSION['isbn_sent'] = $nums + ['link' => $link, 'rpw' => $rpwNr, 'jrwa' => $rpw['jrwa'] ?? null, 'email' => $email];
         // numery także w adresie (podpisane), żeby pokazały się nawet bez sesji (inna karta, zablokowane ciasteczka)
         header('Location: ' . route('isbn.form') . '?wyslano=1&' . http_build_query($nums, '', '&', PHP_QUERY_RFC3986)
             . '&sig=' . self::sig($nums['nr'] . '|' . $nums['reg'] . '|' . $nums['kro']) . '#s-wyslij', true, 303);
@@ -256,6 +262,8 @@ final class IsbnController
             . '<p><b>Ważne: wyślij też oryginały pocztą.</b> Skan pozwala nam zacząć od razu, ale podpisane dokumenty na papierze musimy mieć w archiwum. Adres:</p>'
             . '<p style="padding:10px 14px;border-left:4px solid #0F4FD1;background:#f4f6f8">' . implode('<br>', array_map('h', self::POST_ADDRESS)) . '</p>'
             . '<p>Co dalej: sprawdzimy dokumenty i złożymy wniosek w systemie e-ISBN Biblioteki Narodowej. Gdy dostaniemy numery ISBN albo czegoś zabraknie, napiszemy na ten adres.</p>'
+            . (!empty($nums['link']) ? '<p><a href="' . h($nums['link']) . '" style="background:#0F4FD1;color:#fff;padding:10px 20px;text-decoration:none;border-radius:4px;display:inline-block">Sprawdź status i napisz do Fundacji</a></p>'
+               . '<p style="color:#555;font-size:13px">Link jest prywatny, nie przekazuj go innym osobom.</p>' : '')
             . '<p>Pozdrawiamy<br>Fundacja FEER</p>';
         mail_queue_add($email, $name, $subject, $html, '', 'isbn_pakiet', null, '', true);
     }
@@ -341,6 +349,9 @@ final class IsbnController
                         'description' => 'Kreator /isbn, pole „' . self::FIELDS[$field][0] . '”. Do PDF trafia etykieta wpisu; w kreatorze jest też „Inne” z własnym tekstem.',
                         'entries' => $entries];
         }
+        $dicts[] = ['code' => 'isbn_statusy', 'name' => 'Statusy wniosków', 'kind' => 'system', 'parent_code' => 'isbn', 'is_protected' => false, 'sort_order' => ++$i,
+                    'description' => 'Statusy w Rejestrze wniosków o wsparcie działalności wydawniczej. Kody są używane w kodzie (przejścia: nowy → weryfikacja → nadano_isbn → zakonczone albo odrzucony) — zmieniaj tylko etykiety.',
+                    'entries' => IsbnCase::dictionaryEntries()];
         return json_encode(['format' => 'szo-dictionary', 'version' => 1, 'dictionaries' => $dicts], JSON_UNESCAPED_UNICODE);
     }
 

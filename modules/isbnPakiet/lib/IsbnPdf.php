@@ -48,7 +48,11 @@ final class IsbnPdf
         $autorzy = $v['imie_nazwisko'] . ($v['autorzy'] !== '' ? ', ' . $v['autorzy'] : '');
         $post = self::lines($v['postacie']);
         $postTxt = '<b>' . self::e(implode('; ', $post)) . '</b>';
-        $sig = fn(string $who) => '<table class="sig"><tr><td style="width:45%"></td><td><div class="line"></div>' . $who . '</td></tr></table>';
+        // podpis; $here = true → żółty znacznik z łapką „Tu podpisz” wskazujący linię (podpisy autora), $note = dopisek zamiast znacznika
+        $sig = fn(string $who, bool $here = false, string $note = '') => '<table class="sig" autosize="1" style="page-break-inside:avoid">'
+            . '<tr><td class="sigl">' . ($here ? '<span class="here"><span style="font-size:17pt">&#9758;</span>&nbsp;TU PODPISZ</span>'
+                : ($note !== '' ? '<span class="nothere">' . $note . '</span>' : '')) . '</td><td class="sigline">&nbsp;</td></tr>'
+            . '<tr><td></td><td class="sigwho">' . $who . '</td></tr></table>';
 
         $h = '<style>' . self::css() . '</style>';
         $h .= '<h1>PAKIET DOKUMENTÓW W SPRAWIE NADANIA ISBN</h1>';
@@ -72,7 +76,7 @@ final class IsbnPdf
             . '<li>Wydanie i postać edytorska/format: <b>' . self::e($v['wydanie']) . '</b>; ' . $postTxt . '</li>'
             . '<li>Język: ' . $f('jezyk') . '</li><li>Planowany rok wydania: ' . $f('rok') . '</li><li>Sposób udostępniania lub dystrybucji: ' . $f('dystrybucja') . '</li></ul>';
         $h .= '<p class="j">Zobowiązuję się poinformować Wydawcę o ujawnieniu okoliczności mogących podważyć prawdziwość powyższych oświadczeń lub zakres mojego uprawnienia.</p>';
-        $h .= $sig('czytelny podpis Oświadczającego/ej<br>' . self::e($v['imie_nazwisko']));
+        $h .= $sig('czytelny podpis Oświadczającego/ej<br>' . self::e($v['imie_nazwisko']), true);
 
         // ── Część II
         $h .= '<pagebreak /><h2>CZĘŚĆ II — PROŚBA AUTORA/AUTORKI DO FUNDACJI O WYSTĄPIENIE O ISBN</h2>' . $date;
@@ -85,7 +89,7 @@ final class IsbnPdf
         $h .= '<p class="j">Proszę o poinformowanie mnie o podjęciu sprawy, ewentualnych brakach wymagających uzupełnienia oraz numerze lub numerach ISBN uzyskanych dla zgłoszonych postaci publikacji.</p>';
         $h .= '<p class="j">W załączeniu przekazuję oświadczenie o prawach do publikacji zamieszczone w Części I' . ($v['zalacznik'] !== '' ? ' oraz <b>' . self::e($v['zalacznik']) . '</b>' : '') . '.</p>';
         $h .= '<p class="j">Niniejsza prośba nie przenosi na Fundację autorskich praw majątkowych ani nie zastępuje odrębnego uzgodnienia podstawy i zakresu uprawnienia Fundacji do wydania publikacji.</p>';
-        $h .= $sig('podpis autora/autorki<br>' . self::e($v['imie_nazwisko']));
+        $h .= $sig('podpis autora/autorki<br>' . self::e($v['imie_nazwisko']), true);
 
         // ── Część III
         $h .= '<pagebreak /><h2>CZĘŚĆ III — WNIOSEK O NADANIE NUMERU ISBN</h2><p class="r">Kraków, dnia ' . self::DOTS . '</p>';
@@ -104,7 +108,7 @@ final class IsbnPdf
         $h .= '<p class="j">Oświadczam, że dane podane we wniosku są zgodne z informacjami posiadanymi przez Wnioskodawcę na dzień jego złożenia. Proszę o przekazanie informacji o nadanych numerach ISBN lub o brakach wymagających uzupełnienia na wskazany wyżej adres e-mail.</p>';
         $h .= '<p>Załączniki:</p><p class="n">1.&nbsp;&nbsp;Oświadczenie o prawach do publikacji — Część I niniejszego dokumentu.</p>'
             . '<p class="n">2.&nbsp;&nbsp;Prośba autora/autorki o wystąpienie o ISBN — Część II niniejszego dokumentu.</p>';
-        $h .= $sig('podpis osoby lub osób uprawnionych do reprezentacji Wnioskodawcy/Wydawcy zgodnie z aktualnym sposobem reprezentacji');
+        $h .= $sig('podpis osoby lub osób uprawnionych do reprezentacji Wnioskodawcy/Wydawcy zgodnie z aktualnym sposobem reprezentacji', false, 'Tu podpisuje Fundacja — autor nie podpisuje');
         return $h;
     }
 
@@ -149,7 +153,11 @@ final class IsbnPdf
         return 'body{font-size:10pt;line-height:1.4;color:#111}h1{font-size:13pt;text-align:center;margin:0 0 4mm}'
             . 'h2{font-size:11pt;text-align:center;margin:2mm 0 3mm}.c{text-align:center;margin:3mm 0}.r{text-align:right;margin:0 0 3mm}'
             . '.j{text-align:justify;margin:0 0 2.4mm}.n{text-align:justify;margin:0 0 2.4mm 7mm;text-indent:-7mm}ul{margin:0 0 2.4mm 10mm}'
-            . 'table.sig{width:100%;margin-top:14mm;border-collapse:collapse}table.sig td{text-align:center;vertical-align:top;font-size:8.5pt}'
-            . '.line{border-top:0.3mm solid #000;margin:0 0 1.5mm}';
+            . 'table.sig{width:100%;margin-top:12mm;border-collapse:collapse;page-break-inside:avoid}table.sig td{text-align:center;vertical-align:top;font-size:8.5pt}'
+            . '.line{border-top:0.3mm solid #000;margin:0 0 1.5mm}'
+            . 'td.sigl{width:45%;text-align:right;vertical-align:top;padding:11mm 3mm 0 0}'
+            . 'td.sigline{height:16mm;border-bottom:0.3mm solid #000}td.sigwho{text-align:center;vertical-align:top;font-size:8.5pt;padding-top:1.5mm}'
+            . '.here{font-family:dejavusans;font-size:11pt;font-weight:bold;color:#111;background-color:#ffd60a;border:0.5mm solid #b38f00;padding:1.5mm 3mm}'
+            . '.nothere{font-family:dejavusans;font-size:8pt;font-style:italic;color:#555}';
     }
 }

@@ -201,6 +201,7 @@ function _menu_ezd_items(): array {
         _mi('Wykaz akt (JRWA)','/ezd/jrwa/index.php','bi-tags',['match'=>'/ezd/jrwa/','kw'=>'jrwa wykaz akt klasyfikacja']),
         _mi('Pełnomocnictwa','/ezd/pelnomocnictwa/index.php','bi-person-vcard',['match'=>'/ezd/pelnomocnictwa/']),
         _mi('Zaświadczenia','/ezd/zaswiadczenia/index.php','bi-award',['match'=>'/ezd/zaswiadczenia/']),
+        ...((current_user()['role'] ?? '') === 'admin' ? [_mi('Wnioski o ISBN','/isbn/rejestr','bi-book',['match'=>'/isbn/rejestr','kw'=>'isbn rejestr wniosków wsparcie działalności wydawniczej publikacja książka kro'])] : []),
         _mi('Wolontariusze bez umowy','/ezd/wolontariusze/index.php','bi-heart',['match'=>'/ezd/wolontariusze/']),
         _mi('Terminarz','/ezd/terminarz.php','bi-calendar3',['match'=>'/ezd/terminarz','kw'=>'terminarz kalendarz terminy']),
         _mi('Do podpisu','/ezd/podpis/index.php','bi-pen',['match'=>'/ezd/podpis/','kw'=>'podpis dokumenty']),

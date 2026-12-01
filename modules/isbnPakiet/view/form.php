@@ -101,7 +101,7 @@ dialog::backdrop{background:rgba(20,24,31,.55)}
   <?php if ($account): ?>
     <div class="alert alert-light border small d-flex flex-wrap align-items-center gap-2" role="status">
       <i class="bi bi-person-check-fill text-success fs-5" aria-hidden="true"></i>
-      <span>Zalogowano jako <b><?= h($account['imie_nazwisko'] ?: $account['email']) ?></b>. Dane z Twojego konta i umowy z Fundacją są już wpisane. Sprawdź je i popraw, jeśli coś się zmieniło.</span>
+      <span>Zalogowano jako <b><?= h($account['imie_nazwisko'] ?: $account['email']) ?></b>. <a href="<?= h(route('isbn.mine')) ?>">Moje wnioski</a>. Dane z Twojego konta i umowy z Fundacją są już wpisane. Sprawdź je i popraw, jeśli coś się zmieniło.</span>
     </div>
   <?php elseif ($choose): ?>
     <section class="card mb-4 border-primary" id="swChoice" aria-labelledby="swChoice-h"><div class="card-body">
@@ -423,8 +423,9 @@ if ($nums): $j = $sentInfo['jrwa'] ?? null;
       <?php if (($sentInfo['rpw'] ?? '') !== '' && ($sentInfo['rpw'] ?? '') !== ($nums['nr'] ?? '')): ?><dt class="col-sm-4 fw-normal text-body-secondary">Przesyłka</dt><dd class="col-sm-8"><?= h($sentInfo['rpw']) ?></dd><?php endif; ?>
       <?php if (($sentInfo['email'] ?? '') !== ''): ?><dt class="col-sm-4 fw-normal text-body-secondary">Potwierdzenie</dt><dd class="col-sm-8">wysłaliśmy na <?= h($sentInfo['email']) ?></dd><?php endif; ?>
     </dl>
-    <p class="small mb-3">Pamiętaj o wysłaniu oryginałów pocztą na adres Fundacji.</p>
+    <p class="small mb-3">Status wniosku i wiadomości od Fundacji zobaczysz pod prywatnym linkiem z e-maila. Pamiętaj o wysłaniu oryginałów pocztą na adres Fundacji.</p>
     <div class="d-flex flex-wrap gap-2 justify-content-end">
+      <?php if (!empty($sentInfo['link'])): ?><a class="btn btn-outline-primary" href="<?= h($sentInfo['link']) ?>"><i class="bi bi-eye" aria-hidden="true"></i> Śledź wniosek</a><?php endif; ?>
       <button type="button" class="btn btn-outline-secondary" id="sentDlgCopy"><i class="bi bi-clipboard" aria-hidden="true"></i> Kopiuj numery</button>
       <button type="button" class="btn btn-primary" id="sentDlgClose" autofocus>OK</button>
     </div>
