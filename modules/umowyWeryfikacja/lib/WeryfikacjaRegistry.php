@@ -117,6 +117,16 @@ final class WeryfikacjaRegistry
         db_exec("UPDATE " . self::TABLE . " SET esign_id = ?, status = 'do podpisu', updated_at = ? WHERE gen_doc_id = ?", [$envId, date('Y-m-d H:i:s'), $docId]);
     }
 
+    /** Hak ESign (CONTRACT_REGISTRY_EXTRA['weryfikacja']['esign_hook']): po zawarciu umowy zestawienie dostępów, koperty upoważnień. */
+    public static function onEsign(int $envId, string $envStatus): void
+    {
+        require_once __DIR__ . '/WeryfikacjaAccess.php';
+        self::migrate();
+        $row = db_one("SELECT id FROM " . self::TABLE . " WHERE esign_id = ?", [$envId]);
+        if ($row && $envStatus === 'podpisana') { WeryfikacjaAccess::issueSummary((int)$row['id']); return; }
+        WeryfikacjaAccess::onAuthorizationEsign($envId, $envStatus);
+    }
+
     /** Kolejny numer umowy WU/NNN/RRRR (licznik roczny, najwyższy + 1). */
     public static function nextNumber(): string
     {

@@ -480,6 +480,8 @@ final class ESign
     /**
      * Status umowy w Rejestrze Umów dla typów z własnych modułów (CONTRACT_REGISTRY_EXTRA z 'esign_col', includes/functions.php):
      * podpisana → „podpisana”, odrzucona/anulowana → „anulowana”, wygasła → „wygasła”.
+     * 'esign_hook' => [plik względem modules/, klasa] — Klasa::onEsign($envId, $envStatus) po zmianie statusu każdej koperty
+     * (np. zestawienie po zawarciu umowy, upoważnienia); błąd haka nie przerywa podpisu.
      */
     public static function syncRegistry(int $envId, string $envStatus): void
     {
@@ -491,6 +493,15 @@ final class ESign
             try {
                 db_exec("UPDATE {$x['table']} SET status = ?, updated_at = ? WHERE {$x['esign_col']} = ?", [$map[$envStatus], self::now(), $envId]);
             } catch (\Throwable $ex) {}
+            if (!empty($x['esign_hook'])) {
+                try {
+                    require_once dirname(__DIR__, 2) . '/' . $x['esign_hook'][0];
+                    $x['esign_hook'][1]::onEsign($envId, $envStatus);
+                } catch (\Throwable $ex) {
+                    error_log('[esign] hak ' . $x['esign_hook'][1] . ': ' . $ex->getMessage());
+                    self::event($envId, null, 'hak_blad', ['blad' => $ex->getMessage()]);
+                }
+            }
         }
     }
 

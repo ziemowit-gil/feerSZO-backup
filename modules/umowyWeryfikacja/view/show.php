@@ -40,5 +40,65 @@ $fmt = fn($d) => $d ? date('d.m.Y H:i', (int)strtotime((string)$d)) : '';
   <?php else: ?>
     <p class="text-secondary">Umowa nie została jeszcze wysłana do podpisu.</p>
   <?php endif; ?>
+
+  <?php if ($row['status'] === 'podpisana'):
+    $old = $_SESSION['wuOld'] ?? []; unset($_SESSION['wuOld']);
+    $aCls = ['aktywne' => 'success', 'do podpisu' => 'primary', 'odwolane' => 'secondary', 'anulowane' => 'secondary']; ?>
+  <section class="card mb-3" aria-labelledby="hZest"><div class="card-body">
+    <h2 class="h5" id="hZest">Zestawienie dostępów i danych z umowy</h2>
+    <p class="small text-secondary">Wystawiane automatycznie po zawarciu umowy i po każdej zmianie upoważnień, z pieczęcią systemową; wysyłane e-mailem Stronie Umowy.</p>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+      <?php if (!empty($row['zestawienie_path'])): ?>
+        <a class="btn btn-outline-primary btn-sm" href="<?= h(route('wu.summary', ['id' => (int)$row['id']])) ?>" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> Zestawienie z <?= h(date('d.m.Y H:i', (int)strtotime((string)$row['zestawienie_at']))) ?></a>
+      <?php else: ?><span class="small text-secondary">Jeszcze nie wystawiono.</span><?php endif; ?>
+      <form method="post" action="<?= h(route('wu.summary.issue', ['id' => (int)$row['id']])) ?>"><?= Router::csrfField() ?>
+        <button class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Wystaw i wyślij ponownie</button></form>
+    </div>
+  </div></section>
+
+  <section class="card mb-3" aria-labelledby="hUpow"><div class="card-body">
+    <h2 class="h5" id="hUpow">Osoby upoważnione przez Stronę Umowy</h2>
+    <?php if ($auth): ?>
+      <ul class="list-group mb-3">
+      <?php foreach ($auth as $a): $sc = json_decode((string)$a['zakres'], true) ?: []; ?>
+        <li class="list-group-item">
+          <div class="d-flex flex-wrap justify-content-between gap-2">
+            <span><b><?= h($a['imie_nazwisko']) ?></b> <span class="small text-secondary"><?= h($a['email']) ?><?= $a['telefon'] !== '' ? ' · ' . h($a['telefon']) : '' ?></span></span>
+            <span class="badge text-bg-<?= $aCls[$a['status']] ?? 'secondary' ?>"><?= h(WeryfikacjaAccess::STATUSES[$a['status']] ?? $a['status']) ?></span>
+          </div>
+          <ul class="small mb-1 mt-1"><?php foreach ($sc as $k): ?><li><?= h(WeryfikacjaAccess::SCOPES[$k] ?? $k) ?></li><?php endforeach; ?></ul>
+          <?php if ($a['status'] === 'odwolane'): ?><div class="small text-secondary">Odwołane <?= h(date('d.m.Y', (int)strtotime((string)$a['revoked_at']))) ?>: <?= h((string)$a['revoke_note']) ?></div><?php endif; ?>
+          <?php if ($a['esign_id']): ?><a class="small" href="<?= h(APP_URL) ?>/podpis/panel/<?= (int)$a['esign_id'] ?>">Podpis upoważnienia</a><?php endif; ?>
+          <?php if (in_array($a['status'], ['aktywne', 'do podpisu'], true)): ?>
+            <details class="mt-1"><summary class="small link-danger"><?= $a['status'] === 'aktywne' ? 'Odwołaj (na prośbę Strony)' : 'Wycofaj przed podpisem' ?></summary>
+              <form method="post" action="<?= h(route('wu.auth.revoke', ['id' => (int)$row['id'], 'aid' => (int)$a['id']])) ?>" class="mt-2"><?= Router::csrfField() ?>
+                <label class="form-label small" for="rn<?= (int)$a['id'] ?>">Kiedy i jak Strona odwołała upoważnienie<?= $a['status'] === 'aktywne' ? ' (wymagane)' : '' ?></label>
+                <input class="form-control form-control-sm mb-2" id="rn<?= (int)$a['id'] ?>" name="note" placeholder="np. e-mail z 2.12.2026"<?= $a['status'] === 'aktywne' ? ' required' : '' ?>>
+                <button class="btn btn-outline-danger btn-sm"><?= $a['status'] === 'aktywne' ? 'Odwołaj upoważnienie' : 'Wycofaj' ?></button></form></details>
+          <?php endif; ?>
+        </li>
+      <?php endforeach; ?>
+      </ul>
+    <?php else: ?><p class="small text-secondary">Strona nikogo jeszcze nie upoważniła.</p><?php endif; ?>
+
+    <details<?= $old ? ' open' : '' ?>><summary class="fw-semibold">Dodaj upoważnienie</summary>
+      <form method="post" action="<?= h(route('wu.auth.add', ['id' => (int)$row['id']])) ?>" class="mt-2" novalidate><?= Router::csrfField() ?>
+        <p class="small text-secondary">Upoważnienie trafi do <?= h($row['strona_umowy']) ?> (<?= h($row['email']) ?>) do podpisu kodem <?= preg_replace('/\D/', '', (string)$row['telefon']) !== '' ? 'SMS' : 'e-mail' ?>. Aktywne będzie dopiero po podpisie.</p>
+        <div class="row g-2">
+          <div class="col-md-4"><label class="form-label small mb-0" for="ua-n">Imię i nazwisko osoby upoważnionej</label><input class="form-control form-control-sm" id="ua-n" name="imie_nazwisko" value="<?= h((string)($old['imie_nazwisko'] ?? '')) ?>" required></div>
+          <div class="col-md-4"><label class="form-label small mb-0" for="ua-e">E-mail</label><input type="email" class="form-control form-control-sm" id="ua-e" name="email" value="<?= h((string)($old['email'] ?? '')) ?>" aria-describedby="ua-c"></div>
+          <div class="col-md-4"><label class="form-label small mb-0" for="ua-t">Telefon</label><input type="tel" class="form-control form-control-sm" id="ua-t" name="telefon" value="<?= h((string)($old['telefon'] ?? '')) ?>" aria-describedby="ua-c"></div>
+        </div>
+        <div id="ua-c" class="form-text">Podaj e-mail albo telefon.</div>
+        <fieldset class="mt-2"><legend class="form-label small fw-semibold mb-1">Zakres upoważnienia</legend>
+          <?php foreach (WeryfikacjaAccess::SCOPES as $k => $l): $on = $old ? in_array($k, (array)($old['zakres'] ?? []), true) : in_array($k, ['kontakt', 'wynik'], true); ?>
+            <div class="form-check"><input class="form-check-input" type="checkbox" name="zakres[]" value="<?= h($k) ?>" id="ua-z-<?= h($k) ?>"<?= $on ? ' checked' : '' ?>><label class="form-check-label small" for="ua-z-<?= h($k) ?>"><?= h($l) ?></label></div>
+          <?php endforeach; ?>
+        </fieldset>
+        <button class="btn btn-primary btn-sm mt-2"><i class="bi bi-send" aria-hidden="true"></i> Wyślij Stronie do podpisu</button>
+      </form>
+    </details>
+  </div></section>
+  <?php endif; ?>
 </div>
 <?php include dirname(__DIR__, 3) . '/includes/footer.php';
