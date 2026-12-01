@@ -305,8 +305,22 @@ final class WardenEngine
 
     // ── Akcje administratora ─────────────────────────────────────────────────────────────
 
-    /** Odblokowanie: Logto isSuspended=false, SZO is_active=1, cykl „reactivated”, liczenie od nowa. */
-    public function reactivate(int $userId, string $actor): void
+    /**
+     * Ostatni cykl zakończony blokadą (status „deactivated”) tej osoby albo null. Używa go /dostep (samoobsługa, 2026-12-01):
+     * osoba może sama odblokować tylko konto zablokowane przez Mietka.
+     */
+    public static function deactivatedCycle(int $userId): ?array
+    {
+        $st = WardenDatabase::pdo()->prepare("SELECT * FROM warden_cycles WHERE user_id = ? AND status = 'deactivated' ORDER BY id DESC LIMIT 1");
+        $st->execute([$userId]);
+        return $st->fetch() ?: null;
+    }
+
+    /**
+     * Odblokowanie: Logto isSuspended=false, SZO is_active=1, cykl „reactivated”, liczenie od nowa.
+     * $source: 'admin' (panel Mietka) | 'self' (osoba sama na /dostep po potwierdzeniu kodem).
+     */
+    public function reactivate(int $userId, string $actor, string $source = 'admin'): void
     {
         $pdo = WardenDatabase::pdo();
         $st = $pdo->prepare("SELECT * FROM warden_cycles WHERE user_id = ? AND status = 'deactivated' ORDER BY id DESC LIMIT 1");
@@ -316,7 +330,7 @@ final class WardenEngine
         if ((string)$c['logto_id'] !== '') $this->logto->setSuspended((string)$c['logto_id'], false);
         $this->szo->unblock($userId);
         $now = $this->fmt($this->now);
-        $this->update((int)$c['id'], ['status' => 'reactivated', 'resolved_at' => $now, 'resolved_source' => 'admin']);
+        $this->update((int)$c['id'], ['status' => 'reactivated', 'resolved_at' => $now, 'resolved_source' => $source === 'self' ? 'self' : 'admin']);
         $pdo->prepare('UPDATE warden_users SET activity_floor_at = ? WHERE user_id = ?')->execute([$now, $userId]);
         WardenDatabase::audit((int)$c['id'], $userId, 'reactivated', [], $actor);
     }

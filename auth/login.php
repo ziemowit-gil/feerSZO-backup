@@ -498,7 +498,7 @@ auth_screen_head([
       </div>
       <button type="submit" class="ks-btn ks-btn--primary">Zaloguj</button>
     </form>
-    <div class="lg-links"><a href="<?= APP_URL ?>/user/verify_reset.php">Nie pamiętasz hasła?</a><a href="<?= h($_help_url) ?>">Instrukcja logowania</a></div>
+    <div class="lg-links"><a href="<?= APP_URL ?>/user/verify_reset.php">Nie pamiętasz hasła?</a><a href="<?= APP_URL ?>/dostep">Konto zawieszone albo bez hasła?</a><a href="<?= h($_help_url) ?>">Instrukcja logowania</a></div>
 
     <p class="lg-first">Pierwszy raz w SZO?
       <a href="<?= APP_URL ?>/user/verify_reset.php">Aktywuj konto</a><?php if ($code_available): ?> ·

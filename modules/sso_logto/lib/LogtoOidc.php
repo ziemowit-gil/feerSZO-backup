@@ -60,8 +60,11 @@ final class LogtoOidc
         return $d;
     }
 
-    /** Adres strony logowania Logto; zapamiętuje state/nonce/PKCE i adres powrotu w sesji. */
-    public static function authUrl(string $redirectAfter): string
+    /**
+     * Adres strony logowania Logto; zapamiętuje state/nonce/PKCE i adres powrotu w sesji.
+     * $loginHint — e-mail wpisany od razu w pole identyfikatora Logto (parametr OIDC login_hint; /dostep po naprawie konta).
+     */
+    public static function authUrl(string $redirectAfter, string $loginHint = ''): string
     {
         $d = self::discovery();
         $state = self::b64url(random_bytes(24));
@@ -80,7 +83,7 @@ final class LogtoOidc
             'nonce'                 => $nonce,
             'code_challenge'        => self::b64url(hash('sha256', $verifier, true)),
             'code_challenge_method' => 'S256',
-        ], '', '&', PHP_QUERY_RFC3986);
+        ] + (filter_var($loginHint, FILTER_VALIDATE_EMAIL) ? ['login_hint' => $loginHint] : []), '', '&', PHP_QUERY_RFC3986);
     }
 
     /**

@@ -91,6 +91,8 @@ RewriteRule ^pomocne/generatorstopki/$ /modules/stopka/public/generator.php [QSA
 
 # ── Samodzielna zmiana haseł (logowanie jednokrotne + chmura, poczta): /nowehaslo/… → modules/nowe_haslo/router.php ──
 RewriteRule ^nowehaslo(/.*)?$ /modules/nowe_haslo/router.php [QSA,L]
+# ── Odzyskaj dostęp (FEER SSO: konto zawieszone przez Mietka, brak hasła po migracji, hasło startowe): /dostep/… → modules/dostep/router.php ──
+RewriteRule ^dostep(/.*)?$ /modules/dostep/router.php [QSA,L]
 
 # ── Gosposia: sprzątanie reklam i newsletterów ze skrzynki dPoczta: /pomocne/gosposia/… → modules/gosposia/router.php ──
 RewriteRule ^pomocne/gosposia(/.*)?$ /modules/gosposia/router.php [QSA,L]

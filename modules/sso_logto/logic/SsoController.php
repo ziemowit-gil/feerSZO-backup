@@ -503,7 +503,7 @@ final class SsoController
         if (current_user()) return Router::redirect($redirect !== '' ? $redirect : auth_default_landing());
         if (!LogtoOidc::enabled()) return $this->loginFail('Logowanie jednokrotne nie jest jeszcze włączone. Zaloguj się e-mailem i hasłem.');
         try {
-            return Router::redirect(LogtoOidc::authUrl($redirect));
+            return Router::redirect(LogtoOidc::authUrl($redirect, strtolower(trim((string)($_GET['hint'] ?? '')))));
         } catch (\Throwable $e) {
             error_log('[sso] logowanie Logto — start: ' . $e->getMessage());
             return $this->loginFail('Serwer logowania jednokrotnego nie odpowiada. Spróbuj za chwilę albo zaloguj się e-mailem i hasłem.');
@@ -549,7 +549,7 @@ final class SsoController
             return $this->loginFail('Nie ma konta w SZO z adresem ' . $email . '. Napisz do Helpdesku IT.', $c['redirect']);
         }
         $uid = (int)$user['id'];
-        if (empty($user['is_active'])) return $this->loginFail('Konto zostało dezaktywowane. Skontaktuj się z administratorem.', $c['redirect']);
+        if (empty($user['is_active'])) return $this->loginFail('Konto zostało dezaktywowane. Jeśli zawiesiliśmy je za brak logowania, odblokujesz je sam(a) na stronie ' . rtrim(APP_URL, '/') . '/dostep. W innym przypadku napisz do Helpdesku IT.', $c['redirect']);
         // Panel dydaktyka TI (2026-11-14 „pozwól już na jednokrotne albo logowanie kursanta”): logowanie jednokrotne ze strony
         // ti.feer.org.pl wraca na mostek karty30/ti/dydaktyk/sso_enter.php. Sesji SZO tu nie zakładamy, bo konta dydaktyk_ti
         // nie mają wstępu do SZO. Mostek dostaje jednorazowy znacznik z id konta i otwiera sesję panelu po obowiązkowym kodzie TOTP.
