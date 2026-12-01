@@ -6,7 +6,7 @@ $fmt = fn($d) => $d ? date('d.m.Y H:i:s', (int)strtotime((string)$d)) : '';
 $cls = ['w_toku' => 'primary', 'podpisana' => 'success', 'odrzucona' => 'danger', 'anulowana' => 'secondary', 'wygasla' => 'warning'];
 $scls = ['podpisal' => 'success', 'odrzucil' => 'danger', 'zaproszony' => 'primary', 'otworzyl' => 'info', 'czeka' => 'secondary'];
 $names = []; foreach ($signers as $s) $names[(int)$s['id']] = $s['name'];
-$evLabel = ['utworzono' => 'Utworzono', 'zaproszenie' => 'Wysłano zaproszenie', 'link_dla_zalogowanego' => 'Podpis z panelu SZO', 'otwarto' => 'Otwarto dokument',
+$evLabel = ['utworzono' => 'Utworzono', 'zaproszenie' => 'Wysłano zaproszenie', 'przypomnienie' => 'Wysłano przypomnienie', 'termin_nadawca' => 'Ostrzeżenie nadawcy przed terminem', 'link_dla_zalogowanego' => 'Podpis z panelu SZO', 'otwarto' => 'Otwarto dokument',
             'kod_wyslany' => 'Wysłano kod', 'kod_bledny' => 'Błędny kod', 'zmiana_kanalu' => 'Kod przełączony z SMS na e-mail', 'nowa_wersja' => 'Korekta danych: nowa wersja dokumentu', 'podpis_uniewazniony' => 'Podpis unieważniony po korekcie', 'podpisano' => 'Podpisano', 'odrzucono' => 'Odrzucono', 'anulowano' => 'Anulowano',
             'wygasla' => 'Upłynął termin', 'wszyscy_podpisali' => 'Wszyscy podpisali', 'dokument_koncowy' => 'Dokument końcowy z pieczęcią', 'pieczec_blad' => 'Błąd pieczęci',
             'finalizacja_blad' => 'Błąd składania dokumentu', 'wyslano_egzemplarze' => 'Wysłano egzemplarze'];
@@ -55,7 +55,7 @@ $seal = $e['seal_info'] ? json_decode((string)$e['seal_info'], true) : null;
         <td><?= $s['auth'] === 'sms' ? 'SMS' : 'e-mail' ?></td>
         <td><span class="badge text-bg-<?= $scls[$s['status']] ?? 'secondary' ?>"><?= h(ESign::SIGNER_STATUSES[$s['status']] ?? $s['status']) ?></span>
           <?php if ($s['decline_reason']): ?><div class="small text-danger">Powód: <?= h($s['decline_reason']) ?></div><?php endif; ?></td>
-        <td class="small"><?= $s['signed_at'] ? h($fmt($s['signed_at'])) . '<br>IP ' . h((string)$s['ip']) : '' ?></td>
+        <td class="small"><?= $s['signed_at'] ? h($fmt($s['signed_at'])) . '<br>IP ' . h((string)$s['ip']) : '' ?><?= !$s['signed_at'] && (int)($s['reminders'] ?? 0) + (empty($s['last_call_at']) ? 0 : 1) > 0 ? '<span class="text-body-secondary">przypomnienia: ' . ((int)$s['reminders'] + (empty($s['last_call_at']) ? 0 : 1)) . ', ostatnie ' . h($fmt($s['reminded_at'])) . '</span>' : '' ?></td>
         <td class="text-end"><?php if ($e['status'] === 'w_toku' && in_array($s['status'], ['zaproszony', 'otworzyl'], true)): ?>
           <form method="post" action="<?= h(route('esign.resend', ['id' => (int)$e['id'], 'sid' => (int)$s['id']])) ?>"><?= Router::csrfField() ?>
             <button class="btn btn-outline-primary btn-sm" aria-label="Wyślij ponownie zaproszenie do: <?= h($s['name']) ?>">Wyślij ponownie</button></form>

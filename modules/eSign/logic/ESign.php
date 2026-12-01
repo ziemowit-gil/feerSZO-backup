@@ -74,6 +74,11 @@ final class ESign
             ip VARCHAR(64), user_agent VARCHAR(400), at VARCHAR(19) NOT NULL, prev_hash CHAR(64), hash CHAR(64) NOT NULL
         )");
         db()->exec("CREATE INDEX IF NOT EXISTS idx_esign_events_env ON esign_events(envelope_id)");
+        // przypomnienia (modules/eSign/logic/ESignReminders.php): liczba, ostatnie, „ostatnia szansa” przed terminem
+        foreach (['reminders INTEGER NOT NULL DEFAULT 0', 'reminded_at VARCHAR(19)', 'last_call_at VARCHAR(19)'] as $col) {
+            try { db()->exec("ALTER TABLE esign_signers ADD COLUMN {$col}"); } catch (\Throwable $e) {}
+        }
+        try { db()->exec("ALTER TABLE esign_envelopes ADD COLUMN owner_warned_at VARCHAR(19)"); } catch (\Throwable $e) {}
     }
 
     // ── Odczyt ──────────────────────────────────────────────────────────────────
@@ -217,7 +222,8 @@ final class ESign
     }
 
     /** Wysyła (albo ponawia) zaproszenie z nowym linkiem. Zwraca link (do pokazania osobie zalogowanej, która sama podpisuje). */
-    public static function invite(int $signerId, bool $sendMail = true): string
+    /** $reminder — przypomnienie (inny temat i treść, zdarzenie „przypomnienie”); nowy link zastępuje poprzedni. */
+    public static function invite(int $signerId, bool $sendMail = true, bool $reminder = false): string
     {
         $s = db_one("SELECT * FROM esign_signers WHERE id = ?", [$signerId]);
         if (!$s) throw new RuntimeException('Brak podpisującego.');
@@ -231,9 +237,10 @@ final class ESign
             [hash('sha256', $token), $status, self::now(), $signerId]);
         $link = self::signUrl($token);
         if ($sendMail) {
-            $body = self::mailInvite($e, $s, $link);
-            mail_queue_add($s['email'], $s['name'], 'Prośba o podpisanie dokumentu: ' . $e['title'], $body['html'], $body['text'], 'esign', (int)$e['id'], '', true);
-            self::event((int)$e['id'], $signerId, 'zaproszenie', ['do' => self::maskEmail($s['email'])]);
+            $body = self::mailInvite($e, $s, $link, $reminder);
+            mail_queue_add($s['email'], $s['name'], ($reminder ? 'Przypomnienie: dokument czeka na Twój podpis — ' : 'Prośba o podpisanie dokumentu: ') . $e['title'],
+                $body['html'], $body['text'], 'esign', (int)$e['id'], '', true);
+            self::event((int)$e['id'], $signerId, $reminder ? 'przypomnienie' : 'zaproszenie', ['do' => self::maskEmail($s['email'])]);
         } else {
             self::event((int)$e['id'], $signerId, 'link_dla_zalogowanego', ['user_id' => (int)($s['user_id'] ?? 0)]);
         }
@@ -669,19 +676,23 @@ final class ESign
     public static function ip(): string { return mb_substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 64); }
     public static function now(): string { return date('Y-m-d H:i:s'); }
 
-    private static function mailInvite(array $e, array $s, string $link): array
+    private static function mailInvite(array $e, array $s, string $link, bool $reminder = false): array
     {
         $org = defined('ORG_NAME') ? ORG_NAME : 'Fundacja FEER';
         $msg = trim((string)$e['message']);
         $when = date('d.m.Y', (int)strtotime((string)$e['expires_at']));
+        $lead = $reminder
+            ? 'przypominamy, że dokument <b>„' . h($e['title']) . '”</b> od ' . h($e['created_by_name'] ?: $org) . ' wciąż czeka na Twój podpis w formie dokumentowej. Ten link zastępuje poprzedni.'
+            : h($e['created_by_name'] ?: $org) . ' prosi o podpisanie dokumentu <b>„' . h($e['title']) . '”</b> w formie dokumentowej.';
         $html = '<p>' . h($s['name']) . ',</p>'
-            . '<p>' . h($e['created_by_name'] ?: $org) . ' prosi o podpisanie dokumentu <b>„' . h($e['title']) . '”</b> w formie dokumentowej.</p>'
+            . '<p>' . $lead . '</p>'
             . ($msg !== '' ? '<blockquote style="border-left:3px solid #1E6DFF;margin:0 0 12px;padding:4px 12px;color:#333">' . nl2br(h($msg)) . '</blockquote>' : '')
             . '<p><a href="' . h($link) . '" style="display:inline-block;background:#1E6DFF;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none;font-weight:bold">Przeczytaj i podpisz</a></p>'
             . '<p>Podpis potwierdzisz kodem ' . ($s['auth'] === 'sms' ? 'SMS wysłanym na numer ' . h(self::maskPhone($s['phone'])) : 'wysłanym na ten adres e-mail') . '. Nie potrzebujesz konta ani instalowania programów. Link jest ważny do ' . $when . '.</p>'
             . '<p style="color:#555;font-size:13px">Jeśli link się nie otwiera, skopiuj go do przeglądarki:<br>' . h($link) . '</p>'
             . '<p style="color:#555;font-size:13px">Nie spodziewasz się tej wiadomości? Zignoruj ją — bez kodu nikt nie podpisze dokumentu w Twoim imieniu.</p>';
-        $text = $s['name'] . ",\n\n" . ($e['created_by_name'] ?: $org) . ' prosi o podpisanie dokumentu „' . $e['title'] . "” w formie dokumentowej.\n\n"
+        $text = $s['name'] . ",\n\n" . ($reminder ? 'przypominamy, że dokument „' . $e['title'] . "” wciąż czeka na Twój podpis w formie dokumentowej. Ten link zastępuje poprzedni.\n\n"
+                                               : ($e['created_by_name'] ?: $org) . ' prosi o podpisanie dokumentu „' . $e['title'] . "” w formie dokumentowej.\n\n")
             . ($msg !== '' ? $msg . "\n\n" : '') . "Przeczytaj i podpisz: {$link}\n\nPodpis potwierdzisz kodem " . ($s['auth'] === 'sms' ? 'SMS.' : 'e-mail.') . " Link jest ważny do {$when}.";
         return ['html' => $html, 'text' => $text];
     }

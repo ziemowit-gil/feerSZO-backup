@@ -163,6 +163,20 @@ final class ESignPanelController
         return null;
     }
 
+    /** Ustawienia przypomnień o niepodpisanych dokumentach (agent CRON esign_reminders). */
+    public function remindSettings(): ?string
+    {
+        if (!is_admin()) { $this->flash('danger', 'Tylko administrator.'); header('Location: ' . route('esign.index'), true, 303); return null; }
+        require_once __DIR__ . '/ESignReminders.php';
+        $on = !empty($_POST['enabled']); $every = (int)($_POST['every'] ?? 3); $max = (int)($_POST['max'] ?? 3);
+        ESignReminders::save($on, $every, $max);
+        if (function_exists('audit_log')) { try { audit_log('esign.reminders', ['on' => $on, 'every' => $every, 'max' => $max]); } catch (\Throwable $e) {} }
+        $c = ESignReminders::settings();
+        $this->flash('success', $c['enabled'] ? 'Przypomnienia włączone: co ' . $c['every'] . ' dni, najwyżej ' . $c['max'] . ' razy, plus ostatnie na ' . ESignReminders::LAST_CALL_DAYS . ' dni przed terminem.' : 'Przypomnienia wyłączone.');
+        header('Location: ' . route('esign.index'), true, 303);
+        return null;
+    }
+
     // ── pomocnicze ──
 
     /** Wiersze podpisujących z formularza (tablice signer[name][], …). */

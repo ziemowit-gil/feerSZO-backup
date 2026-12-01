@@ -32,6 +32,7 @@ $r->group(['auth', 'role:admin,editor'], function (Router $r) {
     $r->post('/podpis/panel/{id}/podpisz',       [ESignPanelController::class, 'signSelf'])->name('esign.signSelf');
     $r->post('/podpis/panel/{id}/odbuduj',       [ESignPanelController::class, 'rebuild'])->name('esign.rebuild');
     $r->post('/podpis/panel/kody-sms',           [ESignPanelController::class, 'smsToggle'])->name('esign.sms');
+    $r->post('/podpis/panel/przypomnienia',      [ESignPanelController::class, 'remindSettings'])->name('esign.remind');
     $r->get('/podpis/panel/{id}/koryguj',        [ESignCorrectController::class, 'panelForm'])->name('esign.panelCorrect');
     $r->post('/podpis/panel/{id}/koryguj',       [ESignCorrectController::class, 'panelSave']);
 });

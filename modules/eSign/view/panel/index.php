@@ -20,6 +20,14 @@ $cls = ['w_toku' => 'primary', 'podpisana' => 'success', 'odrzucona' => 'danger'
     <span>Kody do podpisu idą e-mailem. Kody SMS: <b><?= $smsOn ? 'włączone (wybierane przy osobie)' : 'wyłączone' ?></b>.</span>
     <input type="hidden" name="on" value="<?= $smsOn ? '0' : '1' ?>"><button class="btn btn-outline-secondary btn-sm"><?= $smsOn ? 'Wyłącz SMS' : 'Włącz SMS' ?></button>
   </form>
+  <?php require_once dirname(__DIR__, 2) . '/logic/ESignReminders.php'; $rc = ESignReminders::settings(); ?>
+  <form method="post" action="<?= h(route('esign.remind')) ?>" class="d-flex flex-wrap align-items-end gap-2 small mb-3 p-2 border rounded bg-light"><?= Router::csrfField() ?>
+    <div class="form-check me-2 mb-1"><input class="form-check-input" type="checkbox" name="enabled" value="1" id="rm-on"<?= $rc['enabled'] ? ' checked' : '' ?>><label class="form-check-label" for="rm-on">Przypomnienia o niepodpisanych dokumentach</label></div>
+    <div><label class="form-label mb-0" for="rm-every">co ile dni</label><input class="form-control form-control-sm" style="width:5rem" type="number" min="1" max="30" id="rm-every" name="every" value="<?= (int)$rc['every'] ?>"></div>
+    <div><label class="form-label mb-0" for="rm-max">najwyżej razy</label><input class="form-control form-control-sm" style="width:5rem" type="number" min="0" max="10" id="rm-max" name="max" value="<?= (int)$rc['max'] ?>" aria-describedby="rm-h"></div>
+    <button class="btn btn-outline-secondary btn-sm">Zapisz</button>
+    <span id="rm-h" class="text-body-secondary w-100">Codziennie ok. 9:00. Każde przypomnienie ma nowy link. Dodatkowo ostatnie <?= ESignReminders::LAST_CALL_DAYS ?> dni przed terminem, a nadawca dostaje wtedy listę osób, które nie podpisały.</span>
+  </form>
   <?php endif; ?>
   <form method="get" action="<?= h(route('esign.index')) ?>" class="d-flex flex-wrap gap-2 align-items-end mb-3">
     <div><label class="form-label small mb-0" for="f-q">Szukaj</label><input class="form-control form-control-sm" id="f-q" name="q" value="<?= h($q) ?>" placeholder="tytuł, numer, osoba"></div>

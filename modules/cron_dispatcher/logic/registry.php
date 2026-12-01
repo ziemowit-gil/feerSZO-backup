@@ -325,6 +325,11 @@ function cron_dispatcher_registry(): array
             'interval' => 82800,        // 23 h: start o 8:00 bez dryfu
             'schedule' => [8, 9],       // okno 8:00–9:00 — przypomnienia o wygasających domenach i hostingu kursantów TI (e-mail + zestawienie dla admina)
         ],
+        'esign_reminders' => [
+            'file'     => $cronDir . '/agents/esignReminders.php',
+            'interval' => 82800,        // 23 h: start o 9:00 bez dryfu
+            'schedule' => [9, 10],      // okno 9:00–10:00 — przypomnienia o niepodpisanych dokumentach (/podpis) i ostrzeżenie nadawcy przed terminem
+        ],
         'ti_auto_rm' => [
             'file'     => $cronDir . '/agents/tiAutoRm.php',
             'interval' => 82800,        // 23 h: start o 6:00 bez dryfu
