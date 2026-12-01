@@ -1025,29 +1025,72 @@ $current_review = $current_key ? edok_step_review_fields($current_key, $doc) : [
         <p class="tw-text-sm tw-text-slate-500 tw-mb-0">Nie uzupełniono — wymagane przed zaakceptowaniem etapu „Dekretacja i alokacja kosztów lub przychodu”.</p>
         <?php endif; ?>
         <?php require_once __DIR__ . '/../modules/edok_podzial/logic/edokPodzial.php'; edokPodzialMigrate();
+        require_once __DIR__ . '/../modules/edok_przeniesienia/logic/edokPrzeniesienia.php';
+        // Jedno wejście do zmian dekretacji (polecenie 2026-12-01): „Zmień dekretację”. Gdy można edytować — od razu okienko
+        // z działaniami i podziałem; gdy dekretacja zatwierdzona — wybór: przeniesienie kosztu, rozrachunek, reklasyfikacja (administrator).
         $rozr = (int)(db_one("SELECT rozrachunek FROM edok_documents WHERE id = ?", [$id])['rozrachunek'] ?? 0) === 1;
-        if (($doc['kierunek'] ?? 'wydatek') !== 'przychod' && !in_array($doc['status'], ['odrzucony', 'wycofany'], true) && (is_admin() || edok_has_role('upload') || edok_has_role('dekretacja'))): ?>
+        $dkRole = is_admin() || edok_has_role('upload') || edok_has_role('dekretacja');
+        $dkLive = !in_array($doc['status'], ['odrzucony', 'wycofany'], true) && abs(_edok_kwota_float((string)$doc['kwota_brutto'])) >= 0.01;
+        [$pdzOk, $pdzPin] = edokPodzialMozna($doc);
+        $dkEdit   = $dkRole && $dkLive && $pdzOk;
+        $dkPrz    = $dkLive && edokPrzCanMove() && edokPrzDocBlocked($doc) === null;
+        $dkRozr   = $dkRole && $dkLive && ($doc['kierunek'] ?? 'wydatek') !== 'przychod' && !$rozr;
+        $dkReklas = is_admin() && $dkLive;
+        ?>
+        <?php if ($rozr): ?>
         <form method="post" class="tw-mt-2 tw-text-sm">
-          <input type="hidden" name="_csrf" value="<?= csrf_token() ?>"><input type="hidden" name="action" value="rozrachunek"><input type="hidden" name="on" value="<?= $rozr ? '' : '1' ?>">
-          <?php if ($rozr): ?>
-          <span class="badge text-bg-info">Rozrachunek, nie koszt</span> <button type="submit" class="btn btn-link btn-sm p-0">licz jako koszt</button>
+          <input type="hidden" name="_csrf" value="<?= csrf_token() ?>"><input type="hidden" name="action" value="rozrachunek"><input type="hidden" name="on" value="">
+          <span class="badge text-bg-info">Rozrachunek, nie koszt</span><?php if ($dkRole): ?> <button type="submit" class="btn btn-link btn-sm p-0">licz jako koszt</button><?php endif; ?>
           <?= edokRozrachunekHtml($doc) ?>
-          <?php else: ?>
-          <button type="submit" class="btn btn-link btn-sm p-0" title="Np. przelew PIT-4R albo ZUS części pracownika: kwota jest już w brutto wynagrodzeń"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Oznacz: rozrachunek, nie koszt</button>
-          <?php if (edokPodzialZusUsRodzaj($doc) !== ''): ?><span class="tw-text-xs tw-text-slate-500">(przelew <?= edokPodzialZusUsRodzaj($doc) === 'pit' ? 'PIT' : 'ZUS' ?>: sprawdź z księgową)</span><?php endif; ?>
-          <?php endif; ?>
         </form>
         <?php endif; ?>
-        <?php [$pdzOk, $pdzPin] = edokPodzialMozna($doc);
-        if ($pdzOk && (is_admin() || edok_has_role('upload') || edok_has_role('dekretacja')) && abs(_edok_kwota_float((string)$doc['kwota_brutto'])) >= 0.01): ?>
-        <button type="button" class="btn btn-link btn-sm p-0 tw-mt-2" data-bs-toggle="modal" data-bs-target="#podzialModal"><i class="bi bi-diagram-3" aria-hidden="true"></i> <?= edokPodzialGet($id) ? 'Zmień podział na działania' : 'Podziel kwotę na kilka działań' ?></button>
+        <?php if ($dkEdit || $dkPrz || $dkRozr || $dkReklas): ?>
+        <button type="button" class="edok-btn edok-btn-ghost tw-mt-3" data-bs-toggle="modal" data-bs-target="<?= $dkEdit ? '#podzialModal' : '#dekChooser' ?>"><i class="bi bi-journal-bookmark" aria-hidden="true"></i> Zmień dekretację</button>
+        <?php endif; ?>
+        <?php if (!$dkEdit && ($dkPrz || $dkRozr || $dkReklas)): ?>
+        <div class="modal fade" id="dekChooser" tabindex="-1" aria-labelledby="dekChooserT" aria-hidden="true">
+          <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content" style="border:0;border-top:6px solid #1E6DFF;border-radius:0">
+              <div class="modal-header"><h2 class="modal-title h6 mb-0" id="dekChooserT">Zmień dekretację <?= h($doc['number']) ?></h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zamknij"></button></div>
+              <div class="modal-body">
+                <p class="small text-muted">Dekretacja jest zatwierdzona, więc zwykła edycja nie jest możliwa. Wybierz, co chcesz zrobić.</p>
+                <div class="list-group">
+                  <?php if ($dkPrz): ?>
+                  <button type="button" class="list-group-item list-group-item-action" data-dek-next="#przAddModal"><strong><i class="bi bi-arrow-left-right" aria-hidden="true"></i> Przenieś część kosztu</strong><div class="small text-muted">Na inne działanie, z uzasadnieniem i PIN-em. Dekretacja zostaje, przeniesienie trafia do rejestru.</div></button>
+                  <?php endif; ?>
+                  <?php if ($dkRozr): ?>
+                  <form method="post" class="m-0"><input type="hidden" name="_csrf" value="<?= csrf_token() ?>"><input type="hidden" name="action" value="rozrachunek"><input type="hidden" name="on" value="1">
+                    <button type="submit" class="list-group-item list-group-item-action w-100 text-start"><strong><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Rozrachunek, nie koszt</strong><div class="small text-muted">Np. ZUS części pracownika: kwota jest już w brutto rachunków, nie liczy się drugi raz.</div></button></form>
+                  <?php endif; ?>
+                  <?php if ($dkReklas): ?>
+                  <button type="button" class="list-group-item list-group-item-action" data-dek-next="#reklasModal"><strong class="text-danger"><i class="bi bi-shield-exclamation" aria-hidden="true"></i> Reklasyfikacja (wyjątek, administrator)</strong><div class="small text-muted">Zmiana działań mimo zatwierdzonej dekretacji, z powodem i PIN-em.</div></button>
+                  <?php endif; ?>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <script>
+        document.addEventListener('DOMContentLoaded', function () {
+          var ch = document.getElementById('dekChooser'); if (!ch) return; document.body.appendChild(ch);
+          ch.querySelectorAll('[data-dek-next]').forEach(function (b) {
+            b.addEventListener('click', function () {
+              var next = document.querySelector(b.dataset.dekNext); if (!next) return;
+              ch.addEventListener('hidden.bs.modal', function h() { ch.removeEventListener('hidden.bs.modal', h); bootstrap.Modal.getOrCreateInstance(next).show(); });
+              bootstrap.Modal.getOrCreateInstance(ch).hide();
+            });
+          });
+        });
+        </script>
+        <?php endif; ?>
+        <?php if ($dkEdit): ?>
         <div class="modal fade" id="podzialModal" tabindex="-1" aria-labelledby="podzialModalT" aria-hidden="true">
           <div class="modal-dialog modal-dialog-centered modal-lg">
             <form method="post" class="modal-content" style="border:0;border-top:6px solid #1E6DFF;border-radius:0">
               <input type="hidden" name="_csrf" value="<?= csrf_token() ?>"><input type="hidden" name="action" value="podzial_save">
-              <div class="modal-header"><h2 class="modal-title h6 mb-0" id="podzialModalT">Dekretacja z podziałem kwoty: <?= h($doc['kwota_brutto']) ?> <?= h($doc['waluta'] ?: 'PLN') ?></h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Anuluj"></button></div>
+              <div class="modal-header"><h2 class="modal-title h6 mb-0" id="podzialModalT">Dekretacja: <?= h($doc['kwota_brutto']) ?> <?= h($doc['waluta'] ?: 'PLN') ?></h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Anuluj"></button></div>
               <div class="modal-body">
-                <p class="small text-muted">Wybierz działania i wpisz kwotę brutto każdej części. Wiersz bez kwoty dostanie resztę. Suma musi być równa kwocie dokumentu.</p>
+                <p class="small text-muted">Wybierz działanie. Żeby podzielić kwotę, dodaj kolejne działanie i wpisz kwoty części (wiersz bez kwoty dostanie resztę). Rozrachunek (składowa rachunków) jest na końcu listy.</p>
                 <?php $pdzZus = $doc['rodzaj_dzialalnosci'] === '' ? edokPodzialZusUs($doc) : null;
                 $pdzRows = edokPodzialGet($id) ?: ($doc['rodzaj_dzialalnosci'] !== '' ? [['rodzaj' => $doc['rodzaj_dzialalnosci'], 'projekt' => $doc['projekt'], 'kwota' => null]] : ($pdzZus['rows'] ?? []));
                 if ($pdzZus): ?><p class="small text-success"><i class="bi bi-lightbulb" aria-hidden="true"></i> Podpowiedź: podział <?= h($pdzZus['why']) ?>.</p><?php endif;
@@ -1062,8 +1105,7 @@ $current_review = $current_key ? edok_step_review_fields($current_key, $doc) : [
           </div>
         </div>
         <script>document.addEventListener('DOMContentLoaded', function () { var m = document.getElementById('podzialModal'); if (m) document.body.appendChild(m); });</script>
-        <?php elseif (is_admin() && !in_array($doc['status'], ['odrzucony', 'wycofany'], true) && abs(_edok_kwota_float((string)$doc['kwota_brutto'])) >= 0.01): ?>
-        <button type="button" class="btn btn-link btn-sm p-0 tw-mt-2 text-danger" data-bs-toggle="modal" data-bs-target="#reklasModal"><i class="bi bi-shield-exclamation" aria-hidden="true"></i> Reklasyfikacja (wyjątek, administrator)</button>
+        <?php elseif ($dkReklas): ?>
         <div class="modal fade" id="reklasModal" tabindex="-1" aria-labelledby="reklasModalT" aria-hidden="true">
           <div class="modal-dialog modal-dialog-centered modal-lg">
             <form method="post" class="modal-content" style="border:0;border-top:6px solid #a20025;border-radius:0">

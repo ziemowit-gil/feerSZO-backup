@@ -21,6 +21,7 @@ $przUrl   = APP_URL . '/modules/edok_przeniesienia/router.php?_route=';
 $przProj  = edokPrzProjekty();
 $przBase  = edokPrzKey((string)$doc['rodzaj_dzialalnosci'], (string)$doc['projekt']);
 ?>
+<?php if ($przAll): /* karta tylko gdy są przeniesienia; okienko dodawania otwiera „Zmień dekretację” */ ?>
 <div class="edok-card" id="przeniesienia">
   <div class="edok-card__hd"><i class="bi bi-arrow-left-right" aria-hidden="true"></i> Przeniesienia kosztu</div>
   <div class="edok-card__bd">
@@ -56,10 +57,11 @@ $przBase  = edokPrzKey((string)$doc['rodzaj_dzialalnosci'], (string)$doc['projek
     <?php endif; ?>
 
     <?php if ($przCan): ?>
-    <button type="button" class="edok-btn edok-btn-ghost" data-bs-toggle="modal" data-bs-target="#przAddModal"><i class="bi bi-arrow-left-right" aria-hidden="true"></i> Przenieś koszt</button>
+    <?php if ($przCan): ?><p class="tw-text-xs tw-text-slate-500 tw-mb-0">Kolejne przeniesienie: „Zmień dekretację” w ramce Dekretacja.</p><?php endif; ?>
     <?php endif; ?>
   </div>
 </div>
+<?php endif; ?>
 
 <?php if ($przCan): ?>
 <div class="modal fade" id="przAddModal" tabindex="-1" aria-labelledby="przAddTitle" aria-hidden="true">
