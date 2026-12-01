@@ -355,10 +355,12 @@ final class ESign
     }
 
     /** Sprawdza kod i składa podpis. Zwraca true, gdy po tym podpisie dokument jest kompletny. */
-    public static function sign(array $env, array $signer, string $code, bool $readConfirmed): bool
+    /** $formAck — osoba potwierdziła w okienku przed podpisem, że rozumie, czym jest forma dokumentowa (zapis w dzienniku zdarzenia „podpisano”). */
+    public static function sign(array $env, array $signer, string $code, bool $readConfirmed, bool $formAck = true): bool
     {
         if (!self::isTurn($env, $signer)) throw new RuntimeException('Teraz nie można podpisać tego dokumentu.');
         if (!$readConfirmed) throw new InvalidArgumentException('Zaznacz, że zapoznałeś się z treścią dokumentu.');
+        if (!$formAck) throw new InvalidArgumentException('Przed podpisem potwierdź, że rozumiesz, czym jest podpis w formie dokumentowej.');
         $s = db_one("SELECT * FROM esign_signers WHERE id = ?", [(int)$signer['id']]);
         if (empty($s['otp_hash'])) throw new RuntimeException('Najpierw wyślij kod.');
         if ((int)$s['otp_expires'] < time()) throw new RuntimeException('Kod wygasł. Wyślij nowy.');
@@ -377,7 +379,7 @@ final class ESign
         $signHash = hash('sha256', json_encode([$env['public_code'], (int)$s['id'], $s['name'], $s['email'], $s['phone'], $s['auth'], $docHash, $now, $ip, $ua], JSON_UNESCAPED_UNICODE));
         db_exec("UPDATE esign_signers SET status = 'podpisal', signed_at = ?, ip = ?, user_agent = ?, doc_sha256 = ?, sign_hash = ?, otp_hash = NULL WHERE id = ?",
             [$now, $ip, $ua, $docHash, $signHash, (int)$s['id']]);
-        self::event((int)$env['id'], (int)$s['id'], 'podpisano', ['sha256' => $docHash, 'kanal' => $s['auth'], 'podpis' => $signHash]);
+        self::event((int)$env['id'], (int)$s['id'], 'podpisano', ['sha256' => $docHash, 'kanal' => $s['auth'], 'podpis' => $signHash, 'pouczenie_forma_dokumentowa' => 'potwierdzone']);
         self::advance((int)$env['id']);
         $after = self::envelope((int)$env['id']);
         return $after && $after['status'] === 'podpisana';

@@ -59,7 +59,8 @@ $stateTxt = ['done' => 'zrobione', 'current' => 'bieżący krok', 'next' => 'nas
             <button class="btn btn-primary w-100" type="submit"><i class="bi bi-send" aria-hidden="true"></i> Wyślij kod</button>
           </form>
         <?php else: ?>
-          <form method="post" action="<?= h($u('esign.doSign')) ?>" novalidate><?= Router::csrfField() ?>
+          <form method="post" action="<?= h($u('esign.doSign')) ?>" id="signForm" novalidate><?= Router::csrfField() ?>
+            <input type="hidden" name="forma_ack" id="formaAck" value="">
             <div class="form-check mb-1">
               <input class="form-check-input" type="checkbox" name="read" value="1" id="read" required aria-describedby="readHelp">
               <label class="form-check-label small" for="read">Zapoznałem(-am) się z treścią dokumentu i składam pod nim oświadczenie woli w formie dokumentowej.</label>
@@ -68,7 +69,9 @@ $stateTxt = ['done' => 'zrobione', 'current' => 'bieżący krok', 'next' => 'nas
             <label class="form-label fw-semibold small" for="code">Kod z <?= $me['auth'] === 'sms' ? 'SMS' : 'e-maila' ?></label>
             <input class="form-control es-code mb-1" type="text" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required aria-describedby="codeHelp">
             <div id="codeHelp" class="form-text mb-2">6 cyfr, ważny 10 minut.</div>
-            <button class="btn btn-primary w-100" type="submit"><i class="bi bi-pen" aria-hidden="true"></i> Podpisuję</button>
+            <noscript><div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="forma_ack" value="1" id="formaAckNs">
+              <label class="form-check-label small" for="formaAckNs">Rozumiem, czym jest podpis w formie dokumentowej (art. 77<sup>2</sup> Kodeksu cywilnego): wpisanie kodu jest moim podpisem i wiąże mnie treścią dokumentu.</label></div></noscript>
+            <button class="btn btn-primary w-100" type="submit" id="signBtn"><i class="bi bi-pen" aria-hidden="true"></i> Podpisuję</button>
           </form>
           <form method="post" action="<?= h($u('esign.otp')) ?>" class="mt-2"><?= Router::csrfField() ?>
             <button class="btn btn-link btn-sm p-0" type="submit">Nie dostałem(-am) kodu — wyślij ponownie</button>
@@ -137,4 +140,61 @@ $stateTxt = ['done' => 'zrobione', 'current' => 'bieżący krok', 'next' => 'nas
     </section>
   </div>
 </div>
+<?php if ($active && $otpSent): ?>
+<!-- okienko przed podpisem: czym jest forma dokumentowa (natywny <dialog>: fokus zostaje w okienku, Esc zamyka) -->
+<dialog id="formaDlg" class="border-0 p-0 shadow" aria-labelledby="formaDlgH" aria-describedby="formaDlgD" style="max-width:40rem;width:calc(100% - 2rem)">
+  <div class="p-4">
+    <h2 id="formaDlgH" class="h5 mb-3" tabindex="-1">Zanim podpiszesz: forma dokumentowa</h2>
+    <div id="formaDlgD" class="small">
+      <p>Podpisujesz dokument „<?= h($env['title']) ?>” w <b>formie dokumentowej</b> (art. 77<sup>2</sup> i 77<sup>3</sup> Kodeksu cywilnego). To oświadczenie woli złożone w postaci dokumentu, który pozwala ustalić, kto je złożył.</p>
+      <ul class="ps-3">
+        <li class="mb-1"><b>Twoim podpisem jest wpisanie kodu</b> wysłanego <?= $me['auth'] === 'sms' ? 'SMS-em na Twój telefon' : 'na Twój adres e-mail' ?>. Kod potwierdza, że oświadczenie składasz Ty. Nie przekazuj go nikomu.</li>
+        <li class="mb-1"><b>Podpis wiąże Cię treścią dokumentu</b>, tak jak umowa zawarta w inny sposób, jeżeli przepisy nie wymagają dla niej formy szczególnej.</li>
+        <li class="mb-1">To <b>nie jest</b> kwalifikowany podpis elektroniczny ani podpis zaufany. Nie zastępuje formy pisemnej tam, gdzie wymaga jej prawo.</li>
+        <li class="mb-1">System zapisuje: imię i nazwisko, czas, adres IP, przeglądarkę, sposób wysłania kodu i skrót SHA-256 dokumentu. Po podpisach wszystkich osób plik dostaje kartę podpisów i pieczęć systemową, a Ty swój egzemplarz e-mailem.</li>
+        <li class="mb-1">Jeśli nie zgadzasz się z treścią, nie podpisuj. Możesz odrzucić dokument z uzasadnieniem albo napisać do nadawcy.</li>
+      </ul>
+    </div>
+    <div class="form-check mt-3">
+      <input class="form-check-input" type="checkbox" id="formaDlgOk" aria-describedby="formaDlgErr">
+      <label class="form-check-label" for="formaDlgOk">Rozumiem, czym jest podpis w formie dokumentowej, i chcę podpisać ten dokument.</label>
+      <div id="formaDlgErr" class="invalid-feedback">Zaznacz, że rozumiesz, czym jest forma dokumentowa — bez tego nie złożysz podpisu.</div>
+    </div>
+    <div class="d-flex flex-wrap justify-content-end gap-2 mt-3">
+      <button type="button" class="btn btn-outline-secondary" id="formaDlgBack">Wróć do dokumentu</button>
+      <button type="button" class="btn btn-primary" id="formaDlgGo"><i class="bi bi-pen" aria-hidden="true"></i> Rozumiem i podpisuję</button>
+    </div>
+  </div>
+</dialog>
+<style>#formaDlg::backdrop{background:rgba(20,24,31,.55)}</style>
+<script>
+(function () {
+  var form = document.getElementById('signForm'), dlg = document.getElementById('formaDlg');
+  if (!form || !dlg) return;
+  var ack = document.getElementById('formaAck'), ok = document.getElementById('formaDlgOk'), btn = document.getElementById('signBtn');
+  if (typeof dlg.showModal !== 'function') {   // bardzo stara przeglądarka bez <dialog>: zwykłe pytanie z tym samym sensem
+    form.addEventListener('submit', function (ev) {
+      if (ack.value === '1') return;
+      if (window.confirm('Podpis w formie dokumentowej: wpisanie kodu jest Twoim podpisem i wiąże Cię treścią dokumentu. To nie jest kwalifikowany podpis elektroniczny. System zapisuje czas, adres IP i skrót dokumentu. Czy rozumiesz to i chcesz podpisać?')) ack.value = '1';
+      else ev.preventDefault();
+    });
+    return;
+  }
+  form.addEventListener('submit', function (ev) {
+    if (ack.value === '1') return;
+    ev.preventDefault();
+    ok.checked = false; ok.classList.remove('is-invalid'); ok.removeAttribute('aria-invalid');
+    dlg.showModal();
+    document.getElementById('formaDlgH').focus();
+  });
+  document.getElementById('formaDlgGo').addEventListener('click', function () {
+    if (!ok.checked) { ok.classList.add('is-invalid'); ok.setAttribute('aria-invalid', 'true'); ok.focus(); return; }
+    ack.value = '1'; dlg.close(); form.submit();
+  });
+  ok.addEventListener('change', function () { if (ok.checked) { ok.classList.remove('is-invalid'); ok.setAttribute('aria-invalid', 'false'); } });
+  document.getElementById('formaDlgBack').addEventListener('click', function () { dlg.close(); });
+  dlg.addEventListener('close', function () { if (ack.value !== '1' && btn) btn.focus(); });
+})();
+</script>
+<?php endif; ?>
 <?php esignFoot();

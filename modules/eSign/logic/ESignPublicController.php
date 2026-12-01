@@ -59,7 +59,7 @@ final class ESignPublicController
         $x = ESign::byToken($token);
         if (!$x) return $this->gone();
         try {
-            $done = ESign::sign($x['envelope'], $x['signer'], (string)($_POST['code'] ?? ''), !empty($_POST['read']));
+            $done = ESign::sign($x['envelope'], $x['signer'], (string)($_POST['code'] ?? ''), !empty($_POST['read']), !empty($_POST['forma_ack']));
             $this->flash('success', $done
                 ? 'Dziękujemy. Dokument podpisały już wszystkie osoby — podpisany plik wysłaliśmy e-mailem i możesz go pobrać poniżej.'
                 : 'Dziękujemy, Twój podpis został złożony. Gdy podpiszą pozostałe osoby, dostaniesz e-mailem podpisany dokument.');
