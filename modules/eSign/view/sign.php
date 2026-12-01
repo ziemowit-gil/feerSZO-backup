@@ -45,12 +45,22 @@ $stateTxt = ['done' => 'zrobione', 'current' => 'bieżący krok', 'next' => 'nas
         </ol>
       </div></nav>
 
+      <?php if ($done || $env['status'] === 'podpisana'): ?>
+      <!-- ekran po podpisie -->
+      <section class="card mb-3 es-done" id="kod" aria-labelledby="hAct" tabindex="-1"><div class="card-body text-center">
+        <i class="bi bi-check-circle es-done-ico" aria-hidden="true"></i>
+        <h2 id="hAct" class="h5 mt-2 mb-1"><?= $final ? 'Dokument podpisany' : 'Twój podpis został złożony' ?></h2>
+        <p class="small text-body-secondary mb-3"><?= $final
+            ? 'Podpisały wszystkie osoby. Plik ma kartę podpisów i pieczęć systemową. Kopię wysłaliśmy też e-mailem.'
+            : 'Podpisano ' . h($fmt($me['signed_at'])) . '. Gdy podpiszą pozostałe osoby, dostaniesz e-mailem podpisany dokument.' ?></p>
+        <?php if ($final): ?><a class="btn btn-primary w-100" href="<?= h($u('esign.pdf')) ?>?pobierz=1"><i class="bi bi-download" aria-hidden="true"></i> Pobierz podpisany dokument</a><?php endif; ?>
+        <p class="small mb-0 mt-2">Numer do weryfikacji: <span class="font-monospace"><?= h($env['public_code']) ?></span></p>
+      </div></section>
+      <?php else: ?>
       <section class="card mb-3 border-primary" id="kod" aria-labelledby="hAct"><div class="card-body">
         <h2 id="hAct" class="es-label"><?= $active ? 'Bieżący krok' : 'Stan' ?></h2>
         <?php if ($env['status'] !== 'w_toku'): ?>
-          <p class="mb-0 small"><?= $env['status'] === 'podpisana' ? 'Dokument podpisały wszystkie osoby. Podpisany plik pobierzesz niżej.' : 'Ten dokument jest: ' . h(mb_strtolower(ESign::STATUSES[$env['status']] ?? $env['status'])) . '. Nie można go już podpisać.' ?></p>
-        <?php elseif ($done): ?>
-          <p class="mb-0 small">Podpisałeś(-aś) <?= h($fmt($me['signed_at'])) ?>. Gdy podpiszą pozostałe osoby, dostaniesz e-mailem podpisany dokument.</p>
+          <p class="mb-0 small"><?= 'Ten dokument jest: ' . h(mb_strtolower(ESign::STATUSES[$env['status']] ?? $env['status'])) . '. Nie można go już podpisać.' ?></p>
         <?php elseif (!$turn): ?>
           <p class="mb-0 small">Na razie podpisują inne osoby. Wyślemy Ci wiadomość, gdy przyjdzie Twoja kolej.</p>
         <?php elseif (!$otpSent): ?>
@@ -83,6 +93,7 @@ $stateTxt = ['done' => 'zrobione', 'current' => 'bieżący krok', 'next' => 'nas
           <?php endif; ?>
         <?php endif; ?>
       </div></section>
+      <?php endif; ?>
 
       <section class="card mb-3" aria-labelledby="hInfo"><div class="card-body">
         <h2 id="hInfo" class="es-label">Informacje</h2>
@@ -205,4 +216,5 @@ $stateTxt = ['done' => 'zrobione', 'current' => 'bieżący krok', 'next' => 'nas
 })();
 </script>
 <?php endif; ?>
+<?php if ($done || $env['status'] === 'podpisana'): ?><script>(function(){var d=document.querySelector('.es-done');if(d&&window.innerWidth<992)d.focus();})();</script><?php endif; ?>
 <?php esignFoot();

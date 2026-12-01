@@ -43,6 +43,7 @@ body{letter-spacing:.005em}
 .es-steps{counter-reset:s;list-style:none;padding:0;margin:0}.es-steps li{display:flex;gap:.6rem;align-items:flex-start;padding:.35rem 0}
 .es-steps .n{flex:none;width:1.5rem;height:1.5rem;border-radius:2px;display:inline-flex;align-items:center;justify-content:center;font-size:.8rem;font-weight:700;background:#e9ecef;color:#333}
 .es-steps .on .n{background:#0F4FD1;color:#fff}.es-steps .ok .n{background:#198754;color:#fff}
+.es-done{border-top:3px solid #198754!important}.es-done-ico{font-size:2.6rem;color:#198754}
 .es-code{max-width:12rem;font-size:1.4rem;letter-spacing:.35em;text-align:center;font-variant-numeric:tabular-nums}
 </style></head><body>
 <header class="es-top py-2 px-3 d-flex flex-wrap justify-content-between align-items-center gap-2"><span><span class="org"><?= h($org) ?></span> <span class="sub ms-2">Podpis dokumentu w formie dokumentowej</span></span><span class="sub"><i class="bi bi-shield-lock" aria-hidden="true"></i> Połączenie szyfrowane · podpis kodem jednorazowym</span></header>

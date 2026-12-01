@@ -17,9 +17,15 @@ final class ESignPanelController
         $status = (string)($_GET['status'] ?? '');
         $q = trim((string)($_GET['q'] ?? ''));
         $list = ESign::envelopes($status, $q);
-        $counts = [];
-        foreach ($list as $e) $counts[(int)$e['id']] = db_one("SELECT COUNT(*) AS n, SUM(CASE WHEN status = 'podpisal' THEN 1 ELSE 0 END) AS ok FROM esign_signers WHERE envelope_id = ?", [(int)$e['id']]);
-        return Router::view(self::VIEW . 'panel/index.php', ['list' => $list, 'counts' => $counts, 'status' => $status, 'q' => $q, 'flash' => $this->take()]);
+        // osoby i postęp dla wszystkich kopert listy jednym zapytaniem
+        $people = [];
+        if ($list) {
+            $ids = array_map(fn($e) => (int)$e['id'], $list);
+            foreach (db_all("SELECT envelope_id, name, status, ord FROM esign_signers WHERE envelope_id IN (" . implode(',', $ids) . ") ORDER BY ord, id") as $s) $people[(int)$s['envelope_id']][] = $s;
+        }
+        $tabs = ['' => 0];
+        foreach (db_all("SELECT status, COUNT(*) AS n FROM esign_envelopes GROUP BY status") as $r) { $tabs[(string)$r['status']] = (int)$r['n']; $tabs[''] += (int)$r['n']; }
+        return Router::view(self::VIEW . 'panel/index.php', ['list' => $list, 'people' => $people, 'tabs' => $tabs, 'status' => $status, 'q' => $q, 'flash' => $this->take()]);
     }
 
     public function create(): string
