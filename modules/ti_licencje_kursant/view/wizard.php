@@ -1,7 +1,7 @@
 <?php
 if (!isset($me, $p, $step)) { header('Location: /licencje/', true, 302); exit; }   // widok tylko przez router modułu
 /**
- * modules/ti_licencje_kursant/view/wizard.php — kreator wniosku o płatną licencję (Claude, NordVPN).
+ * modules/ti_licencje_kursant/view/wizard.php — kreator wniosku o płatną licencję (NordVPN, Office A3 / A5; Claude tylko przy włączonym lp_claude_on).
  * Krok 1: co dostajesz i ile kosztuje · krok 2: dane do faktury · krok 3: podsumowanie i zgoda → kod SMS → wniosek, proforma z Fakturowni, zgłoszenie w Helpdesku.
  * Zmienne: $me, $p, $P, $s, $step, $el, $buyer, $accept, $err, $rate, $projection, $eduProposal, $eduReq, $org, $flash.
  */

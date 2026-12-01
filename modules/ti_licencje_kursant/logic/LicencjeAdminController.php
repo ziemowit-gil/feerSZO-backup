@@ -209,6 +209,22 @@ final class LicencjeAdminController
         return null;
     }
 
+    /** Claude w Panelu Licencji: przełącznik lp_claude_on (domyślnie wyłączony; ClaudeStud::panelOn). Zmienia tylko Administrator Licencji. */
+    public function claudePanelSave(): ?string
+    {
+        $a = $this->adm();
+        if (!self::canSwitchEduMail($a)) {
+            $_SESSION['lk_flash'] = ['err', 'Claude w Panelu Licencji włącza i wyłącza tylko administrator.'];
+        } else {
+            $on = ($_POST['claude_on'] ?? '0') === '1';
+            org_setting_set('lp_claude_on', $on ? '1' : '0');
+            ClaudeBilling::event(null, null, 'claude', ($on ? 'Włączono' : 'Wyłączono') . ' Claude w Panelu Licencji.', (string)$a['name']);
+            $_SESSION['lk_flash'] = ['ok', $on ? 'Claude jest widoczny w Panelu Licencji.' : 'Claude jest wyłączony w Panelu Licencji. Uczestnicy trafiają do aplikacji Zarządzaj subskrypcją Claude.'];
+        }
+        header('Location: ' . route('lk.admin.prices') . '#claude-panel');
+        return null;
+    }
+
     /** Dysk Online (pilotaż, sdata.net.pl): pakiety i ceny — kierownik albo administrator. */
     public function drivePrices(): string
     {

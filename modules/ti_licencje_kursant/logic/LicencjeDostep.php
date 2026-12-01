@@ -68,7 +68,11 @@ final class LicencjeDostep
         $out = '';
         if ($pick) {
             $opts = '';
-            foreach (self::SERVICES as $k => $n) $opts .= '<option value="' . h($k) . '"' . ($k === $product ? ' selected' : '') . '>' . h($n) . '</option>';
+            require_once __DIR__ . '/ClaudeStud.php';
+            foreach (self::SERVICES as $k => $n) {
+                if ($k === 'claude' && !ClaudeStud::panelOn()) continue;   // Claude wyłączony w Panelu Licencji (lp_claude_on): bez wyboru w formularzu; historia zostaje
+                $opts .= '<option value="' . h($k) . '"' . ($k === $product ? ' selected' : '') . '>' . h($n) . '</option>';
+            }
             $opts .= '<option value="">Inna usługa</option>';
             $out .= $wrap('<label class="' . $lab . '" for="' . h($idp . 'product') . '">Usługa</label><select class="' . ($bs ? 'form-select form-select-sm mb-1' : 'm-input') . '" id="' . h($idp . 'product') . '" name="acc[product]" data-acc-pick="' . h($idp) . '">' . $opts . '</select>');
             $out .= $f('service', 'Nazwa usługi (gdy „Inna usługa”)', 'text', '', ' maxlength="120"');

@@ -4,6 +4,7 @@ if (!isset($adm, $plans)) { header('Location: /licencje/', true, 302); exit; }  
  * modules/ti_licencje_kursant/view/admin_office.php — Office ze zniżką edukacyjną: ceny planów A3 i A5 (A1 w cenie), edytuje kierownik albo administrator.
  * Zapis tylko ceny i zamawiania (ClaudeBilling::savePrices) — VAT, prowizja i reszta ustawień produktu bez zmian. Zmienne: $adm, $plans, $org, $flash.
  * Pod cenami: wyłącznik poczty Office (Outlook) kont EDU w panelach — zmienia tylko Administrator Licencji (LicencjeAdminController::canSwitchEduMail).
+ * Na dole: przełącznik „Claude w Panelu Licencji” (lp_claude_on, domyślnie wyłączony; ClaudeStud::panelOn) — też tylko Administrator Licencji.
  */
 $PAGE_TITLE = 'Office: ceny planów i poczta';
 require_once dirname(__DIR__) . '/logic/LicencjeAdminNav.php';
@@ -51,5 +52,20 @@ $num = fn(float $v) => $v > 0 ? rtrim(rtrim(number_format($v, 2, ',', ''), '0'),
   <p class="m-imp" style="margin-bottom:0">Zmienić to może tylko Administrator Licencji (logowanie przez SZO albo Microsoft 365).</p>
   <?php endif; ?>
   <?php if ($mailWhen !== ''): ?><p class="m-note tw-mt-2">Ostatnia zmiana: <?= h($mailWhen) ?>.</p><?php endif; ?>
+</section>
+
+<?php require_once dirname(__DIR__) . '/logic/ClaudeStud.php'; $claudeOn = ClaudeStud::panelOn(); $claudeApp = ClaudeStud::url('admin/'); ?>
+<section class="m-tile tw-mt-6" id="claude-panel" aria-labelledby="claude-panel-h">
+  <h2 class="m-sect" id="claude-panel-h">Claude w Panelu Licencji <?= $claudeOn ? $tag('ok', 'włączony') : $tag('off', 'wyłączony') ?></h2>
+  <p class="tw-text-sm tw-mb-3" id="claude-panel-opis">Claude obsługuje aplikacja <a href="<?= h($claudeApp) ?>" target="_blank" rel="noopener">Zarządzaj subskrypcją Claude<span class="tw-sr-only"> (nowa karta)</span></a>. Gdy Claude jest wyłączony, uczestnik nie widzi w panelu kafla, zakładki ani wniosku o Claude. Kto ma trwający abonament Claude w SZO, dalej widzi jego opłaty, dokumenty i rezygnację.</p>
+  <?php if ($mailCan): ?>
+  <form method="post" action="<?= h(route('lk.admin.claudepanel')) ?>"><?= Router::csrfField() ?>
+    <input type="hidden" name="claude_on" value="0">
+    <label class="m-check"><input type="checkbox" name="claude_on" value="1" aria-describedby="claude-panel-opis"<?= $claudeOn ? ' checked' : '' ?>><span>Pokazuj Claude w Panelu Licencji</span></label>
+    <button class="m-btn tw-mt-3" type="submit">Zapisz</button>
+  </form>
+  <?php else: ?>
+  <p class="m-imp" style="margin-bottom:0">Zmienić to może tylko Administrator Licencji (logowanie przez SZO albo Microsoft 365).</p>
+  <?php endif; ?>
 </section>
 <?php include __DIR__ . '/_bottom.php'; ?>
