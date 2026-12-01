@@ -89,13 +89,14 @@ final class ESignPublicController
         $this->noIndex();
         $code = trim((string)($_GET['kod'] ?? ''));
         $env = $code !== '' ? ESign::byCode($code) : null;
-        $hashCheck = null;
+        $hashCheck = null; $hashWhich = '';
         if ($env && isset($_GET['sha256']) && trim((string)$_GET['sha256']) !== '') {
-            $h = strtolower(trim((string)$_GET['sha256']));
-            $hashCheck = in_array($h, array_filter([(string)$env['final_sha256'], (string)$env['original_sha256']]), true);
+            $h = strtolower(preg_replace('/\s+/', '', (string)$_GET['sha256']));
+            $hashWhich = $h === (string)$env['final_sha256'] && $h !== '' ? 'final' : ($h === (string)$env['original_sha256'] ? 'original' : '');
+            $hashCheck = $hashWhich !== '';
         }
         return Router::view(self::VIEW . 'verify.php', [
-            'code' => $code, 'env' => $env, 'signers' => $env ? ESign::signers((int)$env['id']) : [], 'hashCheck' => $hashCheck,
+            'code' => $code, 'env' => $env, 'signers' => $env ? ESign::signers((int)$env['id']) : [], 'hashCheck' => $hashCheck, 'hashWhich' => $hashWhich,
             'chainOk' => $env ? ESign::chainOk((int)$env['id']) : null,
         ]);
     }
