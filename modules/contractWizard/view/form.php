@@ -12,6 +12,15 @@ foreach ($groups as $gname => $gf) $steps[] = ['id' => 'cw-s' . $gi++, 'label' =
 $steps[] = ['id' => 'cw-sign', 'label' => 'Kto podpisuje', 'kind' => 'signers'];
 $steps[] = ['id' => 'cw-sum', 'label' => 'Podsumowanie', 'kind' => 'summary'];
 $start = $step === 'podpis' ? 'cw-sign' : 'cw-s0';
+// błędy z serwera przy polach: klucz pola (haki wzoru) albo etykieta pola na początku komunikatu (walidacja generatora)
+$fieldErr = [];
+foreach ($errors as $k => $msg) {
+    if (is_string($k) && isset($tpl['fields_def'][$k])) { $fieldErr[$k] = (string)$msg; continue; }
+    foreach ($tpl['fields_def'] as $fk => $f) if ($f['label'] !== '' && str_starts_with((string)$msg, $f['label'])) { $fieldErr[$fk] ??= (string)$msg; break; }
+}
+if ($fieldErr && $step !== 'podpis') foreach ($steps as $st) {
+    if ($st['kind'] === 'fields' && array_intersect(array_column($st['fields'], 'key'), array_keys($fieldErr))) { $start = $st['id']; break; }
+}
 $css = str_replace('body{', '.cw-doc{', preg_replace('/\.dg-page\{[^}]*\}/', '.dg-page{max-width:210mm;margin:0 auto;padding:14mm 16mm;background:#fff;color:#111;border:1px solid #d5d9de;box-shadow:0 2px 10px rgba(0,0,0,.12)}', DocGenEngine::css()));
 ?>
 <style>
@@ -28,7 +37,7 @@ $css = str_replace('body{', '.cw-doc{', preg_replace('/\.dg-page\{[^}]*\}/', '.d
   <?php if ($doc): ?><p class="small">Kontynuujesz dokument <a href="<?= h(APP_URL) ?>/generator/view.php?id=<?= (int)$doc['id'] ?>"><?= h($doc['title'] ?: '#' . (int)$doc['id']) ?></a>.</p><?php endif; ?>
 
   <?php if ($errors): ?>
-    <div class="alert alert-danger" role="alert" id="cwErrors" tabindex="-1"><b>Popraw, zanim wyślesz:</b><ul class="mb-0"><?php foreach ($errors as $e): ?><li><?= h($e) ?></li><?php endforeach; ?></ul></div>
+    <div class="alert alert-danger" role="alert" id="cwErrors" tabindex="-1"><b>Popraw, zanim wyślesz:</b><ul class="mb-0"><?php foreach ($errors as $k => $e): $fk = is_string($k) && isset($fieldErr[$k]) ? $k : (array_search((string)$e, $fieldErr, true) ?: ''); ?><li><?= $fk !== '' ? '<a href="#v-' . h($fk) . '" data-err-field="' . h($fk) . '">' . h($e) . '</a>' : h($e) ?></li><?php endforeach; ?></ul></div>
   <?php endif; ?>
 
   <nav aria-label="Kroki kreatora" class="mb-3">
@@ -159,6 +168,9 @@ $css = str_replace('body{', '.cw-doc{', preg_replace('/\.dg-page\{[^}]*\}/', '.d
   });
   // „Zapisz i wyślij”: wszystkie kroki z polami muszą być kompletne
   form.addEventListener('submit', function (ev) {
+    // Enter w polu przed podsumowaniem: zamiast wysyłać — następny krok (z walidacją)
+    var c = steps.findIndex(function (s) { return s.classList.contains('cw-on'); });
+    if (c > -1 && steps[c].id !== 'cw-sum') { ev.preventDefault(); if (validStep(steps[c])) show(steps[c + 1].id); return; }
     var sub = ev.submitter; if (!sub || sub.value !== 'send') return;
     for (var i = 0; i < steps.length; i++) { if (!validStep(steps[i])) { ev.preventDefault(); show(steps[i].id, false); return; } }
   });
@@ -208,7 +220,20 @@ $css = str_replace('body{', '.cw-doc{', preg_replace('/\.dg-page\{[^}]*\}/', '.d
   }
 
   show(<?= json_encode($start) ?>, false);
+  // błędy z serwera: oznaczenie pól (is-invalid, aria-invalid, komunikat przy polu) i linki z listy do pola w jego kroku
+  var fieldErr = <?= json_encode($fieldErr, JSON_UNESCAPED_UNICODE) ?>;
+  Object.keys(fieldErr).forEach(function (k) {
+    var el = document.getElementById('v-' + k), e = document.getElementById('v-' + k + '-e'); if (!el) return;
+    el.classList.add('is-invalid'); el.setAttribute('aria-invalid', 'true'); if (e) e.textContent = fieldErr[k];
+  });
+  document.querySelectorAll('[data-err-field]').forEach(function (a) {
+    a.addEventListener('click', function (ev) {
+      var el = document.getElementById('v-' + a.dataset.errField); if (!el) return; ev.preventDefault();
+      show(el.closest('.cw-step').id, false); el.focus();
+    });
+  });
   var errs = document.getElementById('cwErrors'); if (errs) errs.focus();
 })();
 </script>
+<?php include_once dirname(__DIR__, 2) . '/eSign/view/_busy.php'; ?>
 <?php include dirname(__DIR__, 3) . '/includes/footer.php';

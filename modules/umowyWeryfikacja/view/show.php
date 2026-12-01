@@ -8,6 +8,8 @@ $fmt = fn($d) => $d ? date('d.m.Y H:i', (int)strtotime((string)$d)) : '';
 ?>
 <div class="container-fluid py-3" style="max-width:1000px">
   <p class="mb-2"><a href="<?= h(route('wu.index')) ?>"><i class="bi bi-arrow-left" aria-hidden="true"></i> Weryfikacja ulg i uprawnień</a></p>
+  <?php if (!empty($flash)): ?><div class="alert alert-<?= h($flash['type']) ?> small" role="<?= $flash['type'] === 'danger' ? 'alert' : 'status' ?>" tabindex="-1" id="wuFlash"><?= h($flash['msg']) ?></div>
+  <script>document.getElementById('wuFlash').focus();</script><?php endif; ?>
   <div class="d-flex flex-wrap justify-content-between gap-2 align-items-start mb-3">
     <div>
       <h1 class="h4 mb-1"><?= $wd ? 'Umowa wycofana (bez numeru)' : 'Umowa ' . h($row['numer_umowy']) ?></h1>
@@ -110,7 +112,7 @@ $fmt = fn($d) => $d ? date('d.m.Y H:i', (int)strtotime((string)$d)) : '';
 
     <details<?= $old ? ' open' : '' ?>><summary class="fw-semibold">Dodaj upoważnienie</summary>
       <form method="post" action="<?= h(route('wu.auth.add', ['id' => (int)$row['id']])) ?>" class="mt-2" novalidate><?= Router::csrfField() ?>
-        <p class="small text-secondary">Upoważnienie trafi do <?= h($row['strona_umowy']) ?> (<?= h($row['email']) ?>) do podpisu kodem <?= preg_replace('/\D/', '', (string)$row['telefon']) !== '' ? 'SMS' : 'e-mail' ?>. Aktywne będzie dopiero po podpisie.</p>
+        <p class="small text-secondary">Upoważnienie trafi do <?= h($row['strona_umowy']) ?> (<?= h($row['email']) ?>) do podpisu kodem <?= ESign::smsEnabled() && preg_replace('/\D/', '', (string)$row['telefon']) !== '' ? 'SMS' : 'e-mailem' ?>. Aktywne będzie dopiero po podpisie.</p>
         <div class="row g-2">
           <div class="col-md-4"><label class="form-label small mb-0" for="ua-n">Imię i nazwisko osoby upoważnionej</label><input class="form-control form-control-sm" id="ua-n" name="imie_nazwisko" value="<?= h((string)($old['imie_nazwisko'] ?? '')) ?>" required></div>
           <div class="col-md-4"><label class="form-label small mb-0" for="ua-e">E-mail</label><input type="email" class="form-control form-control-sm" id="ua-e" name="email" value="<?= h((string)($old['email'] ?? '')) ?>" aria-describedby="ua-c"></div>
@@ -128,4 +130,5 @@ $fmt = fn($d) => $d ? date('d.m.Y H:i', (int)strtotime((string)$d)) : '';
   </div></section>
   <?php endif; ?>
 </div>
+<?php include_once dirname(__DIR__, 2) . '/eSign/view/_busy.php'; ?>
 <?php include dirname(__DIR__, 3) . '/includes/footer.php';

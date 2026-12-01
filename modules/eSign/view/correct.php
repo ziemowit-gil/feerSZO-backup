@@ -43,4 +43,4 @@ $val = fn(string $k) => h((string)($v[$k] ?? ''));
 <script>(function () { var e = document.getElementById('cErr'); if (e) e.focus(); })();</script>
 <?php
 if ($mode === 'public') esignFoot();
-else { echo '</div>'; include dirname(__DIR__, 3) . '/includes/footer.php'; }
+else { echo '</div>'; include_once __DIR__ . '/_busy.php'; include dirname(__DIR__, 3) . '/includes/footer.php'; }

@@ -201,7 +201,7 @@ final class WeryfikacjaAccess
             $envId = ESign::create(['title' => $title, 'message' => 'Prosimy o potwierdzenie upoważnienia osoby wskazanej w dokumencie do działania w sprawach umowy ' . $row['numer_umowy'] . '.',
                                     'source_type' => 'wu_upowaznienie', 'source_id' => $id, 'expires_days' => 14, 'original_name' => 'upowaznienie.pdf'],
                 self::authorizationPdf($row, $a),
-                [['name' => $row['strona_umowy'], 'email' => $row['email'], 'phone' => $row['telefon'], 'auth' => preg_replace('/\D/', '', (string)$row['telefon']) !== '' ? 'sms' : 'email',
+                [['name' => $row['strona_umowy'], 'email' => $row['email'], 'phone' => $row['telefon'], 'auth' => ESign::smsEnabled() && preg_replace('/\D/', '', (string)$row['telefon']) !== '' ? 'sms' : 'email',
                   'ord' => 1, 'role_label' => 'Strona Umowy']], $by);
         } catch (\Throwable $e) {
             db_exec("DELETE FROM " . self::TABLE . " WHERE id = ?", [$id]);

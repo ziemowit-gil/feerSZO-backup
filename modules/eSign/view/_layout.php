@@ -51,6 +51,7 @@ body{letter-spacing:.005em}
     }
     function esignFoot(): void
     {
+        include_once __DIR__ . '/_busy.php';   // okienko z kółkiem na czas łączenia z serwerem
         ?></main>
 <footer class="container pb-4 small text-body-secondary" style="max-width:980px">Podpis w formie dokumentowej (art. 77<sup>2</sup> Kodeksu cywilnego) potwierdzasz jednorazowym kodem. System zapisuje czas, adres IP i skrót dokumentu, a po podpisaniu przez wszystkie osoby opatruje plik pieczęcią systemową.</footer>
 </body></html><?php

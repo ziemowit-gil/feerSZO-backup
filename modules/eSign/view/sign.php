@@ -21,7 +21,8 @@ $steps[] = ['Wyślij kod', $done || $otpSent ? 'done' : 'next'];
 $steps[] = ['Podpisz kodem', $done ? 'done' : ($active && $otpSent ? 'current' : 'next')];
 $stateTxt = ['done' => 'zrobione', 'current' => 'bieżący krok', 'next' => 'następny'];
 ?>
-<?php if ($flash): ?><div class="alert alert-<?= h($flash['type']) ?>" role="<?= $flash['type'] === 'danger' ? 'alert' : 'status' ?>"><?= h($flash['msg']) ?></div><?php endif; ?>
+<?php $flashInCard = $flash && $flash['type'] === 'danger' && $active;   // błąd kodu / podpisu pokazujemy w karcie bieżącego kroku, przy polu ?>
+<?php if ($flash && !$flashInCard): ?><div class="alert alert-<?= h($flash['type']) ?>" role="<?= $flash['type'] === 'danger' ? 'alert' : 'status' ?>"><?= h($flash['msg']) ?></div><?php endif; ?>
 
 <div class="row g-3">
   <!-- lewa kolumna: kroki i informacje -->
@@ -59,6 +60,7 @@ $stateTxt = ['done' => 'zrobione', 'current' => 'bieżący krok', 'next' => 'nas
       <?php else: ?>
       <section class="card mb-3 border-primary" id="kod" aria-labelledby="hAct"><div class="card-body">
         <h2 id="hAct" class="es-label"><?= $active ? 'Bieżący krok' : 'Stan' ?></h2>
+        <?php if ($flashInCard): ?><div class="alert alert-danger small py-2" id="signErr" role="alert" tabindex="-1"><?= h($flash['msg']) ?></div><?php endif; ?>
         <?php if ($env['status'] !== 'w_toku'): ?>
           <p class="mb-0 small"><?= 'Ten dokument jest: ' . h(mb_strtolower(ESign::STATUSES[$env['status']] ?? $env['status'])) . '. Nie można go już podpisać.' ?></p>
         <?php elseif (!$turn): ?>
@@ -76,8 +78,11 @@ $stateTxt = ['done' => 'zrobione', 'current' => 'bieżący krok', 'next' => 'nas
               <label class="form-check-label small" for="read"><?= h(ESign::DECLARATION) ?></label>
             </div>
             <div id="readHelp" class="form-text mb-2">Bez zaznaczenia podpis nie zostanie złożony.</div>
+            <div id="readErr" class="invalid-feedback d-block mb-2" aria-live="polite"></div>
             <label class="form-label fw-semibold small" for="code">Kod z <?= $me['auth'] === 'sms' ? 'SMS' : 'e-maila' ?></label>
-            <input class="form-control es-code mb-1" type="text" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required aria-describedby="codeHelp">
+            <input class="form-control es-code mb-1<?= $flashInCard ? ' is-invalid' : '' ?>" type="text" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required
+                   aria-describedby="codeHelp<?= $flashInCard ? ' signErr' : '' ?> codeErr"<?= $flashInCard ? ' aria-invalid="true"' : '' ?>>
+            <div id="codeErr" class="invalid-feedback d-block" aria-live="polite"></div>
             <div id="codeHelp" class="form-text mb-2">6 cyfr, ważny 10 minut.</div>
             <noscript><div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="forma_ack" value="1" id="formaAckNs">
               <label class="form-check-label small" for="formaAckNs">Rozumiem, czym jest podpis w formie dokumentowej (art. 77<sup>2</sup> Kodeksu cywilnego): wpisanie kodu jest moim podpisem i wiąże mnie treścią dokumentu.</label></div></noscript>
@@ -194,21 +199,32 @@ $stateTxt = ['done' => 'zrobione', 'current' => 'bieżący krok', 'next' => 'nas
   if (typeof dlg.showModal !== 'function') {   // bardzo stara przeglądarka bez <dialog>: zwykłe pytanie z tym samym sensem
     form.addEventListener('submit', function (ev) {
       if (ack.value === '1') return;
+      if (!document.getElementById('read').checked || !/^\d{6}$/.test(document.getElementById('code').value.replace(/\s/g, ''))) { ev.preventDefault(); window.alert('Zaznacz oświadczenie i wpisz 6-cyfrowy kod.'); return; }
       if (window.confirm('Podpis w formie dokumentowej: wpisanie kodu jest Twoim podpisem i wiąże Cię treścią dokumentu. To nie jest kwalifikowany podpis elektroniczny. System zapisuje czas, adres IP i skrót dokumentu. Czy rozumiesz to i chcesz podpisać?')) ack.value = '1';
       else ev.preventDefault();
     });
     return;
   }
+  // przed okienkiem: oświadczenie zaznaczone i kod 6 cyfr — błąd przy polu, fokus na nim, okienko się nie otwiera
+  function fieldsOk() {
+    var r = document.getElementById('read'), c = document.getElementById('code'), bad = null;
+    var set = function (el, errId, msg) { el.classList.toggle('is-invalid', !!msg); el.setAttribute('aria-invalid', msg ? 'true' : 'false'); document.getElementById(errId).textContent = msg; if (msg && !bad) bad = el; };
+    set(r, 'readErr', r.checked ? '' : 'Zaznacz, że zapoznałeś(-aś) się z treścią dokumentu.');
+    set(c, 'codeErr', /^\d{6}$/.test(c.value.replace(/\s/g, '')) ? '' : 'Wpisz 6-cyfrowy kod z ' + <?= json_encode($me['auth'] === 'sms' ? 'SMS' : 'e-maila') ?> + '.');
+    if (bad) bad.focus();
+    return !bad;
+  }
   form.addEventListener('submit', function (ev) {
     if (ack.value === '1') return;
     ev.preventDefault();
+    if (!fieldsOk()) return;
     ok.checked = false; ok.classList.remove('is-invalid'); ok.removeAttribute('aria-invalid');
     dlg.showModal();
     document.getElementById('formaDlgH').focus();
   });
   document.getElementById('formaDlgGo').addEventListener('click', function () {
     if (!ok.checked) { ok.classList.add('is-invalid'); ok.setAttribute('aria-invalid', 'true'); ok.focus(); return; }
-    ack.value = '1'; dlg.close(); form.submit();
+    ack.value = '1'; dlg.close(); if (window.esignBusy) window.esignBusy('Składam podpis…'); form.submit();
   });
   ok.addEventListener('change', function () { if (ok.checked) { ok.classList.remove('is-invalid'); ok.setAttribute('aria-invalid', 'false'); } });
   document.getElementById('formaDlgBack').addEventListener('click', function () { dlg.close(); });
@@ -217,4 +233,5 @@ $stateTxt = ['done' => 'zrobione', 'current' => 'bieżący krok', 'next' => 'nas
 </script>
 <?php endif; ?>
 <?php if ($done || $env['status'] === 'podpisana'): ?><script>(function(){var d=document.querySelector('.es-done');if(d&&window.innerWidth<992)d.focus();})();</script><?php endif; ?>
+<?php if ($flashInCard): ?><script>(function () { var e = document.getElementById('signErr'); if (e) { e.scrollIntoView({ block: 'center' }); e.focus(); } })();</script><?php endif; ?>
 <?php esignFoot();

@@ -41,4 +41,5 @@ $statuses = ['projekt', 'do podpisu', 'podpisana', 'anulowana', 'wygasła'];
     </tbody></table></div>
   <?php endif; ?>
 </div>
+<?php include_once dirname(__DIR__, 2) . '/eSign/view/_busy.php'; ?>
 <?php include dirname(__DIR__, 3) . '/includes/footer.php';

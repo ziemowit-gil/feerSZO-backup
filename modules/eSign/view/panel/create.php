@@ -169,10 +169,14 @@ $docName = $contract ? $contract['title'] : ($gen ? ($gen['title'] ?: 'Dokument 
     show(a.dataset.step);
   });
   form.addEventListener('submit', function (ev) {
+    // Enter w polu przed ostatnim krokiem: zamiast wysyłać — dalej (z walidacją bieżącego kroku)
+    var c = steps.findIndex(function (s) { return s.classList.contains('es-on'); });
+    if (c > -1 && c < steps.length - 1) { ev.preventDefault(); if (check(steps[c])) show(steps[c + 1].id); return; }
     for (var i = 0; i < steps.length - 1; i++) { if (!check(steps[i])) { ev.preventDefault(); show(steps[i].id, false); return; } }
   });
   show(<?= json_encode(!empty($old) && ($contract || $gen) ? 's-who' : 's-doc') ?>, false);
   var fl = document.getElementById('esFlash'); if (fl) fl.focus();
 })();
 </script>
+<?php include_once dirname(__DIR__) . '/_busy.php'; ?>
 <?php include dirname(__DIR__, 4) . '/includes/footer.php';

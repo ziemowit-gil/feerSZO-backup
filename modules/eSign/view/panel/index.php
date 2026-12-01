@@ -85,4 +85,5 @@ $tabDefs = ['' => 'Wszystkie', 'w_toku' => 'W trakcie', 'podpisana' => 'Podpisan
   </details>
   <?php endif; ?>
 </div>
+<?php include_once dirname(__DIR__) . '/_busy.php'; ?>
 <?php include dirname(__DIR__, 4) . '/includes/footer.php';

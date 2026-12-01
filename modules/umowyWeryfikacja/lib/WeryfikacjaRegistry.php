@@ -104,15 +104,15 @@ final class WeryfikacjaRegistry
 
     // ── Haki kreatora umów (modules/contractWizard/logic/WizardHooks.php) ──
 
-    /** Dodatkowa walidacja przed wysyłką do podpisu. @return list<string> błędy */
+    /** Dodatkowa walidacja przed wysyłką do podpisu. @return array<string,string> klucz pola => błąd (kreator pokazuje go przy polu) */
     public static function validate(array $v): array
     {
         $err = [];
-        if (($v['wariant'] ?? '') === 'B' && trim((string)($v['benef_nazwa'] ?? '')) === '') $err[] = 'Wariant B: podaj imię i nazwisko Beneficjenta (małoletniego).';
-        if (($v['wariant'] ?? '') === 'B' && trim((string)($v['benef_ur'] ?? '')) === '') $err[] = 'Wariant B: podaj datę urodzenia Beneficjenta.';
-        if (trim((string)($v['strona_email'] ?? '')) !== '' && !filter_var(trim((string)$v['strona_email']), FILTER_VALIDATE_EMAIL)) $err[] = 'Adres e-mail Strony Umowy jest nieprawidłowy.';
+        if (($v['wariant'] ?? '') === 'B' && trim((string)($v['benef_nazwa'] ?? '')) === '') $err['benef_nazwa'] = 'Wariant B: podaj imię i nazwisko Beneficjenta (małoletniego).';
+        if (($v['wariant'] ?? '') === 'B' && trim((string)($v['benef_ur'] ?? '')) === '') $err['benef_ur'] = 'Wariant B: podaj datę urodzenia Beneficjenta.';
+        if (trim((string)($v['strona_email'] ?? '')) !== '' && !filter_var(trim((string)$v['strona_email']), FILTER_VALIDATE_EMAIL)) $err['strona_email'] = 'Adres e-mail Strony Umowy jest nieprawidłowy.';
         $pesel = preg_replace('/\s+/', '', (string)($v['strona_pesel'] ?? ''));
-        if ($pesel !== '' && !self::peselOk($pesel)) $err[] = 'PESEL Strony Umowy ma nieprawidłową sumę kontrolną albo długość.';
+        if ($pesel !== '' && !self::peselOk($pesel)) $err['strona_pesel'] = 'PESEL Strony Umowy ma nieprawidłową sumę kontrolną albo długość.';
         return $err;
     }
 

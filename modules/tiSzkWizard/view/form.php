@@ -28,10 +28,10 @@ $fin = (string)($v['finansowanie'] ?? 'publiczne');
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
 <style>
-:root{--bs-primary:#1E6DFF;--bs-primary-rgb:30,109,255;--bs-link-color:#0F4FD1;--bs-link-color-rgb:15,79,209}
-.btn-primary{--bs-btn-bg:#1E6DFF;--bs-btn-border-color:#1E6DFF;--bs-btn-hover-bg:#0F4FD1;--bs-btn-hover-border-color:#0F4FD1;--bs-btn-active-bg:#0C42B0}
-.btn-outline-primary{--bs-btn-color:#0F4FD1;--bs-btn-border-color:#1E6DFF;--bs-btn-hover-bg:#1E6DFF;--bs-btn-hover-border-color:#1E6DFF}
-.bg-primary{background-color:#1E6DFF!important}
+:root{--bs-primary:#0F4FD1;--bs-primary-rgb:15,79,209;--bs-link-color:#0F4FD1;--bs-link-color-rgb:15,79,209}   /* odcień marki #1E6DFF przyciemniony do kontrastu ≥ 4,5:1 z białym tekstem */
+.btn-primary{--bs-btn-bg:#0F4FD1;--bs-btn-border-color:#0F4FD1;--bs-btn-hover-bg:#0B3FA8;--bs-btn-hover-border-color:#0B3FA8;--bs-btn-active-bg:#093487}   /* biały tekst na #1E6DFF ma kontrast 4,4:1 — za mało (WCAG 1.4.3) */
+.btn-outline-primary{--bs-btn-color:#0F4FD1;--bs-btn-border-color:#0F4FD1;--bs-btn-hover-bg:#0F4FD1;--bs-btn-hover-border-color:#0F4FD1}
+.bg-primary{background-color:#0F4FD1!important}
 :focus-visible{outline:3px solid #14181f!important;outline-offset:2px}
 .sw-js .sw-step:not(.sw-on){display:none}
 .sw-nav .nav-link.sw-done::before{content:"\2713\00a0"}
@@ -53,7 +53,7 @@ $fin = (string)($v['finansowanie'] ?? 'publiczne');
     </ol>
   </nav>
 
-  <form method="post" action="<?= h(route('szkw.pdf')) ?>" id="swForm" novalidate>
+  <form method="post" action="<?= h(route('szkw.pdf')) ?>" id="swForm" novalidate data-busy-download>
     <?= Router::csrfField() ?>
 
     <section class="card mb-3 sw-step" id="s-ty" aria-labelledby="s-ty-h"><div class="card-body">
@@ -221,4 +221,5 @@ $fin = (string)($v['finansowanie'] ?? 'publiczne');
   }
 })();
 </script>
+<?php include_once dirname(__DIR__, 2) . '/eSign/view/_busy.php'; ?>
 </body></html>
