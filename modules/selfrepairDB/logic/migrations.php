@@ -2913,4 +2913,15 @@ return [
             itPortalPodpisApply(ITP_SZO_URL);
         },
     ],
+
+    // Kreator /isbn (2026-12-01): listy wyboru (wydania, języki, postacie, dystrybucja, podstawy i zakresy uprawnienia…) w Słowniku Centralnym.
+    '2026-12_dictionary_isbn' => [
+        'desc' => 'Słownik Centralny: listy wyboru kreatora pakietu ISBN (/isbn)',
+        'run'  => static function () use ($ROOT): void {
+            require_once $ROOT . '/modules/dictionary/lib/dictionaryApi.php';
+            require_once $ROOT . '/modules/isbnPakiet/logic/IsbnController.php';
+            $res = dictTransfer()->import(IsbnController::dictionarySeed(), 'json');
+            foreach ($res as $r) if ($r['errors']) throw new \RuntimeException('Słownik ' . $r['dictionary'] . ': ' . implode('; ', $r['errors']));
+        },
+    ],
 ];

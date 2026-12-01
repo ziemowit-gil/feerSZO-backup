@@ -2,67 +2,107 @@
 declare(strict_types=1);
 
 /**
- * modules/isbnPakiet/logic/IsbnController.php — publiczny formularz pakietu ISBN (bez logowania).
- * Krok 1: autor wpisuje dane, dostaje PDF do podpisu (danych nie zapisujemy). Krok 2: wgrywa skan podpisanego
- * pakietu, który idzie e-mailem (mail_queue, załącznik w uploads/crm_attachments) na adres TO.
+ * modules/isbnPakiet/logic/IsbnController.php — publiczny kreator pakietu ISBN (bez logowania).
+ * Kroki: Ty → Publikacja → Prawa → Podsumowanie (PDF do podpisu, danych nie zapisujemy) → Wyślij skan
+ * (mail_queue z załącznikami w uploads/crm_attachments na adres TO).
+ *
+ * Listy wyboru pochodzą ze Słownika Centralnego (słowniki isbn_*; seed: dictionarySeed() przez selfrepairDB
+ * „2026-12_dictionary_isbn”). Brak słownika → lista zapasowa z DICTS. Formularz wysyła KOD wpisu, do PDF trafia etykieta;
+ * każda lista ma też „Inne” z polem tekstowym ({pole}_inne).
  */
 require_once dirname(__DIR__) . '/lib/IsbnPdf.php';
+require_once dirname(__DIR__) . '/lib/IsbnRpw.php';
 
 final class IsbnController
 {
     public const TO = 'ziemowit.gil@feer.org.pl';
+    public const OTHER = '__inne';
     private const VIEW = __DIR__ . '/../view/';
     private const MAX_FILES = 5;
     private const MAX_BYTES = 15 * 1024 * 1024;
     private const EXT = ['pdf', 'jpg', 'jpeg', 'png'];
 
-    /** Pola: klucz => [etykieta, wymagane, sekcja]. */
+    /** Kroki kreatora: id => nagłówek. */
+    public const STEPS = ['ty' => 'Ty', 'pub' => 'Publikacja', 'prawa' => 'Prawa', 'pdf' => 'Pobierz PDF', 'wyslij' => 'Wyślij skan'];
+
+    /** Pola: klucz => [etykieta, wymagane, krok]. */
     public const FIELDS = [
-        'imie_nazwisko' => ['Imię i nazwisko autora/autorki', true, 'autor'],
-        'adres'         => ['Adres zamieszkania', true, 'autor'],
-        'email'         => ['E-mail', true, 'autor'],
-        'telefon'       => ['Telefon', true, 'autor'],
-        'miejscowosc'   => ['Miejscowość podpisania', true, 'autor'],
+        'plec'          => ['Forma w dokumentach', true, 'ty'],
+        'imie_nazwisko' => ['Imię i nazwisko', true, 'ty'],
+        'adres'         => ['Adres zamieszkania', true, 'ty'],
+        'email'         => ['E-mail', true, 'ty'],
+        'telefon'       => ['Telefon', true, 'ty'],
+        'miejscowosc'   => ['Miejscowość podpisania', true, 'ty'],
         'tytul'         => ['Tytuł publikacji', true, 'pub'],
         'podtytul'      => ['Podtytuł', false, 'pub'],
-        'autorzy'       => ['Autorzy (wszyscy)', false, 'pub'],
+        'autorzy'       => ['Współautorzy', false, 'pub'],
         'wydanie'       => ['Wydanie', true, 'pub'],
         'postacie'      => ['Postacie edytorskie / formaty', true, 'pub'],
         'jezyk'         => ['Język publikacji', true, 'pub'],
         'rok'           => ['Planowany rok wydania', true, 'pub'],
         'miejsce'       => ['Planowane miejsce wydania', true, 'pub'],
         'dystrybucja'   => ['Sposób udostępniania lub dystrybucji', true, 'pub'],
-        'podstawa'      => ['Z czego wynika uprawnienie do zezwolenia na wydanie', true, 'prawa'],
+        'podstawa'      => ['Skąd masz prawo zgodzić się na wydanie', true, 'prawa'],
         'zakres'        => ['Zakres uprawnienia', true, 'prawa'],
-        'wyjatki'       => ['Okoliczności mogące naruszać prawa osób trzecich', false, 'prawa'],
-        'cudze'         => ['Podstawa wykorzystania cudzych materiałów', false, 'prawa'],
-        'zastrzezenie'  => ['Zastrzeżenie dot. wcześniejszego ISBN', false, 'prawa'],
-        'zalacznik'     => ['Dodatkowe załączniki', false, 'prawa'],
+        'wyjatki'       => ['Czy coś może naruszać prawa innych osób', true, 'prawa'],
+        'cudze'         => ['Cudze materiały w publikacji', true, 'prawa'],
+        'zastrzezenie'  => ['Czy ktoś już występował o ISBN dla tej edycji', true, 'prawa'],
+        'zalacznik'     => ['Dodatkowe załączniki do prośby', false, 'prawa'],
     ];
 
-    public const DEFAULTS = [
-        'jezyk' => 'polski', 'miejsce' => 'Kraków', 'miejscowosc' => 'Kraków', 'wydanie' => 'Wydanie I',
-        'podstawa' => 'mojego autorstwa (jestem jedynym twórcą utworu)', 'zakres' => 'wydanie i rozpowszechnianie publikacji w postaciach wskazanych w pkt 5',
-        'wyjatki' => 'brak', 'cudze' => 'nie dotyczy', 'zastrzezenie' => 'brak',
+    /**
+     * Pola wyboru: klucz => [kod słownika, nazwa słownika, typ (radio|select|checks), lista zapasowa kod => etykieta].
+     * Typ checks = wiele wartości (postacie: każda w osobnym wierszu PDF, dystrybucja: po przecinku).
+     */
+    public const DICTS = [
+        'wydanie' => ['isbn_wydania', 'Wydania', 'select', [
+            'w1' => 'Wydanie I', 'w2' => 'Wydanie II', 'w3' => 'Wydanie III', 'w1_popr' => 'Wydanie I poprawione', 'w2_popr' => 'Wydanie II poprawione i uzupełnione']],
+        'jezyk' => ['isbn_jezyki', 'Języki publikacji', 'select', [
+            'pl' => 'polski', 'en' => 'angielski', 'uk' => 'ukraiński', 'de' => 'niemiecki', 'pl_en' => 'polski i angielski', 'pjm' => 'polski język migowy (PJM)']],
+        'postacie' => ['isbn_postacie', 'Postacie edytorskie i formaty', 'checks', [
+            'druk_miekka' => 'książka drukowana, oprawa miękka', 'druk_twarda' => 'książka drukowana, oprawa twarda', 'pdf' => 'e-book PDF',
+            'epub' => 'e-book EPUB', 'mobi' => 'e-book MOBI', 'audio' => 'audiobook MP3', 'daisy' => 'książka dostępna DAISY', 'braille' => 'druk brajlowski']],
+        'dystrybucja' => ['isbn_dystrybucja', 'Sposoby udostępniania i dystrybucji', 'checks', [
+            'ksiegarnie' => 'sprzedaż w księgarniach', 'online' => 'sprzedaż internetowa', 'bezplatnie_online' => 'bezpłatne udostępnianie online',
+            'bezplatnie_druk' => 'bezpłatne przekazywanie egzemplarzy drukowanych', 'biblioteki' => 'przekazanie do bibliotek', 'projekt' => 'dystrybucja w ramach projektu Fundacji']],
+        'podstawa' => ['isbn_podstawy_uprawnienia', 'Podstawy uprawnienia autora', 'radio', [
+            'jedyny_autor' => 'mojego autorstwa (jestem jedynym twórcą utworu)',
+            'wspolautor' => 'mojego współautorstwa i zgody pozostałych współautorów',
+            'licencja' => 'umowy licencyjnej zawartej z twórcą',
+            'przeniesienie' => 'umowy o przeniesienie autorskich praw majątkowych']],
+        'zakres' => ['isbn_zakresy_uprawnienia', 'Zakresy uprawnienia', 'radio', [
+            'wszystkie' => 'wydanie i rozpowszechnianie publikacji we wszystkich postaciach wskazanych w pkt 5',
+            'druk' => 'wydanie i rozpowszechnianie publikacji w postaci drukowanej',
+            'elektr' => 'wydanie i rozpowszechnianie publikacji w postaci elektronicznej']],
+        'wyjatki' => ['isbn_naruszenia', 'Okoliczności mogące naruszać prawa osób trzecich', 'radio', ['brak' => 'brak']],
+        'cudze' => ['isbn_cudze_materialy', 'Podstawy wykorzystania cudzych materiałów', 'radio', [
+            'nie_dotyczy' => 'nie dotyczy (wszystkie materiały są moje)', 'cytat' => 'prawo cytatu (art. 29 ustawy o prawie autorskim)',
+            'cc' => 'wolne licencje (np. Creative Commons) zgodnie z ich warunkami', 'zgody' => 'pisemne zgody lub licencje twórców', 'domena' => 'domena publiczna']],
+        'zastrzezenie' => ['isbn_zastrzezenia', 'Zastrzeżenia dot. wcześniejszego ISBN', 'radio', ['brak' => 'brak']],
     ];
+
+    /** Wartości startowe (kody wpisów). */
+    public const DEFAULTS = ['plec' => 'K', 'miejscowosc' => 'Kraków', 'miejsce' => 'Kraków', 'wydanie' => 'w1', 'jezyk' => 'pl', 'podstawa' => 'jedyny_autor',
+                             'zakres' => 'wszystkie', 'wyjatki' => 'brak', 'cudze' => 'nie_dotyczy', 'zastrzezenie' => 'brak', 'postacie' => [], 'dystrybucja' => []];
 
     public function form(): string
     {
         $this->noIndex();
-        $v = self::DEFAULTS + ['rok' => date('Y')];
-        return Router::view(self::VIEW . 'form.php', ['v' => $v, 'errors' => [], 'sent' => isset($_GET['wyslano']), 'sendErr' => '']);
+        $rpwNr = isset($_GET['wyslano']) ? (string)($_SESSION['isbn_rpw'] ?? '') : '';
+        return $this->view(self::DEFAULTS + ['rok' => date('Y')], [], isset($_GET['wyslano']) ? 'wyslij' : 'ty', ['sent' => isset($_GET['wyslano']), 'rpwNr' => $rpwNr]);
     }
 
     public function pdf(): ?string
     {
         $this->noIndex();
-        $v = self::input();
+        [$v, $raw] = self::input();
         $errors = self::validate($v);
         if ($errors) {
             http_response_code(422);
-            return Router::view(self::VIEW . 'form.php', ['v' => $v, 'errors' => $errors, 'sent' => false, 'sendErr' => '']);
+            return $this->view($raw, $errors, self::FIELDS[array_key_first($errors)][2] ?? 'ty');
         }
         $pdf = IsbnPdf::build($v);
+        if (session_status() === PHP_SESSION_ACTIVE && IsbnPdf::$lastCode !== '') $_SESSION['isbn_znak'] = IsbnPdf::$lastCode;   // podpowiedź znaku w kroku „Wyślij skan”
         while (ob_get_level() > 0) ob_end_clean();
         header('Content-Type: application/pdf');
         header('Content-Length: ' . strlen($pdf));
@@ -79,10 +119,12 @@ final class IsbnController
         $email = trim((string)($_POST['s_email'] ?? ''));
         $title = trim((string)($_POST['s_tytul'] ?? ''));
         $note  = trim(str_replace("\r", '', (string)($_POST['s_uwagi'] ?? '')));
+        $znak  = mb_substr(trim((string)($_POST['s_znak'] ?? '')), 0, 60);
         $fail = function (string $m) {
             http_response_code(422);
-            return Router::view(self::VIEW . 'form.php', ['v' => self::DEFAULTS + ['rok' => date('Y')], 'errors' => [], 'sent' => false, 'sendErr' => $m,
-                'sv' => ['s_imie' => $_POST['s_imie'] ?? '', 's_email' => $_POST['s_email'] ?? '', 's_tytul' => $_POST['s_tytul'] ?? '', 's_uwagi' => $_POST['s_uwagi'] ?? '']]);
+            $sv = [];
+            foreach (['s_imie', 's_email', 's_tytul', 's_znak', 's_uwagi'] as $k) $sv[$k] = (string)($_POST[$k] ?? '');
+            return $this->view(self::DEFAULTS + ['rok' => date('Y')], [], 'wyslij', ['sendErr' => $m, 'sv' => $sv]);
         };
         if (trim((string)($_POST['s_www'] ?? '')) !== '') return $fail('Nie udało się wysłać.');   // pułapka na boty
         if ($name === '' || mb_strlen($name) > 200) return $fail('Wpisz imię i nazwisko.');
@@ -113,10 +155,13 @@ final class IsbnController
             if (!$a) return $fail('Nie udało się zapisać pliku „' . $f['name'] . '”.');
             $att[] = $a;
         }
-        $subject = 'ISBN — podpisany pakiet dokumentów: ' . $name . ($title !== '' ? ' — „' . $title . '”' : '');
-        $rows = [['Autor/autorka', $name], ['E-mail', $email], ['Tytuł publikacji', $title ?: '—'], ['Uwagi', $note ?: '—'],
+        $rpw = IsbnRpw::register($name, $email, $title, $znak, $note, $att);   // EZD: przesyłka wpływająca ze skanem
+        $rpwNr = $rpw ? 'RPW ' . $rpw['rpw_nr'] . '/' . $rpw['rok'] : '';
+        $subject = 'ISBN — podpisany pakiet dokumentów: ' . $name . ($title !== '' ? ' — „' . $title . '”' : '') . ($rpwNr !== '' ? ' (' . $rpwNr . ')' : '');
+        $rows = [['Autor/autorka', $name], ['E-mail', $email], ['Tytuł publikacji', $title ?: '—'], ['Znak pakietu', $znak ?: '—'],
+                 ['EZD', $rpw ? $rpwNr . ' — ' . rtrim(APP_URL, '/') . '/ezd/rpw/view.php?id=' . (int)$rpw['id'] : 'nie zarejestrowano (EZD wyłączone albo błąd — zarejestruj ręcznie)'], ['Uwagi', $note ?: '—'],
                  ['Pliki', implode(', ', array_column($att, 'name'))], ['Wysłano', date('d.m.Y H:i')]];
-        $html = '<p>Przez formularz <a href="' . h(rtrim(APP_URL, '/') . '/isbn') . '">/isbn</a> przyszedł skan podpisanego pakietu dokumentów w sprawie nadania ISBN.</p><table cellpadding="4" style="border-collapse:collapse">';
+        $html = '<p>Przez kreator <a href="' . h(rtrim(APP_URL, '/') . '/isbn') . '">/isbn</a> przyszedł skan podpisanego pakietu dokumentów w sprawie nadania ISBN.</p><table cellpadding="4" style="border-collapse:collapse">';
         foreach ($rows as [$k, $x]) $html .= '<tr><th align="left" style="border:1px solid #ccc">' . h($k) . '</th><td style="border:1px solid #ccc">' . nl2br(h($x)) . '</td></tr>';
         $html .= '</table>';
         try {
@@ -126,8 +171,93 @@ final class IsbnController
             error_log('[isbn] ' . $e->getMessage());
             return $fail('Nie udało się wysłać. Spróbuj ponownie albo wyślij skan e-mailem na ' . self::TO . '.');
         }
-        header('Location: ' . route('isbn.form') . '?wyslano=1#wyslij', true, 303);
+        if (session_status() === PHP_SESSION_ACTIVE) $_SESSION['isbn_rpw'] = $rpwNr;
+        header('Location: ' . route('isbn.form') . '?wyslano=1#s-wyslij', true, 303);
         return null;
+    }
+
+    private function view(array $raw, array $errors, string $start, array $extra = []): string
+    {
+        return Router::view(self::VIEW . 'form.php', $extra + ['raw' => $raw, 'errors' => $errors, 'start' => $start, 'sent' => false, 'sendErr' => '', 'sv' => [], 'rpwNr' => '',
+            'znak' => (string)($_SESSION['isbn_znak'] ?? '')]);
+    }
+
+    /** Opcje pola wyboru: kod => etykieta (Słownik Centralny, zapasowo DICTS). */
+    public static function options(string $k): array
+    {
+        if ($k === 'rok') { $y = (int)date('Y'); $o = []; for ($i = 0; $i <= 3; $i++) $o[(string)($y + $i)] = (string)($y + $i); return $o; }
+        if ($k === 'plec') return ['K' => 'Pani (autorka)', 'M' => 'Pan (autor)'];
+        [$code, , , $fallback] = self::DICTS[$k];
+        require_once dirname(__DIR__, 2) . '/dictionary/lib/dictionaryApi.php';
+        $o = dictOptions($code, $fallback);
+        return $o ?: $fallback;
+    }
+
+    /** Typ pola: radio | select | checks | text. */
+    public static function type(string $k): string
+    {
+        return match ($k) { 'plec' => 'radio', 'rok' => 'select', default => self::DICTS[$k][2] ?? 'text' };
+    }
+
+    /** [$v (etykiety do PDF), $raw (kody do ponownego wyświetlenia)]. */
+    public static function input(): array
+    {
+        $v = $raw = [];
+        foreach (self::FIELDS as $k => $_) {
+            $type = self::type($k);
+            if ($type === 'text') { $v[$k] = $raw[$k] = trim(str_replace("\r", '', (string)($_POST[$k] ?? ''))); continue; }
+            $opts = self::options($k);
+            $other = in_array($k, ['plec', 'rok'], true) ? '' : mb_substr(trim(str_replace("\r", '', (string)($_POST[$k . '_inne'] ?? ''))), 0, 600);
+            $raw[$k . '_inne'] = $other;
+            if ($type === 'checks') {
+                $sel = array_values(array_filter(array_map('strval', (array)($_POST[$k] ?? [])), fn($c) => isset($opts[$c]) || $c === self::OTHER));
+                $raw[$k] = $sel;
+                $parts = [];
+                foreach ($sel as $c) if ($c !== self::OTHER) $parts[] = $opts[$c];
+                if (in_array(self::OTHER, $sel, true) && $other !== '') foreach (IsbnPdf::lines($other) as $l) $parts[] = $l;
+                $v[$k] = implode($k === 'postacie' ? "\n" : ', ', $parts);
+                continue;
+            }
+            $c = (string)($_POST[$k] ?? '');
+            $raw[$k] = $c;
+            $v[$k] = $c === self::OTHER ? $other : ($opts[$c] ?? '');
+            if ($k === 'plec') $v[$k] = isset($opts[$c]) ? $c : '';
+        }
+        return [$v, $raw];
+    }
+
+    /** Błędy przy polach: klucz => komunikat. */
+    public static function validate(array $v): array
+    {
+        $e = [];
+        foreach (self::FIELDS as $k => [$label, $req]) {
+            $choice = self::type($k) !== 'text';
+            if ($req && $v[$k] === '') $e[$k] = ($choice ? 'Wybierz albo wpisz: ' : 'Wpisz: ') . mb_strtolower($label) . '.';
+            elseif (mb_strlen($v[$k]) > 600) $e[$k] = 'Za długi tekst (maks. 600 znaków).';
+        }
+        if (!isset($e['imie_nazwisko']) && !preg_match('/\S+\s+\S+/u', $v['imie_nazwisko'])) $e['imie_nazwisko'] = 'Wpisz imię i nazwisko (dwa wyrazy).';
+        if (!isset($e['email']) && !filter_var($v['email'], FILTER_VALIDATE_EMAIL)) $e['email'] = 'Wpisz adres e-mail w postaci nazwa@domena.pl.';
+        if (!isset($e['telefon']) && strlen(preg_replace('/\D/', '', $v['telefon'])) < 9) $e['telefon'] = 'Numer telefonu ma co najmniej 9 cyfr.';
+        if (!isset($e['postacie']) && count(IsbnPdf::lines($v['postacie'])) > 10) $e['postacie'] = 'Najwyżej 10 postaci.';
+        // kolejność jak w kreatorze
+        return array_intersect_key(array_replace(array_fill_keys(array_keys(self::FIELDS), null), $e), $e);
+    }
+
+    /** Seed Słownika Centralnego (JSON szo-dictionary): kategoria „ISBN” + słownik na każde pole wyboru. */
+    public static function dictionarySeed(): string
+    {
+        $dicts = [['code' => 'isbn', 'name' => 'ISBN — wydawanie publikacji', 'kind' => 'business', 'parent_code' => null, 'is_protected' => false, 'sort_order' => 80,
+                   'description' => 'Listy wyboru kreatora pakietu dokumentów ISBN (/isbn).', 'entries' => []]];
+        $i = 0;
+        foreach (self::DICTS as $field => [$code, $name, , $opts]) {
+            $entries = [];
+            $j = 0;
+            foreach ($opts as $c => $label) $entries[] = ['code' => $c, 'label' => $label, 'parent_code' => null, 'sort_order' => (++$j) * 10, 'is_active' => true, 'description' => null];
+            $dicts[] = ['code' => $code, 'name' => $name, 'kind' => 'business', 'parent_code' => 'isbn', 'is_protected' => false, 'sort_order' => ++$i,
+                        'description' => 'Kreator /isbn, pole „' . self::FIELDS[$field][0] . '”. Do PDF trafia etykieta wpisu; w kreatorze jest też „Inne” z własnym tekstem.',
+                        'entries' => $entries];
+        }
+        return json_encode(['format' => 'szo-dictionary', 'version' => 1, 'dictionaries' => $dicts], JSON_UNESCAPED_UNICODE);
     }
 
     /** $_FILES['skan'] (multiple) → lista plików; puste pola pomija. */
@@ -141,29 +271,6 @@ final class IsbnController
             $out[] = ['name' => (string)$n, 'type' => (string)$u['type'][$i], 'tmp_name' => (string)$u['tmp_name'][$i], 'error' => (int)$u['error'][$i], 'size' => (int)$u['size'][$i]];
         }
         return $out;
-    }
-
-    public static function input(): array
-    {
-        $v = [];
-        foreach (self::FIELDS as $k => $_) $v[$k] = trim(str_replace("\r", '', (string)($_POST[$k] ?? '')));
-        return $v;
-    }
-
-    /** Błędy przy polach: klucz => komunikat. */
-    public static function validate(array $v): array
-    {
-        $e = [];
-        foreach (self::FIELDS as $k => [$label, $req]) {
-            if ($req && $v[$k] === '') $e[$k] = 'Wpisz: ' . mb_strtolower($label) . '.';
-            elseif (mb_strlen($v[$k]) > ($k === 'postacie' ? 600 : 300)) $e[$k] = 'Za długi tekst (maks. ' . ($k === 'postacie' ? 600 : 300) . ' znaków).';
-        }
-        if (!isset($e['imie_nazwisko']) && !preg_match('/\S+\s+\S+/u', $v['imie_nazwisko'])) $e['imie_nazwisko'] = 'Wpisz imię i nazwisko (dwa wyrazy).';
-        if (!isset($e['email']) && !filter_var($v['email'], FILTER_VALIDATE_EMAIL)) $e['email'] = 'Wpisz adres e-mail w postaci nazwa@domena.pl.';
-        if (!isset($e['telefon']) && strlen(preg_replace('/\D/', '', $v['telefon'])) < 9) $e['telefon'] = 'Numer telefonu ma co najmniej 9 cyfr.';
-        if (!isset($e['rok']) && !preg_match('/^20\d\d$/', $v['rok'])) $e['rok'] = 'Wpisz rok w postaci 2027.';
-        if (!isset($e['postacie']) && count(IsbnPdf::lines($v['postacie'])) > 10) $e['postacie'] = 'Najwyżej 10 postaci.';
-        return $e;
     }
 
     private function noIndex(): void

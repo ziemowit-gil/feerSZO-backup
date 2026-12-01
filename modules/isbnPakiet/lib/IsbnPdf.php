@@ -11,6 +11,9 @@ final class IsbnPdf
 {
     private const DOTS = '..............................';
 
+    /** Znak (kod rejestru dokumentów) ostatnio zbudowanego PDF albo ''. */
+    public static string $lastCode = '';
+
     public static function build(array $v): string
     {
         require_once dirname(__DIR__, 3) . '/vendor/autoload.php';
@@ -20,8 +23,13 @@ final class IsbnPdf
                              'margin_left' => 20, 'margin_right' => 20, 'margin_top' => 16, 'margin_bottom' => 20, 'margin_footer' => 6]);
         $m->SetTitle('Pakiet dokumentów ISBN — ' . $v['tytul']);
         $m->SetCreator('SZO — formularz ISBN');
-        $m->SetHTMLFooter('<div style="font-family:dejavusans;font-size:7.5pt;color:#555;text-align:right">Pakiet ISBN · ' . self::e($v['imie_nazwisko']) . ' · strona {PAGENO} z {nbpg}</div>');
-        $m->WriteHTML(self::html($v));
+        // kod rejestru dokumentów (kod kreskowy + QR weryfikacji w stopce, jak w EZD): każdy pobrany pakiet ma własny kod;
+        // w rejestrze tylko tytuł publikacji, bez danych osobowych autora
+        require_once dirname(__DIR__, 2) . '/doc_registry/lib/MpdfCodesFooter.php';
+        $codes = DocRegistry::printCodes('isbn_pakiet', date('YmdHis') . '-' . bin2hex(random_bytes(4)), 'Pakiet ISBN — „' . mb_substr($v['tytul'], 0, 200) . '”');
+        self::$lastCode = (string)($codes['code'] ?? '');
+        MpdfCodesFooter::apply($m, $codes, 'Pakiet dokumentów ISBN');
+        $m->WriteHTML(self::gender(self::html($v), (string)($v['plec'] ?? '')));
         return $m->Output('', \Mpdf\Output\Destination::STRING_RETURN);
     }
 
@@ -37,7 +45,7 @@ final class IsbnPdf
         $date = '<p class="r">' . $f('miejscowosc') . ', dnia ' . date('d.m.Y') . ' r.</p>';
         $title = '<b>' . self::e($v['tytul']) . '</b>';
         $tp = self::e($v['tytul']) . ($v['podtytul'] !== '' ? '. ' . self::e($v['podtytul']) : '');
-        $autorzy = $v['autorzy'] !== '' ? $v['autorzy'] : $v['imie_nazwisko'];
+        $autorzy = $v['imie_nazwisko'] . ($v['autorzy'] !== '' ? ', ' . $v['autorzy'] : '');
         $post = self::lines($v['postacie']);
         $postTxt = '<b>' . self::e(implode('; ', $post)) . '</b>';
         $sig = fn(string $who) => '<table class="sig"><tr><td style="width:45%"></td><td><div class="line"></div>' . $who . '</td></tr></table>';
@@ -98,6 +106,18 @@ final class IsbnPdf
             . '<p class="n">2.&nbsp;&nbsp;Prośba autora/autorki o wystąpienie o ISBN — Część II niniejszego dokumentu.</p>';
         $h .= $sig('podpis osoby lub osób uprawnionych do reprezentacji Wnioskodawcy/Wydawcy zgodnie z aktualnym sposobem reprezentacji');
         return $h;
+    }
+
+    /** Formy „autor/autorka” → jedna, zgodnie z wyborem Pani (K) / Pan (M). Bez wyboru zostają obie. */
+    public static function gender(string $html, string $plec): string
+    {
+        if ($plec !== 'K' && $plec !== 'M') return $html;
+        $pairs = ['Oświadczającego/ej' => ['Oświadczającego', 'Oświadczającej'], 'Oświadczający/a' => ['Oświadczający', 'Oświadczająca'],
+                  'AUTORA/AUTORKI' => ['AUTORA', 'AUTORKI'], 'Autor/autorka' => ['Autor', 'Autorka'], 'autor/autorka' => ['autor', 'autorka'],
+                  'autorem/autorką' => ['autorem', 'autorką'], 'autora/autorki' => ['autora', 'autorki'], 'twórcą/twórczynią' => ['twórcą', 'twórczynią'],
+                  'zamieszkały/a' => ['zamieszkały', 'zamieszkała']];
+        $i = $plec === 'K' ? 1 : 0;
+        return strtr($html, array_map(fn($p) => $p[$i], $pairs));
     }
 
     /** Postacie edytorskie: jedna w wierszu (albo po średniku). */
