@@ -31,6 +31,8 @@ final class ESignSources
              . '.dg-mp{margin:0 0 6pt 20pt;text-indent:-20pt;text-align:justify}.dg-mps{margin:0 0 6pt 42pt;text-indent:-20pt;text-align:justify}';
         $body = preg_replace_callback('#<p class="dg-num( dg-sub)?"><span>(.*?)</span><span>(.*?)</span></p>#s',
             fn($x) => '<p class="' . ($x[1] !== '' ? 'dg-mps' : 'dg-mp') . '">' . $x[2] . str_repeat('&nbsp;', 2) . $x[3] . '</p>', DocGenEngine::bodyHtml($built['blocks']));
+        // krój szeryfowy DejaVu nie ma znaków pól wyboru — ☐/☒ z DejaVu Sans
+        $body = str_replace(['☐', '☒'], ['<span style="font-family:dejavusans">☐</span>', '<span style="font-family:dejavusans">☒</span>'], $body);
         $m->WriteHTML('<style>' . $css . '</style><div class="dg-page">' . $body . '</div>');
         return ['pdf' => $m->Output('', \Mpdf\Output\Destination::STRING_RETURN), 'title' => $title, 'doc' => $doc];
     }
