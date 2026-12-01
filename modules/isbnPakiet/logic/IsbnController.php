@@ -88,8 +88,9 @@ final class IsbnController
     public function form(): string
     {
         $this->noIndex();
-        $rpwNr = isset($_GET['wyslano']) ? (string)($_SESSION['isbn_rpw'] ?? '') : '';
-        return $this->view(self::DEFAULTS + ['rok' => date('Y')], [], isset($_GET['wyslano']) ? 'wyslij' : 'ty', ['sent' => isset($_GET['wyslano']), 'rpwNr' => $rpwNr]);
+        $info = isset($_GET['wyslano']) ? (array)($_SESSION['isbn_sent'] ?? []) : [];
+        return $this->view(self::DEFAULTS + ['rok' => date('Y')], [], isset($_GET['wyslano']) ? 'wyslij' : 'ty',
+            ['sent' => isset($_GET['wyslano']), 'rpwNr' => (string)($info['nr'] ?? ''), 'sentInfo' => $info]);
     }
 
     public function pdf(): ?string
@@ -178,7 +179,7 @@ final class IsbnController
             return $fail('Nie udało się wysłać. Spróbuj ponownie albo wyślij skan e-mailem na ' . self::TO . '.');
         }
         try { self::confirm($name, $email, $title, $nr, count($att)); } catch (\Throwable $e) { error_log('[isbn] potwierdzenie: ' . $e->getMessage()); }
-        if (session_status() === PHP_SESSION_ACTIVE) $_SESSION['isbn_rpw'] = $nr;
+        if (session_status() === PHP_SESSION_ACTIVE) $_SESSION['isbn_sent'] = ['nr' => $nr, 'rpw' => $rpwNr, 'jrwa' => $rpw['jrwa'] ?? null, 'email' => $email];
         header('Location: ' . route('isbn.form') . '?wyslano=1#s-wyslij', true, 303);
         return null;
     }

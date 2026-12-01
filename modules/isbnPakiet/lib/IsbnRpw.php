@@ -49,7 +49,11 @@ final class IsbnRpw
                 ezd_rpw_assign((int)$rpw['id'], ['teczka_id' => $tid, 'sprawa_title' => 'Nadanie ISBN — „' . ($title ?: 'publikacja') . '” — ' . $name], $uid);
                 $sid = (int)(ezd_rpw_get((int)$rpw['id'])['sprawa_id'] ?? 0);
                 $sp = $sid ? ezd_sprawa_get($sid) : null;
-                if ($sp) { $rpw['znak'] = (string)$sp['znak_sprawy']; $rpw['sprawa_id'] = $sid; }
+                if ($sp) {
+                    $rpw['znak'] = (string)$sp['znak_sprawy']; $rpw['sprawa_id'] = $sid;
+                    $j = !empty($sp['jrwa_id']) ? db_one("SELECT symbol, title, kat_arch FROM ezd_jrwa WHERE id = ?", [(int)$sp['jrwa_id']]) : null;
+                    if ($j) $rpw['jrwa'] = ['symbol' => (string)$j['symbol'], 'title' => (string)$j['title'], 'kat' => (string)$j['kat_arch'], 'teczka' => (string)($sp['teczka_title'] ?? '')];
+                }
             } catch (\Throwable $e) { error_log('[isbn] EZD sprawa dla ' . $rpw['label'] . ': ' . $e->getMessage()); }
             return $rpw;
         } catch (\Throwable $e) {

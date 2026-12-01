@@ -81,6 +81,7 @@ $head = fn(string $id) => '<h2 class="h5" id="s-' . $id . '-h" tabindex="-1">Kro
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
 <style>
+dialog::backdrop{background:rgba(20,24,31,.55)}
 .btn-primary{--bs-btn-bg:#0F4FD1;--bs-btn-border-color:#0F4FD1;--bs-btn-hover-bg:#0B3FA8;--bs-btn-hover-border-color:#0B3FA8;--bs-btn-active-bg:#093487}   /* #1E6DFF przyciemniony do kontrastu ≥ 4,5:1 */
 .btn-outline-primary{--bs-btn-color:#0F4FD1;--bs-btn-border-color:#0F4FD1;--bs-btn-hover-bg:#0F4FD1;--bs-btn-hover-border-color:#0F4FD1}
 .bg-primary{background-color:#0F4FD1!important}
@@ -352,7 +353,7 @@ $head = fn(string $id) => '<h2 class="h5" id="s-' . $id . '-h" tabindex="-1">Kro
     }, 1200);
   });
   show(location.hash === '#s-wyslij' ? 's-wyslij' : <?= json_encode('s-' . $start) ?>, false);
-  var first = document.getElementById('swErrors') || document.getElementById('sendErr') || document.getElementById('sentOk');
+  var first = document.getElementById('swErrors') || document.getElementById('sendErr') || (document.getElementById('sentDlg') ? null : document.getElementById('sentOk'));
   if (first) {
     first.focus();
     first.addEventListener('click', function (ev) {   // link z listy błędów: pokaż krok z tym polem
@@ -363,4 +364,37 @@ $head = fn(string $id) => '<h2 class="h5" id="s-' . $id . '-h" tabindex="-1">Kro
   }
 })();
 </script>
+<?php if ($sent && !empty($sentInfo['nr'])): $j = $sentInfo['jrwa'] ?? null; ?>
+<dialog id="sentDlg" class="border-0 rounded-3 shadow p-0" aria-labelledby="sentDlg-h" style="max-width:520px;width:calc(100% - 2rem)">
+  <div class="p-4">
+    <h2 class="h4 mb-3" id="sentDlg-h"><i class="bi bi-check-circle-fill text-success" aria-hidden="true"></i> Zgłoszenie przyjęte</h2>
+    <p class="mb-1 text-body-secondary small">Numer Twojej sprawy</p>
+    <p class="fs-3 fw-bold font-monospace mb-3"><?= h($sentInfo['nr']) ?></p>
+    <dl class="row small mb-3">
+      <?php if ($j): ?>
+        <dt class="col-sm-4 fw-normal text-body-secondary">Klasa JRWA</dt><dd class="col-sm-8"><b><?= h($j['symbol']) ?></b> — <?= h($j['title']) ?> <span class="text-body-secondary">(kat. <?= h($j['kat']) ?>)</span></dd>
+        <?php if ($j['teczka'] !== ''): ?><dt class="col-sm-4 fw-normal text-body-secondary">Rejestr</dt><dd class="col-sm-8"><?= h($j['teczka']) ?></dd><?php endif; ?>
+      <?php endif; ?>
+      <?php if (($sentInfo['rpw'] ?? '') !== '' && $sentInfo['rpw'] !== $sentInfo['nr']): ?><dt class="col-sm-4 fw-normal text-body-secondary">Przesyłka</dt><dd class="col-sm-8"><?= h($sentInfo['rpw']) ?></dd><?php endif; ?>
+      <?php if (($sentInfo['email'] ?? '') !== ''): ?><dt class="col-sm-4 fw-normal text-body-secondary">Potwierdzenie</dt><dd class="col-sm-8">wysłaliśmy na <?= h($sentInfo['email']) ?></dd><?php endif; ?>
+    </dl>
+    <p class="small mb-3">Podawaj ten numer, gdy będziesz do nas pisać. Pamiętaj o wysłaniu oryginałów pocztą na adres Fundacji.</p>
+    <div class="d-flex flex-wrap gap-2 justify-content-end">
+      <button type="button" class="btn btn-outline-secondary" id="sentDlgCopy"><i class="bi bi-clipboard" aria-hidden="true"></i> Kopiuj numer</button>
+      <button type="button" class="btn btn-primary" id="sentDlgClose" autofocus>OK</button>
+    </div>
+  </div>
+</dialog>
+<script>
+(function () {
+  var d = document.getElementById('sentDlg'); if (!d || !d.showModal) return;
+  d.showModal();
+  document.getElementById('sentDlgClose').addEventListener('click', function () { d.close(); });
+  d.addEventListener('close', function () { var ok = document.getElementById('sentOk'); if (ok) ok.focus(); });
+  document.getElementById('sentDlgCopy').addEventListener('click', function () {
+    var b = this; try { navigator.clipboard.writeText(<?= json_encode($sentInfo['nr']) ?>).then(function () { b.textContent = 'Skopiowano'; }); } catch (e) {}
+  });
+})();
+</script>
+<?php endif; ?>
 </body></html>
