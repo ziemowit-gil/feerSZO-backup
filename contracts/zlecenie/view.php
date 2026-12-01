@@ -2412,18 +2412,8 @@ require_once dirname(dirname(__DIR__)) . '/modules/contractIt/logic/ContractIt.p
 </div>
 
 <script>
-<?php // Dane z umowy i z salda za poprzedni miesiąc (rachunek_dane_defaults): kwota = należność miesiąca, godziny = rozliczane.
-      $_rozl_def = rachunek_dane_defaults($row, $_zl_ledger ?? null); ?>
-window.ROZL_DEFAULTS = {
-  imie_nazwisko: <?= json_encode($_rozl_def['dla']) ?>,
-  adres:         <?= json_encode(trim(address_format($row)) ?: $_rozl_def['adres']) ?>,
-  data_umowy:    <?= json_encode($_rozl_def['data_umowy'] !== '' ? date_pl($_rozl_def['data_umowy']) : '') ?>,
-  kwota_brutto:  <?= json_encode($_rozl_def['kwota'] !== '' ? str_replace(',', '.', $_rozl_def['kwota']) : (string)($row['wynagrodzenie_brutto'] ?? '')) ?>,
-  liczba_godzin: <?= json_encode($_rozl_def['godziny'] !== '' ? $_rozl_def['godziny'] : (string)($row['liczba_godzin_planowana'] ?? '')) ?>,
-  data_rachunku: <?= json_encode($_rozl_def['data']) ?>,
-  okres:         <?= json_encode($_rozl_def['okres']) ?>,
-  powod:         <?= json_encode('wynagrodzenie za realizację zlecenia — ' . $_rozl_def['okres']) ?>
-};
+<?php // Dane z umowy i z salda za poprzedni miesiąc: kwota = należność miesiąca, godziny = rozliczane. ?>
+window.ROZL_DEFAULTS = <?= json_encode(rachunek_dane_prefill($row, $_zl_ledger ?? null), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>;
 window.ROZL_CTX = {
   id:            <?= (int)$id ?>,
   type:          'zlecenie',
@@ -3651,6 +3641,17 @@ try {
               </div>
             </form>
           </div>
+          <?php endif; ?>
+          <?php if ($_tsrow['status'] !== 'odrzucone'):
+            $_ts_ym = sprintf('%04d-%02d', (int)$_tsrow['rok'], (int)$_tsrow['miesiac']);
+            $_ts_pf = rachunek_dane_prefill($row, $_zl_ledger ?? null, $_ts_ym, number_format((float)$_tsrow['godziny'], 2, ',', '')); ?>
+          <button type="button" class="btn btn-xs btn-outline-primary mt-1"
+                  style="font-size:.72rem;padding:.2rem .55rem"
+                  data-prefill="<?= h(json_encode($_ts_pf, JSON_UNESCAPED_UNICODE)) ?>"
+                  onclick="cvhOpenRozliczenie({prefill: JSON.parse(this.dataset.prefill)})"
+                  aria-label="Dane do rachunku za <?= h(ts_month_label((int)$_tsrow['rok'], (int)$_tsrow['miesiac'])) ?> — wiadomość do księgowego">
+            <i class="bi bi-envelope-paper me-1" aria-hidden="true"></i>Dane do rachunku
+          </button>
           <?php endif; ?>
         </td>
         <?php endif; ?>

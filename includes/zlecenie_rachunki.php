@@ -1080,8 +1080,8 @@ function rachunek_month_label(?string $ym = null): string {
  * Jedno źródło dla ROZL_DEFAULTS (karta umowy) i prefill po zmianie statusu (api/ajax.php).
  * Wszystko do ręcznej poprawki w modalu — to tylko podpowiedź z systemu.
  */
-function rachunek_dane_defaults(array $contract, ?array $ledger = null): array {
-    $ym  = rachunek_target_month();
+function rachunek_dane_defaults(array $contract, ?array $ledger = null, ?string $ym = null): array {
+    $ym  = ($ym !== null && preg_match('/^\d{4}-\d{2}$/', $ym)) ? $ym : rachunek_target_month();
     $row = null;
     foreach (($ledger['miesiace'] ?? []) as $m) if (($m['ym'] ?? '') === $ym) { $row = $m; break; }
     $adres = trim((string)($contract['adres'] ?? ''));
@@ -1100,6 +1100,26 @@ function rachunek_dane_defaults(array $contract, ?array $ledger = null): array {
         'kwota_typ'  => 'brutto',
         'godziny'    => $row && (float)$row['godziny_rozl'] > 0.004 ? number_format((float)$row['godziny_rozl'], 2, ',', '') : '',
         'uwagi'      => '',
+    ];
+}
+
+/**
+ * Dane do modala „Zlecenie wystawienia rachunku” (JS: ROZL_DEFAULTS / prefill) za wskazany miesiąc.
+ * Bez należności i godzin w saldzie bierze kwotę z umowy i $fallbackHours (np. z ewidencji).
+ */
+function rachunek_dane_prefill(array $contract, ?array $ledger = null, ?string $ym = null, string $fallbackHours = ''): array {
+    $d = rachunek_dane_defaults($contract, $ledger, $ym);
+    $adres = function_exists('address_format') ? trim(address_format($contract)) : '';
+    $godz  = $d['godziny'] !== '' ? $d['godziny'] : ($fallbackHours !== '' ? $fallbackHours : (string)($contract['liczba_godzin_planowana'] ?? ''));
+    return [
+        'imie_nazwisko' => $d['dla'],
+        'adres'         => $adres !== '' ? $adres : $d['adres'],
+        'data_umowy'    => $d['data_umowy'] !== '' ? date_pl($d['data_umowy']) : '',
+        'kwota_brutto'  => $d['kwota'] !== '' ? str_replace(',', '.', $d['kwota']) : (string)($contract['wynagrodzenie_brutto'] ?? ''),
+        'liczba_godzin' => $godz,
+        'data_rachunku' => $d['data'],
+        'okres'         => $d['okres'],
+        'powod'         => 'wynagrodzenie za realizację zlecenia — ' . $d['okres'],
     ];
 }
 
