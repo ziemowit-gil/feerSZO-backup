@@ -11,7 +11,7 @@ $old = $err['_old'] ?? ['email' => $c['email'], 'phone' => $c['phone']];
 include __DIR__ . '/_top.php';
 ?>
 <div class="m-tile" style="max-width:640px">
-  <h1 class="m-head"><?= h($PAGE_TITLE) ?></h1>
+  <h1 class="m-title"><?= h($PAGE_TITLE) ?></h1>
 <?php if ($pending && $otp): ?>
   <p class="tw-mb-3">Wysłaliśmy kod <?= $otp['channel'] === 'sms' ? 'SMS-em na numer ' . h($otp['to']) : ($otp['channel'] === 'email' ? 'e-mailem na ' . h($otp['to']) . ' (SMS nie wyszedł)' : '') ?>. Wpisz go, żeby potwierdzić numer <b><?= h($pending['phone']) ?></b>.</p>
   <?php if ($otp['shown']): ?><div class="pk-alert pk-alert-info" role="status">Konto testowe, nic nie wysyłamy. Kod: <b class="m-mono"><?= h($otp['shown']) ?></b></div><?php endif; ?>

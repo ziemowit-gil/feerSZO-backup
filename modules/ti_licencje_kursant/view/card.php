@@ -10,7 +10,7 @@ include __DIR__ . '/_top.php';
 ?>
 <div class="m-tile" style="max-width:760px">
   <p class="m-note tw-mb-2"><a href="<?= h(route('lk.billing')) ?>">← Rozliczenia</a></p>
-  <h1 class="m-head">Zgoda na płatności kartą</h1>
+  <h1 class="m-title">Zgoda na płatności kartą</h1>
   <p class="tw-text-sm tw-mb-3">Za <?= h($P['label']) ?> płacisz kartą. Opłatę pobieramy co miesiąc automatycznie, a po każdej wpłacie dostajesz fakturę VAT. Kartę wskazujesz w Przelewy24, my nie widzimy jej numeru.</p>
   <?php if ($card): ?><div class="pk-alert pk-alert-info" role="status">Masz już podpiętą kartę <?= h(LicenceCard::label($card)) ?>. Nowa karta ją zastąpi.</div><?php endif; ?>
 

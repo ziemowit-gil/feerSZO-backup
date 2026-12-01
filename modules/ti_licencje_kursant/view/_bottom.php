@@ -4,6 +4,7 @@ if (!isset($org)) { header('Location: /licencje/', true, 302); exit; }   // wido
 ?>
 </main>
 </div>
+</div>
 <div class="pk-footer"><?= h($org) ?> · Panel licencji · pytania: napisz do prowadzącego albo do biura</div>
 <div style="position:absolute;left:-9999px" id="lk-live" aria-live="polite"></div>
 <script>

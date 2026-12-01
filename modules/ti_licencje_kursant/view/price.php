@@ -6,15 +6,16 @@ if (!isset($token, $org)) { header('Location: /licencje/', true, 302); exit; }  
  * Zmienne: $a (odpowiedź + zmiana albo null), $token, $st, $otp, $cmp, $err, $org, $flash.
  */
 $PAGE_TITLE = 'Zmiana ceny';
+$HEAD_WHO = 'Decyzja o zmianie ceny';   // nagłówek ramki bez logowania (link z e-maila)
 include __DIR__ . '/_top.php';
 ?>
 <div class="m-tile" style="max-width:680px">
 <?php if (!$a): ?>
-  <h1 class="m-head">Link jest nieważny</h1>
+  <h1 class="m-title">Link jest nieważny</h1>
   <p>Sprawdź, czy adres z e-maila jest skopiowany w całości. Jeśli tak, napisz do biura.</p>
 <?php else: $chg = $a['change']; $P = ClaudeBilling::P((string)$chg['product']); $fromD = ClaudeBilling::dayMonth((string)$chg['effective_from']);
   $closed = $chg['status'] !== 'sent'; $guardian = $a['recipient'] === 'opiekun'; ?>
-  <h1 class="m-head"><?= h($P['label']) ?>: nowa cena od <?= h($fromD) ?></h1>
+  <h1 class="m-title"><?= h($P['label']) ?>: nowa cena od <?= h($fromD) ?></h1>
   <p class="tw-mb-3"><?= $guardian ? 'Decydujesz jako opiekun osoby: <b>' . h((string)$a['client_name']) . '</b>.' : 'Dotyczy: <b>' . h((string)$a['client_name']) . '</b>.' ?></p>
   <dl class="m-kv tw-grid sm:tw-grid-cols-2 tw-gap-x-6">
     <div><dt>Teraz</dt><dd><?= h($cmp['old']) ?><?= $cmp['oldPln'] !== null ? '<br><span class="m-note">dziś ≈ ' . h(ClaudeBilling::zl($cmp['oldPln'])) . ' miesięcznie</span>' : '' ?></dd></div>

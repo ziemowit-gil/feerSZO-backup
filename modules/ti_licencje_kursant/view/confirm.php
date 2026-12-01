@@ -8,7 +8,7 @@ $PAGE_TITLE = 'Potwierdź kodem';
 include __DIR__ . '/_top.php';
 ?>
 <div class="m-tile" style="max-width:560px">
-  <h1 class="m-head">Potwierdź kodem</h1>
+  <h1 class="m-title">Potwierdź kodem</h1>
   <p class="tw-mb-1">Potwierdzasz: <b><?= h($op['what']) ?></b>.</p>
   <p class="tw-mb-3"><?php if (!$otp): ?>Kod wygasł — wyślij nowy.<?php elseif ($otp['channel'] === 'sms'): ?>Kod wysłaliśmy SMS-em na numer <?= h($otp['to']) ?>.<?php elseif ($otp['channel'] === 'email'): ?>SMS nie wyszedł, więc kod wysłaliśmy e-mailem na <?= h($otp['to']) ?>.<?php endif; ?></p>
   <?php if ($otp && $otp['shown']): ?><div class="pk-alert pk-alert-info" role="status">Konto testowe, nic nie wysyłamy. Kod: <b class="m-mono"><?= h($otp['shown']) ?></b></div><?php endif; ?>

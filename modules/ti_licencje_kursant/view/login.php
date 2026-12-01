@@ -8,32 +8,28 @@ $PAGE_TITLE = 'Logowanie do panelu licencji';
 include __DIR__ . '/_top.php';
 ?>
 <style>
-  /* dwa panele (polecenie 2026-11-11): po lewej, do czego służy panel; po prawej logowanie */
-  .lk-split { display: grid; grid-template-columns: 1fr; gap: 24px; max-width: 1060px; margin: 0 auto; }
+  /* dwa panele (polecenie 2026-11-11, układ „panel usług” od 2026-12-01): po lewej, do czego służy panel (szary blok jak zakładka); po prawej logowanie */
+  .lk-split { display: grid; grid-template-columns: 1fr; gap: 24px; }
   .lk-split > * { min-width: 0; }
-  @media (max-width: 600px) { .lk-intro { padding: 24px 20px; } .lk-intro h1 { font-size: 1.6rem; } }
   @media (min-width: 860px) { .lk-split { grid-template-columns: 1fr 1fr; align-items: stretch; } }
-  .lk-intro { background: #1d1d1d; color: #fff; border-top: 4px solid var(--mt-accent); padding: 32px 32px 28px; display: flex; flex-direction: column; }
-  .lk-intro h1 { font-size: 2rem; font-weight: 300; margin: 0 0 14px; line-height: 1.2; }
-  .lk-intro .lk-lead { font-size: 1.05rem; line-height: 1.55; margin: 0 0 18px; color: #f3f4f6; }
-  .lk-intro ul { list-style: none; margin: 0 0 24px; padding: 0; }
-  .lk-intro li { position: relative; padding: 10px 0 10px 30px; border-top: 1px solid #3a3a3a; line-height: 1.5; }
-  .lk-intro li:last-child { border-bottom: 1px solid #3a3a3a; }
-  .lk-intro li::before { content: ""; position: absolute; left: 4px; top: 16px; width: 12px; height: 7px; border-left: 2px solid var(--mt-accent); border-bottom: 2px solid var(--mt-accent); transform: rotate(-45deg); }
-  .lk-intro .lk-help { margin-top: auto; font-size: .92rem; line-height: 1.55; color: #e5e5e5; }
-  .lk-intro .lk-help p { margin: 0 0 8px; }
-  .lk-intro a { color: #fff; text-decoration: underline; }
-  html[data-contrast="high"] .lk-intro { background: #000; border: 2px solid #ffe600; }
-  html[data-contrast="high"] .lk-intro a { color: #ffe600; }
+  .lk-intro { background: var(--pk-tab); color: var(--mt-ink); border: 1px solid #9a9a9a; box-shadow: 2px 2px 0 #b5b5b5; padding: 20px 22px; display: flex; flex-direction: column; }
+  .lk-intro .lk-lead { font-size: .95rem; line-height: 1.55; margin: 0 0 12px; }
+  .lk-intro ul { list-style: none; margin: 0 0 18px; padding: 0; }
+  .lk-intro li { position: relative; padding: 5px 0 5px 18px; line-height: 1.5; font-size: .92rem; }
+  .lk-intro li::before { content: ""; position: absolute; left: 4px; top: .9em; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .lk-intro .lk-help { margin-top: auto; font-size: .88rem; line-height: 1.55; color: var(--mt-muted); }
+  .lk-intro .lk-help p { margin: 0; }
+  html[data-contrast="high"] .lk-intro { border-color: #ffe600; box-shadow: none; }
+  .lk-side .m-tile:first-child { border-top: 0; padding-top: 0; }
   .lk-side .m-tile:last-child { margin-bottom: 0; }
 </style>
 <div class="lk-split">
   <section class="lk-intro" aria-labelledby="lk-intro-h">
-    <h1 id="lk-intro-h">Panel Licencji</h1>
+    <h1 class="m-title" id="lk-intro-h">Panel Licencji</h1>
     <p class="lk-lead">Tu masz w jednym miejscu programy i usługi, które dostajesz dzięki Fundacji FEER. Po zalogowaniu:</p>
     <ul>
       <li>sprawdzisz swoje licencje i konto Office, a gdy go nie masz, założysz je,</li>
-      <li>złożysz wniosek o Claude, Office z aplikacjami na komputer albo Dysk Online,</li>
+      <li>złożysz wniosek o Office z aplikacjami na komputer albo Dysk Online,</li>
       <li>zapłacisz online albo przelewem, pobierzesz proformy i faktury, podepniesz kartę,</li>
       <li>zobaczysz swoje sprawy związane z licencjami i odpiszesz na nasze wiadomości.</li>
     </ul>
