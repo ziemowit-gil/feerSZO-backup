@@ -1,8 +1,9 @@
 <?php
 /**
- * modules/eSign/view/sign.php — strona podpisującego w układzie jak w Autenti (Bootstrap): po lewej dokument na całą wysokość,
- * po prawej panel z krokami (przeczytaj → kod → podpisz), „Koryguj”, podpisującymi i odrzuceniem. Na telefonie panel pod dokumentem.
- * Zmienne: $token, $env, $me, $signers, $turn, $flash, $otpSent, $correct (dostawca korekty albo null).
+ * modules/eSign/view/sign.php — strona podpisującego, jeden widok dla każdego podpisu w SZO (także umów WU). Układ dwukolumnowy
+ * wzorowany ogólnie na Autenti: po lewej wąska kolumna przyklejona przy przewijaniu (kroki ze stanem, działanie bieżącego kroku,
+ * strony i stan podpisów, numer i termin, „Koryguj”, „Pobierz PDF”), po prawej szeroki podgląd PDF. Na wąskim ekranie kroki nad dokumentem
+ * (kolejność w kodzie = kolejność tabulacji). Zmienne: $token, $env, $me, $signers, $turn, $flash, $otpSent, $correct.
  */
 require __DIR__ . '/_layout.php';
 esignHead((string)$env['title'], true);
@@ -10,108 +11,110 @@ $u = fn(string $name) => route($name, ['token' => $token]);
 $fmt = fn($d) => $d ? date('d.m.Y H:i', (int)strtotime((string)$d)) : '';
 $final = $env['status'] === 'podpisana' && !empty($env['final_path']);
 $done = $me['status'] === 'podpisal';
+$active = $env['status'] === 'w_toku' && $turn && !$done;
 $canCorrect = $correct && $env['status'] === 'w_toku' && !in_array($me['status'], ['czeka', 'odrzucil'], true);
-$step = $done ? 4 : (!$turn ? 0 : ($otpSent ? 3 : 2));
-$cls = fn(int $n) => $step > $n ? 'ok' : ($step === $n ? 'on' : '');
-?>
-<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
-  <div>
-    <h1 class="h4 mb-1"><?= h($env['title']) ?></h1>
-    <p class="text-body-secondary small mb-0">Od: <?= h($env['created_by_name'] ?: (defined('ORG_NAME') ? ORG_NAME : 'FEER')) ?>, <?= h($fmt($env['created_at'])) ?> · numer <?= h($env['public_code']) ?>
-      · dla: <b><?= h($me['name']) ?></b><?= $me['role_label'] !== '' ? ' (' . h($me['role_label']) . ')' : '' ?></p>
-  </div>
-  <div class="d-flex gap-2">
-    <a class="btn btn-outline-secondary btn-sm" href="<?= h($u('esign.pdf')) ?>" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Otwórz</a>
-    <a class="btn btn-outline-secondary btn-sm" href="<?= h($u('esign.pdf')) ?>?pobierz=1"><i class="bi bi-download" aria-hidden="true"></i> Pobierz PDF</a>
-  </div>
-</div>
 
+// kroki: [etykieta, stan: done|current|next]
+$steps = [];
+$steps[] = [$canCorrect ? 'Sprawdź dane i przeczytaj dokument' : 'Przeczytaj dokument', $done || $otpSent ? 'done' : ($active ? 'current' : 'next')];
+$steps[] = ['Wyślij kod', $done || $otpSent ? 'done' : 'next'];
+$steps[] = ['Podpisz kodem', $done ? 'done' : ($active && $otpSent ? 'current' : 'next')];
+$stateTxt = ['done' => 'zrobione', 'current' => 'bieżący krok', 'next' => 'następny'];
+?>
 <?php if ($flash): ?><div class="alert alert-<?= h($flash['type']) ?>" role="<?= $flash['type'] === 'danger' ? 'alert' : 'status' ?>"><?= h($flash['msg']) ?></div><?php endif; ?>
 
 <div class="row g-3">
-  <div class="col-lg-8 order-2 order-lg-1">
-    <section aria-labelledby="hDoc">
-      <h2 id="hDoc" class="visually-hidden"><?= $final ? 'Podpisany dokument' : 'Treść dokumentu' ?></h2>
-      <object class="es-doc w-100 border rounded bg-white shadow-sm" data="<?= h($u('esign.pdf')) ?>#view=FitH" type="application/pdf" aria-label="Dokument PDF do przeczytania">
-        <div class="p-4">Twoja przeglądarka nie pokazuje PDF na stronie. <a href="<?= h($u('esign.pdf')) ?>" target="_blank" rel="noopener">Otwórz dokument w nowej karcie</a>.</div>
-      </object>
-    </section>
-  </div>
+  <!-- lewa kolumna: kroki i informacje -->
+  <div class="col-lg-4 col-xl-3">
+    <aside class="es-side" aria-label="Kroki i informacje o dokumencie">
+      <div class="card mb-3"><div class="card-body">
+        <p class="es-label mb-1">Dokument do podpisu</p>
+        <h1 class="h6 mb-1"><?= h($env['title']) ?></h1>
+        <p class="small text-body-secondary mb-0">dla: <b><?= h($me['name']) ?></b><?= $me['role_label'] !== '' ? ' (' . h($me['role_label']) . ')' : '' ?></p>
+      </div></div>
 
-  <div class="col-lg-4 order-1 order-lg-2">
-    <aside class="es-side" aria-label="Podpis">
-      <section class="card shadow-sm mb-3 border-primary" id="kod" aria-labelledby="hSign"><div class="card-body">
-        <h2 id="hSign" class="h5"><?= $final ? 'Dokument podpisany' : ($done ? 'Podpisałeś(-aś)' : 'Twój podpis') ?></h2>
+      <nav class="card mb-3" aria-labelledby="hSteps"><div class="card-body">
+        <h2 id="hSteps" class="es-label">Kroki</h2>
+        <ol class="es-steps">
+          <?php foreach ($steps as $i => [$label, $st]): ?>
+            <li class="<?= $st === 'done' ? 'ok' : ($st === 'current' ? 'on' : '') ?>"<?= $st === 'current' ? ' aria-current="step"' : '' ?>>
+              <span class="n" aria-hidden="true"><?= $st === 'done' ? '✓' : $i + 1 ?></span>
+              <span><?= h($label) ?> <span class="visually-hidden">(<?= $stateTxt[$st] ?>)</span></span>
+            </li>
+          <?php endforeach; ?>
+        </ol>
+      </div></nav>
 
+      <section class="card mb-3 border-primary" id="kod" aria-labelledby="hAct"><div class="card-body">
+        <h2 id="hAct" class="es-label"><?= $active ? 'Bieżący krok' : 'Stan' ?></h2>
         <?php if ($env['status'] !== 'w_toku'): ?>
-          <p class="mb-0"><?= $env['status'] === 'podpisana' ? 'Dokument podpisały wszystkie osoby. Podpisany plik możesz pobrać przyciskiem „Pobierz PDF”.' : 'Ten dokument jest: ' . h(mb_strtolower(ESign::STATUSES[$env['status']] ?? $env['status'])) . '. Nie można go już podpisać.' ?></p>
+          <p class="mb-0 small"><?= $env['status'] === 'podpisana' ? 'Dokument podpisały wszystkie osoby. Podpisany plik pobierzesz niżej.' : 'Ten dokument jest: ' . h(mb_strtolower(ESign::STATUSES[$env['status']] ?? $env['status'])) . '. Nie można go już podpisać.' ?></p>
         <?php elseif ($done): ?>
-          <p class="mb-0">Podpis złożony <?= h($fmt($me['signed_at'])) ?>. Gdy podpiszą pozostałe osoby, dostaniesz e-mailem podpisany dokument.</p>
+          <p class="mb-0 small">Podpisałeś(-aś) <?= h($fmt($me['signed_at'])) ?>. Gdy podpiszą pozostałe osoby, dostaniesz e-mailem podpisany dokument.</p>
         <?php elseif (!$turn): ?>
-          <p class="mb-0">Na razie podpisują inne osoby. Wyślemy Ci wiadomość, gdy przyjdzie Twoja kolej.</p>
+          <p class="mb-0 small">Na razie podpisują inne osoby. Wyślemy Ci wiadomość, gdy przyjdzie Twoja kolej.</p>
+        <?php elseif (!$otpSent): ?>
+          <p class="small">Sprawdź dane i przeczytaj dokument obok. Potem wyślemy Ci jednorazowy kod <?= $me['auth'] === 'sms' ? 'SMS na numer ' . h(ESign::maskPhone((string)$me['phone'])) : 'e-mailem na adres ' . h(ESign::maskEmail((string)$me['email'])) ?>.</p>
+          <form method="post" action="<?= h($u('esign.otp')) ?>"><?= Router::csrfField() ?>
+            <button class="btn btn-primary w-100" type="submit"><i class="bi bi-send" aria-hidden="true"></i> Wyślij kod</button>
+          </form>
         <?php else: ?>
-          <ol class="es-steps mb-3">
-            <li class="<?= $cls(1) ?> ok"><span class="n" aria-hidden="true">1</span><span>Przeczytaj dokument obok.</span></li>
-            <li class="<?= $cls(2) ?>"><span class="n" aria-hidden="true">2</span><span>Wyślij sobie kod <?= $me['auth'] === 'sms' ? 'SMS na numer ' . h(ESign::maskPhone((string)$me['phone'])) : 'e-mailem na adres ' . h(ESign::maskEmail((string)$me['email'])) ?>.</span></li>
-            <li class="<?= $cls(3) ?>"><span class="n" aria-hidden="true">3</span><span>Wpisz kod i kliknij „Podpisuję”.</span></li>
-          </ol>
-          <?php if (!$otpSent): ?>
-            <form method="post" action="<?= h($u('esign.otp')) ?>"><?= Router::csrfField() ?>
-              <button class="btn btn-primary btn-lg w-100" type="submit"><i class="bi bi-send" aria-hidden="true"></i> Wyślij kod</button>
-            </form>
-          <?php else: ?>
-            <form method="post" action="<?= h($u('esign.doSign')) ?>" novalidate><?= Router::csrfField() ?>
-              <div class="form-check mb-1">
-                <input class="form-check-input" type="checkbox" name="read" value="1" id="read" required aria-describedby="readHelp">
-                <label class="form-check-label" for="read">Zapoznałem(-am) się z treścią dokumentu i składam pod nim oświadczenie woli w formie dokumentowej.</label>
-              </div>
-              <div id="readHelp" class="form-text mb-3">Bez zaznaczenia podpis nie zostanie złożony.</div>
-              <label class="form-label fw-semibold" for="code">Kod z <?= $me['auth'] === 'sms' ? 'SMS' : 'e-maila' ?></label>
-              <input class="form-control es-code mb-1" type="text" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required aria-describedby="codeHelp">
-              <div id="codeHelp" class="form-text mb-3">6 cyfr, ważny 10 minut.</div>
-              <button class="btn btn-primary btn-lg w-100" type="submit"><i class="bi bi-pen" aria-hidden="true"></i> Podpisuję</button>
-            </form>
-            <form method="post" action="<?= h($u('esign.otp')) ?>" class="mt-3"><?= Router::csrfField() ?>
-              <button class="btn btn-link btn-sm p-0" type="submit">Nie dostałem(-am) kodu — wyślij ponownie</button>
-            </form>
-            <?php if ($me['auth'] === 'sms' && filter_var((string)$me['email'], FILTER_VALIDATE_EMAIL)): ?>
-            <form method="post" action="<?= h($u('esign.otp')) ?>" class="mt-1"><?= Router::csrfField() ?><input type="hidden" name="kanal" value="email">
-              <button class="btn btn-link btn-sm p-0" type="submit" aria-describedby="smsMailHelp">SMS nie dochodzi — wyślij kod e-mailem</button>
-              <div id="smsMailHelp" class="form-text">Kod przyjdzie na adres <?= h(ESign::maskEmail((string)$me['email'])) ?>.</div>
-            </form>
-            <?php endif; ?>
+          <form method="post" action="<?= h($u('esign.doSign')) ?>" novalidate><?= Router::csrfField() ?>
+            <div class="form-check mb-1">
+              <input class="form-check-input" type="checkbox" name="read" value="1" id="read" required aria-describedby="readHelp">
+              <label class="form-check-label small" for="read">Zapoznałem(-am) się z treścią dokumentu i składam pod nim oświadczenie woli w formie dokumentowej.</label>
+            </div>
+            <div id="readHelp" class="form-text mb-2">Bez zaznaczenia podpis nie zostanie złożony.</div>
+            <label class="form-label fw-semibold small" for="code">Kod z <?= $me['auth'] === 'sms' ? 'SMS' : 'e-maila' ?></label>
+            <input class="form-control es-code mb-1" type="text" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required aria-describedby="codeHelp">
+            <div id="codeHelp" class="form-text mb-2">6 cyfr, ważny 10 minut.</div>
+            <button class="btn btn-primary w-100" type="submit"><i class="bi bi-pen" aria-hidden="true"></i> Podpisuję</button>
+          </form>
+          <form method="post" action="<?= h($u('esign.otp')) ?>" class="mt-2"><?= Router::csrfField() ?>
+            <button class="btn btn-link btn-sm p-0" type="submit">Nie dostałem(-am) kodu — wyślij ponownie</button>
+          </form>
+          <?php if ($me['auth'] === 'sms' && filter_var((string)$me['email'], FILTER_VALIDATE_EMAIL)): ?>
+          <form method="post" action="<?= h($u('esign.otp')) ?>" class="mt-1"><?= Router::csrfField() ?><input type="hidden" name="kanal" value="email">
+            <button class="btn btn-link btn-sm p-0" type="submit">SMS nie dochodzi — wyślij kod e-mailem</button>
+          </form>
           <?php endif; ?>
         <?php endif; ?>
       </div></section>
 
-      <?php if ($canCorrect): ?>
-      <section class="card shadow-sm mb-3" aria-labelledby="hFix"><div class="card-body">
-        <h2 id="hFix" class="h6"><?= h($correct['title']) ?> się nie zgadzają?</h2>
-        <p class="small text-body-secondary mb-2">Popraw je przed podpisem. Powstanie nowa wersja dokumentu i wszyscy podpiszą ją od nowa.</p>
-        <a class="btn btn-outline-primary btn-sm" href="<?= h($u('esign.correct')) ?>"><i class="bi bi-pencil-square" aria-hidden="true"></i> Koryguj</a>
-      </div></section>
-      <?php endif; ?>
-
-      <section class="card shadow-sm mb-3" aria-labelledby="hWho"><div class="card-body">
-        <h2 id="hWho" class="h6">Osoby podpisujące</h2>
-        <ul class="list-group list-group-flush">
+      <section class="card mb-3" aria-labelledby="hInfo"><div class="card-body">
+        <h2 id="hInfo" class="es-label">Informacje</h2>
+        <dl class="small mb-2">
+          <dt class="fw-normal text-body-secondary">Numer</dt><dd class="mb-1 font-monospace"><?= h($env['public_code']) ?></dd>
+          <dt class="fw-normal text-body-secondary">Wysłał(a)</dt><dd class="mb-1"><?= h($env['created_by_name'] ?: (defined('ORG_NAME') ? ORG_NAME : 'FEER')) ?>, <?= h($fmt($env['created_at'])) ?></dd>
+          <?php if ($env['status'] === 'w_toku'): ?><dt class="fw-normal text-body-secondary">Termin podpisu</dt><dd class="mb-1"><?= h($fmt($env['expires_at'])) ?></dd><?php endif; ?>
+          <?php if ($env['completed_at']): ?><dt class="fw-normal text-body-secondary">Zakończono</dt><dd class="mb-1"><?= h($fmt($env['completed_at'])) ?></dd><?php endif; ?>
+        </dl>
+        <p class="es-label mb-1">Strony i podpisy</p>
+        <ul class="list-unstyled small mb-3">
           <?php foreach ($signers as $s): ?>
-            <li class="list-group-item px-0">
-              <div class="d-flex justify-content-between gap-2"><span><?= (int)$s['ord'] ?>. <?= h($s['name']) ?><?= (int)$s['id'] === (int)$me['id'] ? ' <span class="text-body-secondary small">(Ty)</span>' : '' ?></span><?= esignTag((string)$s['status']) ?></div>
-              <?php if ($s['role_label'] !== '' || $s['signed_at']): ?><div class="small text-body-secondary"><?= h($s['role_label']) ?><?= $s['role_label'] !== '' && $s['signed_at'] ? ' · ' : '' ?><?= $s['signed_at'] ? h($fmt($s['signed_at'])) : '' ?></div><?php endif; ?>
+            <li class="d-flex justify-content-between gap-2 py-1 border-bottom">
+              <span><?= (int)$s['ord'] ?>. <?= h($s['name']) ?><?= (int)$s['id'] === (int)$me['id'] ? ' (Ty)' : '' ?><?= $s['role_label'] !== '' ? '<br><span class="text-body-secondary">' . h($s['role_label']) . '</span>' : '' ?></span>
+              <span class="text-end"><?= esignTag((string)$s['status']) ?><?= $s['signed_at'] ? '<br><span class="text-body-secondary">' . h($fmt($s['signed_at'])) . '</span>' : '' ?></span>
             </li>
           <?php endforeach; ?>
         </ul>
-        <p class="text-body-secondary small mt-2 mb-0">Ten sam numer = podpis równoległy; wyższy numer czeka na poprzednie. <a href="<?= h(ESign::verifyUrl((string)$env['public_code'])) ?>">Sprawdź dokument</a></p>
+        <div class="d-grid gap-2">
+          <?php if ($canCorrect): ?>
+            <a class="btn btn-outline-primary btn-sm" href="<?= h($u('esign.correct')) ?>" aria-describedby="fixHelp"><i class="bi bi-pencil-square" aria-hidden="true"></i> Koryguj <?= h(mb_strtolower($correct['title'])) ?></a>
+            <div id="fixHelp" class="form-text mt-0">Po korekcie powstaje nowa wersja dokumentu i wszyscy podpisują ją od nowa.</div>
+          <?php endif; ?>
+          <a class="btn btn-outline-secondary btn-sm" href="<?= h($u('esign.pdf')) ?>?pobierz=1"><i class="bi bi-download" aria-hidden="true"></i> Pobierz PDF</a>
+          <a class="btn btn-link btn-sm" href="<?= h(ESign::verifyUrl((string)$env['public_code'])) ?>">Sprawdź dokument po numerze</a>
+        </div>
       </div></section>
 
-      <?php if ($turn): ?>
-      <section class="card shadow-sm mb-3" id="odrzuc" aria-labelledby="hDecl"><div class="card-body">
+      <?php if ($turn && !$done): ?>
+      <section class="card mb-3" id="odrzuc" aria-labelledby="hDecl"><div class="card-body">
         <details>
-          <summary id="hDecl" class="fw-semibold link-danger">Odrzuć dokument</summary>
-          <form method="post" action="<?= h($u('esign.decline')) ?>" class="mt-3"><?= Router::csrfField() ?>
-            <label class="form-label" for="reason">Dlaczego odrzucasz dokument?</label>
-            <textarea class="form-control" id="reason" name="reason" rows="3" required aria-describedby="reasonHelp"></textarea>
+          <summary id="hDecl" class="small fw-semibold link-danger">Odrzuć dokument</summary>
+          <form method="post" action="<?= h($u('esign.decline')) ?>" class="mt-2"><?= Router::csrfField() ?>
+            <label class="form-label small" for="reason">Dlaczego odrzucasz dokument?</label>
+            <textarea class="form-control form-control-sm" id="reason" name="reason" rows="3" required aria-describedby="reasonHelp"></textarea>
             <div id="reasonHelp" class="form-text mb-2">Nadawca dostanie Twoje uzasadnienie. Jeśli chodzi tylko o błędne dane, użyj „Koryguj”.</div>
             <button class="btn btn-outline-danger btn-sm" type="submit">Odrzuć dokument</button>
           </form>
@@ -119,6 +122,19 @@ $cls = fn(int $n) => $step > $n ? 'ok' : ($step === $n ? 'on' : '');
       </div></section>
       <?php endif; ?>
     </aside>
+  </div>
+
+  <!-- prawa kolumna: podgląd dokumentu -->
+  <div class="col-lg-8 col-xl-9">
+    <section aria-labelledby="hDoc">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 id="hDoc" class="es-label mb-0"><?= $final ? 'Podpisany dokument' : 'Podgląd dokumentu' ?></h2>
+        <a class="small" href="<?= h($u('esign.pdf')) ?>" target="_blank" rel="noopener">Otwórz w nowej karcie<span class="visually-hidden"> (dokument PDF)</span></a>
+      </div>
+      <object class="es-doc w-100 border bg-white" data="<?= h($u('esign.pdf')) ?>#view=FitH" type="application/pdf" aria-label="Dokument PDF do przeczytania">
+        <div class="p-4">Twoja przeglądarka nie pokazuje PDF na stronie. <a href="<?= h($u('esign.pdf')) ?>" target="_blank" rel="noopener">Otwórz dokument w nowej karcie</a>.</div>
+      </object>
+    </section>
   </div>
 </div>
 <?php esignFoot();
