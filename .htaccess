@@ -74,6 +74,9 @@ RewriteRule ^migracjaadmin(/.*)?$  /modules/dhosting_migrator/router.php [QSA,L]
 # ── Konto bez umowy, bezosobowe (skrzynka boXXXX): /kontabezosobowe/… (administrator) ──
 RewriteRule ^kontabezosobowe(/.*)?$ /modules/kontoBezosobowe/router.php [QSA,L]
 
+# ── Podpis w formie dokumentowej (link dla podpisującego, weryfikacja, panel kopert): /podpis/… → modules/eSign/router.php ──
+RewriteRule ^podpis(/.*)?$ /modules/eSign/router.php [QSA,L]
+
 # ── Narzędzia pomocnicze (bez logowania): /pomocne/generatorstopki → modules/stopka/public/generator.php ──
 RewriteRule ^pomocne/generatorstopki$ /pomocne/generatorstopki/ [R=301,L]
 RewriteRule ^pomocne/generatorstopki/$ /modules/stopka/public/generator.php [QSA,L]

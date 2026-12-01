@@ -1,0 +1,45 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * modules/eSign/logic/ESignSources.php — skąd bierze się PDF do podpisu: dokument z generatora (wzór + wartości pól)
+ * albo plik wgrany przez użytkownika. Kreator umów (modules/contractWizard) korzysta z genDocPdf().
+ */
+final class ESignSources
+{
+    /** PDF dokumentu generatora (ten sam układ co „Do druku”). @return array{pdf:string, title:string, doc:array} */
+    public static function genDocPdf(int $docId): array
+    {
+        require_once dirname(__DIR__, 2) . '/doc_generator/logic/docGenStore.php';
+        require_once dirname(__DIR__, 3) . '/vendor/autoload.php';
+        DocGenStore::migrate();
+        $doc = DocGenStore::document($docId);
+        if (!$doc) throw new RuntimeException('Nie ma takiego dokumentu w generatorze.');
+        if ($doc['status'] === 'anulowany') throw new RuntimeException('Dokument jest anulowany.');
+        $tpl = DocGenStore::template((int)$doc['template_id']);
+        if (!$tpl) throw new RuntimeException('Wzór tego dokumentu został usunięty.');
+        $built = DocGenStore::build($tpl, $doc['values']);
+        $title = (string)($doc['title'] ?: $built['title']);
+        $tmp = UPLOAD_DIR . 'mpdf_tmp';
+        if (!is_dir($tmp)) @mkdir($tmp, 0755, true);
+        $m = new \Mpdf\Mpdf(['mode' => 'utf-8', 'format' => 'A4', 'default_font' => 'dejavusans', 'tempDir' => $tmp,
+                             'margin_left' => 20, 'margin_right' => 20, 'margin_top' => 18, 'margin_bottom' => 20, 'margin_footer' => 8]);
+        $m->SetTitle($title);
+        $m->SetHTMLFooter('<div style="font-size:7pt;color:#666;text-align:right">' . h($title) . ' · strona {PAGENO}/{nbpg}</div>');
+        // bez ramki „kartki” z podglądu ekranowego
+        $css = preg_replace('/\.dg-page\{[^}]*\}/', '.dg-page{}', DocGenEngine::css());
+        $m->WriteHTML('<style>' . $css . '</style><div class="dg-page">' . DocGenEngine::bodyHtml($built['blocks']) . '</div>');
+        return ['pdf' => $m->Output('', \Mpdf\Output\Destination::STRING_RETURN), 'title' => $title, 'doc' => $doc];
+    }
+
+    /** Wgrany PDF z $_FILES[$field]. @return array{pdf:string, name:string} */
+    public static function uploadedPdf(string $field): array
+    {
+        $f = $_FILES[$field] ?? null;
+        if (!$f || ($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) throw new InvalidArgumentException('Wybierz plik PDF do podpisu.');
+        if ((int)$f['size'] > 20 * 1024 * 1024) throw new InvalidArgumentException('Plik jest za duży (maks. 20 MB).');
+        $bytes = (string)file_get_contents($f['tmp_name']);
+        if (!str_starts_with($bytes, '%PDF-')) throw new InvalidArgumentException('To nie jest plik PDF.');
+        return ['pdf' => $bytes, 'name' => basename((string)$f['name'])];
+    }
+}

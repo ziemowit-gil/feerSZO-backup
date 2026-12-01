@@ -331,7 +331,7 @@ function _menu_editor(): array {
     if ($um_inne)  $um_g[] = ['label'=>'Podmioty i inne','items'=>$um_inne];
     $doc_hit = _menu_hit('/contracts/approvals') || _menu_hit('/contracts/letters') || _menu_hit('/contracts/rejestr') || _menu_hit('/admin/terminations')
              || _menu_hit('/pelnomocnictwa/') || _menu_hit('/modules/skierowania_badania/') || _menu_hit('/zlecenie/obsluga')
-             || _menu_hit('/admin/applications.php') || _menu_hit('/admin/application.php') || _menu_hit('/modules/app_workflow/') || _menu_hit('/generator/');
+             || _menu_hit('/admin/applications.php') || _menu_hit('/admin/application.php') || _menu_hit('/modules/app_workflow/') || _menu_hit('/generator/') || _menu_hit('/podpis/');
     $nodes[] = [
         'id'=>'umowy','label'=>'Umowy','icon'=>'bi-file-text',
         'active'=>_menu_hit('/contracts/') && !$doc_hit && !_menu_hit('/contracts/wolontariat') && !_menu_hit('/contracts/rekrutacja'),
@@ -356,6 +356,8 @@ function _menu_editor(): array {
     if (module_enabled('letters_enabled'))
         $dk_obieg[] = _mi('Pisma do umów','/contracts/letters/index.php','bi-envelope-paper',['match'=>'/contracts/letters/','kw'=>'pisma korespondencja']);
     $dk_wzory = [ _mi('Generator dokumentów','/generator/index.php','bi-file-earmark-richtext',['match'=>'/generator/','kw'=>'generator dokumentów wzór umowa szablon pismo']) ];
+    if (can_edit())
+        $dk_wzory[] = _mi('Podpis dokumentów','/podpis/panel','bi-pen',['match'=>'/podpis/','kw'=>'podpis forma dokumentowa autenti kod sms e-podpis koperta pieczęć wyślij do podpisu']);
     if (module_enabled('contract_wolontariat') || module_enabled('contract_zlecenie'))
         $dk_wzory[] = _mi('Skierowania na badania','/modules/skierowania_badania/router.php','bi-heart-pulse',['match'=>'/modules/skierowania_badania/','kw'=>'skierowanie badania lekarskie medycyna pracy wstępne okresowe kontrolne']);
     if (module_enabled('contract_zlecenie') && can_edit())

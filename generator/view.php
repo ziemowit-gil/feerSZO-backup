@@ -61,6 +61,7 @@ $_stCls = ['szkic' => 'secondary', 'gotowy' => 'primary', 'podpisany' => 'succes
   <div class="d-flex flex-wrap gap-2 align-items-end no-print">
     <a class="btn btn-primary btn-sm" href="?id=<?= (int)$id ?>&amp;docx=1"><i class="bi bi-file-earmark-word me-1"></i>DOCX</a>
     <a class="btn btn-outline-secondary btn-sm" href="?id=<?= (int)$id ?>&amp;print=1" target="_blank" rel="noopener"><i class="bi bi-printer me-1"></i>Do druku</a>
+    <?php if (can_edit() && $doc['status'] !== 'anulowany'): ?><a class="btn btn-success btn-sm" href="<?= h(APP_URL) ?>/podpis/panel/nowa?gen_doc=<?= (int)$id ?>"><i class="bi bi-pen me-1" aria-hidden="true"></i>Wyślij do podpisu</a><?php endif; ?>
     <?php if (can_edit()): ?><a class="btn btn-outline-primary btn-sm" href="edit.php?id=<?= (int)$id ?>"><i class="bi bi-pencil me-1"></i>Edytuj</a>
     <form method="post" class="d-flex gap-1 align-items-end ms-md-2"><input type="hidden" name="_csrf" value="<?= h(csrf_token()) ?>"><input type="hidden" name="id" value="<?= (int)$id ?>"><input type="hidden" name="act" value="status">
       <div><label class="visually-hidden" for="v-st">Status</label><select class="form-select form-select-sm" id="v-st" name="status"><?php foreach (DocGenStore::STATUSES as $k => $l): ?><option value="<?= h($k) ?>" <?= $doc['status'] === $k ? 'selected' : '' ?>><?= h($l) ?></option><?php endforeach; ?></select></div>

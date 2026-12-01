@@ -1,0 +1,164 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * modules/eSign/logic/ESignPanelController.php — /podpis/panel: koperty do podpisu (redaktor, administrator).
+ */
+require_once __DIR__ . '/ESignSources.php';
+
+final class ESignPanelController
+{
+    private const VIEW = __DIR__ . '/../view/';
+    private const K_FLASH = 'esignPanelFlash';
+
+    public function index(): string
+    {
+        $status = (string)($_GET['status'] ?? '');
+        $q = trim((string)($_GET['q'] ?? ''));
+        $list = ESign::envelopes($status, $q);
+        $counts = [];
+        foreach ($list as $e) $counts[(int)$e['id']] = db_one("SELECT COUNT(*) AS n, SUM(CASE WHEN status = 'podpisal' THEN 1 ELSE 0 END) AS ok FROM esign_signers WHERE envelope_id = ?", [(int)$e['id']]);
+        return Router::view(self::VIEW . 'panel/index.php', ['list' => $list, 'counts' => $counts, 'status' => $status, 'q' => $q, 'flash' => $this->take()]);
+    }
+
+    public function create(): string
+    {
+        ESign::migrate();
+        $genId = (int)($_GET['gen_doc'] ?? 0);
+        $gen = null;
+        if ($genId) {
+            require_once dirname(__DIR__, 2) . '/doc_generator/logic/docGenStore.php';
+            DocGenStore::migrate();
+            $gen = DocGenStore::document($genId);
+        }
+        $old = $_SESSION['esignOld'] ?? null;
+        unset($_SESSION['esignOld']);
+        return Router::view(self::VIEW . 'panel/create.php', ['gen' => $gen, 'me' => $this->me(), 'flash' => $this->take(), 'old' => $old]);
+    }
+
+    public function store(): ?string
+    {
+        $genId = (int)($_POST['gen_doc'] ?? 0);
+        try {
+            if ($genId) {
+                $src = ESignSources::genDocPdf($genId);
+                $pdf = $src['pdf']; $name = ESign::fileName($src['title']) . '.pdf';
+                $title = trim((string)($_POST['title'] ?? '')) ?: $src['title'];
+                $type = 'gen_doc'; $sid = $genId;
+            } else {
+                $up = ESignSources::uploadedPdf('pdf');
+                $pdf = $up['pdf']; $name = $up['name'];
+                $title = trim((string)($_POST['title'] ?? '')) ?: preg_replace('/\.pdf$/i', '', $name);
+                $type = 'upload'; $sid = null;
+            }
+            $id = ESign::create(['title' => $title, 'message' => (string)($_POST['message'] ?? ''), 'source_type' => $type, 'source_id' => $sid,
+                                 'expires_days' => (int)($_POST['expires_days'] ?? 14), 'original_name' => $name],
+                                $pdf, self::signersFromPost($_POST), $this->by());
+            if ($genId) { try { db_exec("UPDATE gen_documents SET status = 'gotowy' WHERE id = ? AND status = 'szkic'", [$genId]); } catch (\Throwable $e) {} }
+        } catch (\Throwable $e) {
+            $this->flash('danger', $e->getMessage());
+            $_SESSION['esignOld'] = $_POST;
+            header('Location: ' . route('esign.create', $genId ? ['gen_doc' => $genId] : []), true, 303);
+            return null;
+        }
+        $this->flash('success', 'Wysłano do podpisu. Zaproszenia dostały osoby z pierwszej kolejności.');
+        header('Location: ' . route('esign.show', ['id' => $id]), true, 303);
+        return null;
+    }
+
+    public function show(int $id): string
+    {
+        $e = ESign::envelope($id);
+        if (!$e) { http_response_code(404); return 'Nie ma takiej koperty.'; }
+        $me = $this->me();
+        $mine = null;
+        foreach (ESign::signers($id) as $s) {
+            if ((int)($s['user_id'] ?? 0) === (int)$me['id'] && ESign::isTurn($e, $s)) $mine = $s;
+        }
+        return Router::view(self::VIEW . 'panel/show.php', ['e' => $e, 'signers' => ESign::signers($id), 'events' => ESign::events($id),
+            'chainOk' => ESign::chainOk($id), 'mine' => $mine, 'flash' => $this->take()]);
+    }
+
+    public function file(int $id): ?string
+    {
+        $e = ESign::envelope($id);
+        if (!$e) { http_response_code(404); return 'Nie ma takiej koperty.'; }
+        $final = ($_GET['co'] ?? '') === 'podpisany' && !empty($e['final_path']);
+        ESignPublicController::sendPdfFile(ESign::path((string)($final ? $e['final_path'] : $e['original_path'])),
+            ESign::fileName((string)$e['title']) . ($final ? '_podpisany' : '') . '.pdf', isset($_GET['pobierz']));
+        return null;
+    }
+
+    public function resend(int $id, int $sid): ?string
+    {
+        try {
+            $s = db_one("SELECT * FROM esign_signers WHERE id = ? AND envelope_id = ?", [$sid, $id]);
+            if (!$s) throw new RuntimeException('Brak podpisującego.');
+            if ($s['status'] === 'czeka') throw new RuntimeException('Ta osoba czeka na swoją kolej — zaproszenie pójdzie samo, gdy podpiszą poprzednie.');
+            ESign::invite($sid);
+            $this->flash('success', 'Wysłano ponownie zaproszenie do: ' . $s['name'] . '. Poprzedni link przestał działać.');
+        } catch (\Throwable $e) { $this->flash('danger', $e->getMessage()); }
+        return $this->toShow($id);
+    }
+
+    public function cancel(int $id): ?string
+    {
+        try {
+            ESign::cancel($id, $this->by(), (string)($_POST['reason'] ?? ''));
+            $this->flash('success', 'Anulowano. Linki do podpisu przestały działać.');
+        } catch (\Throwable $e) { $this->flash('danger', $e->getMessage()); }
+        return $this->toShow($id);
+    }
+
+    /** Zalogowany podpisujący: nowy link do własnego podpisu (bez czekania na e-mail). */
+    public function signSelf(int $id): ?string
+    {
+        $me = $this->me();
+        $e = ESign::envelope($id);
+        foreach ($e ? ESign::signers($id) : [] as $s) {
+            if ((int)($s['user_id'] ?? 0) === (int)$me['id'] && ESign::isTurn($e, $s)) {
+                header('Location: ' . ESign::invite((int)$s['id'], false), true, 303);
+                return null;
+            }
+        }
+        $this->flash('danger', 'Nie ma tu Twojego podpisu do złożenia.');
+        return $this->toShow($id);
+    }
+
+    public function rebuild(int $id): ?string
+    {
+        if (!is_admin()) { $this->flash('danger', 'Tylko administrator.'); return $this->toShow($id); }
+        try { ESign::rebuildFinal($id); $this->flash('success', 'Złożono ponownie dokument końcowy i wysłano egzemplarze.'); }
+        catch (\Throwable $e) { $this->flash('danger', $e->getMessage()); }
+        return $this->toShow($id);
+    }
+
+    // ── pomocnicze ──
+
+    /** Wiersze podpisujących z formularza (tablice signer[name][], …). */
+    public static function signersFromPost(array $p): array
+    {
+        $g = $p['signer'] ?? [];
+        $out = [];
+        foreach (($g['name'] ?? []) as $i => $_) {
+            $out[] = ['name' => $g['name'][$i] ?? '', 'email' => $g['email'][$i] ?? '', 'phone' => $g['phone'][$i] ?? '', 'auth' => $g['auth'][$i] ?? 'sms',
+                      'ord' => $g['ord'][$i] ?? 1, 'role_label' => $g['role'][$i] ?? '', 'user_id' => $g['user_id'][$i] ?? 0];
+        }
+        return $out;
+    }
+
+    private function me(): array
+    {
+        $u = current_user() ?? [];
+        $row = !empty($u['id']) ? db_one("SELECT id, name, email, phone_number FROM users WHERE id = ?", [(int)$u['id']]) : null;
+        return ['id' => (int)($u['id'] ?? 0), 'name' => (string)($row['name'] ?? $u['name'] ?? ''), 'email' => (string)($row['email'] ?? ''), 'phone' => (string)($row['phone_number'] ?? '')];
+    }
+
+    private function by(): array { $m = $this->me(); return ['id' => $m['id'], 'name' => $m['name']]; }
+
+    private function toShow(int $id): ?string { header('Location: ' . route('esign.show', ['id' => $id]), true, 303); return null; }
+
+    private function flash(string $type, string $msg): void { $_SESSION[self::K_FLASH] = ['type' => $type, 'msg' => $msg]; }
+
+    private function take(): ?array { $f = $_SESSION[self::K_FLASH] ?? null; unset($_SESSION[self::K_FLASH]); return $f; }
+}
