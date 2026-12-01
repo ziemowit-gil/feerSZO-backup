@@ -22,6 +22,7 @@ $seal = $e['seal_info'] ? json_decode((string)$e['seal_info'], true) : null;
         <span>Numer <b class="font-monospace"><?= h($e['public_code']) ?></b></span>
         <span>wysłał(a) <?= h($e['created_by_name']) ?>, <?= h($fmt($e['created_at'])) ?></span>
         <?php if ($e['status'] === 'w_toku'): ?><span>termin: <?= h($fmt($e['expires_at'])) ?></span><?php endif; ?>
+        <?php if (str_starts_with((string)$e['source_type'], 'contract_') && $e['source_id']): ?><a href="<?= h(APP_URL) ?>/contracts/<?= h(substr((string)$e['source_type'], 9)) ?>/view.php?id=<?= (int)$e['source_id'] ?>">karta umowy</a><?php endif; ?>
         <?php if ($e['source_type'] === 'gen_doc' && $e['source_id']): ?><a href="<?= h(APP_URL) ?>/generator/view.php?id=<?= (int)$e['source_id'] ?>">dokument w generatorze</a><?php endif; ?>
       </div>
     </div>

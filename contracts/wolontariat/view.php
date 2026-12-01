@@ -1439,6 +1439,7 @@ $_active_tab = ($_tab !== 'all' && isset($_tabs_def[$_tab])) ? $_tab : array_key
       <?php endif; ?>
     </div>
 
+    <?php if (can_edit()) { $esMode = 'card'; echo '<div class="mt-3">'; include dirname(dirname(__DIR__)) . '/modules/eSign/view/contractCard.php'; echo '</div>'; } ?>
     <?php if ($row['forma_podpisania'] === 'elektroniczna' && can_edit()): ?>
     <div class="d-flex flex-wrap gap-2 pt-2 border-top mt-2">
       <?php if (docusign_is_enabled() || current_user()['role'] === 'admin'): ?>

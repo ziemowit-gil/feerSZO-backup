@@ -5,6 +5,7 @@ declare(strict_types=1);
  * modules/eSign/logic/ESignPanelController.php — /podpis/panel: koperty do podpisu (redaktor, administrator).
  */
 require_once __DIR__ . '/ESignSources.php';
+require_once __DIR__ . '/ESignContracts.php';
 
 final class ESignPanelController
 {
@@ -31,16 +32,32 @@ final class ESignPanelController
             DocGenStore::migrate();
             $gen = DocGenStore::document($genId);
         }
+        // umowa z modułu Umowy: ?umowa=zlecenie&id=5 — druga strona z danych umowy, PDF z pliku umowy albo wydruku
+        $contract = null;
+        $cType = (string)($_GET['umowa'] ?? '');
+        if ($cType !== '' && ($cRow = ESignContracts::row($cType, (int)($_GET['id'] ?? 0)))) {
+            $contract = ['type' => $cType, 'id' => (int)$cRow['id'], 'row' => $cRow, 'title' => ESignContracts::title($cType, $cRow),
+                         'source' => ESignContracts::pdfSource($cRow), 'signer' => ESignContracts::signer($cRow)];
+        }
         $old = $_SESSION['esignOld'] ?? null;
         unset($_SESSION['esignOld']);
-        return Router::view(self::VIEW . 'panel/create.php', ['gen' => $gen, 'me' => $this->me(), 'flash' => $this->take(), 'old' => $old]);
+        return Router::view(self::VIEW . 'panel/create.php', ['gen' => $gen, 'contract' => $contract, 'me' => $this->me(), 'flash' => $this->take(), 'old' => $old]);
     }
 
     public function store(): ?string
     {
         $genId = (int)($_POST['gen_doc'] ?? 0);
+        $cType = (string)($_POST['umowa'] ?? '');
+        $cId = (int)($_POST['umowa_id'] ?? 0);
         try {
-            if ($genId) {
+            if ($cType !== '') {
+                $cRow = ESignContracts::row($cType, $cId);
+                if (!$cRow) throw new RuntimeException('Nie ma takiej umowy.');
+                $pdf = ESignContracts::pdf($cType, $cRow);
+                $title = trim((string)($_POST['title'] ?? '')) ?: ESignContracts::title($cType, $cRow);
+                $name = ESign::fileName($title) . '.pdf';
+                $type = 'contract_' . $cType; $sid = $cId;
+            } elseif ($genId) {
                 $src = ESignSources::genDocPdf($genId);
                 $pdf = $src['pdf']; $name = ESign::fileName($src['title']) . '.pdf';
                 $title = trim((string)($_POST['title'] ?? '')) ?: $src['title'];
@@ -58,7 +75,7 @@ final class ESignPanelController
         } catch (\Throwable $e) {
             $this->flash('danger', $e->getMessage());
             $_SESSION['esignOld'] = $_POST;
-            header('Location: ' . route('esign.create', $genId ? ['gen_doc' => $genId] : []), true, 303);
+            header('Location: ' . route('esign.create', $cType !== '' ? ['umowa' => $cType, 'id' => $cId] : ($genId ? ['gen_doc' => $genId] : [])), true, 303);
             return null;
         }
         $this->flash('success', 'Wysłano do podpisu. Zaproszenia dostały osoby z pierwszej kolejności.');

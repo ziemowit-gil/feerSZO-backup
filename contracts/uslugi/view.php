@@ -197,6 +197,8 @@ require_once dirname(__DIR__) . '/includes/cv_layout.php';
   </li>
   <?php endif; ?>
 
+  <?php if (can_edit()) include dirname(dirname(__DIR__)) . '/modules/eSign/view/contractTabButton.php'; ?>
+
   <?php if (($row['forma_podpisania'] ?? '') === 'elektroniczna' && (autenti_is_enabled() || current_user()['role'] === 'admin')): ?>
   <li class="nav-item" role="presentation">
     <button class="nav-link" id="tab-autenti-btn" data-bs-toggle="tab"
@@ -837,6 +839,8 @@ require_once dirname(__DIR__) . '/includes/cv_layout.php';
 <?php if (($row['forma_podpisania'] ?? '') === 'elektroniczna' && (autenti_is_enabled() || current_user()['role'] === 'admin')): ?>
 <?php include dirname(dirname(__DIR__)) . '/includes/autenti_tab.php'; ?>
 <?php endif; ?>
+
+<?php if (can_edit()) { $esMode = 'tab'; include dirname(dirname(__DIR__)) . '/modules/eSign/view/contractCard.php'; } ?>
 
 </div><!-- /tab-content -->
 </div><!-- /cv-tabs-layout -->

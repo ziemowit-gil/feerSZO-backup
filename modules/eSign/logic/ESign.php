@@ -474,6 +474,10 @@ final class ESign
         if ($e['source_type'] === 'gen_doc' && !empty($e['source_id'])) {
             try { db_exec("UPDATE gen_documents SET status = 'podpisany' WHERE id = ?", [(int)$e['source_id']]); } catch (\Throwable $ex) {}
         }
+        if (str_starts_with((string)$e['source_type'], 'contract_') && !empty($e['source_id'])) {   // umowa z modułu Umowy → plik potwierdzenia
+            try { require_once __DIR__ . '/ESignContracts.php'; ESignContracts::onSigned($e); }
+            catch (\Throwable $ex) { error_log('[esign] umowa: ' . $ex->getMessage()); self::event((int)$e['id'], null, 'umowa_blad', ['blad' => $ex->getMessage()]); }
+        }
         self::notifyOwner($e, 'Dokument podpisany: ' . $e['title'], 'Wszystkie osoby podpisały dokument „' . $e['title'] . '”.', false);
     }
 
