@@ -19,7 +19,7 @@ $hello = $hour < 5 ? 'Dobry wieczór' : ($hour < 18 ? 'Dzień dobry' : 'Dobry wi
 <meta name="robots" content="noindex">
 <title>Biurko FEER</title>
 <meta name="description" content="Miejsce startowe Fundacji FEER: aplikacje z logowaniem jednokrotnym, komunikaty i zadania z SZO.">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <a class="skip" href="#tresc">Przejdź do treści</a>
@@ -59,6 +59,8 @@ $hello = $hour < 5 ? 'Dobry wieczór' : ($hour < 18 ? 'Dzień dobry' : 'Dobry wi
   <?php if ($err !== ''): ?><p class="alert" role="alert"><?= h($err) ?></p><?php endif; ?>
   <?php if ($me) { $prof = $p; include __DIR__ . '/profileNotice.php'; } ?>
 
+  <div class="desk">
+  <aside class="desk-side" aria-label="<?= $me ? 'Moje sprawy' : 'Logowanie' ?>">
   <?php if (!$me): ?>
     <section class="panel login" aria-labelledby="h-login">
       <h2 id="h-login">Zaloguj się</h2>
@@ -70,7 +72,6 @@ $hello = $hour < 5 ? 'Dobry wieczór' : ($hour < 18 ? 'Dzień dobry' : 'Dobry wi
       <p class="muted">Login to Twój adres e-mail w Fundacji. Hasło zmienisz w SZO na stronie <a href="<?= h(SZO_URL) ?>/nowehaslo">Nowe hasło</a>.</p>
     </section>
   <?php else: ?>
-    <div class="cols">
       <section class="panel" aria-labelledby="h-kom">
         <h2 id="h-kom">Komunikaty<?= !empty($d['unread']) ? ' <span class="badge">' . (int)$d['unread'] . ' nowe</span>' : '' ?></h2>
         <?php if (empty($d['items'])): ?><p class="muted">Brak komunikatów.</p><?php else: ?>
@@ -101,48 +102,52 @@ $hello = $hour < 5 ? 'Dobry wieczór' : ($hour < 18 ? 'Dzień dobry' : 'Dobry wi
         <?php endif; ?>
         <a class="more" href="struktura.php">Struktura i zespoły</a>
       </section>
-    </div>
   <?php endif; ?>
+  </aside>
 
-  <?php [$szoName, $szoUrl, $szoDesc] = szo_main(); ?>
-  <section class="szo" aria-labelledby="h-szo">
-    <div>
-      <span class="tag">Główny system</span>
-      <h2 id="h-szo"><?= h($szoName) ?></h2>
-      <p><?= h($szoDesc) ?></p>
-    </div>
-    <a class="btn btn-szo" href="<?= h($szoUrl) ?>">Przejdź do SZO</a>
-  </section>
-
-  <div class="apps-bar">
-    <h2 class="apps-title">Aplikacje wspomagające</h2>
-    <button type="button" class="a11y-btn" id="tiles-compact" aria-pressed="false" hidden>Mniejsze kafle</button>
-  </div>
-  <?php foreach (apps() as $group => $list): ?>
-    <section class="apps" aria-labelledby="g-<?= md5($group) ?>">
-      <h3 id="g-<?= md5($group) ?>"><?= h($group) ?></h3>
-      <ul class="grid">
-        <?php foreach ($list as $app): [$name, $url, $desc, $color, $sso] = $app; $extra = $app[5] ?? null; ?>
-          <li class="app<?= $extra ? ' has-extra' : '' ?>" style="--c: <?= h($color) ?>">
-            <a href="<?= h($url) ?>">
-              <span class="app-head"><span class="app-ico" aria-hidden="true"><?= app_icon($name) ?></span><span class="app-name"><?= h($name) ?></span></span>
-              <span class="app-desc"><?= h($desc) ?></span>
-              <span class="tag"><?= $sso === 'biurko' ? 'W biurku' : ($sso === 'microsoft' ? 'Konto Microsoft' : ($sso ? 'Logowanie jednokrotne' : 'Osobne hasło')) ?></span>
-            </a>
-            <?php if ($extra): ?><a class="app-extra" href="<?= h($extra[1]) ?>"><?= h($extra[0]) ?></a><?php endif; ?>
-          </li>
-        <?php endforeach; ?>
-      </ul>
+  <div class="desk-main">
+    <?php [$szoName, $szoUrl, $szoDesc] = szo_main(); ?>
+    <section class="szo" aria-labelledby="h-szo">
+      <div>
+        <span class="tag">Główny system</span>
+        <h2 id="h-szo"><?= h($szoName) ?></h2>
+        <p><?= h($szoDesc) ?></p>
+      </div>
+      <a class="btn btn-szo" href="<?= h($szoUrl) ?>">Przejdź do SZO</a>
     </section>
-  <?php endforeach; ?>
 
-  <section class="panel" aria-labelledby="h-sso">
+    <div class="apps-bar">
+      <h2 class="apps-title">Aplikacje wspomagające</h2>
+      <button type="button" class="a11y-btn" id="tiles-compact" aria-pressed="false" hidden>Mniejsze kafle</button>
+    </div>
+    <?php foreach (apps() as $group => $list): ?>
+      <section class="apps" aria-labelledby="g-<?= md5($group) ?>">
+        <h3 id="g-<?= md5($group) ?>"><?= h($group) ?></h3>
+        <ul class="grid">
+          <?php foreach ($list as $app): [$name, $url, $desc, $color, $sso] = $app; $extra = $app[5] ?? null; ?>
+            <li class="app<?= $extra ? ' has-extra' : '' ?>" style="--c: <?= h($color) ?>">
+              <a href="<?= h($url) ?>">
+                <span class="app-head"><span class="app-ico" aria-hidden="true"><?= app_icon($name) ?></span><span class="app-name"><?= h($name) ?></span></span>
+                <span class="app-desc"><?= h($desc) ?></span>
+                <span class="tag"><?= $sso === 'biurko' ? 'W biurku' : ($sso === 'microsoft' ? 'Konto Microsoft' : ($sso ? 'Logowanie jednokrotne' : 'Osobne hasło')) ?></span>
+              </a>
+              <?php if ($extra): ?><a class="app-extra" href="<?= h($extra[1]) ?>"><?= h($extra[0]) ?></a><?php endif; ?>
+            </li>
+          <?php endforeach; ?>
+        </ul>
+      </section>
+    <?php endforeach; ?>
+
+  </div>
+
+  <section class="panel desk-info" aria-labelledby="h-sso">
     <h2 id="h-sso">Logowanie do aplikacji</h2>
     <p>Aplikacje z oznaczeniem „Logowanie jednokrotne” otwierasz tym samym loginem i hasłem. Po pierwszym logowaniu kolejne wpuszczą Cię bez pytania o hasło. Poczta i archiwum Sea mają na razie osobne hasła.</p>
     <p>W Microsoft 365 masz Worda, Excela, PowerPointa, Teams i OneDrive, ale bez poczty. Poczta @feer.org.pl działa na poczta.feer.org.pl i ma osobne hasło. Hasło do Microsoft 365 ustawisz albo zresetujesz na biurku, na stronie <a href="m365.php">Microsoft 365</a>.</p>
     <p>Do Canvy logujesz się kontem Microsoft Fundacji: na stronie Canvy wybierz „Kontynuuj z Microsoft” i podaj swój adres @feer.org.pl. Hasło jest wtedy to od Microsoft 365, więc może się różnić od hasła FEER.</p>
     <p>Instrukcje biurka znajdziesz w <a href="<?= h(SZO_URL) ?>/uslugi-it/uslugi/biurko">Portalu Usług IT</a>. Nikt z Fundacji nie poprosi Cię o hasło.</p>
   </section>
+  </div>
   </div>
 
   <footer>Fundacja FEER · <a href="https://nc.feer.org.pl/">Chmura FEER</a> · zdjęcie biurka: Unsplash</footer>

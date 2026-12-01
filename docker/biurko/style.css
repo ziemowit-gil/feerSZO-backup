@@ -318,3 +318,31 @@ html.a11y-hc .kat-alpha a[aria-current="page"] { background: #FFD400; color: #00
 html.a11y-hc .kat-alpha span { background: #000000; color: #BBBBBB; }
 html.a11y-hc .kat-form input, html.a11y-hc .kat-form select { background: #000000; color: #FFFFFF; border-color: #FFFFFF; }
 html.a11y-hc .kat-sub { color: #FFFFFF; }
+
+/* Układ dwukolumnowy (2026-12-01): po lewej SZO i aplikacje, po prawej „Moje sprawy” (albo logowanie) i informacja o logowaniu.
+   Kolejność w kodzie: sprawy, SZO z aplikacjami, informacja, więc na wąskim ekranie komunikaty i zadania są nad kaflami. */
+.desk { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 28px; }
+.desk-side { display: flex; flex-direction: column; gap: 18px; }
+.desk-side .panel { margin-top: 0; display: flex; flex-direction: column; }
+.desk-side .login { max-width: none; }
+.desk-side + .desk-main .szo { margin-top: 28px; }
+@media (min-width: 1100px) {
+  main { max-width: 1400px; }
+  .desk { grid-template-columns: minmax(0, 1fr) 360px; grid-template-rows: auto 1fr; align-items: start; }
+  .desk-main { grid-column: 1; grid-row: 1 / span 2; }
+  .desk-side { grid-column: 2; grid-row: 1; }
+  .desk-info { grid-column: 2; grid-row: 2; margin-top: 18px; }
+  .desk-side + .desk-main .szo { margin-top: 0; }
+  .desk .szo { padding: 22px 24px; }
+  .desk .szo h2 { font-size: 1.7rem; }
+  .desk .apps .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+  .desk .app a { min-height: 0; padding: 24px 26px 22px; gap: 10px; }
+  .desk .app .app-extra { padding: 10px 26px; }
+  .desk-side .panel { padding: 16px 18px; }
+  .desk-side .panel h2 { font-size: 1.15rem; }
+  .desk-info { font-size: .95rem; }
+}
+@media (min-width: 1400px) { .desk .apps .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+html.tiles-compact .desk .apps .grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+html.tiles-compact .desk .app a { padding: 10px 12px; gap: 0; }
+@media (min-width: 700px) and (max-width: 1099.98px) { .desk-side { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; } }
