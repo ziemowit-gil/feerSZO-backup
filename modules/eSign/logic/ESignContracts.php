@@ -100,7 +100,7 @@ final class ESignContracts
         if (!isset(self::TYPES[$type])) return;
         $env = ESign::envelope((int)$e['id']);
         if (!$env || empty($env['final_path']) || !is_file(ESign::path((string)$env['final_path']))) return;
-        $rel = $type . '/epodpis_' . date('Ymd_His') . '_' . (int)$env['id'] . '.pdf';
+        $rel = $type . '/epodpis_' . date('Ymd_His') . '_' . (int)$env['id'] . '_' . bin2hex(random_bytes(8)) . '.pdf';   // losowa część — katalog uploads jest serwowany bezpośrednio
         if (!is_dir(UPLOAD_DIR . $type)) @mkdir(UPLOAD_DIR . $type, 0755, true);
         if (!copy(ESign::path((string)$env['final_path']), UPLOAD_DIR . $rel)) return;
         db_update(self::TYPES[$type][0], ['plik_potwierdzenia' => $rel, 'updated_at' => date('Y-m-d H:i:s')], (int)$env['source_id']);

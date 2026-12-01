@@ -36,6 +36,8 @@ final class ESign
     public const OTP_TTL = 600;          // 10 min
     public const OTP_MAX_TRIES = 5;
     public const OTP_RESEND_AFTER = 60;  // s
+    public const OTP_MAX_FAILS = 10;     // błędne kody łącznie na osobę — potem link zablokowany do ponownej wysyłki przez nadawcę
+    public const OTP_MAX_ISSUED = 15;    // kodów wysłanych łącznie na osobę — j.w.
     public const DIR = 'esign/';         // w UPLOAD_DIR
 
     // ── Schemat ─────────────────────────────────────────────────────────────────
@@ -75,7 +77,8 @@ final class ESign
         )");
         db()->exec("CREATE INDEX IF NOT EXISTS idx_esign_events_env ON esign_events(envelope_id)");
         // przypomnienia (modules/eSign/logic/ESignReminders.php): liczba, ostatnie, „ostatnia szansa” przed terminem
-        foreach (['reminders INTEGER NOT NULL DEFAULT 0', 'reminded_at VARCHAR(19)', 'last_call_at VARCHAR(19)'] as $col) {
+        foreach (['reminders INTEGER NOT NULL DEFAULT 0', 'reminded_at VARCHAR(19)', 'last_call_at VARCHAR(19)',
+                  'otp_fails_total INTEGER NOT NULL DEFAULT 0', 'otp_issued INTEGER NOT NULL DEFAULT 0'] as $col) {
             try { db()->exec("ALTER TABLE esign_signers ADD COLUMN {$col}"); } catch (\Throwable $e) {}
         }
         try { db()->exec("ALTER TABLE esign_envelopes ADD COLUMN owner_warned_at VARCHAR(19)"); } catch (\Throwable $e) {}
@@ -223,7 +226,11 @@ final class ESign
 
     /** Wysyła (albo ponawia) zaproszenie z nowym linkiem. Zwraca link (do pokazania osobie zalogowanej, która sama podpisuje). */
     /** $reminder — przypomnienie (inny temat i treść, zdarzenie „przypomnienie”); nowy link zastępuje poprzedni. */
-    public static function invite(int $signerId, bool $sendMail = true, bool $reminder = false): string
+    /**
+     * $event — nazwa zdarzenia dla linku bez e-maila (domyślnie podpis z panelu SZO; po korekcie 'link_po_korekcie');
+     * $unlock — ponowna wysyłka przez nadawcę zdejmuje blokadę po zbyt wielu błędnych / wysłanych kodach.
+     */
+    public static function invite(int $signerId, bool $sendMail = true, bool $reminder = false, string $event = 'link_dla_zalogowanego', bool $unlock = false): string
     {
         $s = db_one("SELECT * FROM esign_signers WHERE id = ?", [$signerId]);
         if (!$s) throw new RuntimeException('Brak podpisującego.');
@@ -233,7 +240,8 @@ final class ESign
         if (!self::orderReached((int)$e['id'], $s)) throw new RuntimeException('Ta osoba czeka na swoją kolej — zaproszenie pójdzie samo, gdy podpiszą poprzednie.');
         $token = rtrim(strtr(base64_encode(random_bytes(30)), '+/', '-_'), '=');
         $status = $s['status'] === 'czeka' ? 'zaproszony' : $s['status'];
-        db_exec("UPDATE esign_signers SET token_hash = ?, status = ?, invited_at = COALESCE(invited_at, ?), otp_hash = NULL, otp_tries = 0 WHERE id = ?",
+        db_exec("UPDATE esign_signers SET token_hash = ?, status = ?, invited_at = COALESCE(invited_at, ?), otp_hash = NULL, otp_tries = 0"
+              . ($unlock ? ", otp_fails_total = 0, otp_issued = 0" : "") . " WHERE id = ?",
             [hash('sha256', $token), $status, self::now(), $signerId]);
         $link = self::signUrl($token);
         if ($sendMail) {
@@ -242,7 +250,7 @@ final class ESign
                 $body['html'], $body['text'], 'esign', (int)$e['id'], '', true);
             self::event((int)$e['id'], $signerId, $reminder ? 'przypomnienie' : 'zaproszenie', ['do' => self::maskEmail($s['email'])]);
         } else {
-            self::event((int)$e['id'], $signerId, 'link_dla_zalogowanego', ['user_id' => (int)($s['user_id'] ?? 0)]);
+            self::event((int)$e['id'], $signerId, $event, $event === 'link_dla_zalogowanego' ? ['user_id' => (int)($s['user_id'] ?? 0)] : []);
         }
         return $link;
     }
@@ -266,14 +274,15 @@ final class ESign
             if ($s['status'] === 'podpisal') self::event($envId, (int)$s['id'], 'podpis_uniewazniony', ['podpisano' => (string)$s['signed_at'], 'powod' => 'korekta danych w dokumencie']);
         }
         db_exec("UPDATE esign_signers SET status = 'czeka', token_hash = NULL, otp_hash = NULL, otp_tries = 0, otp_sent_at = NULL, signed_at = NULL, opened_at = NULL,
-                 doc_sha256 = NULL, sign_hash = NULL, ip = NULL, user_agent = NULL WHERE envelope_id = ?", [$envId]);
+                 doc_sha256 = NULL, sign_hash = NULL, ip = NULL, user_agent = NULL, invited_at = NULL, reminders = 0, reminded_at = NULL, last_call_at = NULL
+                 WHERE envelope_id = ?", [$envId]);   // nowa wersja = nowy bieg terminów przypomnień
         // zaproszenia dla pierwszej grupy; osoba, która poprawiła dane, dostaje link od razu (bez e-maila, żeby nie dostać dwóch linków)
         $all = self::signers($envId);
         $ord = $all ? min(array_map(fn($x) => (int)$x['ord'], $all)) : 0;
         $link = '';
         foreach ($all as $s) {
             if ((int)$s['ord'] !== $ord) continue;
-            if ($exceptSignerId && (int)$s['id'] === $exceptSignerId) $link = self::invite((int)$s['id'], false);
+            if ($exceptSignerId && (int)$s['id'] === $exceptSignerId) $link = self::invite((int)$s['id'], false, false, 'link_po_korekcie');
             else self::invite((int)$s['id']);
         }
         return $link;
@@ -324,6 +333,7 @@ final class ESign
     public static function sendOtp(array $env, array $signer, bool $viaEmail = false): string
     {
         if (!self::isTurn($env, $signer)) throw new RuntimeException('Teraz nie można podpisać tego dokumentu.');
+        if ((int)($signer['otp_fails_total'] ?? 0) >= self::OTP_MAX_FAILS || (int)($signer['otp_issued'] ?? 0) >= self::OTP_MAX_ISSUED) throw new RuntimeException(self::lockedMsg());
         if ($signer['auth'] === 'sms' && !self::smsEnabled() && filter_var((string)$signer['email'], FILTER_VALIDATE_EMAIL)) self::switchToEmail($env, $signer, 'kody SMS są chwilowo wyłączone');
         $switch = $viaEmail && $signer['auth'] === 'sms';
         if ($switch && !filter_var((string)$signer['email'], FILTER_VALIDATE_EMAIL)) throw new RuntimeException('Nie mamy Twojego adresu e-mail. Skontaktuj się z osobą, która wysłała dokument.');
@@ -331,8 +341,14 @@ final class ESign
         if (!$switch && $since < self::OTP_RESEND_AFTER) throw new RuntimeException('Kod został wysłany przed chwilą. Nowy możesz zamówić za ' . (self::OTP_RESEND_AFTER - $since) . ' s.');
         if ($switch) self::switchToEmail($env, $signer, 'na prośbę podpisującego: SMS nie dochodzi');
         $code = (string)random_int(100000, 999999);
-        db_exec("UPDATE esign_signers SET otp_hash = ?, otp_expires = ?, otp_tries = 0, otp_sent_at = ? WHERE id = ?",
-            [self::otpHash((int)$signer['id'], $code), time() + self::OTP_TTL, time(), (int)$signer['id']]);
+        // limit kodów na osobę (nie zeruje się przy ponownym wysłaniu kodu) — chroni przed zgadywaniem kodu przez kogoś z samym linkiem
+        $st = db()->prepare("UPDATE esign_signers SET otp_hash = ?, otp_expires = ?, otp_tries = 0, otp_sent_at = ?, otp_issued = otp_issued + 1
+                             WHERE id = ? AND otp_issued < ? AND otp_fails_total < ?");
+        $st->execute([self::otpHash((int)$signer['id'], $code), time() + self::OTP_TTL, time(), (int)$signer['id'], self::OTP_MAX_ISSUED, self::OTP_MAX_FAILS]);
+        if ($st->rowCount() !== 1) {
+            self::event((int)$env['id'], (int)$signer['id'], 'link_zablokowany', ['powod' => 'limit kodów']);
+            throw new RuntimeException(self::lockedMsg());
+        }
         $txt = 'Kod do podpisania dokumentu „' . mb_strimwidth((string)$env['title'], 0, 40, '…') . '”: ' . $code . '. Ważny 10 min. Nie przekazuj go nikomu.';
         $prefix = '';
         if ($signer['auth'] === 'sms' && !$switch) {
@@ -369,23 +385,35 @@ final class ESign
         if (!$readConfirmed) throw new InvalidArgumentException('Zaznacz, że zapoznałeś się z treścią dokumentu.');
         if (!$formAck) throw new InvalidArgumentException('Przed podpisem potwierdź, że rozumiesz, czym jest podpis w formie dokumentowej.');
         $s = db_one("SELECT * FROM esign_signers WHERE id = ?", [(int)$signer['id']]);
+        if ((int)($s['otp_fails_total'] ?? 0) >= self::OTP_MAX_FAILS) throw new RuntimeException(self::lockedMsg());
         if (empty($s['otp_hash'])) throw new RuntimeException('Najpierw wyślij kod.');
         if ((int)$s['otp_expires'] < time()) throw new RuntimeException('Kod wygasł. Wyślij nowy.');
-        if ((int)$s['otp_tries'] >= self::OTP_MAX_TRIES) throw new RuntimeException('Zbyt wiele błędnych prób. Wyślij nowy kod.');
+        // próba rezerwowana atomowo (licznik rośnie, zanim porównamy kod) — równoległe żądania nie dają więcej prób niż limit
+        $st = db()->prepare("UPDATE esign_signers SET otp_tries = otp_tries + 1 WHERE id = ? AND otp_hash = ? AND otp_tries < ? AND otp_fails_total < ?");
+        $st->execute([(int)$s['id'], (string)$s['otp_hash'], self::OTP_MAX_TRIES, self::OTP_MAX_FAILS]);
+        if ($st->rowCount() !== 1) throw new RuntimeException('Zbyt wiele błędnych prób. Wyślij nowy kod.');
         $code = preg_replace('/\D/', '', $code);
         if (!hash_equals((string)$s['otp_hash'], self::otpHash((int)$s['id'], $code))) {
-            db_exec("UPDATE esign_signers SET otp_tries = otp_tries + 1 WHERE id = ?", [(int)$s['id']]);
+            db_exec("UPDATE esign_signers SET otp_fails_total = otp_fails_total + 1 WHERE id = ?", [(int)$s['id']]);
             self::event((int)$env['id'], (int)$s['id'], 'kod_bledny', []);
-            $left = self::OTP_MAX_TRIES - (int)$s['otp_tries'] - 1;
+            $fresh = db_one("SELECT otp_tries, otp_fails_total FROM esign_signers WHERE id = ?", [(int)$s['id']]);
+            if ((int)$fresh['otp_fails_total'] >= self::OTP_MAX_FAILS) { self::event((int)$env['id'], (int)$s['id'], 'link_zablokowany', ['powod' => 'błędne kody']); throw new RuntimeException(self::lockedMsg()); }
+            $left = self::OTP_MAX_TRIES - (int)$fresh['otp_tries'];
             throw new RuntimeException('Nieprawidłowy kod.' . ($left > 0 ? " Pozostało prób: {$left}." : ' Wyślij nowy kod.'));
         }
-        // podpis dotyczy dokładnie tego pliku — sprawdzamy, że oryginał się nie zmienił
-        $docHash = hash_file('sha256', self::path((string)$env['original_path']));
-        if (!hash_equals((string)$env['original_sha256'], (string)$docHash)) throw new RuntimeException('Plik dokumentu nie zgadza się ze skrótem z chwili wysłania. Podpis wstrzymany — skontaktuj się z nadawcą.');
+        // podpis dotyczy dokładnie bieżącej wersji pliku — czytamy kopertę od nowa (korekta mogła ją zmienić w trakcie)
+        $cur = db_one("SELECT * FROM esign_envelopes WHERE id = ?", [(int)$env['id']]);
+        if (!$cur || $cur['status'] !== 'w_toku') throw new RuntimeException('Dokument nie jest już w trakcie podpisywania. Odśwież stronę.');
+        $docHash = hash_file('sha256', self::path((string)$cur['original_path']));
+        if (!hash_equals((string)$cur['original_sha256'], (string)$docHash)) throw new RuntimeException('Plik dokumentu nie zgadza się ze skrótem z chwili wysłania. Podpis wstrzymany — skontaktuj się z nadawcą.');
         $now = self::now(); $ip = self::ip(); $ua = mb_substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 400);
-        $signHash = hash('sha256', json_encode([$env['public_code'], (int)$s['id'], $s['name'], $s['email'], $s['phone'], $s['auth'], $docHash, $now, $ip, $ua], JSON_UNESCAPED_UNICODE));
-        db_exec("UPDATE esign_signers SET status = 'podpisal', signed_at = ?, ip = ?, user_agent = ?, doc_sha256 = ?, sign_hash = ?, otp_hash = NULL WHERE id = ?",
-            [$now, $ip, $ua, $docHash, $signHash, (int)$s['id']]);
+        $signHash = hash('sha256', json_encode([$cur['public_code'], (int)$s['id'], $s['name'], $s['email'], $s['phone'], $s['auth'], $docHash, $now, $ip, $ua], JSON_UNESCAPED_UNICODE));
+        // zapis warunkowy: ten sam kod (jednorazowy), osoba jeszcze nie podpisała, koperta wciąż ta sama wersja — inaczej nic nie zapisujemy
+        $st = db()->prepare("UPDATE esign_signers SET status = 'podpisal', signed_at = ?, ip = ?, user_agent = ?, doc_sha256 = ?, sign_hash = ?, otp_hash = NULL
+                             WHERE id = ? AND otp_hash = ? AND status IN ('zaproszony', 'otworzyl')
+                               AND EXISTS (SELECT 1 FROM esign_envelopes WHERE id = ? AND status = 'w_toku' AND original_sha256 = ?)");
+        $st->execute([$now, $ip, $ua, $docHash, $signHash, (int)$s['id'], (string)$s['otp_hash'], (int)$cur['id'], $docHash]);
+        if ($st->rowCount() !== 1) throw new RuntimeException('Podpis nie został zapisany: dokument zmienił się w międzyczasie albo kod był już użyty. Odśwież stronę.');
         self::event((int)$env['id'], (int)$s['id'], 'podpisano', ['sha256' => $docHash, 'kanal' => $s['auth'], 'podpis' => $signHash, 'pouczenie_forma_dokumentowa' => 'potwierdzone']);
         self::advance((int)$env['id']);
         $after = self::envelope((int)$env['id']);
@@ -401,7 +429,7 @@ final class ESign
         db_exec("UPDATE esign_signers SET status = 'odrzucil', declined_at = ?, decline_reason = ?, ip = ?, user_agent = ? WHERE id = ?",
             [$now, mb_substr($reason, 0, 2000), self::ip(), mb_substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 400), (int)$signer['id']]);
         db_exec("UPDATE esign_envelopes SET status = 'odrzucona', updated_at = ? WHERE id = ?", [$now, (int)$env['id']]);
-        self::event((int)$env['id'], (int)$signer['id'], 'odrzucono', ['powod' => $reason]);
+        self::event((int)$env['id'], (int)$signer['id'], 'odrzucono', ['powod' => $reason, 'tozsamosc' => 'link do podpisu, bez kodu jednorazowego']);
         self::syncRegistry((int)$env['id'], 'odrzucona');
         self::notifyOwner($env, 'Dokument odrzucony: ' . $env['title'], $signer['name'] . ' odrzucił(a) dokument „' . $env['title'] . '”. Powód: ' . $reason);
     }
@@ -427,41 +455,61 @@ final class ESign
         $st->execute([self::now(), self::now(), $envId]);
         if ($st->rowCount() !== 1) return;
         self::event($envId, null, 'wszyscy_podpisali', []);
-        $e = self::envelope($envId);
-        $signers = self::signers($envId);
         try {
-            $pdf = self::buildFinal($e, $signers);
-            $seal = '';
-            try {
-                [$pdf, $seal] = self::seal($pdf, $e);
-            } catch (\Throwable $ex) {
-                error_log('[esign] pieczęć systemowa: ' . $ex->getMessage());
-                self::event($envId, null, 'pieczec_blad', ['blad' => $ex->getMessage()]);
-            }
-            $rel = self::DIR . $envId . '/podpisany_' . bin2hex(random_bytes(6)) . '.pdf';
-            self::write($rel, $pdf);
-            $sha = hash('sha256', $pdf);
-            db_exec("UPDATE esign_envelopes SET final_path = ?, final_sha256 = ?, seal_info = ? WHERE id = ?", [$rel, $sha, $seal, $envId]);
-            self::event($envId, null, 'dokument_koncowy', ['sha256' => $sha, 'pieczec' => $seal !== '' ? 'tak' : 'nie']);
-            self::sendFinal(array_merge($e, ['final_path' => $rel, 'final_sha256' => $sha]), $signers);
-            self::onCompleted($e);
+            self::produceFinal($envId);
         } catch (\Throwable $ex) {
+            // podpisy są złożone (status „podpisana”), ale pliku końcowego nie ma — nadawca i administrator muszą o tym wiedzieć
             error_log('[esign] finalizacja #' . $envId . ': ' . $ex->getMessage());
             self::event($envId, null, 'finalizacja_blad', ['blad' => $ex->getMessage()]);
+            $e = self::envelope($envId);
+            self::notifyOwner($e, 'Błąd składania podpisanego dokumentu: ' . $e['title'],
+                'Wszystkie osoby podpisały dokument „' . $e['title'] . '”, ale system nie złożył pliku końcowego (' . mb_substr($ex->getMessage(), 0, 200) . '). Podpisane egzemplarze NIE zostały wysłane. Administrator może użyć „Złóż ponownie” w szczegółach dokumentu.', true, true);
         }
     }
 
-    /** Ponowna finalizacja (np. po błędzie pieczęci) — tylko dla podpisanej koperty bez pliku końcowego albo na żądanie admina. */
-    public static function rebuildFinal(int $envId): void
+    /**
+     * Plik końcowy: oryginał + certyfikat podpisów, pieczęć elektroniczna, zapis, wysyłka egzemplarzy, zdarzenia po zawarciu.
+     * Gdy pieczęć się nie uda, składamy plik jeszcze raz z certyfikatem, który mówi, że pieczęci nie ma (bez fałszywych twierdzeń),
+     * i powiadamiamy nadawcę. Rzuca wyjątek, gdy nie da się złożyć pliku.
+     */
+    private static function produceFinal(int $envId): void
     {
-        $e = self::envelope($envId);
-        if (!$e || $e['status'] !== 'podpisana') throw new RuntimeException('Dokument nie jest podpisany przez wszystkich.');
-        db_exec("UPDATE esign_envelopes SET status = 'w_toku' WHERE id = ?", [$envId]);
-        self::finalize($envId);
+        $e = db_one("SELECT * FROM esign_envelopes WHERE id = ?", [$envId]);
+        $signers = self::signers($envId);
+        $seal = '';
+        try {
+            [$pdf, $seal] = self::seal(self::buildFinal($e, $signers, true), $e);
+        } catch (\Throwable $ex) {
+            error_log('[esign] pieczęć systemowa: ' . $ex->getMessage());
+            self::event($envId, null, 'pieczec_blad', ['blad' => $ex->getMessage()]);
+            $pdf = self::buildFinal($e, $signers, false);
+            self::notifyOwner($e, 'Dokument bez pieczęci: ' . $e['title'], 'Dokument „' . $e['title'] . '” podpisały wszystkie osoby, ale nie udało się opatrzyć go pieczęcią elektroniczną (' . mb_substr($ex->getMessage(), 0, 200) . '). Egzemplarze wysłano bez pieczęci; certyfikat podpisów to opisuje.', true, true);
+        }
+        $rel = self::DIR . $envId . '/podpisany_' . bin2hex(random_bytes(6)) . '.pdf';
+        self::write($rel, $pdf);
+        $sha = hash('sha256', $pdf);
+        db_exec("UPDATE esign_envelopes SET final_path = ?, final_sha256 = ?, seal_info = ? WHERE id = ?", [$rel, $sha, $seal, $envId]);
+        self::event($envId, null, 'dokument_koncowy', ['sha256' => $sha, 'pieczec' => $seal !== '' ? 'tak' : 'nie']);
+        self::sendFinal(array_merge($e, ['final_path' => $rel, 'final_sha256' => $sha]), $signers, $seal !== '');
+        self::onCompleted($e);
     }
 
-    /** Oryginał + karta podpisów (mPDF z importem stron oryginału). */
-    public static function buildFinal(array $e, array $signers): string
+    /**
+     * Ponowne złożenie pliku końcowego — tylko gdy go brak (błąd finalizacji) albo nie ma pieczęci (błąd pieczęci). Zawsze przy
+     * statusie „podpisana”: bez przełączania statusu (nie wygasa po terminie) i bez zmiany daty zakończenia. Gotowego, opieczętowanego
+     * dokumentu nie składamy drugi raz, bo egzemplarze stron przestałyby się zgadzać z systemem.
+     */
+    public static function rebuildFinal(int $envId): void
+    {
+        $e = db_one("SELECT * FROM esign_envelopes WHERE id = ?", [$envId]);
+        if (!$e || $e['status'] !== 'podpisana') throw new RuntimeException('Dokument nie jest podpisany przez wszystkich.');
+        if (!empty($e['final_path']) && !empty($e['seal_info'])) throw new RuntimeException('Dokument końcowy z pieczęcią już istnieje i został doręczony stronom — nie składamy go ponownie.');
+        self::event($envId, null, 'odbudowa', ['powod' => empty($e['final_path']) ? 'brak pliku końcowego' : 'brak pieczęci']);
+        self::produceFinal($envId);
+    }
+
+    /** Oryginał + certyfikat podpisów (mPDF z importem stron oryginału, z zachowaniem orientacji każdej strony). */
+    public static function buildFinal(array $e, array $signers, bool $sealed = true): string
     {
         require_once dirname(__DIR__, 3) . '/vendor/autoload.php';
         $tmp = UPLOAD_DIR . 'mpdf_tmp';
@@ -474,16 +522,20 @@ final class ESign
         for ($i = 1; $i <= $n; $i++) {
             $tpl = $m->importPage($i);
             $size = $m->getTemplateSize($tpl);
-            $m->AddPageByArray(['orientation' => $size['width'] > $size['height'] ? 'L' : 'P', 'sheet-size' => [$size['width'], $size['height']],
+            // mPDF: 'sheet-size' w układzie pionowym [krótszy, dłuższy], orientację wybiera 'orientation' (inaczej strona pozioma jest przycinana)
+            $w = (float)$size['width']; $hh = (float)$size['height'];
+            $m->AddPageByArray(['orientation' => $w > $hh ? 'L' : 'P', 'sheet-size' => [min($w, $hh), max($w, $hh)],
                                 'margin-left' => 0, 'margin-right' => 0, 'margin-top' => 0, 'margin-bottom' => 0]);
-            $m->useTemplate($tpl, 0, 0, $size['width'], $size['height']);
+            $m->useTemplate($tpl, 0, 0, $w, $hh);
         }
-        $m->AddPageByArray(['sheet-size' => 'A4', 'orientation' => 'P', 'margin-left' => 18, 'margin-right' => 18, 'margin-top' => 16, 'margin-bottom' => 24, 'margin-footer' => 6]);
-        // kody rejestru tylko na karcie podpisów (stopkę mPDF pisze przy zamknięciu strony, więc ustawiona po AddPage nie trafia na strony oryginału)
+        $m->AddPageByArray(['sheet-size' => 'A4', 'orientation' => 'P', 'margin-left' => 16, 'margin-right' => 16, 'margin-top' => 14, 'margin-bottom' => 22, 'margin-footer' => 6]);
+        // kody rejestru tylko na kartach (stopkę mPDF pisze przy zamknięciu strony, więc ustawiona po AddPage nie trafia na strony oryginału)
         require_once dirname(__DIR__, 2) . '/doc_registry/lib/MpdfCodesFooter.php';
         MpdfCodesFooter::apply($m, DocRegistry::printCodes('esign', (string)$e['public_code'], 'Podpis w formie dokumentowej: ' . $e['title'], '/podpis/panel/' . (int)$e['id']),
-            'Karta podpisów · nr ' . $e['public_code']);
-        $m->WriteHTML(self::evidenceHtml($e, $signers, $n));
+            'Certyfikat podpisów · nr ' . $e['public_code']);
+        $m->WriteHTML(self::evidenceHtml($e, $signers, $n, $sealed));
+        $m->AddPage();
+        $m->WriteHTML(self::journalHtml($e, $signers));
         return $m->Output('', \Mpdf\Output\Destination::STRING_RETURN);
     }
 
@@ -496,7 +548,8 @@ final class ESign
         'utworzono' => 'Dokument przygotowany do podpisu', 'zaproszenie' => 'Wysłano zaproszenie do podpisu', 'przypomnienie' => 'Wysłano przypomnienie',
         'link_dla_zalogowanego' => 'Otwarto podpis z panelu SZO', 'otwarto' => 'Otwarto dokument', 'kod_wyslany' => 'Wysłano kod jednorazowy',
         'kod_bledny' => 'Wpisano błędny kod', 'podpisano' => 'Złożono podpis', 'odrzucono' => 'Odrzucono dokument', 'wszyscy_podpisali' => 'Podpisały wszystkie osoby',
-        'termin_nadawca' => 'Ostrzeżenie nadawcy przed terminem', 'zmiana_kanalu' => 'Kod przełączony na e-mail', 'nowa_wersja' => 'Korekta danych — nowa wersja dokumentu',
+        'termin_nadawca' => 'Ostrzeżenie nadawcy przed terminem', 'zmiana_danych_osoby' => 'Zmiana imienia i nazwiska osoby (korekta)', 'link_po_korekcie' => 'Nowy link po korekcie danych', 'link_zablokowany' => 'Link wstrzymany (limit kodów)',
+        'anulowano' => 'Anulowano', 'wygasla' => 'Upłynął termin podpisu', 'zmiana_kanalu' => 'Kod przełączony na e-mail', 'nowa_wersja' => 'Korekta danych — nowa wersja dokumentu',
         'podpis_uniewazniony' => 'Podpis unieważniony (nowa wersja)', 'dokument_koncowy' => 'Złożono dokument końcowy z pieczęcią',
     ];
 
@@ -510,92 +563,128 @@ final class ESign
             'Przy podpisie przetwarzamy: imię i nazwisko, adres e-mail, numer telefonu (gdy kod idzie SMS-em), adres IP, informacje o przeglądarce, czas czynności i skrót dokumentu.',
             'Cel i podstawa: zawarcie i wykonanie umowy (art. 6 ust. 1 lit. b RODO) oraz wykazanie, kto i kiedy złożył oświadczenie, i obrona przed roszczeniami — prawnie uzasadniony interes administratora (art. 6 ust. 1 lit. f RODO).',
             'Dane przechowujemy razem z dokumentem: przez okres jego przechowywania wynikający z przepisów, nie krócej niż do upływu terminu przedawnienia roszczeń.',
-            'Odbiorcy: dostawcy usług poczty elektronicznej, SMS i hostingu działający na zlecenie administratora; pozostałe osoby podpisujące ten dokument otrzymują kartę podpisów.',
+            'Odbiorcy: dostawcy usług poczty elektronicznej, SMS i hostingu działający na zlecenie administratora; pozostałe osoby podpisujące ten dokument otrzymują certyfikat podpisów.',
             'Masz prawo dostępu do danych, ich sprostowania, ograniczenia przetwarzania, sprzeciwu oraz skargi do Prezesa Urzędu Ochrony Danych Osobowych.',
         ];
     }
 
-    /**
-     * Poświadczenie złożenia oświadczeń w formie dokumentowej (karta podpisów) — ostatnie strony dokumentu końcowego.
-     * Zawiera to, co pozwala ustalić osobę składającą oświadczenie (art. 77² k.c.): imię i nazwisko, adres e-mail, kanał i czas
-     * potwierdzenia kodem, IP i przeglądarkę, skrót treści, na którą złożono podpis, treść oświadczenia i pouczenia; historię zdarzeń
-     * (łańcuch skrótów), opis pieczęci elektronicznej i sposób weryfikacji.
-     */
-    public static function evidenceHtml(array $e, array $signers, int $pages): string
+    /** Czas z oznaczeniem strefy właściwym dla tej chwili (CET zimą, CEST latem). */
+    private static function tzTime($d): string
     {
-        $tz = date('T');
-        $fmt = fn($d) => $d ? date('d.m.Y, H:i:s', (int)strtotime((string)$d)) . ' ' . $tz : '—';
+        if (!$d) return '—';
+        $t = (int)strtotime((string)$d);
+        return date('d.m.Y, H:i:s', $t) . ' ' . date('T', $t);
+    }
+
+    /** Fakty o podpisie danej osoby z dziennika: kanał linku (e-mail / panel / po korekcie) i czy zapisano pouczenie. */
+    private static function signerFacts(int $envId, int $signerId): array
+    {
+        $link = 'email'; $ack = false;
+        foreach (self::events($envId) as $ev) {
+            if ((int)$ev['signer_id'] !== $signerId) continue;
+            if (in_array($ev['event'], ['zaproszenie', 'przypomnienie'], true)) $link = 'email';
+            elseif ($ev['event'] === 'link_dla_zalogowanego') $link = 'panel';
+            elseif ($ev['event'] === 'link_po_korekcie') $link = 'korekta';
+            elseif ($ev['event'] === 'podpisano') { $d = json_decode((string)$ev['details'], true) ?: []; $ack = ($d['pouczenie_forma_dokumentowa'] ?? '') === 'potwierdzone'; }
+        }
+        return ['link' => $link, 'ack' => $ack];
+    }
+
+    private const CERT_CSS = '<style>
+        body{font-family:dejavusans;font-size:8.2pt;color:#1b1f24;line-height:1.3}
+        .hd td{vertical-align:top}
+        .org{font-size:7pt;letter-spacing:1.4pt;text-transform:uppercase;color:#4a5260}
+        h1{font-size:15pt;margin:1mm 0 0.5mm;color:#0B2A5B;font-weight:bold}
+        .sub{font-size:8.5pt;color:#4a5260}
+        .rule{border-top:0.8mm solid #0B2A5B;margin:2.5mm 0 3mm}
+        .st{font-weight:bold;color:#1f5f38;font-size:9pt}
+        .st.warn{color:#8a5a00}
+        h2{font-size:8.5pt;color:#0B2A5B;text-transform:uppercase;letter-spacing:0.9pt;margin:3.5mm 0 1.5mm}
+        table.kv{border-collapse:collapse;width:100%} table.kv th{width:34mm;text-align:left;font-weight:normal;color:#4a5260;padding:0.9mm 2mm 0.9mm 0;vertical-align:top}
+        table.kv td{padding:0.9mm 0;vertical-align:top}
+        table.sg{border-collapse:collapse;width:100%} table.sg th{background:#0B2A5B;color:#fff;text-align:left;font-size:7.4pt;padding:1.2mm 1.5mm;font-weight:bold}
+        table.sg td{font-size:7.6pt;padding:1.4mm 1.5mm;border-bottom:0.25mm solid #cfd4dc;vertical-align:top}
+        .mono{font-family:dejavusansmono;font-size:6.6pt;color:#333}
+        .muted{color:#4a5260;font-size:7.3pt}
+        .law{font-size:7.3pt;color:#30363d} .law div{padding-bottom:1mm}
+        table.log{border-collapse:collapse;width:100%} table.log th{background:#eef2f7;text-align:left;font-size:7.2pt;padding:0.9mm 1.4mm;border-bottom:0.3mm solid #b9c2cf}
+        table.log td{font-size:7.2pt;padding:0.7mm 1.4mm;border-bottom:0.2mm solid #e1e5eb;vertical-align:top}
+    </style>';
+
+    /**
+     * Certyfikat podpisów (jedna strona A4): numer i QR, dokument i jego skrót, tabela osób (osoba, e-mail, czas, IP, sposób
+     * potwierdzenia), krótka podstawa prawna (art. 77² i 77³ k.c., pieczęć z eIDAS — tylko gdy plik ją ma). Twierdzenia wynikają
+     * z zapisów w dzienniku (kanał linku, pouczenie), nie z założeń. Dziennik zdarzeń i informacja RODO: journalHtml().
+     */
+    public static function evidenceHtml(array $e, array $signers, int $pages, bool $sealed = true): string
+    {
         $org = defined('ORG_NAME') ? ORG_NAME : 'Fundacja Edukacji Empatii Rozwoju „FEER”';
-        $mono = fn(string $s, int $w = 32) => '<span class="mono">' . h(trim(chunk_split($s, $w, ' '))) . '</span>';
+        $verify = self::verifyUrl((string)$e['public_code']);
+        $mono = fn(string $v, int $w = 32) => '<span class="mono">' . h(trim(chunk_split($v, $w, ' '))) . '</span>';
         $ua = function (string $u): string {
             $b = preg_match('/(Edg|OPR|Firefox|Chrome|Safari)\/([\d.]+)/', $u, $m) ? str_replace(['Edg', 'OPR'], ['Edge', 'Opera'], $m[1]) . ' ' . strtok($m[2], '.') : '';
             $o = preg_match('/Windows NT|Mac OS X|Android|iPhone|iPad|Linux/', $u, $m2) ? strtr($m2[0], ['Windows NT' => 'Windows', 'Mac OS X' => 'macOS']) : '';
-            return trim($b . ($o !== '' ? ', ' . $o : '')) ?: mb_strimwidth($u, 0, 60, '…');
+            return trim($b . ($o !== '' ? ', ' . $o : '')) ?: mb_strimwidth($u, 0, 40, '…');
         };
-        $verify = self::verifyUrl((string)$e['public_code']);
-        $names = []; foreach ($signers as $s) $names[(int)$s['id']] = $s['name'];
+        $linkTxt = ['email' => 'imienny link e-mailem', 'panel' => 'link z panelu SZO po zalogowaniu', 'korekta' => 'nowy link po korekcie danych'];
+        $allAck = true;
 
-        $css = '<style>
-            body{font-family:dejavusans;font-size:8.6pt;color:#1b1f24;line-height:1.35}
-            .band{background:#0B2A5B;color:#fff;padding:3mm 4mm}
-            .band .org{font-size:7.5pt;letter-spacing:1.2pt;text-transform:uppercase;color:#cfd9ec}
-            .band h1{font-size:13.5pt;margin:1mm 0 0;color:#fff;font-weight:bold}
-            .band .sub{font-size:8pt;color:#dfe6f3}
-            .ok{border:0.35mm solid #1f7a45;color:#1f5f38;background:#eef7f1;padding:2mm 3mm;margin:3mm 0;font-weight:bold}
-            h2{font-size:9.5pt;color:#0B2A5B;text-transform:uppercase;letter-spacing:0.8pt;border-bottom:0.4mm solid #0B2A5B;padding-bottom:1mm;margin:5mm 0 2mm}
-            table.kv{border-collapse:collapse;width:100%} table.kv th{width:42mm;text-align:left;font-weight:normal;color:#4a5260;padding:1.2mm 2mm 1.2mm 0;vertical-align:top}
-            table.kv td{padding:1.2mm 0;vertical-align:top} table.kv tr{border-bottom:0.2mm solid #e1e5eb}
-            .signer{border:0.3mm solid #c8cfd9;border-left:1.2mm solid #0B2A5B;padding:2.5mm 3mm;margin:0 0 3mm;page-break-inside:avoid}
-            .signer .nm{font-size:10.5pt;font-weight:bold} .signer .rl{color:#4a5260}
-            .mono{font-family:dejavusansmono;font-size:7pt;color:#333}
-            table.log{border-collapse:collapse;width:100%} table.log th{background:#eef2f7;text-align:left;font-size:7.2pt;padding:0.9mm 1.4mm;border-bottom:0.3mm solid #b9c2cf}
-            table.log td{font-size:7.2pt;padding:0.7mm 1.4mm;border-bottom:0.2mm solid #e1e5eb;vertical-align:top}
-            .muted{color:#4a5260;font-size:7.6pt} .law div{margin:0 0 1.4mm}
-        </style>';
-
-        $h = $css . '<div class="band"><div class="org">' . h($org) . '</div><h1>Poświadczenie złożenia oświadczeń w formie dokumentowej</h1>'
-           . '<div class="sub">Karta podpisów · nr weryfikacyjny ' . h($e['public_code']) . '</div></div>';
-        $h .= '<div class="ok">Dokument podpisały wszystkie osoby (' . count($signers) . '). Zakończono: ' . h($fmt($e['completed_at'])) . '.</div>';
+        $h = self::CERT_CSS . '<table class="hd" width="100%"><tr><td>'
+           . '<div class="org">' . h($org) . '</div><h1>Certyfikat podpisów</h1>'
+           . '<div class="sub">Oświadczenia złożone w formie dokumentowej (art. 77<sup>2</sup> Kodeksu cywilnego)</div></td>'
+           . '<td style="width:30mm;text-align:right"><barcode code="' . h($verify) . '" type="QR" size="0.75" error="M" disableborder="1" /></td></tr></table>'
+           . '<div class="rule"></div>'
+           . '<div class="st">✔ Dokument podpisały wszystkie osoby (' . count($signers) . ') · zakończono ' . h(self::tzTime($e['completed_at'])) . '</div>';
 
         $h .= '<h2>Dokument</h2><table class="kv">'
             . '<tr><th>Tytuł</th><td><b>' . h($e['title']) . '</b></td></tr>'
-            . '<tr><th>Treść objęta podpisami</th><td>strony 1–' . $pages . ' niniejszego pliku (plik oryginalny: ' . h((string)$e['original_name']) . ')</td></tr>'
-            . '<tr><th>Skrót SHA-256 treści</th><td>' . $mono((string)$e['original_sha256']) . '</td></tr>'
-            . '<tr><th>Nadawca</th><td>' . h($e['created_by_name'] !== '' ? $e['created_by_name'] . ', ' : '') . h($org) . '</td></tr>'
-            . '<tr><th>Wysłano do podpisu</th><td>' . h($fmt($e['created_at'])) . '</td></tr>'
-            . '<tr><th>Numer weryfikacyjny</th><td><b>' . h($e['public_code']) . '</b> · ' . h($verify) . '</td></tr></table>';
+            . '<tr><th>Numer weryfikacyjny</th><td><b>' . h($e['public_code']) . '</b> · ' . h($verify) . '</td></tr>'
+            . '<tr><th>Treść podpisana</th><td>strony 1–' . $pages . ' tego pliku; plik oryginalny „' . h((string)$e['original_name']) . '” (załączony do wiadomości z egzemplarzem)</td></tr>'
+            . '<tr><th>SHA-256 oryginału</th><td>' . $mono((string)$e['original_sha256']) . '</td></tr>'
+            . '<tr><th>Nadawca</th><td>' . h(($e['created_by_name'] !== '' ? $e['created_by_name'] . ', ' : '') . $org) . ' · wysłano ' . h(self::tzTime($e['created_at'])) . '</td></tr>'
+            . '</table>';
 
-        $h .= '<h2>Osoby podpisujące</h2>';
+        $h .= '<h2>Osoby podpisujące</h2><table class="sg"><tr><th style="width:5mm">#</th><th>Osoba</th><th style="width:33mm">Podpisano</th><th style="width:38mm">Potwierdzenie</th><th style="width:30mm">IP · przeglądarka</th></tr>';
         foreach ($signers as $i => $s) {
-            $ch = $s['auth'] === 'sms' ? 'kod jednorazowy SMS na numer ' . self::maskPhone((string)$s['phone']) : 'kod jednorazowy wysłany na adres e-mail osoby';
-            $h .= '<div class="signer"><div><span class="nm">' . ($i + 1) . '. ' . h($s['name']) . '</span>' . ($s['role_label'] !== '' ? ' <span class="rl">· ' . h($s['role_label']) . '</span>' : '') . '</div>'
-                . '<table class="kv" style="margin-top:1mm">'
-                . '<tr><th>Adres e-mail</th><td>' . h((string)$s['email']) . '</td></tr>'
-                . '<tr><th>Ustalenie tożsamości</th><td>link imienny wysłany na adres e-mail; ' . h($ch) . '</td></tr>'
-                . '<tr><th>Złożone oświadczenie</th><td>„' . h(self::DECLARATION) . '”<br><span class="muted">Pouczenie przyjęte przed podpisem: „' . h(self::FORM_NOTICE) . '”</span></td></tr>'
-                . '<tr><th>Czas podpisu</th><td><b>' . h($fmt($s['signed_at'])) . '</b></td></tr>'
-                . '<tr><th>Adres IP · przeglądarka</th><td>' . h((string)$s['ip']) . ' · ' . h($ua((string)$s['user_agent'])) . '</td></tr>'
-                . '<tr><th>Skrót podpisanej treści</th><td>' . $mono((string)$s['doc_sha256']) . (hash_equals((string)$e['original_sha256'], (string)$s['doc_sha256']) ? ' <span class="muted">(zgodny z treścią dokumentu)</span>' : '') . '</td></tr>'
-                . '<tr><th>Identyfikator podpisu</th><td>' . $mono((string)$s['sign_hash']) . '</td></tr>'
-                . '</table></div>';
+            $f = self::signerFacts((int)$e['id'], (int)$s['id']);
+            $allAck = $allAck && $f['ack'];
+            $code = $s['auth'] === 'sms' ? 'kod SMS (' . self::maskPhone((string)$s['phone']) . ')' : 'kod e-mailem';
+            $ok = hash_equals((string)$e['original_sha256'], (string)$s['doc_sha256']);
+            $h .= '<tr><td>' . ($i + 1) . '</td><td><b>' . h($s['name']) . '</b>' . ($s['role_label'] !== '' ? '<br><span class="muted">' . h($s['role_label']) . '</span>' : '')
+                . '<br>' . h((string)$s['email']) . '</td>'
+                . '<td><b>' . h(self::tzTime($s['signed_at'])) . '</b></td>'
+                . '<td>' . h($linkTxt[$f['link']] ?? $linkTxt['email']) . ' + ' . h($code) . '<br><span class="muted">' . ($f['ack'] ? 'pouczenie o formie dokumentowej przyjęte' : 'pouczenie nie zarejestrowane') . ($ok ? ' · treść zgodna' : ' · <b>treść niezgodna</b>') . '</span></td>'
+                . '<td>' . h((string)$s['ip']) . '<br><span class="muted">' . h($ua((string)$s['user_agent'])) . '</span></td></tr>'
+                . '<tr><td></td><td colspan="4" class="muted">identyfikator podpisu ' . $mono((string)$s['sign_hash'], 64) . '</td></tr>';
         }
+        $h .= '</table>';
 
-        $h .= '<h2>Historia dokumentu</h2><table class="log"><tr><th style="width:41mm">Czas</th><th>Zdarzenie</th><th style="width:38mm">Osoba</th><th style="width:24mm">Adres IP</th></tr>';
+        $h .= '<h2>Podstawa prawna</h2><div class="law">'
+            . '<div><b>Forma dokumentowa.</b> Do zachowania formy dokumentowej wystarcza złożenie oświadczenia woli w postaci dokumentu w sposób umożliwiający ustalenie osoby składającej oświadczenie (art. 77<sup>2</sup> k.c.); dokumentem jest nośnik informacji umożliwiający zapoznanie się z jej treścią (art. 77<sup>3</sup> k.c.).</div>'
+            . '<div><b>Ustalenie osoby.</b> Każda osoba otworzyła dokument z przypisanego jej linku i potwierdziła oświadczenie „' . h(self::DECLARATION) . '” jednorazowym kodem wysłanym na jej adres e-mail albo numer telefonu (kod ważny 10 minut, przypisany tej osobie i tej wersji dokumentu).'
+            . ($allAck ? ' Przed podpisem każda osoba przyjęła pouczenie: „' . h(self::FORM_NOTICE) . '”' : '') . '</div>'
+            . ($sealed
+                ? '<div><b>Integralność.</b> Plik opatrzono pieczęcią elektroniczną ' . h($org) . ' (art. 3 pkt 25 rozporządzenia eIDAS nr 910/2014); pieczęci nie można odmówić skutku prawnego ani dopuszczalności jako dowodu tylko dlatego, że nie jest kwalifikowana (art. 35 ust. 1 eIDAS). Każdą zmianę pliku pokaże czytnik PDF w panelu podpisów.</div>'
+                : '<div><b>Integralność.</b> Pliku nie opatrzono pieczęcią elektroniczną (błąd techniczny przy jej składaniu). Zgodność egzemplarza potwierdzisz, porównując jego skrót SHA-256 na stronie weryfikacji.</div>')
+            . '<div><b>Ograniczenia.</b> To nie jest kwalifikowany podpis elektroniczny ani podpis zaufany; nie zastępuje formy pisemnej, gdy przepisy jej wymagają. Każda osoba otrzymała ten plik e-mailem (trwały nośnik).</div>'
+            . '</div><div class="muted" style="margin-top:2mm">Dziennik zdarzeń i informacja o ochronie danych — na następnej stronie. Sprawdzenie: zeskanuj kod QR albo wpisz numer <b>' . h($e['public_code']) . '</b> na stronie weryfikacji.</div>';
+        return $h;
+    }
+
+    /** Dziennik zdarzeń (łańcuch skrótów) i informacja RODO — strona po certyfikacie. */
+    public static function journalHtml(array $e, array $signers): string
+    {
+        $names = []; foreach ($signers as $s) $names[(int)$s['id']] = $s['name'];
+        $h = self::CERT_CSS . '<div class="org">Certyfikat podpisów · nr ' . h($e['public_code']) . '</div><h1 style="font-size:12pt">Dziennik zdarzeń</h1><div class="rule"></div>'
+           . '<table class="log"><tr><th style="width:38mm">Czas</th><th>Zdarzenie</th><th style="width:40mm">Osoba</th><th style="width:26mm">Adres IP</th></tr>';
         foreach (self::events((int)$e['id']) as $ev) {
-            if (in_array($ev['event'], ['dokument_koncowy', 'wyslano_egzemplarze', 'pieczec_blad', 'finalizacja_blad', 'hak_blad', 'umowa_blad'], true)) continue;
-            $h .= '<tr><td>' . h($fmt($ev['at'])) . '</td><td>' . h(self::EVENT_LABELS[$ev['event']] ?? $ev['event']) . '</td><td>' . h($names[(int)$ev['signer_id']] ?? ($ev['event'] === 'utworzono' ? (string)$e['created_by_name'] : '—')) . '</td><td>' . h($ev['ip'] === 'cli' ? 'system' : (string)$ev['ip']) . '</td></tr>';
+            if (in_array($ev['event'], ['dokument_koncowy', 'wyslano_egzemplarze', 'pieczec_blad', 'finalizacja_blad', 'hak_blad', 'umowa_blad', 'odbudowa'], true)) continue;
+            $h .= '<tr><td>' . h(self::tzTime($ev['at'])) . '</td><td>' . h(self::EVENT_LABELS[$ev['event']] ?? $ev['event']) . '</td><td>'
+                . h($names[(int)$ev['signer_id']] ?? ($ev['event'] === 'utworzono' ? (string)$e['created_by_name'] : '—')) . '</td><td>' . h($ev['ip'] === 'cli' ? 'system' : (string)$ev['ip']) . '</td></tr>';
         }
-        $h .= '</table><p class="muted">Każdy wpis historii zawiera skrót wpisu poprzedniego (łańcuch skrótów SHA-256) — zmiana dowolnego wpisu w systemie jest wykrywalna. Ostatni skrót łańcucha w chwili złożenia dokumentu: '
-            . $mono((string)(db_one("SELECT hash FROM esign_events WHERE envelope_id = ? ORDER BY id DESC LIMIT 1", [(int)$e['id']])['hash'] ?? ''), 64) . '</p>';
-
-        $h .= '<h2>Podstawa prawna i weryfikacja</h2><table style="width:100%"><tr><td class="law" style="vertical-align:top;padding-right:4mm">'
-            . '<div style="padding-bottom:1.3mm"><b>Forma dokumentowa.</b> Do zachowania dokumentowej formy czynności prawnej wystarcza złożenie oświadczenia woli w postaci dokumentu w sposób umożliwiający ustalenie osoby składającej oświadczenie (art. 77<sup>2</sup> Kodeksu cywilnego). Dokumentem jest nośnik informacji umożliwiający zapoznanie się z jej treścią (art. 77<sup>3</sup> k.c.).</div>'
-            . '<div style="padding-bottom:1.3mm"><b>Ustalenie osoby.</b> Każda osoba otrzymała imienny link na swój adres e-mail i potwierdziła oświadczenie jednorazowym kodem wysłanym na swój adres e-mail albo numer telefonu. Kod był ważny 10 minut i dotyczył tylko tej osoby i tej treści.</div>'
-            . '<div style="padding-bottom:1.3mm"><b>Integralność.</b> Plik został opatrzony elektroniczną pieczęcią ' . h($org) . ' (art. 3 pkt 25 rozporządzenia eIDAS nr 910/2014). Pieczęci elektronicznej nie można odmówić skutku prawnego ani dopuszczalności jako dowodu tylko dlatego, że nie jest kwalifikowana (art. 35 ust. 1 eIDAS). Zmianę pliku po złożeniu pieczęci pokaże czytnik PDF w panelu podpisów.</div>'
-            . '<div style="padding-bottom:1.3mm"><b>Czego dokument nie zastępuje.</b> Podpis w formie dokumentowej nie jest kwalifikowanym podpisem elektronicznym ani podpisem zaufanym i nie zastępuje formy pisemnej, gdy przepisy jej wymagają.</div>'
-            . '<div style="padding-bottom:1.3mm"><b>Trwały nośnik.</b> Każda osoba otrzymała ten plik e-mailem po złożeniu wszystkich podpisów.</div>'
-            . '</td><td style="width:34mm;vertical-align:top;text-align:center"><barcode code="' . h($verify) . '" type="QR" size="0.9" error="M" disableborder="1" /><div class="muted" style="margin-top:1mm">Zeskanuj, aby sprawdzić dokument po numerze <b>' . h($e['public_code']) . '</b></div></td></tr></table>';
-        $h .= '<h2>Ochrona danych</h2><div class="muted law">' . implode('', array_map(fn($p) => '<div>' . h($p) . '</div>', self::privacyNotice())) . '</div>';
+        $last = (string)(db_one("SELECT hash FROM esign_events WHERE envelope_id = ? ORDER BY id DESC LIMIT 1", [(int)$e['id']])['hash'] ?? '');
+        $h .= '</table><div class="muted" style="margin-top:1.5mm">Każdy wpis zawiera skrót wpisu poprzedniego (łańcuch SHA-256), więc zmianę dowolnego wpisu w systemie da się wykryć. Ostatni skrót w chwili złożenia dokumentu: <span class="mono">' . h($last) . '</span></div>';
+        $h .= '<h2>Ochrona danych przy podpisie</h2><div class="law">' . implode('', array_map(fn($p) => '<div>' . h($p) . '</div>', self::privacyNotice())) . '</div>';
         return $h;
     }
 
@@ -617,16 +706,22 @@ final class ESign
         return [$out, (string)$info];
     }
 
-    private static function sendFinal(array $e, array $signers): void
+    private static function sendFinal(array $e, array $signers, bool $sealed = true): void
     {
         $att = [['path' => $e['final_path'], 'name' => self::fileName($e['title']) . '_podpisany.pdf', 'mime' => 'application/pdf', 'size' => (int)@filesize(self::path($e['final_path']))]];
+        // oryginał, na który złożono podpisy — strony mogą same sprawdzić jego skrót SHA-256 z certyfikatu
+        if (!empty($e['original_path']) && is_file(self::path((string)$e['original_path']))) {
+            $att[] = ['path' => $e['original_path'], 'name' => self::fileName($e['title']) . '_oryginal.pdf', 'mime' => 'application/pdf', 'size' => (int)filesize(self::path((string)$e['original_path']))];
+        }
         $to = [];
         foreach ($signers as $s) $to[strtolower($s['email'])] = $s['name'];
         if (!empty($e['created_by'])) {
             $u = db_one("SELECT email, name FROM users WHERE id = ?", [(int)$e['created_by']]);
             if ($u && !empty($u['email'])) $to[strtolower($u['email'])] ??= (string)$u['name'];
         }
-        $html = '<p>Dokument „' . h($e['title']) . '” został podpisany przez wszystkie osoby.</p><p>W załączniku podpisany plik PDF z kartą podpisów i pieczęcią systemową. Numer weryfikacyjny: <b>' . h($e['public_code']) . '</b>, sprawdzenie: <a href="' . h(self::verifyUrl($e['public_code'])) . '">' . h(self::verifyUrl($e['public_code'])) . '</a>.</p><p>Zachowaj ten plik — to Twój egzemplarz.</p>';
+        $html = '<p>Dokument „' . h($e['title']) . '” został podpisany przez wszystkie osoby.</p>'
+            . '<p>W załączniku: podpisany plik PDF z certyfikatem podpisów' . ($sealed ? ' i pieczęcią elektroniczną' : '') . ' oraz plik oryginalny, na który złożono podpisy (jego skrót SHA-256 jest w certyfikacie). '
+            . 'Numer weryfikacyjny: <b>' . h($e['public_code']) . '</b>, sprawdzenie: <a href="' . h(self::verifyUrl($e['public_code'])) . '">' . h(self::verifyUrl($e['public_code'])) . '</a>.</p><p>Zachowaj te pliki — to Twój egzemplarz.</p>';
         foreach ($to as $mail => $name) {
             mail_queue_add($mail, $name, 'Podpisany dokument: ' . $e['title'], $html, strip_tags(str_replace('</p>', "\n\n", $html)), 'esign', (int)$e['id'], '', false, $att);
         }
@@ -675,13 +770,22 @@ final class ESign
         }
     }
 
-    private static function notifyOwner(array $e, string $subject, string $text, bool $mail = true): void
+    /** $admins — także do aktywnych administratorów (błędy wymagające działania: brak pliku końcowego, brak pieczęci). */
+    private static function notifyOwner(array $e, string $subject, string $text, bool $mail = true, bool $admins = false): void
     {
-        if (!$mail || empty($e['created_by'])) return;
-        $u = db_one("SELECT email, name FROM users WHERE id = ?", [(int)$e['created_by']]);
-        if (!$u || empty($u['email'])) return;
+        if (!$mail) return;
+        $to = [];
+        if (!empty($e['created_by'])) {
+            $u = db_one("SELECT email, name FROM users WHERE id = ?", [(int)$e['created_by']]);
+            if ($u && !empty($u['email'])) $to[strtolower((string)$u['email'])] = (string)$u['name'];
+        }
+        if ($admins) {
+            try { foreach (db_all("SELECT email, name FROM users WHERE role = 'admin' AND is_active = 1 AND email <> ''") as $a) $to[strtolower((string)$a['email'])] ??= (string)$a['name']; } catch (\Throwable $ex) {}
+        }
         $link = rtrim(APP_URL, '/') . '/podpis/panel/' . (int)$e['id'];
-        mail_queue_add($u['email'], (string)$u['name'], $subject, '<p>' . h($text) . '</p><p><a href="' . h($link) . '">Szczegóły w SZO</a></p>', $text . "\n\n" . $link, 'esign', (int)$e['id']);
+        foreach ($to as $mailTo => $name) {
+            mail_queue_add($mailTo, $name, $subject, '<p>' . h($text) . '</p><p><a href="' . h($link) . '">Szczegóły w SZO</a></p>', $text . "\n\n" . $link, 'esign', (int)$e['id']);
+        }
     }
 
     // ── Pomocnicze ──────────────────────────────────────────────────────────────
@@ -701,7 +805,21 @@ final class ESign
     /** Zdarzenie w dzienniku z łańcuchem skrótów (każde zdarzenie zawiera skrót poprzedniego). */
     public static function event(int $envId, ?int $signerId, string $event, array $details): void
     {
-        $prev = db_one("SELECT hash FROM esign_events WHERE envelope_id = ? ORDER BY id DESC LIMIT 1", [$envId])['hash'] ?? '';
+        // odczyt poprzedniego skrótu i zapis w jednej transakcji zapisu — równoległe żądania nie rozwidlają łańcucha
+        $own = !db()->inTransaction();
+        if ($own) { DB_TYPE === 'sqlite' ? db()->exec('BEGIN IMMEDIATE') : db()->beginTransaction(); }
+        try {
+            self::eventInsert($envId, $signerId, $event, $details);
+            if ($own) { DB_TYPE === 'sqlite' ? db()->exec('COMMIT') : db()->commit(); }
+        } catch (\Throwable $ex) {
+            if ($own) { try { DB_TYPE === 'sqlite' ? db()->exec('ROLLBACK') : db()->rollBack(); } catch (\Throwable $e2) {} }
+            throw $ex;
+        }
+    }
+
+    private static function eventInsert(int $envId, ?int $signerId, string $event, array $details): void
+    {
+        $prev = db_one("SELECT hash FROM esign_events WHERE envelope_id = ? ORDER BY id DESC LIMIT 1" . (DB_TYPE === 'sqlite' ? '' : ' FOR UPDATE'), [$envId])['hash'] ?? '';
         $at = self::now(); $ip = PHP_SAPI === 'cli' ? 'cli' : self::ip(); $ua = mb_substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 400);
         $det = json_encode($details, JSON_UNESCAPED_UNICODE);
         $hash = hash('sha256', $prev . '|' . $envId . '|' . (int)$signerId . '|' . $event . '|' . $det . '|' . $at . '|' . $ip . '|' . $ua);
@@ -718,6 +836,11 @@ final class ESign
             $prev = $h;
         }
         return true;
+    }
+
+    private static function lockedMsg(): string
+    {
+        return 'Ze względów bezpieczeństwa podpis z tego linku jest wstrzymany (zbyt wiele kodów albo błędnych prób). Poproś osobę, która wysłała dokument, o ponowne wysłanie zaproszenia.';
     }
 
     private static function otpHash(int $signerId, string $code): string

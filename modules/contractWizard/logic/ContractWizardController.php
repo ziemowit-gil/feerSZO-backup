@@ -89,6 +89,10 @@ final class ContractWizardController
             return null;
         }
         try {
+            // ponowna wysyłka tego samego dokumentu: poprzednia koperta „w trakcie” przestaje działać (inaczej dwa żywe obiegi jednej umowy)
+            foreach (ESign::forSource('gen_doc', $docId) as $old) {
+                if ($old['status'] === 'w_toku') ESign::cancel((int)$old['id'], ['id' => $me['id'], 'name' => $me['name']], 'zastąpiona nową wysyłką tego dokumentu');
+            }
             if ($hook) $values = $hook::beforeSend($docId, $values, $me);   // np. numer umowy i wpis w Rejestrze Umów — przed złożeniem PDF
             $src = ESignSources::genDocPdf($docId);
             $envId = ESign::create(['title' => $title, 'message' => $state['message'], 'source_type' => 'gen_doc', 'source_id' => $docId,

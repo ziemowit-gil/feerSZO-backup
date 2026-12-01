@@ -41,14 +41,20 @@ final class ESignReminders
         $lastCallFrom = $now + self::LAST_CALL_DAYS * 86400;
 
         foreach (db_all("SELECT * FROM esign_envelopes WHERE status = 'w_toku' ORDER BY id") as $e) {
-            $e = ESign::envelope((int)$e['id']);              // wygasa po terminie
-            if (!$e || $e['status'] !== 'w_toku') continue;
             $exp = $e['expires_at'] ? (int)strtotime((string)$e['expires_at']) : 0;
+            if ($exp > 0 && $exp < $now) {                    // po terminie: przy wysyłce oznaczamy wygaśnięcie (hak rejestru), w podglądzie nic nie zmieniamy
+                if (!$dry) ESign::envelope((int)$e['id']);
+                continue;
+            }
             $nearEnd = $exp > 0 && $exp <= $lastCallFrom;
             $pending = [];
-            foreach (ESign::signers((int)$e['id']) as $s) {
+            $all = ESign::signers((int)$e['id']);
+            foreach ($all as $s) {
                 if (!ESign::isTurn($e, $s)) continue;
                 $pending[] = $s;
+                // osoba właśnie podpisuje (kod wysłany albo dokument otwarty w ciągu doby) — nowy link unieważniłby jej otwartą stronę i kod
+                $active = max((int)($s['otp_sent_at'] ?? 0), $s['opened_at'] ? (int)strtotime((string)$s['opened_at']) : 0);
+                if ($active > $now - 86400) continue;
                 $since = (int)strtotime((string)($s['reminded_at'] ?: $s['invited_at'] ?: $e['created_at']));
                 $regular = (int)$s['reminders'] < $cfg['max'] && $now - $since >= $cfg['every'] * 86400;
                 $lastCall = $nearEnd && empty($s['last_call_at']) && $now - $since >= 86400;   // nie dzień po zaproszeniu / przypomnieniu
@@ -63,10 +69,11 @@ final class ESignReminders
                 } catch (\Throwable $ex) { $out['errors'][] = $label . ': ' . $ex->getMessage(); }
             }
             // nadawca: raz na kopertę, gdy zbliża się termin, a ktoś jeszcze nie podpisał
-            if ($nearEnd && $pending && empty($e['owner_warned_at']) && !empty($e['created_by'])) {
+            $notSigned = array_values(array_filter($all, fn($s) => $s['status'] !== 'podpisal'));   // także ci, na których kolej jeszcze nie przyszła
+            if ($nearEnd && $notSigned && empty($e['owner_warned_at']) && !empty($e['created_by'])) {
                 $u = db_one("SELECT email, name FROM users WHERE id = ?", [(int)$e['created_by']]);
                 if ($u && filter_var((string)$u['email'], FILTER_VALIDATE_EMAIL)) {
-                    $who = implode(', ', array_map(fn($s) => $s['name'] . ' (' . (int)$s['reminders'] . ' przyp.)', $pending));
+                    $who = implode(', ', array_map(fn($s) => $s['name'] . ($s['status'] === 'czeka' ? ' (czeka na swoją kolej)' : ' (' . (int)$s['reminders'] . ' przyp.)'), $notSigned));
                     $out['owners'][] = '#' . $e['id'] . ' → ' . $u['email'] . ': ' . $who;
                     if (!$dry) {
                         $link = rtrim(APP_URL, '/') . '/podpis/panel/' . (int)$e['id'];
@@ -74,7 +81,7 @@ final class ESignReminders
                             . '<p>Jeszcze nie podpisali: ' . h($who) . '.</p><p>Po terminie linki przestaną działać i trzeba będzie wysłać dokument ponownie. <a href="' . h($link) . '">Szczegóły w SZO</a></p>';
                         mail_queue_add((string)$u['email'], (string)$u['name'], 'Termin podpisu mija: ' . $e['title'], $html, strip_tags(str_replace('</p>', "\n\n", $html)) . "\n" . $link, 'esign', (int)$e['id']);
                         db_exec("UPDATE esign_envelopes SET owner_warned_at = ? WHERE id = ?", [date('Y-m-d H:i:s', $now), (int)$e['id']]);
-                        ESign::event((int)$e['id'], null, 'termin_nadawca', ['do' => ESign::maskEmail((string)$u['email']), 'niepodpisani' => count($pending)]);
+                        ESign::event((int)$e['id'], null, 'termin_nadawca', ['do' => ESign::maskEmail((string)$u['email']), 'niepodpisani' => count($notSigned)]);
                     }
                 }
             }

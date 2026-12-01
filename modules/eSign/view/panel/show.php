@@ -47,8 +47,8 @@ $canFix = ESignCorrections::for($e);
       <?php if ($canFix): ?>
         <a class="btn btn-outline-secondary btn-sm" href="<?= h(route('esign.panelCorrect', ['id' => (int)$e['id']])) ?>"><i class="bi bi-pencil-square" aria-hidden="true"></i> Koryguj dane</a>
       <?php endif; ?>
-      <?php if ($e['status'] === 'podpisana' && is_admin()): ?>
-        <form method="post" action="<?= h(route('esign.rebuild', ['id' => (int)$e['id']])) ?>" onsubmit="return confirm('Złożyć ponownie dokument końcowy i wysłać egzemplarze jeszcze raz?')"><?= Router::csrfField() ?><button class="btn btn-outline-secondary btn-sm">Złóż ponownie</button></form>
+      <?php if ($e['status'] === 'podpisana' && is_admin() && (empty($e['final_path']) || empty($e['seal_info']))): ?>
+        <form method="post" action="<?= h(route('esign.rebuild', ['id' => (int)$e['id']])) ?>" onsubmit="return confirm('Złożyć ponownie dokument końcowy i wysłać egzemplarze jeszcze raz?')"><?= Router::csrfField() ?><button class="btn btn-outline-secondary btn-sm"><?= empty($e['final_path']) ? 'Złóż dokument końcowy' : 'Złóż ponownie z pieczęcią' ?></button></form>
       <?php endif; ?>
     </div>
   </div></div>
@@ -125,4 +125,5 @@ $canFix = ESignCorrections::for($e);
     </div>
   </div>
 </div>
+<?php include_once dirname(__DIR__) . '/_busy.php'; ?>
 <?php include dirname(__DIR__, 4) . '/includes/footer.php';

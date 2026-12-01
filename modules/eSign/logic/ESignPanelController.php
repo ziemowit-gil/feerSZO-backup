@@ -118,7 +118,7 @@ final class ESignPanelController
             $s = db_one("SELECT * FROM esign_signers WHERE id = ? AND envelope_id = ?", [$sid, $id]);
             if (!$s) throw new RuntimeException('Brak podpisującego.');
             if ($s['status'] === 'czeka') throw new RuntimeException('Ta osoba czeka na swoją kolej — zaproszenie pójdzie samo, gdy podpiszą poprzednie.');
-            ESign::invite($sid);
+            ESign::invite($sid, true, false, 'link_dla_zalogowanego', true);   // ponowna wysyłka przez nadawcę zdejmuje blokadę po zbyt wielu kodach
             $this->flash('success', 'Wysłano ponownie zaproszenie do: ' . $s['name'] . '. Poprzedni link przestał działać.');
         } catch (\Throwable $e) { $this->flash('danger', $e->getMessage()); }
         return $this->toShow($id);
@@ -139,7 +139,7 @@ final class ESignPanelController
         $me = $this->me();
         $e = ESign::envelope($id);
         foreach ($e ? ESign::signers($id) : [] as $s) {
-            if ((int)($s['user_id'] ?? 0) === (int)$me['id'] && ESign::isTurn($e, $s)) {
+            if ((int)($s['user_id'] ?? 0) === (int)$me['id'] && $me['email'] !== '' && strtolower(trim((string)$s['email'])) === strtolower(trim($me['email'])) && ESign::isTurn($e, $s)) {
                 header('Location: ' . ESign::invite((int)$s['id'], false), true, 303);
                 return null;
             }
@@ -194,6 +194,15 @@ final class ESignPanelController
             $out[] = ['name' => $g['name'][$i] ?? '', 'email' => $g['email'][$i] ?? '', 'phone' => $g['phone'][$i] ?? '', 'auth' => $g['auth'][$i] ?? 'sms',
                       'ord' => $g['ord'][$i] ?? 1, 'role_label' => $g['role'][$i] ?? '', 'user_id' => $g['user_id'][$i] ?? 0];
         }
+        // powiązanie z kontem SZO („Podpisz teraz” z panelu) tylko dla zalogowanej osoby i tylko w wierszu z jej własnym adresem e-mail —
+        // user_id z formularza nie może przypisać cudzego podpisu do konta pracownika
+        $u = current_user() ?? [];
+        $myId = (int)($u['id'] ?? 0);
+        $myMail = $myId ? strtolower(trim((string)(db_one("SELECT email FROM users WHERE id = ?", [$myId])['email'] ?? ''))) : '';
+        foreach ($out as &$r) {
+            $r['user_id'] = ($myId && (int)$r['user_id'] === $myId && $myMail !== '' && strtolower(trim((string)$r['email'])) === $myMail) ? $myId : 0;
+        }
+        unset($r);
         return $out;
     }
 

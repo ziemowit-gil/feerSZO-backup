@@ -109,8 +109,18 @@ final class WeryfikacjaCorrection
         $doc = DocGenStore::document((int)$env['source_id']);
         DocGenStore::saveDocument((int)$doc['id'], (int)$doc['template_id'], (string)$doc['title'], $values, (string)$doc['status'], 0, '');
         WeryfikacjaRegistry::beforeSend((int)$doc['id'], $values, ['id' => (int)($actor['user_id'] ?? 0), 'name' => (string)($actor['name'] ?? '')]);   // dane wpisu, numer bez zmian
+        // wariant A: Strona Umowy jest też podpisującym — zmiana jej imienia i nazwiska musi trafić do osoby podpisującej (karta, skrót podpisu)
+        $newName = trim((string)($values['strona_nazwa'] ?? ''));
+        if ($newName !== '' && $newName !== trim((string)$row['strona_umowy']) && (string)$row['email'] !== '') {
+            foreach (ESign::signers((int)$env['id']) as $sg) {
+                if (strtolower(trim((string)$sg['email'])) !== strtolower(trim((string)$row['email'])) || $sg['name'] === $newName) continue;
+                db_exec("UPDATE esign_signers SET name = ? WHERE id = ?", [mb_substr($newName, 0, 190), (int)$sg['id']]);
+                ESign::event((int)$env['id'], (int)$sg['id'], 'zmiana_danych_osoby', ['bylo' => (string)$sg['name'], 'jest' => $newName]);
+            }
+        }
         $pdf = ESignSources::genDocPdf((int)$doc['id'])['pdf'];
         $link = ESign::replaceDocument((int)$env['id'], $pdf, ['korekta' => 'dane Beneficjenta', 'przez' => (string)($actor['name'] ?? ''), 'rola' => (string)($actor['rola'] ?? ''),
+            'tozsamosc' => isset($actor['signer_id']) ? 'link do podpisu, bez kodu jednorazowego' : 'zalogowany pracownik SZO',
             'zmiany' => array_map(fn($c) => $c['etykieta'] . ': „' . $c['bylo'] . '” → „' . $c['jest'] . '”', $changes)], isset($actor['signer_id']) ? (int)$actor['signer_id'] : null);
         db_insert(self::TABLE, ['umowa_id' => (int)$row['id'], 'esign_id' => (int)$env['id'], 'kto' => mb_substr((string)($actor['name'] ?? ''), 0, 190),
             'kto_rola' => mb_substr((string)($actor['rola'] ?? ''), 0, 60), 'user_id' => (int)($actor['user_id'] ?? 0) ?: null, 'signer_id' => (int)($actor['signer_id'] ?? 0) ?: null,
