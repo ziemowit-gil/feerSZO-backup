@@ -2893,4 +2893,14 @@ return [
             itPortalEdokImportApply(ITP_SZO_URL);
         },
     ],
+
+    // Usługa „Podpis dokumentów w SZO” (2026-12-01): wysyłka do podpisu, podpis z linku, umowa o weryfikację, sprawdzenie dokumentu.
+    '2026-12_it_portal_podpis' => [
+        'desc' => 'Portal Usług IT: usługa i artykuły o podpisie dokumentów w formie dokumentowej (/podpis)',
+        'run'  => static function () use ($ROOT): void {
+            require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
+            require_once $ROOT . '/modules/it_portal/lib/itPortalPodpisSeed.php';
+            itPortalPodpisApply(ITP_SZO_URL);
+        },
+    ],
 ];
