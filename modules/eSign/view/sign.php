@@ -12,7 +12,7 @@ $fmt = fn($d) => $d ? date('d.m.Y H:i', (int)strtotime((string)$d)) : '';
 $final = $env['status'] === 'podpisana' && !empty($env['final_path']);
 $done = $me['status'] === 'podpisal';
 $active = $env['status'] === 'w_toku' && $turn && !$done;
-$canCorrect = $correct && $env['status'] === 'w_toku' && !in_array($me['status'], ['czeka', 'odrzucil'], true);
+$canCorrect = $correct && $env['status'] === 'w_toku' && !in_array($me['status'], ['czeka', 'odrzucil', 'podpisal'], true);   // po podpisie bez korekty — nie otwiera procesu od nowa
 
 // kroki: [etykieta, stan: done|current|next]
 $steps = [];

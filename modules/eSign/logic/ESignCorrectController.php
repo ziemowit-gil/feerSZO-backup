@@ -13,13 +13,15 @@ final class ESignCorrectController
     private const VIEW = __DIR__ . '/../view/';
 
     // ── podpisujący (bez logowania) ──
+    // Osoba, która już podpisała, nie koryguje: korekta tworzy nową wersję i unieważnia podpisy, więc ponownie otwierałaby proces.
+    // Korygować może osoba, na którą przyszła kolej i która jeszcze nie podpisała, albo Fundacja w panelu.
 
     public function publicForm(string $token, array $in = [], array $errors = [], string $error = ''): string
     {
         header('X-Robots-Tag: noindex, nofollow'); header('Referrer-Policy: no-referrer'); header('Cache-Control: no-store, private');
         $x = ESign::byToken($token);
         $c = $x ? ESignCorrections::for($x['envelope']) : null;
-        if (!$x || !$c || in_array($x['signer']['status'], ['czeka', 'odrzucil'], true)) { http_response_code(404); return Router::view(self::VIEW . 'gone.php'); }
+        if (!$x || !$c || in_array($x['signer']['status'], ['czeka', 'odrzucil', 'podpisal'], true)) { http_response_code(404); return Router::view(self::VIEW . 'gone.php'); }
         $values = $c['class']::values($x['envelope']);
         return Router::view(self::VIEW . 'correct.php', ['mode' => 'public', 'env' => $x['envelope'], 'c' => $c, 'fields' => $c['class']::fields($values),
             'v' => $in ?: $values, 'errors' => $errors, 'error' => $error, 'action' => route('esign.correct', ['token' => $token]), 'back' => ESign::signUrl($token),
@@ -30,7 +32,7 @@ final class ESignCorrectController
     {
         $x = ESign::byToken($token);
         $c = $x ? ESignCorrections::for($x['envelope']) : null;
-        if (!$x || !$c || in_array($x['signer']['status'], ['czeka', 'odrzucil'], true)) { http_response_code(404); return Router::view(self::VIEW . 'gone.php'); }
+        if (!$x || !$c || in_array($x['signer']['status'], ['czeka', 'odrzucil', 'podpisal'], true)) { http_response_code(404); return Router::view(self::VIEW . 'gone.php'); }
         $s = $x['signer'];
         $who = ['name' => (string)$s['name'], 'rola' => 'podpisujący' . ($s['role_label'] !== '' ? ': ' . $s['role_label'] : ''), 'signer_id' => (int)$s['id'], 'user_id' => (int)($s['user_id'] ?? 0)];
         try {
