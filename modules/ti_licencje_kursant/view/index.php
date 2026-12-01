@@ -625,6 +625,7 @@ $pchip = ['active' => ['działa', 'ok'], 'expiring' => ['kończy się wkrótce',
 <?php if ($page === 'poczta'): $sm = $studMail ?? null; $sp = (string)($studPass ?? ''); ?>
 <h1 class="m-title">Poczta kursanta</h1>
 <p class="m-explain">Twoja skrzynka e-mail w Fundacji, na osobnym serwerze pocztowym. Otwierasz ją w przeglądarce na stronie <?= h(preg_replace('#^https?://|/$#', '', PocztaStud::WEBMAIL)) ?> albo w programie pocztowym.</p>
+<div class="m-imp" role="note"><p><b>Dwa różne adresy logowania:</b></p><ul class="tw-list-disc tw-pl-5 tw-mt-1"><li>do poczty logujesz się adresem <b>@<?= h(PocztaStud::DOMAIN) ?></b>,</li><li>do Claude logujesz się adresem <b>@<?= h(ClaudeBilling::EDU_DOMAIN) ?></b>.</li></ul></div>
 <?= $idsLine ?>
 <?php if (!$sm): ?>
 <section class="m-tile" aria-labelledby="pm-wniosek">
