@@ -60,6 +60,12 @@ $final = $env['status'] === 'podpisana' && !empty($env['final_path']);
     <form method="post" action="<?= h($u('esign.otp')) ?>" class="mt-3"><?= Router::csrfField() ?>
       <button class="btn btn-outline-primary btn-sm" type="submit">Nie dostałem(-am) kodu — wyślij ponownie</button>
     </form>
+    <?php if ($me['auth'] === 'sms' && filter_var((string)$me['email'], FILTER_VALIDATE_EMAIL)): ?>
+    <form method="post" action="<?= h($u('esign.otp')) ?>" class="mt-2"><?= Router::csrfField() ?><input type="hidden" name="kanal" value="email">
+      <button class="btn btn-outline-secondary btn-sm" type="submit" aria-describedby="smsMailHelp"><i class="bi bi-envelope" aria-hidden="true"></i> SMS nie dochodzi — wyślij kod e-mailem</button>
+      <div id="smsMailHelp" class="form-text">Kod przyjdzie na adres <?= h(ESign::maskEmail((string)$me['email'])) ?>. Kolejne kody też będą przychodzić e-mailem.</div>
+    </form>
+    <?php endif; ?>
   <?php endif; ?>
 </div></section>
 

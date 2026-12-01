@@ -7,7 +7,7 @@ $cls = ['w_toku' => 'primary', 'podpisana' => 'success', 'odrzucona' => 'danger'
 $scls = ['podpisal' => 'success', 'odrzucil' => 'danger', 'zaproszony' => 'primary', 'otworzyl' => 'info', 'czeka' => 'secondary'];
 $names = []; foreach ($signers as $s) $names[(int)$s['id']] = $s['name'];
 $evLabel = ['utworzono' => 'Utworzono', 'zaproszenie' => 'Wysłano zaproszenie', 'link_dla_zalogowanego' => 'Podpis z panelu SZO', 'otwarto' => 'Otwarto dokument',
-            'kod_wyslany' => 'Wysłano kod', 'kod_bledny' => 'Błędny kod', 'podpisano' => 'Podpisano', 'odrzucono' => 'Odrzucono', 'anulowano' => 'Anulowano',
+            'kod_wyslany' => 'Wysłano kod', 'kod_bledny' => 'Błędny kod', 'zmiana_kanalu' => 'Kod przełączony z SMS na e-mail', 'podpisano' => 'Podpisano', 'odrzucono' => 'Odrzucono', 'anulowano' => 'Anulowano',
             'wygasla' => 'Upłynął termin', 'wszyscy_podpisali' => 'Wszyscy podpisali', 'dokument_koncowy' => 'Dokument końcowy z pieczęcią', 'pieczec_blad' => 'Błąd pieczęci',
             'finalizacja_blad' => 'Błąd składania dokumentu', 'wyslano_egzemplarze' => 'Wysłano egzemplarze'];
 $seal = $e['seal_info'] ? json_decode((string)$e['seal_info'], true) : null;

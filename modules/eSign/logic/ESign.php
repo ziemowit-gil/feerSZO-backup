@@ -269,25 +269,48 @@ final class ESign
     }
 
     /** Wysyła kod jednorazowy. Zwraca opis kanału do pokazania („SMS na numer ***123”). */
-    public static function sendOtp(array $env, array $signer): string
+    /**
+     * Wysyła kod jednorazowy. Zwraca opis kanału do pokazania („SMS na numer ***123”).
+     * $viaEmail — podpisujący prosi o kod e-mailem, bo SMS nie dochodzi: kanał zmienia się na e-mail na stałe (wpis w dzienniku,
+     * karta podpisów pokaże „kod e-mail”), bez czekania na ponowienie. Gdy wysyłka SMS się nie uda, kod idzie e-mailem sam.
+     */
+    public static function sendOtp(array $env, array $signer, bool $viaEmail = false): string
     {
         if (!self::isTurn($env, $signer)) throw new RuntimeException('Teraz nie można podpisać tego dokumentu.');
+        $switch = $viaEmail && $signer['auth'] === 'sms';
+        if ($switch && !filter_var((string)$signer['email'], FILTER_VALIDATE_EMAIL)) throw new RuntimeException('Nie mamy Twojego adresu e-mail. Skontaktuj się z osobą, która wysłała dokument.');
         $since = time() - (int)($signer['otp_sent_at'] ?? 0);
-        if ($since < self::OTP_RESEND_AFTER) throw new RuntimeException('Kod został wysłany przed chwilą. Nowy możesz zamówić za ' . (self::OTP_RESEND_AFTER - $since) . ' s.');
+        if (!$switch && $since < self::OTP_RESEND_AFTER) throw new RuntimeException('Kod został wysłany przed chwilą. Nowy możesz zamówić za ' . (self::OTP_RESEND_AFTER - $since) . ' s.');
+        if ($switch) self::switchToEmail($env, $signer, 'na prośbę podpisującego: SMS nie dochodzi');
         $code = (string)random_int(100000, 999999);
         db_exec("UPDATE esign_signers SET otp_hash = ?, otp_expires = ?, otp_tries = 0, otp_sent_at = ? WHERE id = ?",
             [self::otpHash((int)$signer['id'], $code), time() + self::OTP_TTL, time(), (int)$signer['id']]);
         $txt = 'Kod do podpisania dokumentu „' . mb_strimwidth((string)$env['title'], 0, 40, '…') . '”: ' . $code . '. Ważny 10 min. Nie przekazuj go nikomu.';
-        if ($signer['auth'] === 'sms') {
-            sms_send((string)$signer['phone'], $txt, 'esign_code');
-            $where = 'SMS na numer ' . self::maskPhone((string)$signer['phone']);
-        } else {
-            $html = '<p>Kod do podpisania dokumentu „' . h($env['title']) . '”:</p><p style="font-size:24px;font-weight:bold;letter-spacing:4px">' . $code . '</p><p>Kod jest ważny 10 minut. Nie przekazuj go nikomu.</p>';
-            mail_queue_add((string)$signer['email'], (string)$signer['name'], 'Kod do podpisania dokumentu', $html, strip_tags(str_replace('</p>', "\n", $html)), 'esign', (int)$env['id'], '', true);
-            $where = 'e-mail na adres ' . self::maskEmail((string)$signer['email']);
+        $prefix = '';
+        if ($signer['auth'] === 'sms' && !$switch) {
+            try {
+                sms_send((string)$signer['phone'], $txt, 'esign_code');
+                self::event((int)$env['id'], (int)$signer['id'], 'kod_wyslany', ['kanal' => $where = 'SMS na numer ' . self::maskPhone((string)$signer['phone'])]);
+                return $where;
+            } catch (\Throwable $ex) {
+                if (!filter_var((string)$signer['email'], FILTER_VALIDATE_EMAIL)) throw new RuntimeException('Nie udało się wysłać SMS. Spróbuj za chwilę albo skontaktuj się z osobą, która wysłała dokument.');
+                self::switchToEmail($env, $signer, 'wysyłka SMS nieudana: ' . mb_substr($ex->getMessage(), 0, 200));
+                $prefix = 'SMS nie wyszedł, więc wysłaliśmy ';
+            }
         }
+        $html = '<p>Kod do podpisania dokumentu „' . h($env['title']) . '”:</p><p style="font-size:24px;font-weight:bold;letter-spacing:4px">' . $code . '</p><p>Kod jest ważny 10 minut. Nie przekazuj go nikomu.</p>';
+        mail_queue_add((string)$signer['email'], (string)$signer['name'], 'Kod do podpisania dokumentu', $html, strip_tags(str_replace('</p>', "\n", $html)), 'esign', (int)$env['id'], '', true);
+        $where = 'e-mail na adres ' . self::maskEmail((string)$signer['email']);
         self::event((int)$env['id'], (int)$signer['id'], 'kod_wyslany', ['kanal' => $where]);
-        return $where;
+        return $prefix . $where;
+    }
+
+    /** Kanał kodu SMS → e-mail dla tego podpisującego (zostaje na kolejne kody), z wpisem w dzienniku. */
+    private static function switchToEmail(array $env, array &$signer, string $why): void
+    {
+        db_exec("UPDATE esign_signers SET auth = 'email' WHERE id = ?", [(int)$signer['id']]);
+        $signer['auth'] = 'email';
+        self::event((int)$env['id'], (int)$signer['id'], 'zmiana_kanalu', ['z' => 'sms', 'na' => 'e-mail', 'powod' => $why]);
     }
 
     /** Sprawdza kod i składa podpis. Zwraca true, gdy po tym podpisie dokument jest kompletny. */

@@ -45,7 +45,7 @@ final class ESignPublicController
         $x = ESign::byToken($token);
         if (!$x) return $this->gone();
         try {
-            $where = ESign::sendOtp($x['envelope'], $x['signer']);
+            $where = ESign::sendOtp($x['envelope'], $x['signer'], ($_POST['kanal'] ?? '') === 'email');
             $this->flash('success', 'Wysłaliśmy kod: ' . $where . '. Wpisz go poniżej.');
         } catch (\Throwable $e) {
             $this->flash('danger', $e->getMessage());
