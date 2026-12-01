@@ -23,9 +23,10 @@ final class ESignSources
         $tmp = UPLOAD_DIR . 'mpdf_tmp';
         if (!is_dir($tmp)) @mkdir($tmp, 0755, true);
         $m = new \Mpdf\Mpdf(['mode' => 'utf-8', 'format' => 'A4', 'default_font' => 'dejavuserif', 'tempDir' => $tmp,
-                             'margin_left' => 20, 'margin_right' => 20, 'margin_top' => 18, 'margin_bottom' => 20, 'margin_footer' => 8]);
+                             'margin_left' => 20, 'margin_right' => 20, 'margin_top' => 18, 'margin_bottom' => 24, 'margin_footer' => 6]);
         $m->SetTitle($title);
-        $m->SetHTMLFooter('<div style="font-size:7pt;color:#666;text-align:right">' . h($title) . ' · strona {PAGENO}/{nbpg}</div>');
+        require_once dirname(__DIR__, 2) . '/doc_registry/lib/MpdfCodesFooter.php';   // kody rejestru dokumentu generatora (te same co w DOCX i druku)
+        MpdfCodesFooter::apply($m, DocRegistry::footerCodes('gen_doc', $docId), $title);
         // bez ramki „kartki” z podglądu ekranowego; mPDF nie zna flexa — ustępy numerowane jako wcięcie wiszące
         $css = preg_replace('/\.dg-page\{[^}]*\}/', '.dg-page{}', DocGenEngine::css())
              . '.dg-mp{margin:0 0 6pt 20pt;text-indent:-20pt;text-align:justify}.dg-mps{margin:0 0 6pt 42pt;text-indent:-20pt;text-align:justify}';

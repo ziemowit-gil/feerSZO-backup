@@ -36,10 +36,13 @@ final class SzkWizardPdf
         $tmp = UPLOAD_DIR . 'mpdf_tmp';
         if (!is_dir($tmp)) @mkdir($tmp, 0755, true);
         $m = new \Mpdf\Mpdf(['mode' => 'utf-8', 'format' => 'A4', 'default_font' => 'dejavuserif', 'tempDir' => $tmp,
-                             'margin_left' => 20, 'margin_right' => 20, 'margin_top' => 16, 'margin_bottom' => 18, 'margin_footer' => 7]);
+                             'margin_left' => 20, 'margin_right' => 20, 'margin_top' => 16, 'margin_bottom' => 24, 'margin_footer' => 6]);
         $m->SetTitle('Umowa o świadczenie usług szkoleniowych — ' . ($d['imie_nazwisko'] ?: 'projekt'));
         $m->SetCreator('SZO — kreator umowy szkoleniowej');
-        $m->SetHTMLFooter('<div style="font-size:7pt;color:#555;text-align:center">Umowa o świadczenie usług szkoleniowych · strona {PAGENO}/{nbpg}</div>');
+        // kody rejestru: każdy pobrany projekt ma własny kod (w rejestrze tylko tytuł, bez danych osobowych)
+        require_once dirname(__DIR__, 2) . '/doc_registry/lib/MpdfCodesFooter.php';
+        MpdfCodesFooter::apply($m, DocRegistry::printCodes('szk_kreator', date('YmdHis') . '-' . bin2hex(random_bytes(4)), 'Umowa szkoleniowa SZK — projekt z kreatora uczestnika'),
+            'Umowa o świadczenie usług szkoleniowych');
         $m->WriteHTML(self::html($d, $fund));
         return $m->Output('', \Mpdf\Output\Destination::STRING_RETURN);
     }

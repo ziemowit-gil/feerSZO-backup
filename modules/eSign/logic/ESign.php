@@ -428,7 +428,11 @@ final class ESign
                                 'margin-left' => 0, 'margin-right' => 0, 'margin-top' => 0, 'margin-bottom' => 0]);
             $m->useTemplate($tpl, 0, 0, $size['width'], $size['height']);
         }
-        $m->AddPageByArray(['sheet-size' => 'A4', 'orientation' => 'P', 'margin-left' => 18, 'margin-right' => 18, 'margin-top' => 16, 'margin-bottom' => 18]);
+        $m->AddPageByArray(['sheet-size' => 'A4', 'orientation' => 'P', 'margin-left' => 18, 'margin-right' => 18, 'margin-top' => 16, 'margin-bottom' => 24, 'margin-footer' => 6]);
+        // kody rejestru tylko na karcie podpisów (stopkę mPDF pisze przy zamknięciu strony, więc ustawiona po AddPage nie trafia na strony oryginału)
+        require_once dirname(__DIR__, 2) . '/doc_registry/lib/MpdfCodesFooter.php';
+        MpdfCodesFooter::apply($m, DocRegistry::printCodes('esign', (string)$e['public_code'], 'Podpis w formie dokumentowej: ' . $e['title'], '/podpis/panel/' . (int)$e['id']),
+            'Karta podpisów · nr ' . $e['public_code']);
         $m->WriteHTML(self::evidenceHtml($e, $signers, $n));
         return $m->Output('', \Mpdf\Output\Destination::STRING_RETURN);
     }

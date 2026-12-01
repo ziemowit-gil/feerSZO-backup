@@ -72,9 +72,11 @@ final class WeryfikacjaAccess
         $tmp = UPLOAD_DIR . 'mpdf_tmp';
         if (!is_dir($tmp)) @mkdir($tmp, 0755, true);
         $m = new \Mpdf\Mpdf(['mode' => 'utf-8', 'format' => 'A4', 'default_font' => 'dejavusans', 'tempDir' => $tmp,
-                             'margin_left' => 18, 'margin_right' => 18, 'margin_top' => 16, 'margin_bottom' => 18, 'margin_footer' => 8]);
+                             'margin_left' => 18, 'margin_right' => 18, 'margin_top' => 16, 'margin_bottom' => 24, 'margin_footer' => 6]);
         $m->SetTitle('Zestawienie dostępów i danych — umowa ' . $row['numer_umowy']);
-        $m->SetHTMLFooter('<div style="font-size:7pt;color:#666;text-align:right">Zestawienie do umowy ' . h($row['numer_umowy']) . ' · stan na ' . date('d.m.Y H:i') . ' · strona {PAGENO}/{nbpg}</div>');
+        require_once dirname(__DIR__, 2) . '/doc_registry/lib/MpdfCodesFooter.php';
+        MpdfCodesFooter::apply($m, DocRegistry::printCodes('wu_zestawienie', (string)$row['id'] . '-' . date('YmdHis'), 'Zestawienie dostępów i danych — umowa ' . $row['numer_umowy'], '/umowy-weryfikacja/' . (int)$row['id']),
+            'Zestawienie do umowy ' . $row['numer_umowy'] . ' · stan na ' . date('d.m.Y H:i'));
         $m->WriteHTML(self::summaryHtml($row, $vals, $env, $auth));
         $pdf = $m->Output('', \Mpdf\Output\Destination::STRING_RETURN);
         try { [$pdf] = ESign::seal($pdf, ['public_code' => (string)$row['numer_umowy']]); }
@@ -246,8 +248,11 @@ final class WeryfikacjaAccess
         $tmp = UPLOAD_DIR . 'mpdf_tmp';
         if (!is_dir($tmp)) @mkdir($tmp, 0755, true);
         $m = new \Mpdf\Mpdf(['mode' => 'utf-8', 'format' => 'A4', 'default_font' => 'dejavuserif', 'tempDir' => $tmp,
-                             'margin_left' => 22, 'margin_right' => 22, 'margin_top' => 20, 'margin_bottom' => 20]);
+                             'margin_left' => 22, 'margin_right' => 22, 'margin_top' => 20, 'margin_bottom' => 24, 'margin_footer' => 6]);
         $m->SetTitle('Upoważnienie do umowy ' . $row['numer_umowy']);
+        require_once dirname(__DIR__, 2) . '/doc_registry/lib/MpdfCodesFooter.php';
+        MpdfCodesFooter::apply($m, DocRegistry::printCodes('wu_upowaznienie', (string)$a['id'], 'Upoważnienie do umowy ' . $row['numer_umowy'] . ' — ' . $a['imie_nazwisko'], '/umowy-weryfikacja/' . (int)$row['id']),
+            'Upoważnienie do umowy ' . $row['numer_umowy']);
         $scope = json_decode((string)$a['zakres'], true) ?: [];
         $items = '';
         foreach (self::SCOPES as $k => $l) $items .= '<p style="margin:0 0 2mm 6mm"><span style="font-family:dejavusans">' . (in_array($k, $scope, true) ? '☒' : '☐') . '</span>&nbsp; ' . h($l) . '</p>';
