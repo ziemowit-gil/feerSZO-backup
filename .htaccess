@@ -74,6 +74,8 @@ RewriteRule ^migracjaadmin(/.*)?$  /modules/dhosting_migrator/router.php [QSA,L]
 # ── Konto bez umowy, bezosobowe (skrzynka boXXXX): /kontabezosobowe/… (administrator) ──
 RewriteRule ^kontabezosobowe(/.*)?$ /modules/kontoBezosobowe/router.php [QSA,L]
 
+# ── Publiczny kreator umowy szkoleniowej SZK (uczestnik wpisuje dane, PDF bez zapisu na serwerze): /umowa-szkoleniowa → modules/tiSzkWizard/router.php ──
+RewriteRule ^umowa-szkoleniowa(/.*)?$ /modules/tiSzkWizard/router.php [QSA,L]
 # ── Kreator umów z dowolnego wzoru generatora dokumentów: /kreator-umow/… → modules/contractWizard/router.php ──
 RewriteRule ^kreator-umow(/.*)?$ /modules/contractWizard/router.php [QSA,L]
 # ── Podpis w formie dokumentowej (link dla podpisującego, weryfikacja, panel kopert): /podpis/… → modules/eSign/router.php ──
