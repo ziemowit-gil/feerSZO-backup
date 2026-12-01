@@ -89,10 +89,19 @@ final class IsbnController
     {
         $this->noIndex();
         $info = isset($_GET['wyslano']) ? (array)($_SESSION['isbn_sent'] ?? []) : [];
+        $urlNr = mb_substr((string)($_GET['nr'] ?? ''), 0, 60);
+        if (isset($_GET['wyslano']) && $urlNr !== '' && hash_equals(self::sig($urlNr), (string)($_GET['sig'] ?? '')) && ($info['nr'] ?? '') !== $urlNr)
+            $info = ['nr' => $urlNr];   // sesja innego zgłoszenia albo brak sesji — numer z podpisanego adresu
         $acc = self::account();
         $sv = $acc ? ['s_imie' => $acc['imie_nazwisko'], 's_email' => $acc['email']] : [];
         return $this->view(self::DEFAULTS + ['rok' => date('Y')] + ($acc ?? []), [], isset($_GET['wyslano']) ? 'wyslij' : 'ty',
             ['sent' => isset($_GET['wyslano']), 'rpwNr' => (string)($info['nr'] ?? ''), 'sentInfo' => $info, 'sv' => $sv]);
+    }
+
+    /** Podpis numeru w adresie powrotu (HMAC z APP_KEY). */
+    private static function sig(string $nr): string
+    {
+        return substr(hash_hmac('sha256', 'isbn-nr|' . $nr, APP_KEY), 0, 24);
     }
 
     /** Adres logowania SZO z powrotem do kreatora. */
@@ -193,7 +202,8 @@ final class IsbnController
         $rpw = IsbnRpw::register($name, $email, $title, $znak, $note, $att, self::account());   // EZD: przesyłka wpływająca ze skanem
         $rpwNr = $rpw ? (string)$rpw['label'] : '';
         $sprawa = $rpw ? (string)$rpw['znak'] : '';
-        $nr = $sprawa !== '' ? $sprawa : $rpwNr;   // numer dla składającego: znak sprawy, a bez sprawy numer RPW
+        // numer dla składającego — ZAWSZE jakiś: znak sprawy, bez sprawy numer RPW, bez EZD znak pakietu z PDF, a w ostateczności własny
+        $nr = $sprawa !== '' ? $sprawa : ($rpwNr !== '' ? $rpwNr : ($znak !== '' ? $znak : 'ISBN/' . date('Ymd') . '/' . strtoupper(bin2hex(random_bytes(3)))));
         $subject = 'ISBN — podpisany pakiet dokumentów: ' . $name . ($title !== '' ? ' — „' . $title . '”' : '') . ($nr !== '' ? ' (' . $nr . ')' : '');
         $rows = [['Autor/autorka', $name], ['E-mail', $email], ['Tytuł publikacji', $title ?: '—'], ['Znak pakietu', $znak ?: '—'],
                  ['EZD', $rpw ? ($sprawa !== '' ? 'sprawa ' . $sprawa . ' (' . $rpwNr . ') — ' . rtrim(APP_URL, '/') . '/ezd/sprawy/view.php?id=' . (int)$rpw['sprawa_id']
@@ -213,7 +223,8 @@ final class IsbnController
         }
         try { self::confirm($name, $email, $title, $nr, count($att)); } catch (\Throwable $e) { error_log('[isbn] potwierdzenie: ' . $e->getMessage()); }
         if (session_status() === PHP_SESSION_ACTIVE) $_SESSION['isbn_sent'] = ['nr' => $nr, 'rpw' => $rpwNr, 'jrwa' => $rpw['jrwa'] ?? null, 'email' => $email];
-        header('Location: ' . route('isbn.form') . '?wyslano=1#s-wyslij', true, 303);
+        // numer także w adresie (podpisany), żeby pokazał się nawet bez sesji (inna karta, zablokowane ciasteczka)
+        header('Location: ' . route('isbn.form') . '?wyslano=1&nr=' . rawurlencode($nr) . '&sig=' . self::sig($nr) . '#s-wyslij', true, 303);
         return null;
     }
 

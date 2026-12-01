@@ -396,11 +396,11 @@ dialog::backdrop{background:rgba(20,24,31,.55)}
   }
 })();
 </script>
-<?php if ($sent && !empty($sentInfo['nr'])): $j = $sentInfo['jrwa'] ?? null; ?>
+<?php if ($sent && !empty($sentInfo['nr'])): $j = $sentInfo['jrwa'] ?? null; $isCase = $j !== null; ?>
 <dialog id="sentDlg" class="border-0 rounded-3 shadow p-0" aria-labelledby="sentDlg-h" style="max-width:520px;width:calc(100% - 2rem)">
   <div class="p-4">
     <h2 class="h4 mb-3" id="sentDlg-h"><i class="bi bi-check-circle-fill text-success" aria-hidden="true"></i> Zgłoszenie przyjęte</h2>
-    <p class="mb-1 text-body-secondary small">Numer Twojej sprawy</p>
+    <p class="mb-1 text-body-secondary small"><?= $isCase || empty($sentInfo['rpw']) ? 'Numer Twojej sprawy' : 'Numer Twojego zgłoszenia' ?></p>
     <p class="fs-3 fw-bold font-monospace mb-3"><?= h($sentInfo['nr']) ?></p>
     <dl class="row small mb-3">
       <?php if ($j): ?>
