@@ -202,7 +202,9 @@ dialog::backdrop{background:rgba(20,24,31,.55)}
       <?= $head('wyslij') ?>
       <?php if ($sent): ?>
         <div class="alert alert-success" role="status" tabindex="-1" id="sentOk"><b>Dziękujemy, skan dotarł do Fundacji.</b>
-          <?php if ($rpwNr !== ''): ?><span class="d-block mt-2">Numer Twojej sprawy: <b class="fs-5 font-monospace"><?= h($rpwNr) ?></b>. Podawaj go, gdy będziesz do nas pisać.</span><?php endif; ?>
+          <?php foreach ([['nr', 'Numer sprawy w EZD'], ['reg', 'Numer w Rejestrze wniosków'], ['kro', 'Numer KRO']] as [$k, $l]): if (($sentInfo[$k] ?? '') === '') continue; ?>
+            <span class="d-block mt-1"><?= h($l) ?>: <b class="font-monospace"><?= h($sentInfo[$k]) ?></b></span>
+          <?php endforeach; ?>
           <span class="d-block mt-2">Potwierdzenie wysłaliśmy na Twój e-mail. Napiszemy do Ciebie, gdy złożymy wniosek o ISBN.</span></div>
         <?= str_replace('Ważne: wyślij też oryginały pocztą.', 'Nie zapomnij o oryginałach.', '<div class="alert alert-warning border-2 small mb-3" role="note"><b><i class="bi bi-envelope-paper" aria-hidden="true"></i> Ważne: wyślij też oryginały pocztą.</b> Dzięki skanowi zaczniemy od razu, ale podpisane dokumenty na papierze musimy mieć w archiwum Fundacji. Wyślij je na adres:<br>
         <span class="d-inline-block mt-1 fw-semibold">Fundacja Edukacji Empatii Rozwoju „FEER”<br>ul. Zamknięta 10/1.5<br>30-554 Kraków</span></div>') ?>
@@ -396,23 +398,34 @@ dialog::backdrop{background:rgba(20,24,31,.55)}
   }
 })();
 </script>
-<?php if ($sent && !empty($sentInfo['nr'])): $j = $sentInfo['jrwa'] ?? null; $isCase = $j !== null; ?>
-<dialog id="sentDlg" class="border-0 rounded-3 shadow p-0" aria-labelledby="sentDlg-h" style="max-width:520px;width:calc(100% - 2rem)">
+<?php
+$nums = $sent ? array_filter(['nr' => (string)($sentInfo['nr'] ?? ''), 'reg' => (string)($sentInfo['reg'] ?? ''), 'kro' => (string)($sentInfo['kro'] ?? '')], 'strlen') : [];
+if ($nums): $j = $sentInfo['jrwa'] ?? null;
+  $copy = implode("\n", array_filter(['Numer sprawy w EZD: ' . ($nums['nr'] ?? ''), 'Numer w Rejestrze wniosków: ' . ($nums['reg'] ?? ''), 'Numer KRO: ' . ($nums['kro'] ?? '')], fn($x) => !str_ends_with($x, ': ')));
+?>
+<dialog id="sentDlg" class="border-0 rounded-3 shadow p-0" aria-labelledby="sentDlg-h" aria-describedby="sentDlg-d" style="max-width:560px;width:calc(100% - 2rem)">
   <div class="p-4">
-    <h2 class="h4 mb-3" id="sentDlg-h"><i class="bi bi-check-circle-fill text-success" aria-hidden="true"></i> Zgłoszenie przyjęte</h2>
-    <p class="mb-1 text-body-secondary small"><?= $isCase || empty($sentInfo['rpw']) ? 'Numer Twojej sprawy' : 'Numer Twojego zgłoszenia' ?></p>
-    <p class="fs-3 fw-bold font-monospace mb-3"><?= h($sentInfo['nr']) ?></p>
+    <h2 class="h4 mb-1" id="sentDlg-h"><i class="bi bi-check-circle-fill text-success" aria-hidden="true"></i> Zgłoszenie przyjęte</h2>
+    <p class="small text-body-secondary mb-3" id="sentDlg-d">Twoje zgłoszenie dostało trzy numery. Zapisz je, przydadzą się w kontakcie z Fundacją.</p>
+    <ol class="list-unstyled mb-3">
+      <?php foreach ([['nr', '1', 'Numer sprawy w EZD', $j ? 'Klasa JRWA ' . $j['symbol'] . ' — ' . $j['title'] . ' (kat. ' . $j['kat'] . ')' : ''],
+                      ['reg', '2', 'Numer w Rejestrze wniosków', 'Rejestr wniosków o wsparcie działalności wydawniczej' . ($j && $j['teczka'] !== '' ? '' : '')],
+                      ['kro', '3', 'Numer KRO', '']] as [$k, $no, $label, $sub]): if (!isset($nums[$k])) continue; ?>
+        <li class="border rounded p-3 mb-2 d-flex gap-3 align-items-start">
+          <span class="badge rounded-pill bg-primary fs-6" aria-hidden="true"><?= $no ?></span>
+          <span class="flex-grow-1"><span class="d-block small text-body-secondary"><?= h($label) ?></span>
+            <b class="d-block fs-4 font-monospace text-break"><?= h($nums[$k]) ?></b>
+            <?php if ($sub !== ''): ?><span class="d-block small text-body-secondary"><?= h($sub) ?></span><?php endif; ?></span>
+        </li>
+      <?php endforeach; ?>
+    </ol>
     <dl class="row small mb-3">
-      <?php if ($j): ?>
-        <dt class="col-sm-4 fw-normal text-body-secondary">Klasa JRWA</dt><dd class="col-sm-8"><b><?= h($j['symbol']) ?></b> — <?= h($j['title']) ?> <span class="text-body-secondary">(kat. <?= h($j['kat']) ?>)</span></dd>
-        <?php if ($j['teczka'] !== ''): ?><dt class="col-sm-4 fw-normal text-body-secondary">Rejestr</dt><dd class="col-sm-8"><?= h($j['teczka']) ?></dd><?php endif; ?>
-      <?php endif; ?>
-      <?php if (($sentInfo['rpw'] ?? '') !== '' && $sentInfo['rpw'] !== $sentInfo['nr']): ?><dt class="col-sm-4 fw-normal text-body-secondary">Przesyłka</dt><dd class="col-sm-8"><?= h($sentInfo['rpw']) ?></dd><?php endif; ?>
+      <?php if (($sentInfo['rpw'] ?? '') !== '' && ($sentInfo['rpw'] ?? '') !== ($nums['nr'] ?? '')): ?><dt class="col-sm-4 fw-normal text-body-secondary">Przesyłka</dt><dd class="col-sm-8"><?= h($sentInfo['rpw']) ?></dd><?php endif; ?>
       <?php if (($sentInfo['email'] ?? '') !== ''): ?><dt class="col-sm-4 fw-normal text-body-secondary">Potwierdzenie</dt><dd class="col-sm-8">wysłaliśmy na <?= h($sentInfo['email']) ?></dd><?php endif; ?>
     </dl>
-    <p class="small mb-3">Podawaj ten numer, gdy będziesz do nas pisać. Pamiętaj o wysłaniu oryginałów pocztą na adres Fundacji.</p>
+    <p class="small mb-3">Pamiętaj o wysłaniu oryginałów pocztą na adres Fundacji.</p>
     <div class="d-flex flex-wrap gap-2 justify-content-end">
-      <button type="button" class="btn btn-outline-secondary" id="sentDlgCopy"><i class="bi bi-clipboard" aria-hidden="true"></i> Kopiuj numer</button>
+      <button type="button" class="btn btn-outline-secondary" id="sentDlgCopy"><i class="bi bi-clipboard" aria-hidden="true"></i> Kopiuj numery</button>
       <button type="button" class="btn btn-primary" id="sentDlgClose" autofocus>OK</button>
     </div>
   </div>
@@ -424,7 +437,7 @@ dialog::backdrop{background:rgba(20,24,31,.55)}
   document.getElementById('sentDlgClose').addEventListener('click', function () { d.close(); });
   d.addEventListener('close', function () { var ok = document.getElementById('sentOk'); if (ok) ok.focus(); });
   document.getElementById('sentDlgCopy').addEventListener('click', function () {
-    var b = this; try { navigator.clipboard.writeText(<?= json_encode($sentInfo['nr']) ?>).then(function () { b.textContent = 'Skopiowano'; }); } catch (e) {}
+    var b = this; try { navigator.clipboard.writeText(<?= json_encode($copy) ?>).then(function () { b.textContent = 'Skopiowano'; }); } catch (e) {}
   });
 })();
 </script>

@@ -12,6 +12,7 @@ declare(strict_types=1);
  */
 require_once dirname(__DIR__) . '/lib/IsbnPdf.php';
 require_once dirname(__DIR__) . '/lib/IsbnRpw.php';
+require_once dirname(__DIR__) . '/lib/IsbnRegistry.php';
 
 final class IsbnController
 {
@@ -89,9 +90,11 @@ final class IsbnController
     {
         $this->noIndex();
         $info = isset($_GET['wyslano']) ? (array)($_SESSION['isbn_sent'] ?? []) : [];
-        $urlNr = mb_substr((string)($_GET['nr'] ?? ''), 0, 60);
-        if (isset($_GET['wyslano']) && $urlNr !== '' && hash_equals(self::sig($urlNr), (string)($_GET['sig'] ?? '')) && ($info['nr'] ?? '') !== $urlNr)
-            $info = ['nr' => $urlNr];   // sesja innego zgłoszenia albo brak sesji — numer z podpisanego adresu
+        $u = [];
+        foreach (['nr', 'reg', 'kro'] as $k) $u[$k] = mb_substr((string)($_GET[$k] ?? ''), 0, 60);
+        if (isset($_GET['wyslano']) && $u['reg'] !== '' && hash_equals(self::sig($u['nr'] . '|' . $u['reg'] . '|' . $u['kro']), (string)($_GET['sig'] ?? ''))
+            && ($info['reg'] ?? '') !== $u['reg'])
+            $info = $u;   // sesja innego zgłoszenia albo brak sesji — numery z podpisanego adresu
         $acc = self::account();
         $sv = $acc ? ['s_imie' => $acc['imie_nazwisko'], 's_email' => $acc['email']] : [];
         return $this->view(self::DEFAULTS + ['rok' => date('Y')] + ($acc ?? []), [], isset($_GET['wyslano']) ? 'wyslij' : 'ty',
@@ -199,13 +202,21 @@ final class IsbnController
             if (!$a) return $fail('Nie udało się zapisać pliku „' . $f['name'] . '”.');
             $att[] = $a;
         }
-        $rpw = IsbnRpw::register($name, $email, $title, $znak, $note, $att, self::account());   // EZD: przesyłka wpływająca ze skanem
+        // 2 i 3: numer w Rejestrze wniosków (ISBNWn/xxxx/rrrr) i numer KRO — przed EZD, żeby trafiły do przesyłki
+        $acc = self::account();
+        try { $reg = IsbnRegistry::create($name, $email, $title, $znak, $acc['id'] ?? null); }
+        catch (\Throwable $e) { error_log('[isbn] rejestr: ' . $e->getMessage()); $reg = ['id' => 0, 'nr' => '', 'kro' => '']; }
+        $refs = trim(($reg['nr'] !== '' ? 'Rejestr: ' . $reg['nr'] . '. ' : '') . ($reg['kro'] !== '' ? 'KRO: ' . $reg['kro'] . '.' : ''));
+        // 1: EZD — przesyłka wpływająca ze skanem i sprawa
+        $rpw = IsbnRpw::register($name, $email, $title, $znak, trim($refs . ' ' . $note), $att, $acc);
+        if ($reg['id']) { try { IsbnRegistry::linkEzd((int)$reg['id'], $rpw); } catch (\Throwable $e) { error_log('[isbn] rejestr↔EZD: ' . $e->getMessage()); } }
         $rpwNr = $rpw ? (string)$rpw['label'] : '';
         $sprawa = $rpw ? (string)$rpw['znak'] : '';
         // numer dla składającego — ZAWSZE jakiś: znak sprawy, bez sprawy numer RPW, bez EZD znak pakietu z PDF, a w ostateczności własny
         $nr = $sprawa !== '' ? $sprawa : ($rpwNr !== '' ? $rpwNr : ($znak !== '' ? $znak : 'ISBN/' . date('Ymd') . '/' . strtoupper(bin2hex(random_bytes(3)))));
-        $subject = 'ISBN — podpisany pakiet dokumentów: ' . $name . ($title !== '' ? ' — „' . $title . '”' : '') . ($nr !== '' ? ' (' . $nr . ')' : '');
-        $rows = [['Autor/autorka', $name], ['E-mail', $email], ['Tytuł publikacji', $title ?: '—'], ['Znak pakietu', $znak ?: '—'],
+        $nums = ['nr' => $nr, 'reg' => $reg['nr'], 'kro' => $reg['kro']];
+        $subject = 'ISBN — podpisany pakiet dokumentów: ' . $name . ($title !== '' ? ' — „' . $title . '”' : '') . ' (' . implode(', ', array_filter([$reg['nr'], $nr])) . ')';
+        $rows = [['Nr w rejestrze', $reg['nr'] ?: '—'], ['Nr KRO', $reg['kro'] ?: '—'], ['Autor/autorka', $name], ['E-mail', $email], ['Tytuł publikacji', $title ?: '—'], ['Znak pakietu', $znak ?: '—'],
                  ['EZD', $rpw ? ($sprawa !== '' ? 'sprawa ' . $sprawa . ' (' . $rpwNr . ') — ' . rtrim(APP_URL, '/') . '/ezd/sprawy/view.php?id=' . (int)$rpw['sprawa_id']
                                   : $rpwNr . ', bez sprawy — zadekretuj ręcznie: ' . rtrim(APP_URL, '/') . '/ezd/rpw/view.php?id=' . (int)$rpw['id'])
                         : 'nie zarejestrowano (EZD wyłączone albo błąd) — zarejestruj ręcznie'], ['Uwagi', $note ?: '—'],
@@ -221,10 +232,11 @@ final class IsbnController
             error_log('[isbn] ' . $e->getMessage());
             return $fail('Nie udało się wysłać. Spróbuj ponownie albo wyślij skan e-mailem na ' . self::TO . '.');
         }
-        try { self::confirm($name, $email, $title, $nr, count($att)); } catch (\Throwable $e) { error_log('[isbn] potwierdzenie: ' . $e->getMessage()); }
-        if (session_status() === PHP_SESSION_ACTIVE) $_SESSION['isbn_sent'] = ['nr' => $nr, 'rpw' => $rpwNr, 'jrwa' => $rpw['jrwa'] ?? null, 'email' => $email];
-        // numer także w adresie (podpisany), żeby pokazał się nawet bez sesji (inna karta, zablokowane ciasteczka)
-        header('Location: ' . route('isbn.form') . '?wyslano=1&nr=' . rawurlencode($nr) . '&sig=' . self::sig($nr) . '#s-wyslij', true, 303);
+        try { self::confirm($name, $email, $title, $nums, count($att)); } catch (\Throwable $e) { error_log('[isbn] potwierdzenie: ' . $e->getMessage()); }
+        if (session_status() === PHP_SESSION_ACTIVE) $_SESSION['isbn_sent'] = $nums + ['rpw' => $rpwNr, 'jrwa' => $rpw['jrwa'] ?? null, 'email' => $email];
+        // numery także w adresie (podpisane), żeby pokazały się nawet bez sesji (inna karta, zablokowane ciasteczka)
+        header('Location: ' . route('isbn.form') . '?wyslano=1&' . http_build_query($nums, '', '&', PHP_QUERY_RFC3986)
+            . '&sig=' . self::sig($nums['nr'] . '|' . $nums['reg'] . '|' . $nums['kro']) . '#s-wyslij', true, 303);
         return null;
     }
 
@@ -232,11 +244,15 @@ final class IsbnController
     public const POST_ADDRESS = ['Fundacja Edukacji Empatii Rozwoju „FEER”', 'ul. Zamknięta 10/1.5', '30-554 Kraków'];
 
     /** Potwierdzenie dla składającego: numer sprawy, co dalej, adres na oryginały. */
-    private static function confirm(string $name, string $email, string $title, string $nr, int $files): void
+    private static function confirm(string $name, string $email, string $title, array $nums, int $files): void
     {
+        $nr = (string)($nums['reg'] ?: $nums['nr']);
         $subject = 'Otrzymaliśmy Twoje dokumenty do ISBN' . ($nr !== '' ? ' — ' . $nr : '');
+        $list = '';
+        foreach ([['Numer sprawy w EZD', $nums['nr']], ['Numer w Rejestrze wniosków', $nums['reg']], ['Numer KRO', $nums['kro']]] as [$l, $x])
+            if ((string)$x !== '') $list .= '<tr><td style="padding:3px 14px 3px 0;color:#555">' . h($l) . '</td><td style="font-family:monospace;font-size:15px"><b>' . h((string)$x) . '</b></td></tr>';
         $html = '<p>Dzień dobry,</p><p>dziękujemy, skan podpisanych dokumentów' . ($title !== '' ? ' do publikacji <b>„' . h($title) . '”</b>' : '') . ' dotarł do Fundacji'
-            . ' (plików: ' . $files . ').' . ($nr !== '' ? ' Sprawa ma numer <b>' . h($nr) . '</b>. Podawaj go, gdy będziesz do nas pisać.' : '') . '</p>'
+            . ' (plików: ' . $files . ').</p>' . ($list !== '' ? '<p>Twoje zgłoszenie ma numery:</p><table style="border-collapse:collapse;margin:0 0 12px">' . $list . '</table><p>Podawaj numer w Rejestrze wniosków, gdy będziesz do nas pisać.</p>' : '')
             . '<p><b>Ważne: wyślij też oryginały pocztą.</b> Skan pozwala nam zacząć od razu, ale podpisane dokumenty na papierze musimy mieć w archiwum. Adres:</p>'
             . '<p style="padding:10px 14px;border-left:4px solid #0F4FD1;background:#f4f6f8">' . implode('<br>', array_map('h', self::POST_ADDRESS)) . '</p>'
             . '<p>Co dalej: sprawdzimy dokumenty i złożymy wniosek w systemie e-ISBN Biblioteki Narodowej. Gdy dostaniemy numery ISBN albo czegoś zabraknie, napiszemy na ten adres.</p>'
