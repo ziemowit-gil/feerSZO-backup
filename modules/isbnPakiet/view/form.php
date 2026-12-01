@@ -90,12 +90,32 @@ dialog::backdrop{background:rgba(20,24,31,.55)}
 .sw-js .sw-step:not(.sw-on){display:none}
 .sw-nav .nav-link.sw-done::before{content:"\2713\00a0"}
 .sw-js [data-other-box][hidden]{display:none}
+.sw-choose #swWizard{display:none}
 </style></head><body class="bg-body-tertiary">
 <header class="bg-primary text-white py-2 px-3"><b>Fundacja FEER</b> <span class="opacity-75 small">· wniosek o nadanie ISBN</span></header>
 <main id="main" class="container py-4" style="max-width:860px">
   <h1 class="h3 mb-1">Wniosek o numer ISBN</h1>
   <p class="mb-2">Odpowiesz na kilka pytań, a kreator przygotuje komplet dokumentów do podpisu. Zajmie to około 5 minut.</p>
+  <?php $account = $account ?? null; $choose = !$account && !$sent && !$errors && $sendErr === '' && $start === 'ty'; ?>
   <p class="small text-body-secondary mb-3">Masz już podpisane dokumenty? <a href="#s-wyslij" data-go="s-wyslij">Przejdź od razu do wysyłki skanu</a>.</p>
+  <?php if ($account): ?>
+    <div class="alert alert-light border small d-flex flex-wrap align-items-center gap-2" role="status">
+      <i class="bi bi-person-check-fill text-success fs-5" aria-hidden="true"></i>
+      <span>Zalogowano jako <b><?= h($account['imie_nazwisko'] ?: $account['email']) ?></b>. Dane z Twojego konta i umowy z Fundacją są już wpisane. Sprawdź je i popraw, jeśli coś się zmieniło.</span>
+    </div>
+  <?php elseif ($choose): ?>
+    <section class="card mb-4 border-primary" id="swChoice" aria-labelledby="swChoice-h"><div class="card-body">
+      <h2 class="h5" id="swChoice-h">Czy współpracujesz już z Fundacją?</h2>
+      <p class="small text-body-secondary">Jeśli masz konto w SZO (np. jako wolontariusz, współpracownik albo uczestnik), zaloguj się. Wpiszemy Twoje dane za Ciebie, a zgłoszenie połączymy z Twoim kontem.</p>
+      <div class="row g-2">
+        <div class="col-md-6"><a class="btn btn-primary w-100 py-3 text-start" href="<?= h(IsbnController::loginUrl()) ?>">
+          <i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i> <b>Tak, zaloguj mnie do SZO</b><span class="d-block small opacity-75">Mam konto i współpracuję z Fundacją</span></a></div>
+        <div class="col-md-6"><a class="btn btn-outline-primary w-100 py-3 text-start" href="#s-ty" id="swGuest">
+          <i class="bi bi-pencil-square me-1" aria-hidden="true"></i> <b>Nie, wypełnię bez logowania</b><span class="d-block small">Zgłaszam się jednorazowo</span></a></div>
+      </div>
+    </div></section>
+  <?php endif; ?>
+  <div id="swWizard">
 
   <?php if ($errors): ?>
     <div class="alert alert-danger" role="alert" id="swErrors" tabindex="-1"><b>Popraw zaznaczone pola:</b>
@@ -219,6 +239,7 @@ dialog::backdrop{background:rgba(20,24,31,.55)}
       <?php if ($sent): ?><a class="btn btn-outline-primary" href="<?= h(route('isbn.form')) ?>">Nowy wniosek o ISBN</a><?php endif; ?>
     </div>
   </form>
+  </div>
 </main>
 <footer class="container pb-4 small text-body-secondary" style="max-width:860px">Fundacja Edukacji Empatii Rozwoju „FEER” · ul. Zamknięta 10/1.5, 30-554 Kraków</footer>
 <script>
@@ -227,6 +248,16 @@ dialog::backdrop{background:rgba(20,24,31,.55)}
   var form = document.getElementById('swForm'), send = document.getElementById('s-wyslij'), nav = document.getElementById('swNav');
   var steps = Array.prototype.slice.call(document.querySelectorAll('.sw-step'));
   document.documentElement.classList.add('sw-js');
+  var choice = document.getElementById('swChoice');   // wybór na starcie: konto SZO albo bez logowania
+  if (choice && location.hash !== '#s-wyslij') {
+    document.documentElement.classList.add('sw-choose');
+    document.getElementById('swGuest').addEventListener('click', function (ev) {
+      ev.preventDefault();
+      document.documentElement.classList.remove('sw-choose');
+      choice.hidden = true;
+      var h = document.getElementById('s-ty-h'); if (h) h.focus();
+    });
+  }
   document.querySelectorAll('.sw-stepnav').forEach(function (n) { n.classList.remove('d-none'); });
 
   // „Inne”: pole tekstowe widoczne i aktywne tylko po wybraniu
@@ -328,6 +359,7 @@ dialog::backdrop{background:rgba(20,24,31,.55)}
   document.addEventListener('click', function (ev) {
     var b = ev.target.closest('[data-go]'); if (!b) return;
     if (b.tagName === 'A') ev.preventDefault();
+    if (choice) { document.documentElement.classList.remove('sw-choose'); choice.hidden = true; }
     if (b.hasAttribute('data-next') && !validStep(b.closest('.sw-step'))) return;
     show(b.dataset.go);
   });

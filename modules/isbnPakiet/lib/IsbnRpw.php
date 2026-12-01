@@ -14,7 +14,7 @@ declare(strict_types=1);
 final class IsbnRpw
 {
     /** @param array $att [['path' => względem UPLOAD_DIR, 'name', 'mime', 'size'], …] @return array|null ['id','rpw_nr','rok','label','znak','sprawa_id'] */
-    public static function register(string $name, string $email, string $title, string $znak, string $note, array $att): ?array
+    public static function register(string $name, string $email, string $title, string $znak, string $note, array $att, ?array $account = null): ?array
     {
         if (!function_exists('module_enabled') || !module_enabled('ezd_enabled')) return null;
         try {
@@ -27,7 +27,7 @@ final class IsbnRpw
                 'nadawca'     => $name . ' <' . $email . '>',
                 'znak_obcy'   => $znak,
                 'opis'        => 'Pakiet dokumentów ISBN — podpisane oświadczenie i prośba o wystąpienie o ISBN' . ($title !== '' ? ': „' . $title . '”' : ''),
-                'uwagi'       => 'Złożono przez kreator /isbn (formularz publiczny), IP ' . substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 64) . '. '
+                'uwagi'       => 'Złożono przez kreator /isbn ' . ($account ? '(zalogowany: konto SZO #' . (int)$account['id'] . ', ' . ($account['email'] ?? '') . ')' : '(bez logowania)') . ', IP ' . substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 64) . '. '
                                . 'Pliki: ' . implode(', ', array_column($att, 'name')) . '.' . ($note !== '' ? ' Uwagi składającego: ' . $note : ''),
             ], $uid);
             $pdf = self::merge($att);

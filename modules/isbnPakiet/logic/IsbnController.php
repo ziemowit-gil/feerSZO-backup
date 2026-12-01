@@ -89,8 +89,41 @@ final class IsbnController
     {
         $this->noIndex();
         $info = isset($_GET['wyslano']) ? (array)($_SESSION['isbn_sent'] ?? []) : [];
-        return $this->view(self::DEFAULTS + ['rok' => date('Y')], [], isset($_GET['wyslano']) ? 'wyslij' : 'ty',
-            ['sent' => isset($_GET['wyslano']), 'rpwNr' => (string)($info['nr'] ?? ''), 'sentInfo' => $info]);
+        $acc = self::account();
+        $sv = $acc ? ['s_imie' => $acc['imie_nazwisko'], 's_email' => $acc['email']] : [];
+        return $this->view(self::DEFAULTS + ['rok' => date('Y')] + ($acc ?? []), [], isset($_GET['wyslano']) ? 'wyslij' : 'ty',
+            ['sent' => isset($_GET['wyslano']), 'rpwNr' => (string)($info['nr'] ?? ''), 'sentInfo' => $info, 'sv' => $sv]);
+    }
+
+    /** Adres logowania SZO z powrotem do kreatora. */
+    public static function loginUrl(): string
+    {
+        return rtrim(APP_URL, '/') . '/auth/login.php?redirect=' . urlencode(rtrim(APP_URL, '/') . '/isbn');
+    }
+
+    /**
+     * Zalogowany współpracownik: dane do kreatora z konta SZO (imię i nazwisko, e-mail, telefon) i adres z umowy
+     * współpracy (umowy_wolontariat, jak panel współpracownika). null = bez logowania.
+     */
+    public static function account(): ?array
+    {
+        $u = function_exists('current_user') ? current_user() : null;
+        if (!$u || empty($u['id'])) return null;
+        $row = db_one("SELECT id, name, first_name, last_name, email, phone_number FROM users WHERE id = ?", [(int)$u['id']]) ?: $u;
+        $name = trim(trim((string)($row['first_name'] ?? '')) . ' ' . trim((string)($row['last_name'] ?? ''))) ?: trim((string)($row['name'] ?? ''));
+        $out = ['id' => (int)$row['id'], 'imie_nazwisko' => $name, 'email' => (string)($row['email'] ?? ''), 'telefon' => (string)($row['phone_number'] ?? ''), 'adres' => ''];
+        try {
+            require_once dirname(__DIR__, 3) . '/includes/dyspozycyjnosc.php';
+            $c = dyspo_contract_for_user($row + $u);
+            if ($c) {
+                $lines = trim(implode(', ', array_filter([trim((string)($c['adres_linia1'] ?? '')), trim((string)($c['adres_linia2'] ?? '')),
+                    trim(trim((string)($c['adres_kod_pocztowy'] ?? '')) . ' ' . trim((string)($c['adres_miasto'] ?? '')))])));
+                $out['adres'] = $lines !== '' ? $lines : trim((string)($c['adres'] ?? ''));
+                if ($out['telefon'] === '') $out['telefon'] = trim((string)($c['telefon'] ?? ''));
+                if ($out['imie_nazwisko'] === '') $out['imie_nazwisko'] = trim((string)($c['imie_nazwisko'] ?? ''));
+            }
+        } catch (\Throwable $e) { error_log('[isbn] dane konta: ' . $e->getMessage()); }
+        return $out;
     }
 
     public function pdf(): ?string
@@ -157,7 +190,7 @@ final class IsbnController
             if (!$a) return $fail('Nie udało się zapisać pliku „' . $f['name'] . '”.');
             $att[] = $a;
         }
-        $rpw = IsbnRpw::register($name, $email, $title, $znak, $note, $att);   // EZD: przesyłka wpływająca ze skanem
+        $rpw = IsbnRpw::register($name, $email, $title, $znak, $note, $att, self::account());   // EZD: przesyłka wpływająca ze skanem
         $rpwNr = $rpw ? (string)$rpw['label'] : '';
         $sprawa = $rpw ? (string)$rpw['znak'] : '';
         $nr = $sprawa !== '' ? $sprawa : $rpwNr;   // numer dla składającego: znak sprawy, a bez sprawy numer RPW
@@ -202,7 +235,7 @@ final class IsbnController
 
     private function view(array $raw, array $errors, string $start, array $extra = []): string
     {
-        return Router::view(self::VIEW . 'form.php', $extra + ['raw' => $raw, 'errors' => $errors, 'start' => $start, 'sent' => false, 'sendErr' => '', 'sv' => [], 'rpwNr' => '',
+        return Router::view(self::VIEW . 'form.php', $extra + ['raw' => $raw, 'errors' => $errors, 'start' => $start, 'sent' => false, 'sendErr' => '', 'sv' => [], 'rpwNr' => '', 'account' => self::account(),
             'znak' => (string)($_SESSION['isbn_znak'] ?? '')]);
     }
 
