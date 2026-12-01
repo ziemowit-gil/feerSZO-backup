@@ -2903,4 +2903,14 @@ return [
             itPortalPodpisApply(ITP_SZO_URL);
         },
     ],
+
+    // Artykuły „Podpis dokumentów w SZO” (2026-12-01, v2): kod e-mailem (SMS wyjątkowo), „Koryguj” dane Beneficjenta, bez poleceń do liczenia skrótu.
+    '2026-12_it_portal_podpis_v2' => [
+        'desc' => 'Portal Usług IT: artykuły o podpisie dokumentów — kod e-mailem, korekta danych',
+        'run'  => static function () use ($ROOT): void {
+            require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
+            require_once $ROOT . '/modules/it_portal/lib/itPortalPodpisSeed.php';
+            itPortalPodpisApply(ITP_SZO_URL);
+        },
+    ],
 ];
