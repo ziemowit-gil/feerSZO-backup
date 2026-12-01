@@ -35,9 +35,11 @@ final class WeryfikacjaRegistry
         )");
         db()->exec("CREATE INDEX IF NOT EXISTS idx_umowy_weryfikacja_doc ON " . self::TABLE . "(gen_doc_id)");
         db()->exec("CREATE INDEX IF NOT EXISTS idx_umowy_weryfikacja_esign ON " . self::TABLE . "(esign_id)");
-        foreach (['withdrawn_at VARCHAR(19)', 'withdrawn_by INTEGER', 'withdrawn_note TEXT'] as $col) {   // „Wycofaj umowę” (twórca, zwalnia numery)
+        foreach (['withdrawn_at VARCHAR(19)', 'withdrawn_by INTEGER', 'withdrawn_note TEXT',   // „Wycofaj umowę” (twórca, zwalnia numery)
+                  'client_id INTEGER'] as $col) {   // uczestnik TI (k30_clients.id) — stan ulg w Panelu Licencji i stud-claude (WeryfikacjaStatus)
             try { db()->exec("ALTER TABLE " . self::TABLE . " ADD COLUMN {$col}"); } catch (\Throwable $e) {}
         }
+        db()->exec("CREATE INDEX IF NOT EXISTS idx_umowy_weryfikacja_client ON " . self::TABLE . "(client_id)");
     }
 
     /** Czy użytkownik może wycofać umowę: tylko twórca, przed zawarciem (bez kompletu podpisów) i jeśli jeszcze nie wycofana. */
@@ -136,6 +138,8 @@ final class WeryfikacjaRegistry
             'partner'       => mb_substr(trim((string)($values['partner'] ?? '')), 0, 120),
             'updated_at'    => $now,
         ];
+        $cid = (int)preg_replace('/\D/', '', (string)($values['ti_client_id'] ?? ''));   // „Numer uczestnika TI” z kreatora (karta TI)
+        if ($cid > 0 && db_one("SELECT id FROM k30_clients WHERE id = ?", [$cid])) $data['client_id'] = $cid;
         if (!$row) {
             $numer = trim((string)($values['numer_umowy'] ?? '')) ?: self::nextNumber();
             $reg = ['numer_umowy' => $numer, 'opiekun' => (string)($me['name'] ?? ''), 'status' => 'projekt', 'gen_doc_id' => $docId,

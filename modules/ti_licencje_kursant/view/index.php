@@ -2,10 +2,12 @@
 if (!isset($me, $paid)) { header('Location: /licencje/', true, 302); exit; }   // widok tylko przez router modułu (bezpośredni adres pliku → panel)
 /**
  * modules/ti_licencje_kursant/view/index.php — panel licencji: strona startowa z kaflami i osobne podstrony (polecenie 2026-11-09).
- * $page: 'start' (kafle) · 'claude' / 'nordvpn' (subskrypcja, /licencja/{produkt}) · 'office' · 'programy' · 'materialy' · 'sprawy' · 'produkty' · 'konto'.
- * Menu po lewej prowadzi do podstron. Wygląd Metro: znaczniki stanu m-tag (ok / due / bad / off). Office: konto @edu.feer.org.pl = Office aktywny.
+ * $page: 'start' (kafle) · 'nordvpn' / 'office_a3' / 'office_a5' (subskrypcja, /licencja/{produkt}) · 'office' · 'programy' · 'materialy' · 'sprawy' · 'produkty' · 'konto'.
+ * Claude tylko przy $claudeOn (przełącznik lp_claude_on) albo trwającym abonamencie w SZO (wtedy $paid['claude']: stan, opłaty, rezygnacja, bez nowego wniosku).
+ * Zakładki po lewej (_top.php): nazwa + podpis ($navSub). $claudeMoved: adres aplikacji „Zarządzaj subskrypcją Claude” po przekierowaniu z Claude. Wygląd Metro: znaczniki stanu m-tag (ok / due / bad / off). Office: konto @edu.feer.org.pl = Office aktywny.
  * Każdą operację potwierdza kod jednorazowy (SMS). Konto testowe ($virtual): dokumenty w symulacji (SYM, PDF do pobrania) i symulowana wpłata.
  * Numery ($ids): numer w panelu licencji (l + 8 cyfr, nadany raz, nim się logujesz) i nr beneficjenta (student_no z Ewidencji Uczestników).
+ * 'ulgi': stan umowy o weryfikację ulg i uprawnień (WU) z modules/umowyWeryfikacja ($relief bez adresów administracyjnych, $reliefAsked).
  * Zmienne: $page, $ids, $virtual, $me, $paid, $software, $termOk, $office, $am5, $ops, $products, $prodMonthly, $feerUpn, $p24on, $login, $hasPassword, $minor, $contact, $eduAccount, $officeAcc, $card, $consents, $sprawy, $tickets, ($page = sprawa: $sprawa, $ticket, $msgs, $caseKind, $caseId), $flash, $err, $old, $org.
  */
 $C = LicencjeKursantController::class;
@@ -54,22 +56,30 @@ $tiles['dysk'] = ['Dysk Online', $drive ? ($drive['status'] === 'suspended' ? ['
 $tiles['poczta'] = !empty($studMail) ? ['Poczta kursanta', ['aktywna', 'ok'], (string)$studMail['login'], false] : ['Poczta kursanta', ['brak', 'off'], 'złóż wniosek o skrzynkę', false];
 $cardModes = array_filter($paid, fn($v) => ($v['payMode'] ?? '') === 'card' && $v['sub'] && in_array($v['sub']['status'], ['requested', 'active', 'suspended'], true));
 $tiles['rozliczenia'] = ['Rozliczenia', $card ? ['karta podpięta', 'ok'] : ($cardModes ? ['podepnij kartę', 'due'] : ['przelew', 'off']), $card ? LicenceCard::label($card) : 'karta i dane do faktur', !$card && $cardModes];
+// Ulgi i uprawnienia: umowa o weryfikację (WU) z SZO (WeryfikacjaStatus::forParticipant), stan zbiorczy najlepszej umowy
+$relief = $relief ?? ['state' => 'none', 'state_label' => 'brak umowy', 'contracts' => []];
+$reliefTag = ['active' => 'ok', 'signing' => 'due', 'draft' => 'due'][$relief['state']] ?? 'off';
+$tiles['ulgi'] = ['Ulgi i uprawnienia', [$relief['state_label'], $reliefTag], $relief['state'] === 'signing' ? 'do podpisu' : 'Goodstack, TechSoup', $relief['state'] === 'signing'];
 $tiles['konto'] = ['Moje konto', $login ? ['aktywne', 'ok'] : ['bez numeru', 'off'], ($login ? 'numer ' . $login . ', ' : '') . 'hasło, kontakt', false];   // numer w opisie (znacznik zamienia litery na wielkie)
-$nav = [[$U(''), 'Start', '', false, $page === 'start']];
+// podpisy zakładek (6. pole pozycji menu): stały, krótki opis, bez kwot (kwoty pokazuje plakietka)
+$navSub = ['claude' => !empty($claudeStud) ? 'Asystent AI' : 'Abonament w FEER', 'nordvpn' => 'VPN', 'office' => 'Konto @' . ClaudeBilling::EDU_DOMAIN, 'office_a3' => 'Aplikacje na komputer',
+           'office_a5' => 'A3 i bezpieczeństwo', 'programy' => 'Loginy i klucze', 'materialy' => 'Licencje AM5', 'sprawy' => 'Wnioski i zgłoszenia', 'produkty' => 'Usługi refakturowane',
+           'dysk' => 'Pilotaż, sdata', 'poczta' => 'Skrzynka @stud', 'rozliczenia' => 'Karta i dane do faktur', 'ulgi' => 'Weryfikacja w Fundacji', 'konto' => 'Login, hasło, kontakt'];
+$nav = [[$U(''), 'Start', '', false, $page === 'start', 'Przegląd']];
 // rozwijane grupy menu (polecenie 2026-11-10): A3 i A5 to też Office; Dysk Online to jedna z usług
-$navGroups = ['office' => ['Office', ['office' => 'Konto Office', 'office_a3' => 'Office A3', 'office_a5' => 'Office A5']],
-              'produkty' => ['Produkty i usługi', ['produkty' => 'Wszystkie usługi', 'dysk' => 'Dysk Online']]];
+$navGroups = ['office' => ['Office', ['office' => 'Konto Office', 'office_a3' => 'Office A3', 'office_a5' => 'Office A5'], 'Microsoft 365 / Office365'],
+              'produkty' => ['Produkty i usługi', ['produkty' => 'Wszystkie usługi', 'dysk' => 'Dysk Online'], 'Usługi FEER']];
 $navIn = []; foreach ($navGroups as $g => [, $mem]) foreach ($mem as $mk => $ml) $navIn[$mk] = $g;
 $navAt = [];
 foreach ($tiles as $k => [$lbl, $st, $sum, $dueFlag]) {
-    $it = [$U($k), $lbl, $dueFlag ? $sum : '', $dueFlag, $page === $k || ($page === 'sprawa' && $k === 'sprawy')];
+    $it = [$U($k), $lbl, $dueFlag ? $sum : '', $dueFlag, $page === $k || ($page === 'sprawa' && $k === 'sprawy'), $navSub[$k] ?? ''];
     if (!isset($navIn[$k])) { $nav[] = $it; continue; }
     $g = $navIn[$k]; $it[1] = $navGroups[$g][1][$k];
-    if (!isset($navAt[$g])) { $navAt[$g] = count($nav); $nav[] = ['group' => $navGroups[$g][0], 'items' => []]; }
+    if (!isset($navAt[$g])) { $navAt[$g] = count($nav); $nav[] = ['group' => $navGroups[$g][0], 'sub' => $navGroups[$g][2], 'items' => []]; }
     $nav[$navAt[$g]]['items'][$k] = $it;
 }
 foreach ($navAt as $g => $i) $nav[$i]['items'] = array_values(array_filter(array_map(fn($mk) => $nav[$i]['items'][$mk] ?? null, array_keys($navGroups[$g][1]))));   // kolejność jak w grupie: konto, A3, A5
-foreach ($navAt as $g => $i) if (count($nav[$i]['items']) === 1) { $one = $nav[$i]['items'][0]; $one[1] = $navGroups[$g][0]; $nav[$i] = $one; }   // jedna pozycja — zwykły link
+foreach ($navAt as $g => $i) if (count($nav[$i]['items']) === 1) { $one = $nav[$i]['items'][0]; $one[1] = $navGroups[$g][0]; $one[5] = $navGroups[$g][2]; $nav[$i] = $one; }   // jedna pozycja — zwykły link z podpisem grupy
 $PAGE_TITLE = $page === 'start' ? 'Moje licencje' : ($page === 'sprawa' ? 'Sprawa' : ($tiles[$page][0] ?? 'Moje licencje'));
 include __DIR__ . '/_top.php';
 $tag = fn(string $cls, string $txt) => '<span class="m-tag ' . h($cls) . '">' . h($txt) . '</span>';
@@ -122,7 +132,9 @@ $accBox = function (string $only = '') use ($accessMsgs, $accSecrets, $accMask, 
 <p class="m-lead"><?= h($me['name']) ?></p>
 <?= $idsLine ?>
 <?php if ($virtual): ?><div class="pk-alert pk-alert-info" role="note">Konto testowe. Dokumenty i wpłaty są tylko symulacją, nic nie trafia do księgowości.</div><?php endif; ?>
-<?php if (!$paid): ?><p class="m-explain">Nie masz subskrypcji. Licencję na Claude albo NordVPN przypisuje prowadzący.</p><?php endif; ?>
+<?php if (!empty($claudeMoved)): ?><div class="m-imp tw-mb-4" role="note"><p>Wniosek o Claude złożysz i dostęp sprawdzisz w aplikacji Zarządzaj subskrypcją Claude.</p>
+  <p><a href="<?= h($claudeMoved) ?>" target="_blank" rel="noopener">Przejdź do aplikacji<span class="tw-sr-only"> Zarządzaj subskrypcją Claude (nowa karta)</span></a></p></div><?php endif; ?>
+<?php if (!$paid): ?><p class="m-explain">Nie masz subskrypcji. Licencję na NordVPN przypisuje prowadzący.</p><?php endif; ?>
 <ul class="m-tiles" role="list">
   <?php foreach ($tiles as $k => [$lbl, $st, $sum, $dueFlag]): ?>
   <li><a class="m-tilelink<?= $dueFlag ? ' due' : '' ?>" href="<?= h($U($k)) ?>">
@@ -134,9 +146,10 @@ $accBox = function (string $only = '') use ($accessMsgs, $accSecrets, $accMask, 
 </ul>
 <?php endif; ?>
 
-<?php /* ── Subskrypcje: Claude, NordVPN ── */ ?>
+<?php /* ── Subskrypcje: NordVPN, Office A3 / A5; Claude przy $claudeOn albo trwającym abonamencie ── */ ?>
 <?php foreach ($paid as $pk => $v): if ($page !== $pk) continue; $P = $v['P']; $s = $v['settings']; $sub = $v['sub'];
-  $gsOn = LicenceOffice::goodstackOn($P, $s);   // sposób Goodstack (Claude): wymaga linku i włączonej poczty EDU
+  $gsOn = ($pk !== 'claude' || !empty($claudeOn)) && LicenceOffice::goodstackOn($P, $s);   // sposób Goodstack (Claude): wymaga linku, włączonej poczty EDU i włączonego Claude
+  $newReq = $pk !== 'claude' || !empty($claudeOn);   // nowy wniosek: Claude tylko przy włączonym przełączniku
   $open = $sub && in_array($sub['status'], ['active', 'suspended'], true);
   $requested = $sub && $sub['status'] === 'requested';   // wniosek z kreatora: proforma wystawiona, czeka na wpłatę i Helpdesk
   $buyer = array_merge($open || $requested ? array_intersect_key($sub, ClaudeBilling::BUYER_FIELDS) : ClaudeBilling::buyerDefaults((int)$me['cid']), array_intersect_key($old[$pk] ?? [], ClaudeBilling::BUYER_FIELDS));
@@ -356,6 +369,8 @@ $accBox = function (string $only = '') use ($accessMsgs, $accSecrets, $accMask, 
         </form>
       </details>
 
+    <?php elseif (!$newReq): ?>
+      <p class="tw-text-sm">Claude obsługuje teraz aplikacja Zarządzaj subskrypcją Claude.</p>
     <?php elseif (!$v['eligible']['ok']): ?>
       <p class="tw-text-sm"><?= h($v['eligible']['reason']) ?></p>
       <?php if (!empty($v['eligible']['needEdu'])) $officeBox('claude'); ?>
@@ -383,6 +398,7 @@ $accBox = function (string $only = '') use ($accessMsgs, $accSecrets, $accMask, 
   <p class="tw-mb-4">Chcesz dostęp do Claude? Złóż wniosek. Twoje dane i kursy przeniesiemy z panelu, nie musisz ich wpisywać.</p>
   <a class="m-btn" href="<?= h(route('lk.claude.request')) ?>">Złóż wniosek o Claude</a>
   <a class="m-btn-ghost" href="<?= h($claudeStud['url']) ?>" target="_blank" rel="noopener">Strona kont @stud i Claude<span class="tw-sr-only"> (otwiera się w nowej karcie)</span></a>
+  <p class="m-note tw-mt-3">Zniżkę na Claude potwierdzamy na podstawie umowy o weryfikację. Stan umowy: <a href="<?= h(route('lk.relief')) ?>">Ulgi i uprawnienia</a> (<?= h($relief['state_label']) ?>).</p>
 </section>
 <?php elseif (isset(ClaudeBilling::PRODUCTS[$page]) && !isset($paid[$page])): ?>
 <h1 class="m-title"><?= h(ClaudeBilling::P($page)['label']) ?></h1>
@@ -614,7 +630,7 @@ $pchip = ['active' => ['działa', 'ok'], 'expiring' => ['kończy się wkrótce',
 <section class="m-tile" aria-labelledby="pm-wniosek">
   <h2 class="m-sect" id="pm-wniosek">Nie masz jeszcze poczty @<?= h(PocztaStud::DOMAIN) ?></h2>
   <p class="tw-text-sm tw-mb-3">Złóż wniosek o skrzynkę. Twoje dane i kursy przeniesiemy z panelu. Wniosek sprawdzi biuro, a decyzję zatwierdzi kierownik. Dane do logowania dostaniesz na prywatny e-mail.</p>
-  <p class="tw-text-sm tw-mb-3">Potrzebujesz też Claude? We wniosku wybierz „Konto i licencja Claude”.</p>
+  <?php if (!empty($claudeOn)): ?><p class="tw-text-sm tw-mb-3">Potrzebujesz też Claude? We wniosku wybierz „Konto i licencja Claude”.</p><?php endif; ?>
   <a class="m-btn" href="<?= h(route('lk.claude.request') . (str_contains(route('lk.claude.request'), '?') ? '&' : '?') . 'rodzaj=konto') ?>">Złóż wniosek o pocztę kursanta</a>
 </section>
 <?php else: $pmHost = preg_replace('#^https?://|/$#', '', PocztaStud::WEBMAIL); ?>
@@ -809,7 +825,7 @@ $pchip = ['active' => ['działa', 'ok'], 'expiring' => ['kończy się wkrótce',
   <?php if (!$fvSubs): ?><p class="tw-text-sm">Nie masz subskrypcji, więc nie wystawiamy Ci faktur za licencje.</p><?php endif; ?>
   <?php foreach ($fvSubs as $fk => $fv): $fb = array_merge(array_intersect_key($fv['sub'], ClaudeBilling::BUYER_FIELDS), array_intersect_key($old[$fk] ?? [], ClaudeBilling::BUYER_FIELDS)); $fe = $err[$fk] ?? []; ?>
   <details class="m-row"<?= $fv['gaps'] || $fe ? ' open' : '' ?>>
-    <summary><?= h($fv['P']['label']) ?>: <?= h(trim((string)$fb['buyer_name']) ?: 'brak nabywcy') ?><?= $fv['gaps'] ? ' — brakuje: ' . h(implode(', ', $fv['gaps'])) : '' ?></summary>
+    <summary><?= h($fv['P']['label']) ?>: <?= h(trim((string)$fb['buyer_name']) ?: 'brak nabywcy') ?><?= $fv['gaps'] ? ', brakuje: ' . h(implode(', ', $fv['gaps'])) : '' ?></summary>
     <form method="post" action="<?= h(route('lk.buyer', ['product' => $fk])) ?>" novalidate class="tw-mt-3"><?= Router::csrfField() ?><input type="hidden" name="back" value="rozliczenia">
       <div class="tw-grid sm:tw-grid-cols-2 tw-gap-3">
         <?php foreach (ClaudeBilling::BUYER_FIELDS as $k => $l): $eid = 'r' . $fk . $k; ?>
@@ -823,6 +839,36 @@ $pchip = ['active' => ['działa', 'ok'], 'expiring' => ['kończy się wkrótce',
   </details>
   <?php endforeach; ?>
 </section>
+<?php endif; ?>
+
+<?php if ($page === 'ulgi'): $rc = $relief['contracts'] ?? []; ?>
+<h1 class="m-title">Ulgi i uprawnienia</h1>
+<p class="m-explain">Umowa o weryfikację ulg i uprawnień (WU). Na jej podstawie Fundacja potwierdza u Partnera (Goodstack, TechSoup), że masz prawo do zniżki na oprogramowanie, na przykład Claude. Podstawowa weryfikacja jest bezpłatna.</p>
+<?php if (!empty($relief['error'])): ?><div class="pk-alert pk-alert-info" role="status">Nie możemy teraz sprawdzić stanu umowy. Spróbuj później.</div><?php endif; ?>
+<?php if ($relief['state'] === 'signing'): ?><div class="m-imp tw-mb-4" role="note"><p>Umowa czeka na Twój podpis. Link do podpisu wysłaliśmy e-mailem. Kod przyjdzie SMS-em.</p></div><?php endif; ?>
+<?php foreach ($rc as $i => $u): ?>
+<section class="m-tile<?= $i ? ' tw-mt-4' : '' ?>" aria-labelledby="ulga-<?= (int)$u['id'] ?>">
+  <h2 class="m-head" id="ulga-<?= (int)$u['id'] ?>">Umowa <?= h($u['number'] !== '' ? $u['number'] : 'bez numeru') ?></h2>
+  <ul style="list-style:disc;padding-left:1.5rem;margin:0">
+    <li><b>Stan:</b> <?= h($u['status_label']) ?></li>
+    <?php if (!empty($u['signed_on'])): ?><li><b>Data zawarcia:</b> <?= h(date('d.m.Y', strtotime((string)$u['signed_on']))) ?></li><?php endif; ?>
+    <?php if ($u['offer'] !== '' || $u['partner'] !== ''): ?><li><b>Oferta:</b> <?= h(trim($u['offer'] . ($u['partner'] !== '' ? ', Partner: ' . $u['partner'] : ''), ', ')) ?></li><?php endif; ?>
+    <?php if ($u['state'] === 'active'): ?><li><b>Upoważnione osoby:</b> <?= (int)$u['authorizations_active'] ?: 'brak' ?></li><?php endif; ?>
+  </ul>
+  <?php if ($u['verify_url'] !== ''): ?><p class="tw-mt-2"><a href="<?= h($u['verify_url']) ?>" target="_blank" rel="noopener">Sprawdź dokument<span class="tw-sr-only"> umowy <?= h($u['number']) ?> (nowa karta)</span></a></p><?php endif; ?>
+</section>
+<?php endforeach; ?>
+<?php if (!in_array($relief['state'], ['active', 'signing', 'draft'], true) && empty($relief['error'])): ?>
+<section class="m-tile<?= $rc ? ' tw-mt-4' : '' ?>" aria-labelledby="ulga-nowa">
+  <h2 class="m-head" id="ulga-nowa"><?= $rc ? 'Nowa umowa' : 'Nie masz umowy' ?></h2>
+  <p class="tw-mb-3">Umowę przygotuje Fundacja. Dostaniesz ją e-mailem do podpisu.</p>
+  <?php if (!empty($reliefAsked) && strtotime((string)$reliefAsked) > time() - 7 * 86400): ?>
+    <p role="status">Prośbę wysłaliśmy <?= h(date('d.m.Y', strtotime((string)$reliefAsked))) ?>. Biuro odezwie się e-mailem.</p>
+  <?php else: ?>
+    <form method="post" action="<?= h(route('lk.relief.ask')) ?>"><?= Router::csrfField() ?><button class="m-btn" type="submit">Poproś o umowę</button></form>
+  <?php endif; ?>
+</section>
+<?php endif; ?>
 <?php endif; ?>
 
 <?php if ($page === 'konto'): ?>

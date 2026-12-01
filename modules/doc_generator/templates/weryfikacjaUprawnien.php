@@ -32,6 +32,7 @@ return [
         $F('strona_pesel', 'PESEL (jeżeli wymagany do weryfikacji)', $G2, 'text', ['client' => 'pesel']),
         $F('strona_email', 'E-mail', $G2, 'text', ['required' => true, 'hint' => 'Na ten adres przyjdzie link do podpisu.', 'client' => 'email']),
         $F('strona_telefon', 'Telefon', $G2, 'text', ['required' => true, 'hint' => 'Na ten numer przyjdzie kod SMS do podpisu.', 'client' => 'telefon']),
+        $F('ti_client_id', 'Numer uczestnika TI', $G2, 'text', ['client' => 'id', 'hint' => 'Uzupełnia się z karty uczestnika. Dzięki niemu stan umowy widać w Panelu Licencji i w aplikacji Claude.']),
         $F('umocowanie', 'Wariant B: podstawa umocowania, jeżeli opiekunem nie jest rodzic', $G2, 'text', ['hint' => 'np. postanowienie Sądu Rejonowego … z dnia … sygn. …; dla rodzica zostaw puste.']),
 
         $F('benef_nazwa', 'Wariant B: imię i nazwisko Beneficjenta (małoletniego)', $G3, 'text', ['hint' => 'W wariancie A Beneficjentem jest Strona Umowy — zostaw puste.']),

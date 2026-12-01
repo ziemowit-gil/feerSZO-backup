@@ -7,7 +7,8 @@
  *    adres @stud (Poczta kursanta), nr kursanta, niepełnoletność + e-mail opiekuna, aktywne kursy (id, nazwa, koniec), active.
  *    Klucz HMAC wyprowadzony z claude_stud_api_key (ten sam klucz zna stud-claude jako SZO_API_KEY).
  * 2. API api/internal/claude_requests.php (X-Internal-Key): osoba po id, wyszukanie po e-mailu + PESEL (ścieżka z kodem OTP
- *    w stud-claude), należność za licencję w portalu płatności (rachunek wirtualny NRB uczestnika) i jej stan.
+ *    w stud-claude), należność za licencję w portalu płatności (rachunek wirtualny NRB uczestnika) i jej stan,
+ *    stan „Weryfikacji ulg i uprawnień” (umowy WU, resource=relief). Ulg nie ma w payloadzie linku (ważny 10 minut).
  */
 
 require_once __DIR__ . '/karty30.php';

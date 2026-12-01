@@ -24,6 +24,28 @@ final class ContractWizardController
         return Router::view(self::VIEW . 'index.php', ['byCat' => $byCat, 'flash' => $this->take()]);
     }
 
+    /**
+     * ?klient=N (np. z Panelu Licencji albo stud-claude: „Załóż umowę WU”): pola z atrybutem 'client' z karty uczestnika TI
+     * (te same dane co generator/client.php, 'id' = numer uczestnika). ?oferta=claude: program i partner dla Claude for Nonprofit.
+     */
+    private static function prefillClient(array $defs, array $values, int $cid): array
+    {
+        require_once dirname(__DIR__, 2) . '/ti_training_contract/logic/trainingContractStore.php';
+        $d = TiTrainingContractStore::fromClient($cid);
+        if (!$d) return $values;
+        $src = ['id' => (string)$cid, 'name' => (string)($d['imie_nazwisko'] ?? ''), 'pesel' => (string)($d['pesel'] ?? ''), 'adres' => (string)($d['adres'] ?? ''),
+                'email' => (string)($d['email'] ?? ''), 'telefon' => (string)($d['telefon'] ?? ''), 'plec' => (string)($d['plec'] ?? 'K')];
+        foreach ($defs as $k => $f) {
+            $c = (string)($f['client'] ?? '');
+            if ($c !== '' && ($src[$c] ?? '') !== '' && trim((string)($values[$k] ?? '')) === '') $values[$k] = $src[$c];
+        }
+        if (($_GET['oferta'] ?? '') === 'claude') {
+            if (array_key_exists('program', $values) && trim((string)$values['program']) === '') $values['program'] = 'Claude for Nonprofit';
+            if (array_key_exists('partner', $values) && trim((string)$values['partner']) === '') $values['partner'] = 'Goodstack';
+        }
+        return $values;
+    }
+
     public function form(int $tpl, array $state = []): string
     {
         $t = DocGenStore::template($tpl);
@@ -39,6 +61,7 @@ final class ContractWizardController
             $values = [];
             if ($doc) $values = $doc['values'];
             else foreach ($t['fields_def'] as $k => $f) $values[$k] = DocGenStore::defaultValue($f);
+            if (!$doc && (int)($_GET['klient'] ?? 0) > 0) $values = self::prefillClient($t['fields_def'], $values, (int)$_GET['klient']);
         }
         $groups = [];
         foreach ($t['fields_def'] as $f) $groups[$f['group']][] = $f;

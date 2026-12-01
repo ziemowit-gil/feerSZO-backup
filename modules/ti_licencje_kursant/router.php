@@ -54,6 +54,7 @@ $r->group(['lp.admin'], function (Router $r) {
     $r->post('/admin/poczta-stud',     [LicencjeAdminController::class, 'studMailSave'])->name('lk.admin.studmail');     // poczta @stud.feer.org.pl: login i hasło
     $r->post('/admin/poczta-stud/usun', [LicencjeAdminController::class, 'studMailRemove'])->name('lk.admin.studmail.del');
     $r->post('/admin/poczta-stud/wyslij', [LicencjeAdminController::class, 'studMailSend'])->name('lk.admin.studmail.send');   // e-mail z loginem + SMS z hasłem
+    $r->post('/admin/claude-panel',    [LicencjeAdminController::class, 'claudePanelSave'])->name('lk.admin.claudepanel'); // Claude w Panelu Licencji: przełącznik lp_claude_on (domyślnie wyłączony)
     $r->post('/admin/poczta-edu',      [LicencjeAdminController::class, 'eduMailSave'])->name('lk.admin.edumail');      // poczta Office kont EDU: wyłącznik administratora
     $r->get('/admin/dysk',             [LicencjeAdminController::class, 'drivePrices'])->name('lk.admin.drive');        // Dysk Online: pakiety i ceny
     $r->post('/admin/dysk',            [LicencjeAdminController::class, 'drivePricesSave'])->name('lk.admin.drive.save');
@@ -79,9 +80,11 @@ $r->group(['lp.auth', 'lp.contact', 'lp.readonly'], function (Router $r) {
     $r->get('/sprawy',                 [LicencjeKursantController::class, 'cases'])->name('lk.cases');
     $r->get('/sprawy/{kind}/{id}',     [LicencjeKursantController::class, 'caseView'])->name('lk.case');          // podgląd sprawy AM / zgłoszenia AM…
     $r->post('/sprawy/zgloszenie/{id}/odpowiedz', [LicencjeKursantController::class, 'caseReply'])->name('lk.case.reply');
-    $r->get('/claude/wniosek',         [LicencjeKursantController::class, 'claudeRequest'])->name('lk.claude.request');   // podpisany link (10 min) do wniosku w stud-claude
+    $r->get('/claude/wniosek',         [LicencjeKursantController::class, 'claudeRequest'])->name('lk.claude.request');   // podpisany link (10 min) do wniosku w stud-claude; przy wyłączonym Claude (lp_claude_on) tylko poczta kursanta (?rodzaj=konto)
     $r->get('/produkty',               [LicencjeKursantController::class, 'products'])->name('lk.products');
     $r->get('/konto',                  [LicencjeKursantController::class, 'account'])->name('lk.account');
+    $r->get('/ulgi',                   [LicencjeKursantController::class, 'relief'])->name('lk.relief');            // Ulgi i uprawnienia: stan umowy WU (modules/umowyWeryfikacja)
+    $r->post('/ulgi/prosba',           [LicencjeKursantController::class, 'reliefAsk'])->name('lk.relief.ask');     // prośba o umowę WU (zgłoszenie dla biura)
     $r->get('/dysk',                   [LicencjeKursantController::class, 'drive'])->name('lk.drive');             // Dysk Online (pilotaż, sdata.net.pl)
     $r->get('/poczta',                 [LicencjeKursantController::class, 'mail'])->name('lk.mail');               // poczta @stud.feer.org.pl (sdata.net.pl)
     $r->post('/poczta/haslo',          [LicencjeKursantController::class, 'mailReveal'])->name('lk.mail.reveal');  // hasło po kodzie jednorazowym
@@ -106,7 +109,7 @@ $r->group(['lp.auth', 'lp.contact', 'lp.readonly'], function (Router $r) {
     $r->post('/wlacz/{product}',       [LicencjeKursantController::class, 'activate'])->name('lk.activate');
     $r->post('/konto-edu',             [LicencjeKursantController::class, 'edu'])->name('lk.edu');
     $r->post('/office/plan',           [LicencjeKursantController::class, 'officePlan'])->name('lk.office.plan');   // wniosek o aktywację A3 / A5
-    $r->get('/claude/goodstack',       [LicencjeKursantController::class, 'goodstack'])->name('lk.goodstack');       // Claude: weryfikacja Goodstack (drugi sposób)
+    $r->get('/claude/goodstack',       [LicencjeKursantController::class, 'goodstack'])->name('lk.goodstack');       // Claude: weryfikacja Goodstack (drugi sposób); tylko przy włączonym Claude (lp_claude_on)
     $r->post('/dane/{product}',        [LicencjeKursantController::class, 'buyer'])->name('lk.buyer');
     $r->post('/rezygnacja/{product}',  [LicencjeKursantController::class, 'cancel'])->name('lk.cancel');
     $r->post('/zaplac/{id}',           [LicencjeKursantController::class, 'pay'])->name('lk.pay');

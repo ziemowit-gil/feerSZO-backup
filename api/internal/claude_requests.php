@@ -9,6 +9,9 @@
  *                                                   → należność w portalu płatności (pozycja „Inna opłata” z created_by = stud-claude, bo payable_items ma CHECK typów) na rachunku
  *                                                     wirtualnym uczestnika: {id, nrb, nrb_kind, title, status}
  *  GET  ?resource=receivable&id=N                   → {id, status, amount, paid}
+ *  GET  ?resource=relief&client_id=N                → stan „Weryfikacji ulg i uprawnień” (umowy WU) osoby: {state, state_label, contracts[], new_url}
+ *                                                     (modules/umowyWeryfikacja/lib/WeryfikacjaStatus.php, tylko pola z białej listy); 404 gdy brak osoby.
+ *                                                     Tylko po client_id — bez wyszukiwania po e-mailu z zewnątrz.
  * PESEL nie jest logowany ani zwracany.
  */
 
@@ -72,6 +75,14 @@ if ($res === 'receivable') {
         $out(201, ['id' => (int)$id, 'status' => 'pending', 'nrb' => $acc ? pp_nrb_format($acc['nrb']) : null, 'nrb_kind' => $acc['kind'] ?? null,
                    'title' => $title !== '' ? $title : 'Licencja Claude', 'due_date' => $due]);
     }
+}
+
+if ($res === 'relief' && $method === 'GET') {
+    require_once dirname(__DIR__, 2) . '/modules/umowyWeryfikacja/lib/WeryfikacjaStatus.php';
+    $cid = (int)($_GET['client_id'] ?? 0);
+    if ($cid <= 0 || !db_one("SELECT id FROM k30_clients WHERE id = ?", [$cid])) $out(404, ['error' => 'not_found']);
+    try { $out(200, ['relief' => WeryfikacjaStatus::forClient($cid)]); }
+    catch (\Throwable $e) { error_log('claude_requests relief: ' . $e->getMessage()); $out(503, ['error' => 'unavailable']); }
 }
 
 $out(400, ['error' => 'bad_request']);

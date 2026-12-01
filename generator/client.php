@@ -7,7 +7,7 @@ header('Cache-Control: no-store, private');
 if (!can_edit()) { http_response_code(403); echo '[]'; exit; }
 if (isset($_GET['id'])) {
     $d = TiTrainingContractStore::fromClient((int)$_GET['id']);
-    echo json_encode(['name' => (string)($d['imie_nazwisko'] ?? ''), 'pesel' => (string)($d['pesel'] ?? ''), 'adres' => (string)($d['adres'] ?? ''),
+    echo json_encode(['id' => $d ? (int)$_GET['id'] : '', 'name' => (string)($d['imie_nazwisko'] ?? ''), 'pesel' => (string)($d['pesel'] ?? ''), 'adres' => (string)($d['adres'] ?? ''),
                       'email' => (string)($d['email'] ?? ''), 'telefon' => (string)($d['telefon'] ?? ''), 'plec' => (string)($d['plec'] ?? 'K')], JSON_UNESCAPED_UNICODE);
     exit;
 }

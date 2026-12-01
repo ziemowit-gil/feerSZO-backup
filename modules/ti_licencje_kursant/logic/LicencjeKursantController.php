@@ -6,8 +6,9 @@ declare(strict_types=1);
  *
  * Jeden panel w stylu Portalu Kontrahenta (menu po lewej, sekcje na jednej stronie), własne logowanie (LicencjePanelAuth: login „l” + 8 cyfr
  * i hasło; uczestnik z panelu TI wchodzi bez ponownego logowania). Konto w panelu licencji zakłada kadra w panelu dydaktyka. Prostym językiem:
- *   • subskrypcje Claude i NordVPN (modules/claude_billing) — włączenie (dane do faktury + zgoda; Claude wymaga konta @edu.feer.org.pl —
- *     propozycja i wniosek, NordVPN — licencja z puli Fundacji), proforma / faktura, płatność Przelewy24 / przelew / Szybki przelew, rezygnacja,
+ *   • płatne subskrypcje (modules/claude_billing: NordVPN z puli Fundacji, Office A3 / A5) — wniosek (dane do faktury + zgoda), proforma / faktura,
+ *     płatność Przelewy24 / przelew / karta, rezygnacja. Claude tylko przy włączonym przełączniku lp_claude_on albo trwającym abonamencie
+ *     w SZO (ClaudeStud::visible); poza tym Claude obsługuje aplikacja „Zarządzaj subskrypcją Claude” (ClaudeStud::url).
  *   • licencje na Office (AM7), materiały dydaktyczne (AM5), moje sprawy (AM11–24, ANT1), programy i klucze (moduł Licencje),
  *   • produkty i usługi refakturowane przez FEER (modules/ti_products) — liczone osobno od subskrypcji, konto Microsoft 365 FEER,
  *   • moje konto: login, zmiana hasła, dane kontaktowe.
@@ -61,16 +62,35 @@ final class LicencjeKursantController
         if ($me['sid'] > 0 && function_exists('ti_account_log')) ti_account_log($me['sid'], $action, $text);
     }
 
-    /** Podstrony panelu: klucz => [trasa, tytuł]. Produkty płatne (claude, nordvpn) mają podstronę lk.licence. */
+    /** Podstrony panelu: klucz => [trasa, tytuł]. Produkty płatne (nordvpn, office_a3, office_a5; claude wg ClaudeStud::visible) mają podstronę lk.licence. */
     public const PAGES = ['office' => ['lk.office', 'Licencje na Office'], 'programy' => ['lk.programs', 'Programy i klucze'], 'materialy' => ['lk.materials', 'Materiały dydaktyczne'],
-        'sprawy' => ['lk.cases', 'Moje sprawy'], 'produkty' => ['lk.products', 'Produkty i usługi'], 'rozliczenia' => ['lk.billing', 'Rozliczenia'], 'dysk' => ['lk.drive', 'Dysk Online'], 'poczta' => ['lk.mail', 'Poczta kursanta'], 'konto' => ['lk.account', 'Moje konto']];
+        'sprawy' => ['lk.cases', 'Moje sprawy'], 'produkty' => ['lk.products', 'Produkty i usługi'], 'rozliczenia' => ['lk.billing', 'Rozliczenia'], 'dysk' => ['lk.drive', 'Dysk Online'], 'poczta' => ['lk.mail', 'Poczta kursanta'], 'ulgi' => ['lk.relief', 'Ulgi i uprawnienia'], 'konto' => ['lk.account', 'Moje konto']];
 
     /** Adres podstrony dla klucza (produkt płatny, strona albo '' = start). */
     public static function pageUrl(string $key): string
     {
+        if ($key === 'claude' && !self::claudeVisible()) return route('lk.index');   // Claude wyłączony w panelu: bez pętli przekierowań
         if (isset(ClaudeBilling::PRODUCTS[$key])) return route('lk.licence', ['product' => $key]);
         if (isset(self::PAGES[$key])) return route(self::PAGES[$key][0]);
         return route('lk.index');
+    }
+
+    /** Czy zalogowany uczestnik widzi stronę Claude (ClaudeStud::visible), liczone raz na żądanie. */
+    private static function claudeVisible(): bool
+    {
+        static $v = null;
+        if ($v === null) {
+            $u = LicencjePanelAuth::user();
+            $v = $u ? ClaudeStud::visible((int)$u['cid']) : ClaudeStud::panelOn();
+        }
+        return $v;
+    }
+
+    /** Claude wyłączony w panelu: na start z komunikatem; odnośnik do aplikacji pokazuje strona startowa (znacznik lk_claude_moved). */
+    private function claudeMoved(): ?string
+    {
+        $_SESSION['lk_claude_moved'] = 1;
+        return $this->flash('info', 'Claude obsługuje teraz aplikacja Zarządzaj subskrypcją Claude.');
     }
 
     private function flash(string $type, string $msg, string $anchor = ''): ?string
@@ -328,9 +348,45 @@ final class LicencjeKursantController
     }
     public function products(): string { return $this->render('produkty'); }
     public function account(): string { return $this->render('konto'); }
+
+    // ── Ulgi i uprawnienia (umowa WU, modules/umowyWeryfikacja) ─────────────────
+
+    public function relief(): string { return $this->render('ulgi'); }
+
+    /** Data ostatniej prośby uczestnika o umowę WU (claude_events, kind relief_ask) albo null. */
+    private static function reliefAsked(int $cid): ?string
+    {
+        try { return (string)(db_one("SELECT created_at FROM claude_events WHERE kind = 'relief_ask' AND text LIKE ? ORDER BY id DESC LIMIT 1", ['%(uczestnik #' . $cid . ')%'])['created_at'] ?? '') ?: null; }
+        catch (\Throwable $e) { return null; }
+    }
+
+    /** „Poproś o umowę”: zgłoszenie dla biura (Helpdesk, kategoria it_licencje_am), najwyżej raz na 7 dni. Podgląd administratora: lp.readonly. */
+    public function reliefAsk(): ?string
+    {
+        $me = $this->me();
+        require_once dirname(__DIR__, 2) . '/umowyWeryfikacja/lib/WeryfikacjaStatus.php';
+        $st = WeryfikacjaStatus::forClient($me['cid']);
+        if (in_array($st['state'], ['active', 'signing', 'draft'], true)) return $this->flash('info', 'Umowa jest już w Fundacji. Nie musisz o nią prosić.', 'ulgi');
+        $last = self::reliefAsked($me['cid']);
+        if ($last && strtotime($last) > time() - 7 * 86400) return $this->flash('info', 'Prośbę już wysłaliśmy ' . date('d.m.Y', strtotime($last)) . '. Biuro odezwie się e-mailem.', 'ulgi');
+        ClaudeBilling::event(null, null, 'relief_ask', 'Prośba o umowę o weryfikację ulg i uprawnień (WU): ' . $me['name'] . ' (uczestnik #' . $me['cid'] . ').', $me['name']);
+        $this->log($me, 'relief_ask', 'Prośba o umowę o weryfikację ulg i uprawnień (WU).');
+        if (!ClaudeBilling::isVirtual($me['cid'])) {
+            try {
+                require_once dirname(__DIR__, 3) . '/includes/helpdesk.php';
+                $c = ClaudeBilling::client($me['cid']) ?? ['name' => $me['name'], 'email' => ''];
+                $desc = 'Uczestnik prosi o umowę o weryfikację ulg i uprawnień (WU) z Panelu Licencji.'
+                    . "\nOsoba: " . $c['name'] . ' (uczestnik nr ' . $me['cid'] . ')' . ($c['email'] ? "\nE-mail: " . $c['email'] : '')
+                    . "\nZałóż umowę w kreatorze: " . ($st['new_url'] ?: rtrim(APP_URL, '/') . '/umowy-weryfikacja');
+                hd_ticket_quick_create(['id' => null, 'name' => (string)$c['name'], 'email' => (string)$c['email']], 'Prośba o umowę WU: ' . $c['name'], $desc, 'it_licencje_am', 'normalny', 'license_relief');
+            } catch (\Throwable $e) { error_log('lk relief: ' . $e->getMessage()); }
+        }
+        return $this->flash('ok', 'Wysłaliśmy prośbę do biura. Odezwiemy się e-mailem.', 'ulgi');
+    }
     public function licence(string $product): string
     {
         if (!isset(ClaudeBilling::PRODUCTS[$product])) { header('Location: ' . route('lk.index')); exit; }
+        if ($product === 'claude' && !ClaudeStud::visible($this->me()['cid'])) { $this->claudeMoved(); exit; }
         return $this->render($product);
     }
 
@@ -351,11 +407,14 @@ final class LicencjeKursantController
         }
     }
 
-    /** Przejście do portalu płatności (/platnosci) jednym kliknięciem — tam wszystkie opłaty uczestnika (zajęcia, licencje, inne). */
-    /** Claude → „Złóż wniosek” (albo Poczta kursanta → ?rodzaj=konto): świeży podpisany link (10 minut) do formularza w stud-claude z danymi z TI. Podgląd admina nie wychodzi. */
+    /**
+     * Poczta kursanta → „Złóż wniosek” (?rodzaj=konto; przy włączonym Claude także Claude → „Złóż wniosek”): świeży podpisany link (10 minut)
+     * do formularza w stud-claude z danymi z TI. Podgląd admina nie wychodzi. Claude wyłączony w panelu: bez ?rodzaj=konto na start.
+     */
     public function claudeRequest(): ?string
     {
         $me = $this->me();
+        if (($_GET['rodzaj'] ?? '') !== 'konto' && !ClaudeStud::panelOn()) return $this->claudeMoved();
         if ($me['imp'] !== '') return $this->flash('err', 'Podgląd administratora: wniosek składa sam kursant.');
         require_once dirname(__DIR__, 3) . '/includes/claude_request_link.php';
         $url = crq_link($me['cid'], ClaudeStud::url());
@@ -367,6 +426,7 @@ final class LicencjeKursantController
         exit;
     }
 
+    /** Przejście do portalu płatności (/platnosci) jednym kliknięciem — tam wszystkie opłaty uczestnika (zajęcia, licencje, inne). */
     public function portal(): ?string
     {
         $me = $this->me();
@@ -413,9 +473,13 @@ final class LicencjeKursantController
                 $paid[$p] = $v;
             } catch (\Throwable $e) { error_log('lk ' . $p . ': ' . $e->getMessage()); }
         }
-        // Claude: bez trwającego abonamentu w SZO strona prowadzi do aplikacji kont @stud (ClaudeStud), nie do wniosku z kontem @edu
-        $claudeStud = isset(ClaudeBilling::PRODUCTS['claude']) && ClaudeStud::redirects($cid) ? ['url' => ClaudeStud::url()] : null;
-        if ($claudeStud) unset($paid['claude']);
+        // Claude: przełącznik lp_claude_on (ClaudeStud::panelOn). Wyłączony: Claude widzi tylko osoba z trwającym abonamentem w SZO (stan, opłaty,
+        // dokumenty, rezygnacja). Włączony: bez trwającego abonamentu strona prowadzi do aplikacji kont @stud (ClaudeStud), nie do wniosku z kontem @edu.
+        $claudeOn = ClaudeStud::panelOn();
+        $claudeStud = $claudeOn && isset(ClaudeBilling::PRODUCTS['claude']) && ClaudeStud::redirects($cid) ? ['url' => ClaudeStud::url()] : null;
+        if ($claudeStud || (!$claudeOn && !ClaudeStud::hasLegacySubscription($cid))) unset($paid['claude']);
+        $claudeMoved = $page === 'start' && !empty($_SESSION['lk_claude_moved']) ? ClaudeStud::url('konto/') : '';   // po przekierowaniu: odnośnik do aplikacji
+        unset($_SESSION['lk_claude_moved']);
         $software = function_exists('k30_ti_client_licenses') ? k30_ti_client_licenses($cid) : [];
         require_once dirname(__DIR__, 3) . '/includes/ti_terms.php';
         $term = ti_term_get('licencje');
@@ -443,7 +507,7 @@ final class LicencjeKursantController
         require_once dirname(__DIR__, 3) . '/includes/p24.php';
         // konto Office (inicjał.nazwisko@edu): na stronach Office i Claude sprawdzamy tenant EDU co najwyżej raz na 12 godzin (konto tej osoby wiąże się samo)
         require_once dirname(__DIR__, 2) . '/claude_billing/logic/LicenceOffice.php';
-        if (in_array($page, ['office', 'claude'], true) && !ClaudeBilling::eduAccount($cid)) {
+        if (($page === 'office' || ($page === 'claude' && $claudeOn)) && !ClaudeBilling::eduAccount($cid)) {
             $oa = LicenceOffice::get($cid);
             if (!$oa || !$oa['checked_at'] || strtotime((string)$oa['checked_at']) < time() - 43200) { try { LicenceOffice::check($cid, $me['name'] . ' (panel licencji)'); } catch (\Throwable $e) { error_log('lk office: ' . $e->getMessage()); } }
         }
@@ -459,10 +523,23 @@ final class LicencjeKursantController
             'driveReq' => $page === 'dysk' ? self::driveRequest($cid) : null,
             'studMail' => PocztaStud::get($cid),   // hasło ($studPass) przychodzi tylko w $extra z mail() — tablica bazowa wygrywa przy „+”
             'accessMsgs' => (function () use ($cid) { require_once __DIR__ . '/LicencjeDostep.php'; return LicencjeDostep::forClient($cid); })(),
-            'claudeStud' => $claudeStud,
+            'claudeStud' => $claudeStud, 'claudeOn' => $claudeOn, 'claudeMoved' => $claudeMoved,
+            'relief' => self::reliefView($cid), 'reliefAsked' => $page === 'ulgi' ? self::reliefAsked($cid) : null,
             'flash' => $flash, 'err' => $err, 'old' => $old, 'org' => self::org()] + $extra);
     }
 
+
+    /** Stan umowy WU dla kursanta (bez adresów administracyjnych); błąd SZO nie psuje panelu. */
+    private static function reliefView(int $cid): array
+    {
+        try {
+            require_once dirname(__DIR__, 2) . '/umowyWeryfikacja/lib/WeryfikacjaStatus.php';
+            return WeryfikacjaStatus::forParticipant($cid);
+        } catch (\Throwable $e) {
+            error_log('lk relief view: ' . $e->getMessage());
+            return ['state' => 'none', 'state_label' => 'brak danych', 'contracts' => [], 'error' => true];
+        }
+    }
 
     // ── Rozliczenia: karta (zgoda, podpięcie, wycofanie) i dane do faktur ──────────
 
@@ -560,6 +637,7 @@ final class LicencjeKursantController
     public function activate(string $product): ?string
     {
         $p = ClaudeBilling::product($product);
+        if ($p === 'claude' && !ClaudeStud::panelOn()) return $this->claudeMoved();   // Claude wyłączony w panelu (także przy trwającym abonamencie)
         if ($p === 'claude' && ClaudeStud::redirects($this->me()['cid'])) { header('Location: ' . route('lk.licence', ['product' => 'claude'])); return null; }   // Claude: konta @stud (stud-cloude)
         header('Location: ' . route('lk.wizard', ['product' => $p]));
         return null;
@@ -571,6 +649,7 @@ final class LicencjeKursantController
     {
         $me = $this->me();
         $p = ClaudeBilling::product($product);
+        if ($p === 'claude' && !ClaudeStud::panelOn()) { $this->claudeMoved(); exit; }   // Claude wyłączony w panelu (także przy trwającym abonamencie)
         if ($p === 'claude' && ClaudeStud::redirects($me['cid'])) { header('Location: ' . route('lk.licence', ['product' => 'claude'])); exit; }   // Claude: konta @stud (stud-cloude)
         $el = LicenceRequest::eligibility($me['cid'], $p);
         if (!$el['ok']) { $this->flash('err', $el['reason'], $p); exit; }
@@ -589,6 +668,7 @@ final class LicencjeKursantController
     {
         $me = $this->me();
         $p = ClaudeBilling::product($product);
+        if ($p === 'claude' && !ClaudeStud::panelOn()) return $this->claudeMoved();   // Claude wyłączony w panelu
         if ($p === 'claude' && ClaudeStud::redirects($me['cid'])) { header('Location: ' . route('lk.licence', ['product' => 'claude'])); return null; }   // Claude: konta @stud (stud-cloude)
         $L = ClaudeBilling::P($p)['label'];
         $go = fn(int $k) => header('Location: ' . route('lk.wizard', ['product' => $p]) . '&krok=' . $k);
@@ -633,11 +713,11 @@ final class LicencjeKursantController
         }
     }
 
-    /** Prośba o konto @edu.feer.org.pl (wymagane do Claude). */
-    /** Claude — drugi sposób: weryfikacja Claude for Nonprofit w Goodstack (warunek: konto Office EDU). Zapis w dzienniku i zgłoszenie dla FEER (raz). */
+    /** Claude — drugi sposób: weryfikacja Claude for Nonprofit w Goodstack (warunek: konto Office EDU). Zapis w dzienniku i zgłoszenie dla FEER (raz). Tylko przy włączonym Claude. */
     public function goodstack(): ?string
     {
         $me = $this->me();
+        if (!ClaudeStud::panelOn()) return $this->claudeMoved();
         $s = ClaudeBilling::settings('claude');
         if (!LicenceOffice::goodstackOn(ClaudeBilling::P('claude'), $s)) return $this->flash('err', 'Weryfikacja jest chwilowo niedostępna. Napisz do biura.', 'claude');   // brak linku albo poczta EDU wyłączona
         $edu = ClaudeBilling::eduAccount($me['cid']);
@@ -778,7 +858,7 @@ Następny krok: ustaw cenę planu w Panelu Licencji (Płatne licencje › Office
     public function edu(): ?string
     {
         $me = $this->me();
-        $back = in_array((string)($_POST['back'] ?? ''), ['office', 'claude'], true) ? (string)$_POST['back'] : 'office';
+        $back = in_array((string)($_POST['back'] ?? ''), ClaudeStud::panelOn() ? ['office', 'claude'] : ['office'], true) ? (string)$_POST['back'] : 'office';
         require_once dirname(__DIR__, 2) . '/claude_billing/logic/LicenceOffice.php';
         if ($acc = ClaudeBilling::eduAccount($me['cid'])) return $this->flash('info', 'Masz już konto Office: ' . $acc . '.', $back);
         if (!$this->confirmed('edu', [], 'założenie konta Office', $back)) return null;
