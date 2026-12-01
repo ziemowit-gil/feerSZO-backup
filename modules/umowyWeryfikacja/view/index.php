@@ -29,7 +29,7 @@ $statuses = ['projekt', 'do podpisu', 'podpisana', 'anulowana', 'wygasła'];
     <tbody>
     <?php foreach ($list as $r): ?>
       <tr>
-        <td><a href="<?= h(route('wu.show', ['id' => (int)$r['id']])) ?>"><?= h($r['numer_umowy']) ?></a></td>
+        <td><a href="<?= h(route('wu.show', ['id' => (int)$r['id']])) ?>"><?= $r['numer_umowy'] !== '' ? h($r['numer_umowy']) : 'wycofana #' . (int)$r['id'] ?></a></td>
         <td class="small font-monospace"><?= h((string)$r['nr_rejestru']) ?></td>
         <td><?= h($r['strona_umowy']) ?><div class="small text-secondary">wariant <?= h($r['wariant']) ?><?= $r['wariant'] === 'B' ? ' — rodzic/opiekun' : '' ?></div></td>
         <td><?= h($r['beneficjent']) ?></td>

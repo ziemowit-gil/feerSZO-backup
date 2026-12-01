@@ -5,6 +5,7 @@
  *   /umowy-weryfikacja        — lista (numer WU, RU, strona, beneficjent, oferta, status), „Nowa umowa” → kreator;
  *   /umowy-weryfikacja/{id}   — karta umowy: dane, numer RU, dokument w generatorze, koperta podpisu, podpisany PDF;
  *   …/{id}/zestawienie        — GET: ostatnie zestawienie dostępów i danych (PDF), POST: wystaw ponownie i wyślij Stronie;
+ *   …/{id}/wycofaj            — POST: wycofanie przez twórcę (anuluje podpis, zwalnia numery WU i RU);
  *   …/{id}/upowaznienia       — POST: nowe upoważnienie (do podpisu przez Stronę), …/upowaznienia/{aid}/odwolaj — POST: odwołanie.
  * Wpis w Rejestrze Umów: CONTRACT_REGISTRY_EXTRA['weryfikacja'] (includes/functions.php).
  */
@@ -60,6 +61,10 @@ $r->group(['auth', 'role:admin,editor'], function (Router $r) {
         try { WeryfikacjaAccess::createAuthorization($id, $_POST, $by()); return $back($id, 'success', 'Upoważnienie wysłano Stronie Umowy do podpisu. Po podpisie wejdzie do zestawienia.'); }
         catch (\Throwable $e) { $_SESSION['wuOld'] = $_POST; return $back($id, 'danger', $e->getMessage()); }
     })->name('wu.auth.add');
+    $r->post('/umowy-weryfikacja/{id}/wycofaj', function (int $id) use ($back, $by) {
+        try { WeryfikacjaRegistry::withdraw($id, $by(), (string)($_POST['reason'] ?? '')); return $back($id, 'success', 'Umowa wycofana. Numery zwolnione, podpisywanie anulowane, treść wróciła do szkicu.'); }
+        catch (\Throwable $e) { return $back($id, 'danger', $e->getMessage()); }
+    })->name('wu.withdraw');
     $r->post('/umowy-weryfikacja/{id}/upowaznienia/{aid}/odwolaj', function (int $id, int $aid) use ($back, $by) {
         try { WeryfikacjaAccess::revoke($id, $aid, trim((string)($_POST['note'] ?? '')), $by()); return $back($id, 'success', 'Upoważnienie odwołane. Zestawienie wystawiono ponownie.'); }
         catch (\Throwable $e) { return $back($id, 'danger', $e->getMessage()); }

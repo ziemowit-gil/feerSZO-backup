@@ -1,6 +1,8 @@
 <?php
 /** modules/umowyWeryfikacja/view/show.php — karta umowy. Zmienne: $row, $env (koperta podpisu albo null), $signers, $tplId. */
-$PAGE_TITLE = (string)$row['numer_umowy'];
+$PAGE_TITLE = (string)$row['numer_umowy'] ?: 'Umowa wycofana';
+$wd = !empty($row['withdrawn_at']);
+$canWd = WeryfikacjaRegistry::canWithdraw($row, (int)((current_user() ?? [])['id'] ?? 0));
 include dirname(__DIR__, 3) . '/includes/header.php';
 $fmt = fn($d) => $d ? date('d.m.Y H:i', (int)strtotime((string)$d)) : '';
 ?>
@@ -8,9 +10,9 @@ $fmt = fn($d) => $d ? date('d.m.Y H:i', (int)strtotime((string)$d)) : '';
   <p class="mb-2"><a href="<?= h(route('wu.index')) ?>"><i class="bi bi-arrow-left" aria-hidden="true"></i> Weryfikacja ulg i uprawnień</a></p>
   <div class="d-flex flex-wrap justify-content-between gap-2 align-items-start mb-3">
     <div>
-      <h1 class="h4 mb-1">Umowa <?= h($row['numer_umowy']) ?></h1>
-      <div class="small text-secondary d-flex flex-wrap gap-2 align-items-center"><?= status_badge((string)$row['status']) ?>
-        <span>RU <b class="font-monospace"><?= h((string)$row['nr_rejestru']) ?></b></span><span>opiekun: <?= h($row['opiekun']) ?></span></div>
+      <h1 class="h4 mb-1"><?= $wd ? 'Umowa wycofana (bez numeru)' : 'Umowa ' . h($row['numer_umowy']) ?></h1>
+      <div class="small text-secondary d-flex flex-wrap gap-2 align-items-center"><?= $wd ? '<span class="badge text-bg-secondary">Wycofana</span>' : status_badge((string)$row['status']) ?>
+        <?php if (!$wd): ?><span>RU <b class="font-monospace"><?= h((string)$row['nr_rejestru']) ?></b></span><?php endif; ?><span>opiekun: <?= h($row['opiekun']) ?></span></div>
     </div>
     <div class="d-flex flex-wrap gap-2">
       <?php if ($env && $env['final_path']): ?><a class="btn btn-success btn-sm" href="<?= h(APP_URL) ?>/podpis/panel/<?= (int)$env['id'] ?>/plik?co=podpisany&amp;pobierz=1"><i class="bi bi-file-earmark-check" aria-hidden="true"></i> Podpisany PDF</a><?php endif; ?>
@@ -21,6 +23,18 @@ $fmt = fn($d) => $d ? date('d.m.Y H:i', (int)strtotime((string)$d)) : '';
       <?php endif; ?>
     </div>
   </div>
+  <?php if ($wd): ?><div class="alert alert-secondary small" role="status"><?= h((string)$row['withdrawn_note']) ?> Możesz poprawić treść i wysłać umowę ponownie — dostanie nowy numer.</div><?php endif; ?>
+  <?php if ($canWd): ?>
+  <details class="mb-3 border rounded p-2"><summary class="small fw-semibold link-danger">Wycofaj umowę</summary>
+    <form method="post" action="<?= h(route('wu.withdraw', ['id' => (int)$row['id']])) ?>" class="mt-2"><?= Router::csrfField() ?>
+      <p class="small mb-2">Wycofanie anuluje podpisywanie (linki przestaną działać) i <b>zwalnia numer <?= h($row['numer_umowy']) ?> oraz <?= h((string)$row['nr_rejestru']) ?></b> — umowa zniknie z Rejestru Umów, a numer WU dostanie kolejna umowa. Treść zostaje w generatorze jako szkic. Zawartej umowy nie można wycofać.</p>
+      <label class="form-label small" for="wd-r">Powód wycofania (wymagany)</label>
+      <input class="form-control form-control-sm mb-2" id="wd-r" name="reason" required maxlength="500" aria-describedby="wd-h">
+      <div id="wd-h" class="form-text mb-2">Widoczny w historii umowy i w dzienniku podpisu. Przycisk widzi tylko osoba, która utworzyła umowę.</div>
+      <button class="btn btn-outline-danger btn-sm"><i class="bi bi-x-octagon" aria-hidden="true"></i> Wycofaj umowę i zwolnij numer</button>
+    </form>
+  </details>
+  <?php endif; ?>
   <dl class="row">
     <dt class="col-sm-4">Strona umowy</dt><dd class="col-sm-8"><?= h($row['strona_umowy']) ?> — wariant <?= h($row['wariant']) ?> (<?= $row['wariant'] === 'B' ? 'rodzic albo opiekun prawny małoletniego' : 'pełnoletni Beneficjent' ?>)</dd>
     <dt class="col-sm-4">Kontakt</dt><dd class="col-sm-8"><?= h($row['email']) ?><?= $row['telefon'] !== '' ? ' · ' . h($row['telefon']) : '' ?></dd>

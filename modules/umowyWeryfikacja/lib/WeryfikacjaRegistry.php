@@ -35,6 +35,49 @@ final class WeryfikacjaRegistry
         )");
         db()->exec("CREATE INDEX IF NOT EXISTS idx_umowy_weryfikacja_doc ON " . self::TABLE . "(gen_doc_id)");
         db()->exec("CREATE INDEX IF NOT EXISTS idx_umowy_weryfikacja_esign ON " . self::TABLE . "(esign_id)");
+        foreach (['withdrawn_at VARCHAR(19)', 'withdrawn_by INTEGER', 'withdrawn_note TEXT'] as $col) {   // „Wycofaj umowę” (twórca, zwalnia numery)
+            try { db()->exec("ALTER TABLE " . self::TABLE . " ADD COLUMN {$col}"); } catch (\Throwable $e) {}
+        }
+    }
+
+    /** Czy użytkownik może wycofać umowę: tylko twórca, przed zawarciem (bez kompletu podpisów) i jeśli jeszcze nie wycofana. */
+    public static function canWithdraw(array $row, int $userId): bool
+    {
+        return $userId > 0 && (int)($row['created_by'] ?? 0) === $userId && $row['status'] !== 'podpisana' && empty($row['withdrawn_at']);
+    }
+
+    /**
+     * Wycofanie umowy przez jej twórcę: anuluje podpisywanie (linki przestają działać), zwalnia numer umowy WU i numer RU
+     * (wpis znika z Rejestru Umów; nextNumber() oddaje najniższy wolny numer WU). Dokument w generatorze wraca do szkicu bez numeru,
+     * więc można go poprawić i wysłać ponownie z nowym numerem. Dawne numery i powód zostają w withdrawn_note i w audycie.
+     */
+    public static function withdraw(int $id, array $me, string $reason): void
+    {
+        self::migrate();
+        $row = self::find($id);
+        if (!$row) throw new RuntimeException('Nie ma takiej umowy.');
+        if (!self::canWithdraw($row, (int)($me['id'] ?? 0))) {
+            throw new RuntimeException($row['status'] === 'podpisana' ? 'Zawartej umowy nie można wycofać — tu potrzebne jest rozwiązanie albo wypowiedzenie.'
+                : (!empty($row['withdrawn_at']) ? 'Umowa jest już wycofana.' : 'Wycofać umowę może tylko osoba, która ją utworzyła.'));
+        }
+        $reason = trim($reason);
+        if ($reason === '') throw new InvalidArgumentException('Wpisz, dlaczego wycofujesz umowę.');
+        if ($row['esign_id']) {
+            require_once dirname(__DIR__, 2) . '/eSign/logic/ESign.php';
+            $env = ESign::envelope((int)$row['esign_id']);
+            if ($env && $env['status'] === 'w_toku') ESign::cancel((int)$env['id'], $me, 'Umowa wycofana przez twórcę: ' . $reason);
+        }
+        $note = 'Wycofana ' . date('d.m.Y H:i') . ' przez ' . ($me['name'] ?? '') . '. Zwolnione numery: ' . ($row['numer_umowy'] ?: '—') . ', ' . ($row['nr_rejestru'] ?: '—') . '. Powód: ' . $reason;
+        db_exec("UPDATE " . self::TABLE . " SET numer_umowy = '', nr_rejestru = NULL, status = 'anulowana', withdrawn_at = ?, withdrawn_by = ?, withdrawn_note = ?, updated_at = ? WHERE id = ?",
+            [date('Y-m-d H:i:s'), (int)$me['id'], mb_substr($note, 0, 2000), date('Y-m-d H:i:s'), $id]);
+        if ($row['gen_doc_id']) {
+            $doc = DocGenStore::document((int)$row['gen_doc_id']);
+            if ($doc) {
+                $v = $doc['values']; $v['numer_umowy'] = '';
+                DocGenStore::saveDocument((int)$doc['id'], (int)$doc['template_id'], (string)$doc['title'], $v, 'szkic', 0, '');
+            }
+        }
+        if (function_exists('audit_log')) { try { audit_log('umowy_weryfikacja.withdraw', ['id' => $id, 'numer' => $row['numer_umowy'], 'nr' => $row['nr_rejestru'], 'powod' => $reason], (int)$me['id']); } catch (\Throwable $e) {} }
     }
 
     /** Id wzoru w generatorze (zasiew wzorów wbudowanych robi DocGenStore::migrate()). */
@@ -101,6 +144,12 @@ final class WeryfikacjaRegistry
             $id = db_insert(self::TABLE, $data + $reg);
             $row = self::find($id);
             if (function_exists('audit_log')) { try { audit_log('umowy_weryfikacja.create', ['id' => $id, 'nr' => $reg['nr_rejestru'], 'numer' => $numer], (int)($me['id'] ?? 0) ?: null); } catch (\Throwable $e) {} }
+        } elseif ((string)$row['numer_umowy'] === '') {   // wysyłka po wycofaniu: nowe numery WU i RU, umowa znów w obiegu
+            $reg = ['numer_umowy' => trim((string)($values['numer_umowy'] ?? '')) ?: self::nextNumber(), 'opiekun' => (string)($me['name'] ?? '') ?: (string)$row['opiekun'],
+                    'status' => 'projekt', 'withdrawn_at' => null];
+            assign_nr_rejestru($reg);
+            db_update(self::TABLE, $data + $reg, (int)$row['id']);
+            $row = self::find((int)$row['id']);
         } else {
             db_update(self::TABLE, $data, (int)$row['id']);
         }
@@ -127,14 +176,16 @@ final class WeryfikacjaRegistry
         WeryfikacjaAccess::onAuthorizationEsign($envId, $envStatus);
     }
 
-    /** Kolejny numer umowy WU/NNN/RRRR (licznik roczny, najwyższy + 1). */
+    /** Kolejny numer umowy WU/NNN/RRRR — najniższy wolny w roku (numery zwolnione przez „Wycofaj umowę” wracają do puli). */
     public static function nextNumber(): string
     {
         $y = date('Y');
-        $max = 0;
+        $used = [];
         foreach (db_all("SELECT numer_umowy FROM " . self::TABLE . " WHERE numer_umowy LIKE ?", ['WU/%/' . $y]) as $r)
-            if (preg_match('#^WU/(\d+)/#', (string)$r['numer_umowy'], $m)) $max = max($max, (int)$m[1]);
-        return sprintf('WU/%03d/%s', $max + 1, $y);
+            if (preg_match('#^WU/(\d+)/#', (string)$r['numer_umowy'], $m)) $used[(int)$m[1]] = true;
+        $n = 1;
+        while (isset($used[$n])) $n++;
+        return sprintf('WU/%03d/%s', $n, $y);
     }
 
     private static function peselOk(string $p): bool
