@@ -18,7 +18,8 @@ $uses = fn(array $d) => $usage[$d['rodzaj'] . '|' . mb_strtolower(trim($d['nazwa
   </div>
 </div>
 <?= flash_html() ?>
-<p class="text-muted small">Ten sam podział co w UEPIK NGO. W dekretacji dokumentu wybierasz rodzaj działalności i działanie z tej listy. Kod działania widać w raportach.</p>
+<p class="text-muted small">Ten sam podział co w UEPIK NGO. W dekretacji dokumentu wybierasz rodzaj działalności i działanie z tej listy. Kod działania widać w raportach.
+<?php if (edokDzDict()): ?>Działania są zapisane w Słowniku Centralnym jako słownik <a href="<?= APP_URL ?>/modules/dictionary/router.php?_route=/d/<?= EDOK_DZ_DICT ?>"><code><?= EDOK_DZ_DICT ?></code></a>, z historią zmian.<?php endif; ?></p>
 
 <?php if ($spoza): ?>
 <section class="border border-warning bg-white p-3 mb-4" aria-labelledby="dzSpozaH">
