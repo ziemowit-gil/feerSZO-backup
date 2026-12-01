@@ -169,7 +169,7 @@ final class NoweHaslo
     private static function changeSso(array $p, bool $own, string $pw, string $by, bool $allowSame = false): array
     {
         $acc = self::ssoAccount($p, true);
-        if (!$acc) throw new RuntimeException('Nie masz jeszcze konta logowania jednokrotnego ani konta w chmurze plików. Napisz do Helpdesku IT — założymy je.');
+        if (!$acc) throw new RuntimeException('Nie masz jeszcze konta logowania jednokrotnego ani w chmurze plików. Założysz je na stronie ' . rtrim(APP_URL, '/') . '/dostep.');
         if ($own && !$allowSame && (string)($p['mailbox'] ?? '') !== '') {
             $same = NoweHasloCheck::sameAsMail((string)$p['mailbox'], $pw);
             if ($same === true) throw new RuntimeException('To hasło jest takie samo jak hasło do poczty. Hasło do poczty musi być inne — wpisz inne hasło.');

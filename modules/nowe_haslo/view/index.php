@@ -161,8 +161,7 @@ if ($noRandom) $mSel = 'own';
     <div>
       <h1 class="mt-title">Nowe hasło</h1>
       <p class="mt-lead"><?php if ($mode === 'user'): ?>Wybierz hasło i ustaw nowe. Bez kodu.
-        <?php else: ?>Tu zmienisz hasło do logowania jednokrotnego i chmury plików, hasło do poczty albo hasło do Microsoft 365 (Office). Najpierw potwierdzimy, że to Ty: danymi z umowy z Fundacją i kodem.
-        Przy haśle do poczty kod przychodzi SMS-em (a gdy nie mamy numeru, na prywatny e-mail), przy Microsoft 365 tylko SMS-em, przy haśle logowania jednokrotnego e-mailem.<?php endif; ?></p>
+        <?php else: ?>Zmienisz tu hasło do logowania jednokrotnego i chmury plików, do poczty albo do Microsoft 365. Najpierw potwierdzisz, że to Ty: danymi z umowy i kodem.<?php endif; ?></p>
     </div>
   </div>
 
@@ -183,14 +182,12 @@ if ($noRandom) $mSel = 'own';
 
   <?php if ($mode !== 'user'): ?>
   <div class="mt-note" role="note" style="border-left-color:var(--m-orange);margin-bottom:1.25rem"><i class="bi bi-shield-lock" aria-hidden="true" style="color:var(--m-orange)"></i>
-    <div><strong>Masz dwa hasła.</strong>
+    <div><strong>Każde konto ma swoje hasło.</strong>
       <ol class="nh-two">
-        <li><strong>Logowanie jednokrotne i chmura plików</strong> — jedno wspólne hasło.
-          Od <?= h(NoweHaslo::ONE_PASSWORD_FROM) ?> tym samym loginem i tym hasłem zalogujesz się do wszystkich aplikacji Fundacji.</li>
-        <li><strong>Poczta</strong> — osobne hasło. Musi być inne niż hasło logowania jednokrotnego. Sprawdzimy to przy zmianie.</li>
-      </ol>
-      <p style="margin:.4rem 0 0">Jeśli masz konto Microsoft 365 (Office), ma ono trzecie, osobne hasło. W Microsoft 365 Fundacji są Word, Excel, PowerPoint, Teams i OneDrive. Poczty tam nie ma.</p>
-      <p style="margin:.4rem 0 0">Gdy ktoś pozna jedno hasło, nie dostanie się do drugiego konta. Hasła nigdy nie wysyłamy e-mailem.</p></div></div>
+        <li>Logowanie jednokrotne i chmura plików: jedno hasło do wszystkich aplikacji Fundacji.</li>
+        <li>Poczta: inne hasło. Przy zmianie sprawdzimy, czy się różni.</li>
+        <li>Microsoft 365 (Word, Excel, PowerPoint, Teams, OneDrive), jeśli je masz: trzecie hasło. Poczty tam nie ma.</li>
+      </ol></div></div>
   <?php endif; ?>
 
   <?php if ($mode === 'none'): ?>
@@ -205,7 +202,7 @@ if ($noRandom) $mSel = 'own';
         <?= Router::csrfField() ?><input type="hidden" name="op" value="ident">
         <label class="dm-fld" for="nhIdent">Prywatny e-mail albo PESEL</label>
         <input class="dm-inp" id="nhIdent" name="ident" type="text" required autocomplete="off" spellcheck="false" aria-describedby="nhIdentHelp">
-        <p class="dm-help" id="nhIdentHelp">Ten sam, który podano w umowie z Fundacją. Prywatny e-mail — nie służbowy.</p>
+        <p class="dm-help" id="nhIdentHelp">Ten z umowy z Fundacją, nie służbowy.</p>
         <label class="dm-fld" for="nhAddr">Twój adres w domenie feer.org.pl</label>
         <input class="dm-inp" id="nhAddr" name="address" type="email" required autocomplete="email" spellcheck="false" aria-describedby="nhAddrHelp">
         <p class="dm-help" id="nhAddrHelp">Na przykład imie.nazwisko@feer.org.pl.</p>
@@ -213,8 +210,7 @@ if ($noRandom) $mSel = 'own';
       </form>
     </div>
     <div class="mt-note"><i class="bi bi-info-circle" aria-hidden="true"></i>
-      <div>Dane tylko porównujemy z tymi, które Fundacja już ma. Potem wybierzesz hasło i zamówisz kod: SMS-em na numer z SZO albo z umowy
-        albo e-mailem na adres, który znamy. Jeśli kod nie przyjdzie, napisz do Helpdesku IT.</div></div>
+      <div>Konto zawieszone, bez hasła po migracji albo jeszcze go nie masz? Przejdź do strony <a href="<?= h(APP_URL) ?>/dostep">Odzyskaj dostęp</a>.</div></div>
   </section>
 
   <?php else: ?>
@@ -235,7 +231,8 @@ if ($noRandom) $mSel = 'own';
           <p>Login do poczty: <strong><?= h($acc['mailbox']) ?></strong><?= $acc['mailbox'] === $acc['login'] ? ' — ten sam adres, ale inne hasło' : '' ?>.</p>
         <?php endif; ?>
         <?php if (!$acc['sso']): ?>
-          <p>Nie masz jeszcze konta logowania jednokrotnego ani konta w chmurze plików. Napisz do Helpdesku IT — założymy je.</p>
+          <p>Nie masz jeszcze konta logowania jednokrotnego ani w chmurze plików. Założysz je na stronie <?= $mode === 'user'
+              ? '<a href="' . h(APP_URL . '/sso/start') . '">Logowanie jednokrotne</a>' : '<a href="' . h(APP_URL . '/dostep') . '">Odzyskaj dostęp</a>' ?>.</p>
         <?php endif; ?>
         <?php if ($acc['mailbox'] === ''): ?>
           <p>Nie masz skrzynki pocztowej Fundacji, więc zmienisz tu tylko hasło logowania jednokrotnego.</p>
@@ -465,14 +462,14 @@ if ($noRandom) $mSel = 'own';
 </main>
 
 <aside class="nh-info" aria-labelledby="nhInfoH">
-  <h2 id="nhInfoH">Warto wiedzieć</h2>
+  <h2 id="nhInfoH">Na skróty</h2>
   <h3>Login</h3>
   <p><?php if ($acc && $mode === 'user'): ?><strong class="nh-info__login"><?= h($acc['login']) ?></strong><?php else: ?>Twój adres e-mail w Fundacji<?php endif; ?></p>
   <h3>Dobre hasło</h3>
   <p>Co najmniej <?= NoweHaslo::MIN_LEN ?> znaków, małe i wielkie litery oraz cyfra. Bez imienia, nazwiska i loginu.</p>
   <h3>Pomoc</h3>
-  <p>Coś nie działa? Napisz do <a href="<?= h(APP_URL . '/helpdesk/new.php') ?>">Helpdesku IT</a>.</p>
-  <p class="nh-info__alert">Nikt z Fundacji nie poprosi Cię o hasło. Nie podawaj go w e-mailu ani przez telefon.</p>
+  <p>Napisz do <a href="<?= h(APP_URL . '/helpdesk/new.php') ?>">Helpdesku IT</a>.</p>
+  <p class="nh-info__alert">Nikt z Fundacji nie poprosi Cię o hasło ani kod. Hasła nie wysyłamy e-mailem.</p>
 </aside>
 </div>
 
