@@ -25,6 +25,7 @@ final class ESignPublicController
             'turn'    => ESign::isTurn($x['envelope'], $x['signer']),
             'flash'   => $this->take(),
             'otpSent' => !empty($x['signer']['otp_hash']) && (int)$x['signer']['otp_expires'] > time(),
+            'correct' => (require_once __DIR__ . '/ESignCorrections.php') ? ESignCorrections::for($x['envelope']) : null,
         ]);
     }
 

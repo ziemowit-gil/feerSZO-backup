@@ -188,7 +188,7 @@ final class ESign
             $n = $i + 1;
             if ($name === '') throw new InvalidArgumentException("Podpisujący {$n}: podaj imię i nazwisko.");
             if (!filter_var($email, FILTER_VALIDATE_EMAIL)) throw new InvalidArgumentException("Podpisujący {$n} ({$name}): podaj poprawny adres e-mail — na niego idzie link do podpisu.");
-            $auth = ($s['auth'] ?? 'sms') === 'email' ? 'email' : 'sms';
+            $auth = ($s['auth'] ?? 'email') === 'sms' && self::smsEnabled() ? 'sms' : 'email';   // domyślnie e-mail; SMS tylko wyjątkowo i gdy włączony
             if ($auth === 'sms') {
                 $digits = preg_replace('/\D/', '', $phone);
                 if (strlen($digits) < 9) throw new InvalidArgumentException("Podpisujący {$n} ({$name}): do kodu SMS potrzebny jest numer telefonu.");
@@ -240,6 +240,46 @@ final class ESign
         return $link;
     }
 
+    /**
+     * Nowa wersja dokumentu w trakcie podpisywania (korekta danych): nowy PDF i skrót, złożone podpisy tracą ważność, wszyscy
+     * wracają do kolejki, a zaproszenia idą od nowa (najpierw pierwsza grupa). Linki poprzedniej wersji przestają działać.
+     * $exceptSignerId — ta osoba (np. ta, która właśnie poprawiła dane) dostaje nowy link bez e-maila; zwracamy go.
+     */
+    public static function replaceDocument(int $envId, string $pdf, array $details, ?int $exceptSignerId = null): string
+    {
+        $e = self::envelope($envId);
+        if (!$e || $e['status'] !== 'w_toku') throw new RuntimeException('Dokument nie jest w trakcie podpisywania.');
+        if (!str_starts_with($pdf, '%PDF-')) throw new RuntimeException('Nowa wersja dokumentu nie jest plikiem PDF.');
+        $rel = self::DIR . $envId . '/oryginal_' . bin2hex(random_bytes(6)) . '.pdf';
+        self::write($rel, $pdf);
+        $sha = hash('sha256', $pdf);
+        db_exec("UPDATE esign_envelopes SET original_path = ?, original_sha256 = ?, updated_at = ? WHERE id = ?", [$rel, $sha, self::now(), $envId]);
+        self::event($envId, null, 'nowa_wersja', $details + ['sha256_poprzedni' => (string)$e['original_sha256'], 'sha256' => $sha]);
+        foreach (self::signers($envId) as $s) {
+            if ($s['status'] === 'podpisal') self::event($envId, (int)$s['id'], 'podpis_uniewazniony', ['podpisano' => (string)$s['signed_at'], 'powod' => 'korekta danych w dokumencie']);
+        }
+        db_exec("UPDATE esign_signers SET status = 'czeka', token_hash = NULL, otp_hash = NULL, otp_tries = 0, otp_sent_at = NULL, signed_at = NULL, opened_at = NULL,
+                 doc_sha256 = NULL, sign_hash = NULL, ip = NULL, user_agent = NULL WHERE envelope_id = ?", [$envId]);
+        // zaproszenia dla pierwszej grupy; osoba, która poprawiła dane, dostaje link od razu (bez e-maila, żeby nie dostać dwóch linków)
+        $all = self::signers($envId);
+        $ord = $all ? min(array_map(fn($x) => (int)$x['ord'], $all)) : 0;
+        $link = '';
+        foreach ($all as $s) {
+            if ((int)$s['ord'] !== $ord) continue;
+            if ($exceptSignerId && (int)$s['id'] === $exceptSignerId) $link = self::invite((int)$s['id'], false);
+            else self::invite((int)$s['id']);
+        }
+        return $link;
+    }
+
+    /** Czy kody SMS są dostępne (ustawienie esign_sms_enabled = 1, przełącznik w /podpis/panel). Domyślnie wyłączone: kod idzie e-mailem. */
+    public static function smsEnabled(): bool
+    {
+        static $on = null;
+        if ($on === null) { try { $on = (string)(db_one("SELECT value FROM settings WHERE key_ = 'esign_sms_enabled'")['value'] ?? '') === '1'; } catch (\Throwable $e) { $on = false; } }
+        return $on;
+    }
+
     public static function signUrl(string $token): string { return rtrim(APP_URL, '/') . '/podpis/' . $token; }
     public static function verifyUrl(string $code): string { return rtrim(APP_URL, '/') . '/podpis/weryfikacja?kod=' . rawurlencode($code); }
 
@@ -277,6 +317,7 @@ final class ESign
     public static function sendOtp(array $env, array $signer, bool $viaEmail = false): string
     {
         if (!self::isTurn($env, $signer)) throw new RuntimeException('Teraz nie można podpisać tego dokumentu.');
+        if ($signer['auth'] === 'sms' && !self::smsEnabled() && filter_var((string)$signer['email'], FILTER_VALIDATE_EMAIL)) self::switchToEmail($env, $signer, 'kody SMS są chwilowo wyłączone');
         $switch = $viaEmail && $signer['auth'] === 'sms';
         if ($switch && !filter_var((string)$signer['email'], FILTER_VALIDATE_EMAIL)) throw new RuntimeException('Nie mamy Twojego adresu e-mail. Skontaktuj się z osobą, która wysłała dokument.');
         $since = time() - (int)($signer['otp_sent_at'] ?? 0);

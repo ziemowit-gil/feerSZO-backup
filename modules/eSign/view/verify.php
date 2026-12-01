@@ -14,8 +14,7 @@ $fmt = fn($d) => $d ? date('d.m.Y H:i:s', (int)strtotime((string)$d)) : '—';
   <button class="btn btn-primary" type="submit">Sprawdź</button></div>
   <?php if ($env): ?>
     <label class="form-label fw-semibold mt-3" for="sha">Skrót SHA-256 Twojego pliku (opcjonalnie)</label>
-    <input class="form-control font-monospace" type="text" id="sha" name="sha256" value="<?= h((string)($_GET['sha256'] ?? '')) ?>" aria-describedby="shaHelp">
-    <div id="shaHelp" class="form-text">Np. <code>shasum -a 256 plik.pdf</code> (macOS) albo <code>certutil -hashfile plik.pdf SHA256</code> (Windows).</div>
+    <input class="form-control font-monospace" type="text" id="sha" name="sha256" value="<?= h((string)($_GET['sha256'] ?? '')) ?>">
   <?php endif; ?>
 </div></form>
 

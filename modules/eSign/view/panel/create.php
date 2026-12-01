@@ -7,12 +7,12 @@ $contract = $contract ?? null;
 $rows = [];
 if ($contract && empty($old['signer']['name'])) {   // druga strona z umowy, potem osoba wysyłająca za organizację
     $cs = $contract['signer'];
-    $rows[] = ['name' => $cs['name'], 'email' => $cs['email'], 'phone' => $cs['phone'], 'auth' => $cs['phone'] !== '' ? 'sms' : 'email', 'ord' => 1, 'role' => '', 'user_id' => ''];
-    $rows[] = ['name' => $me['name'], 'email' => $me['email'], 'phone' => $me['phone'], 'auth' => $me['phone'] !== '' ? 'sms' : 'email', 'ord' => 2, 'role' => 'w imieniu organizacji', 'user_id' => $me['id']];
+    $rows[] = ['name' => $cs['name'], 'email' => $cs['email'], 'phone' => $cs['phone'], 'auth' => 'email', 'ord' => 1, 'role' => '', 'user_id' => ''];
+    $rows[] = ['name' => $me['name'], 'email' => $me['email'], 'phone' => $me['phone'], 'auth' => 'email', 'ord' => 2, 'role' => 'w imieniu organizacji', 'user_id' => $me['id']];
 }
 if (!empty($old['signer']['name'])) {
     foreach ($old['signer']['name'] as $i => $n) {
-        $rows[] = ['name' => $n, 'email' => $old['signer']['email'][$i] ?? '', 'phone' => $old['signer']['phone'][$i] ?? '', 'auth' => $old['signer']['auth'][$i] ?? 'sms',
+        $rows[] = ['name' => $n, 'email' => $old['signer']['email'][$i] ?? '', 'phone' => $old['signer']['phone'][$i] ?? '', 'auth' => $old['signer']['auth'][$i] ?? 'email',
                    'ord' => $old['signer']['ord'][$i] ?? 1, 'role' => $old['signer']['role'][$i] ?? '', 'user_id' => $old['signer']['user_id'][$i] ?? ''];
     }
 }

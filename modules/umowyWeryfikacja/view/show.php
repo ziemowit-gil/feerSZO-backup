@@ -41,6 +41,19 @@ $fmt = fn($d) => $d ? date('d.m.Y H:i', (int)strtotime((string)$d)) : '';
     <p class="text-secondary">Umowa nie została jeszcze wysłana do podpisu.</p>
   <?php endif; ?>
 
+  <?php require_once dirname(__DIR__) . '/lib/WeryfikacjaCorrection.php'; $kor = WeryfikacjaCorrection::history((int)$row['id']); if ($kor): ?>
+  <section class="mb-3" aria-labelledby="hKor">
+    <h2 class="h5" id="hKor">Historia korekt danych</h2>
+    <ul class="list-group">
+      <?php foreach ($kor as $k): ?>
+        <li class="list-group-item"><div class="small"><b><?= h($k['kto']) ?></b> (<?= h($k['kto_rola']) ?>), <?= h($fmt($k['created_at'])) ?><?= $k['ip'] ? ' · IP ' . h($k['ip']) : '' ?></div>
+          <ul class="small mb-0"><?php foreach ((json_decode((string)$k['zmiany'], true) ?: []) as $z): ?><li><?= h($z['etykieta']) ?>: „<?= h($z['bylo']) ?>” → „<?= h($z['jest']) ?>”</li><?php endforeach; ?></ul></li>
+      <?php endforeach; ?>
+    </ul>
+    <p class="small text-secondary mt-1">Po każdej korekcie powstaje nowa wersja dokumentu, a wcześniejsze podpisy tracą ważność.</p>
+  </section>
+  <?php endif; ?>
+
   <?php if ($row['status'] === 'podpisana'):
     $old = $_SESSION['wuOld'] ?? []; unset($_SESSION['wuOld']);
     $aCls = ['aktywne' => 'success', 'do podpisu' => 'primary', 'odwolane' => 'secondary', 'anulowane' => 'secondary']; ?>

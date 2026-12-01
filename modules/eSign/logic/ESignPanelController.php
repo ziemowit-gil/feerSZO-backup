@@ -150,6 +150,19 @@ final class ESignPanelController
         return $this->toShow($id);
     }
 
+    /** Administrator: kody SMS włączone / wyłączone (domyślnie wyłączone — kod idzie e-mailem). */
+    public function smsToggle(): ?string
+    {
+        if (!is_admin()) { $this->flash('danger', 'Tylko administrator.'); header('Location: ' . route('esign.index'), true, 303); return null; }
+        $on = ($_POST['on'] ?? '') === '1' ? '1' : '0';
+        if (db_one("SELECT 1 FROM settings WHERE key_ = 'esign_sms_enabled'")) db_exec("UPDATE settings SET value = ? WHERE key_ = 'esign_sms_enabled'", [$on]);
+        else db_exec("INSERT INTO settings (key_, value) VALUES ('esign_sms_enabled', ?)", [$on]);
+        if (function_exists('audit_log')) { try { audit_log('esign.sms_toggle', ['on' => $on]); } catch (\Throwable $e) {} }
+        $this->flash('success', $on === '1' ? 'Kody SMS włączone. Domyślnie kod nadal idzie e-mailem, SMS można wybrać przy osobie.' : 'Kody SMS wyłączone. Wszystkie kody idą e-mailem.');
+        header('Location: ' . route('esign.index'), true, 303);
+        return null;
+    }
+
     // ── pomocnicze ──
 
     /** Wiersze podpisujących z formularza (tablice signer[name][], …). */

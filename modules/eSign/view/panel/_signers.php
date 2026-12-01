@@ -5,19 +5,20 @@
  * Pola: signer[name][], signer[email][], signer[phone][], signer[auth][], signer[ord][], signer[role][], signer[user_id][].
  */
 $rows = $rows ?? [];
-if (!$rows) $rows = [['name' => '', 'email' => '', 'phone' => '', 'auth' => 'sms', 'ord' => 1, 'role' => '', 'user_id' => '']];
-$esRow = static function (array $r, int $i): string {
+if (!$rows) $rows = [['name' => '', 'email' => '', 'phone' => '', 'auth' => 'email', 'ord' => 1, 'role' => '', 'user_id' => '']];
+$esSms = ESign::smsEnabled();
+$esRow = static function (array $r, int $i) use ($esSms): string {
     $v = fn($k, $d = '') => h((string)($r[$k] ?? $d));
-    $auth = ($r['auth'] ?? 'sms') === 'email' ? 'email' : 'sms';
+    $auth = ($r['auth'] ?? 'email') === 'sms' && $esSms ? 'sms' : 'email';
     return '<fieldset class="es-row border rounded p-2 mb-2" data-row>'
         . '<legend class="float-none w-auto px-1 fs-6 mb-0 fw-semibold">Osoba <span data-n>' . ($i + 1) . '</span></legend>'
         . '<input type="hidden" name="signer[user_id][]" value="' . $v('user_id') . '">'
         . '<div class="row g-2">'
         . '<div class="col-md-4"><label class="form-label small mb-0" for="es-n' . $i . '">Imię i nazwisko</label><input class="form-control form-control-sm" id="es-n' . $i . '" name="signer[name][]" value="' . $v('name') . '" autocomplete="off"></div>'
         . '<div class="col-md-4"><label class="form-label small mb-0" for="es-e' . $i . '">E-mail (link do podpisu)</label><input type="email" class="form-control form-control-sm" id="es-e' . $i . '" name="signer[email][]" value="' . $v('email') . '" autocomplete="off"></div>'
-        . '<div class="col-md-4"><label class="form-label small mb-0" for="es-p' . $i . '">Telefon (kod SMS)</label><input type="tel" class="form-control form-control-sm" id="es-p' . $i . '" name="signer[phone][]" value="' . $v('phone') . '" autocomplete="off"></div>'
+        . '<div class="col-md-4"><label class="form-label small mb-0" for="es-p' . $i . '">Telefon (nieobowiązkowy)</label><input type="tel" class="form-control form-control-sm" id="es-p' . $i . '" name="signer[phone][]" value="' . $v('phone') . '" autocomplete="off"></div>'
         . '<div class="col-md-4"><label class="form-label small mb-0" for="es-r' . $i . '">Rola w dokumencie (opcjonalnie)</label><input class="form-control form-control-sm" id="es-r' . $i . '" name="signer[role][]" value="' . $v('role') . '" placeholder="np. Zleceniobiorca, Prezes Zarządu"></div>'
-        . '<div class="col-6 col-md-3"><label class="form-label small mb-0" for="es-a' . $i . '">Kod potwierdzenia</label><select class="form-select form-select-sm" id="es-a' . $i . '" name="signer[auth][]"><option value="sms"' . ($auth === 'sms' ? ' selected' : '') . '>SMS</option><option value="email"' . ($auth === 'email' ? ' selected' : '') . '>E-mail</option></select></div>'
+        . '<div class="col-6 col-md-3"><label class="form-label small mb-0" for="es-a' . $i . '">Kod potwierdzenia</label><select class="form-select form-select-sm" id="es-a' . $i . '" name="signer[auth][]"><option value="email"' . ($auth === 'email' ? ' selected' : '') . '>E-mail</option><option value="sms"' . ($auth === 'sms' ? ' selected' : '') . ($esSms ? '' : ' disabled') . '>SMS' . ($esSms ? ' (wyjątkowo)' : ' (chwilowo niedostępny)') . '</option></select></div>'
         . '<div class="col-6 col-md-2"><label class="form-label small mb-0" for="es-o' . $i . '">Kolejność</label><input type="number" min="1" max="20" class="form-control form-control-sm" id="es-o' . $i . '" name="signer[ord][]" value="' . $v('ord', '1') . '"></div>'
         . '<div class="col-md-3 d-flex align-items-end"><button type="button" class="btn btn-outline-danger btn-sm" data-del>Usuń osobę</button></div>'
         . '</div></fieldset>';
@@ -72,7 +73,7 @@ $esRow = static function (array $r, int $i): string {
     box.querySelectorAll('input[name="signer[ord][]"]').forEach(function (o) { maxOrd = Math.max(maxOrd, parseInt(o.value || '1', 10)); });
     var hasOther = Array.prototype.some.call(box.querySelectorAll('input[name="signer[name][]"]'), function (i) { return i.value.trim() !== ''; });
     window.esignAddSigner({ name: b.dataset.name, email: b.dataset.email, phone: b.dataset.phone, user_id: b.dataset.id,
-      role: 'w imieniu organizacji', auth: b.dataset.phone ? 'sms' : 'email', ord: hasOther ? maxOrd + 1 : 1 });
+      role: 'w imieniu organizacji', auth: 'email', ord: hasOther ? maxOrd + 1 : 1 });
   });
   box.addEventListener('click', function (ev) {
     var d = ev.target.closest('[data-del]'); if (!d) return;

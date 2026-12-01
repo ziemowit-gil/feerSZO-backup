@@ -180,7 +180,7 @@ $css = str_replace('body{', '.cw-doc{', preg_replace('/\.dg-page\{[^}]*\}/', '.d
     var name = pick(/v\[(imie_nazwisko|.*_nazwa|strona|nazwa|.*nazwisko.*)\]/i), email = pick(/mail/i), phone = pick(/tel/i);
     var msg = document.getElementById('cwFromFieldsMsg');
     if (!name && !email) { msg.textContent = 'W polach umowy nie ma imienia i nazwiska ani e-maila — wpisz osobę ręcznie.'; return; }
-    window.esignAddSigner({ name: name, email: email, phone: phone, auth: phone ? 'sms' : 'email', ord: 1, role: '' });
+    window.esignAddSigner({ name: name, email: email, phone: phone, auth: 'email', ord: 1, role: '' });
     msg.textContent = 'Dodano: ' + (name || email) + '. Sprawdź dane.';
   });
 

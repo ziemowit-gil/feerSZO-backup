@@ -13,8 +13,14 @@ $cls = ['w_toku' => 'primary', 'podpisana' => 'success', 'odrzucona' => 'danger'
       <a class="btn btn-primary btn-sm" href="<?= h(route('esign.create')) ?>"><i class="bi bi-upload" aria-hidden="true"></i> Wyślij PDF do podpisu</a>
     </div>
   </div>
-  <p class="text-secondary">Podpis w formie dokumentowej: osoby dostają link e-mailem i potwierdzają podpis kodem SMS albo e-mail. Po ostatnim podpisie system dołącza kartę podpisów i opatruje PDF pieczęcią systemową.</p>
+  <p class="text-secondary">Podpis w formie dokumentowej: osoby dostają link e-mailem i potwierdzają podpis kodem z e-maila (SMS tylko wyjątkowo). Po ostatnim podpisie system dołącza kartę podpisów i opatruje PDF pieczęcią systemową.</p>
   <?php if ($flash): ?><div class="alert alert-<?= h($flash['type']) ?> small" role="<?= $flash['type'] === 'danger' ? 'alert' : 'status' ?>"><?= h($flash['msg']) ?></div><?php endif; ?>
+  <?php if (is_admin()): $smsOn = ESign::smsEnabled(); ?>
+  <form method="post" action="<?= h(route('esign.sms')) ?>" class="d-flex flex-wrap align-items-center gap-2 small mb-3 p-2 border rounded bg-light"><?= Router::csrfField() ?>
+    <span>Kody do podpisu idą e-mailem. Kody SMS: <b><?= $smsOn ? 'włączone (wybierane przy osobie)' : 'wyłączone' ?></b>.</span>
+    <input type="hidden" name="on" value="<?= $smsOn ? '0' : '1' ?>"><button class="btn btn-outline-secondary btn-sm"><?= $smsOn ? 'Wyłącz SMS' : 'Włącz SMS' ?></button>
+  </form>
+  <?php endif; ?>
   <form method="get" action="<?= h(route('esign.index')) ?>" class="d-flex flex-wrap gap-2 align-items-end mb-3">
     <div><label class="form-label small mb-0" for="f-q">Szukaj</label><input class="form-control form-control-sm" id="f-q" name="q" value="<?= h($q) ?>" placeholder="tytuł, numer, osoba"></div>
     <div><label class="form-label small mb-0" for="f-st">Stan</label><select class="form-select form-select-sm" id="f-st" name="status"><option value="">wszystkie</option>

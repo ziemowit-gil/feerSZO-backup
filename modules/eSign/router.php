@@ -15,6 +15,7 @@ require_once dirname(__DIR__) . '/router/lib/Router.php';
 require_once __DIR__ . '/logic/ESign.php';
 require_once __DIR__ . '/logic/ESignPanelController.php';
 require_once __DIR__ . '/logic/ESignPublicController.php';
+require_once __DIR__ . '/logic/ESignCorrectController.php';
 
 $r = new Router('/modules/eSign/router.php', 'path', rtrim(APP_URL, '/'));
 
@@ -30,6 +31,9 @@ $r->group(['auth', 'role:admin,editor'], function (Router $r) {
     $r->post('/podpis/panel/{id}/anuluj',        [ESignPanelController::class, 'cancel'])->name('esign.cancel');
     $r->post('/podpis/panel/{id}/podpisz',       [ESignPanelController::class, 'signSelf'])->name('esign.signSelf');
     $r->post('/podpis/panel/{id}/odbuduj',       [ESignPanelController::class, 'rebuild'])->name('esign.rebuild');
+    $r->post('/podpis/panel/kody-sms',           [ESignPanelController::class, 'smsToggle'])->name('esign.sms');
+    $r->get('/podpis/panel/{id}/koryguj',        [ESignCorrectController::class, 'panelForm'])->name('esign.panelCorrect');
+    $r->post('/podpis/panel/{id}/koryguj',       [ESignCorrectController::class, 'panelSave']);
 });
 
 $r->get('/podpis/{token}',           [ESignPublicController::class, 'show'])->name('esign.sign');
@@ -37,5 +41,7 @@ $r->get('/podpis/{token}/pdf',       [ESignPublicController::class, 'pdf'])->nam
 $r->post('/podpis/{token}/kod',      [ESignPublicController::class, 'otp'])->name('esign.otp');
 $r->post('/podpis/{token}/podpisz',  [ESignPublicController::class, 'sign'])->name('esign.doSign');
 $r->post('/podpis/{token}/odrzuc',   [ESignPublicController::class, 'decline'])->name('esign.decline');
+$r->get('/podpis/{token}/koryguj',   [ESignCorrectController::class, 'publicForm'])->name('esign.correct');
+$r->post('/podpis/{token}/koryguj',  [ESignCorrectController::class, 'publicSave']);
 
 $r->dispatch();

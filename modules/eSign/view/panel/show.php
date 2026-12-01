@@ -7,7 +7,7 @@ $cls = ['w_toku' => 'primary', 'podpisana' => 'success', 'odrzucona' => 'danger'
 $scls = ['podpisal' => 'success', 'odrzucil' => 'danger', 'zaproszony' => 'primary', 'otworzyl' => 'info', 'czeka' => 'secondary'];
 $names = []; foreach ($signers as $s) $names[(int)$s['id']] = $s['name'];
 $evLabel = ['utworzono' => 'Utworzono', 'zaproszenie' => 'Wysłano zaproszenie', 'link_dla_zalogowanego' => 'Podpis z panelu SZO', 'otwarto' => 'Otwarto dokument',
-            'kod_wyslany' => 'Wysłano kod', 'kod_bledny' => 'Błędny kod', 'zmiana_kanalu' => 'Kod przełączony z SMS na e-mail', 'podpisano' => 'Podpisano', 'odrzucono' => 'Odrzucono', 'anulowano' => 'Anulowano',
+            'kod_wyslany' => 'Wysłano kod', 'kod_bledny' => 'Błędny kod', 'zmiana_kanalu' => 'Kod przełączony z SMS na e-mail', 'nowa_wersja' => 'Korekta danych: nowa wersja dokumentu', 'podpis_uniewazniony' => 'Podpis unieważniony po korekcie', 'podpisano' => 'Podpisano', 'odrzucono' => 'Odrzucono', 'anulowano' => 'Anulowano',
             'wygasla' => 'Upłynął termin', 'wszyscy_podpisali' => 'Wszyscy podpisali', 'dokument_koncowy' => 'Dokument końcowy z pieczęcią', 'pieczec_blad' => 'Błąd pieczęci',
             'finalizacja_blad' => 'Błąd składania dokumentu', 'wyslano_egzemplarze' => 'Wysłano egzemplarze'];
 $seal = $e['seal_info'] ? json_decode((string)$e['seal_info'], true) : null;
@@ -27,6 +27,9 @@ $seal = $e['seal_info'] ? json_decode((string)$e['seal_info'], true) : null;
       </div>
     </div>
     <div class="d-flex flex-wrap gap-2">
+      <?php require_once dirname(__DIR__, 2) . '/logic/ESignCorrections.php'; if (ESignCorrections::for($e)): ?>
+        <a class="btn btn-outline-primary btn-sm" href="<?= h(route('esign.panelCorrect', ['id' => (int)$e['id']])) ?>"><i class="bi bi-pencil-square" aria-hidden="true"></i> Koryguj dane</a>
+      <?php endif; ?>
       <?php if ($mine): ?>
         <form method="post" action="<?= h(route('esign.signSelf', ['id' => (int)$e['id']])) ?>"><?= Router::csrfField() ?><button class="btn btn-primary btn-sm"><i class="bi bi-pen" aria-hidden="true"></i> Podpisz teraz</button></form>
       <?php endif; ?>
@@ -70,7 +73,7 @@ $seal = $e['seal_info'] ? json_decode((string)$e['seal_info'], true) : null;
         <?php foreach ($events as $ev): $d = json_decode((string)$ev['details'], true) ?: []; ?>
           <li class="border-start border-2 ps-2 mb-2"><b><?= h($evLabel[$ev['event']] ?? $ev['event']) ?></b><?= $ev['signer_id'] ? ' — ' . h($names[(int)$ev['signer_id']] ?? '') : '' ?>
             <span class="text-secondary"><?= h($fmt($ev['at'])) ?><?= $ev['ip'] && $ev['ip'] !== 'cli' ? ' · IP ' . h($ev['ip']) : '' ?></span>
-            <?php $show = array_intersect_key($d, array_flip(['kanal', 'do', 'powod', 'blad', 'przez', 'adresatow'])); if ($show): ?><div class="text-secondary"><?= h(implode(' · ', array_map(fn($k, $v) => $k . ': ' . (is_scalar($v) ? $v : json_encode($v)), array_keys($show), $show))) ?></div><?php endif; ?>
+            <?php $show = array_intersect_key($d, array_flip(['kanal', 'do', 'powod', 'blad', 'przez', 'rola', 'adresatow', 'zmiany'])); if ($show): ?><div class="text-secondary"><?= h(implode(' · ', array_map(fn($k, $v) => $k . ': ' . (is_scalar($v) ? $v : (is_array($v) && array_is_list($v) ? implode('; ', $v) : json_encode($v, JSON_UNESCAPED_UNICODE))), array_keys($show), $show))) ?></div><?php endif; ?>
           </li>
         <?php endforeach; ?>
       </ol>
