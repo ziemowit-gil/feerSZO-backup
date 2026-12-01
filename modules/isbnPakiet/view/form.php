@@ -33,6 +33,7 @@ $choice = function (string $k, array $o = []) use ($C, $O, $raw, $inv, $err, $la
     $other = !in_array($k, ['plec', 'rok'], true);
     $req = $C::FIELDS[$k][1];
     $cur = $raw[$k] ?? ($type === 'checks' ? [] : '');
+    foreach ($o['labels'] ?? [] as $c => $l) if (isset($opts[$c])) $opts[$c] = $l;   // etykieta w kreatorze ≠ tekst w PDF
     $otherVal = h((string)($raw[$k . '_inne'] ?? ''));
     $otherPh = h($o['other'] ?? 'Wpisz własną odpowiedź');
     $otherInput = fn(string $id) => '<input class="form-control form-control-sm mt-1" type="text" id="' . $id . '" name="' . $k . '_inne" value="' . $otherVal . '" maxlength="600" aria-label="'
@@ -91,8 +92,9 @@ $head = fn(string $id) => '<h2 class="h5" id="s-' . $id . '-h" tabindex="-1">Kro
 </style></head><body class="bg-body-tertiary">
 <header class="bg-primary text-white py-2 px-3"><b>Fundacja FEER</b> <span class="opacity-75 small">· wniosek o nadanie ISBN</span></header>
 <main id="main" class="container py-4" style="max-width:860px">
-  <h1 class="h3 mb-1">Pakiet dokumentów w sprawie nadania ISBN</h1>
-  <p class="text-body-secondary">Odpowiedz na kilka pytań. Dane wpisujesz raz, a kreator wstawi je do wszystkich trzech części pakietu: oświadczenia o prawach, prośby do Fundacji i wniosku do Biblioteki Narodowej. Na końcu pobierzesz PDF, podpiszesz go i wyślesz skan.</p>
+  <h1 class="h3 mb-1">Wniosek o numer ISBN</h1>
+  <p class="mb-2">Odpowiesz na kilka pytań, a kreator przygotuje komplet dokumentów do podpisu. Zajmie to około 5 minut.</p>
+  <p class="small text-body-secondary mb-3">Masz już podpisane dokumenty? <a href="#s-wyslij" data-go="s-wyslij">Przejdź od razu do wysyłki skanu</a>.</p>
 
   <?php if ($errors): ?>
     <div class="alert alert-danger" role="alert" id="swErrors" tabindex="-1"><b>Popraw zaznaczone pola:</b>
@@ -110,57 +112,66 @@ $head = fn(string $id) => '<h2 class="h5" id="s-' . $id . '-h" tabindex="-1">Kro
 
     <section class="card mb-3 sw-step" id="s-ty" aria-labelledby="s-ty-h"><div class="card-body">
       <?= $head('ty') ?>
-      <p class="small text-body-secondary">Te dane powtarzają się w oświadczeniu, prośbie i wniosku.</p>
-      <?= $choice('plec', ['inline' => 1]) ?>
+      <p class="small text-body-secondary">Wpiszesz je raz, a my wstawimy je do wszystkich dokumentów.</p>
+      <?= $choice('plec', ['inline' => 1, 'hint' => 'Od tego zależy, czy w dokumentach będzie „autorka” czy „autor”.']) ?>
       <?= $text('imie_nazwisko', ['ac' => 'name']) ?>
       <?= $text('adres', ['ac' => 'street-address', 'hint' => 'Ulica, numer, kod pocztowy, miejscowość.']) ?>
       <div class="row">
         <?= $text('email', ['type' => 'email', 'ac' => 'email', 'check' => 'email', 'wrap' => 'col-md-6']) ?>
         <?= $text('telefon', ['type' => 'tel', 'ac' => 'tel', 'check' => 'phone', 'wrap' => 'col-md-6']) ?>
       </div>
-      <?= $text('miejscowosc', ['wrap' => 'col-md-6', 'hint' => 'Trafi do „…, dnia”. Data to dzień pobrania PDF.']) ?>
+      <?= $text('miejscowosc', ['wrap' => 'col-md-6', 'hint' => 'Wpiszemy ją obok daty. Datą będzie dzień pobrania PDF.']) ?>
       <?= $nav('ty', null, 'pub') ?>
     </div></section>
 
     <section class="card mb-3 sw-step" id="s-pub" aria-labelledby="s-pub-h"><div class="card-body">
       <?= $head('pub') ?>
-      <p class="small text-body-secondary">Tytuł, wydanie, język, rok i formaty trafią do wszystkich części.</p>
+      <p class="small text-body-secondary">Dane książki, dla której chcesz numer ISBN.</p>
       <?= $text('tytul') ?>
       <?= $text('podtytul') ?>
-      <?= $text('autorzy', ['hint' => 'Jeśli książkę napisało kilka osób: imiona i nazwiska pozostałych, po przecinku. Ciebie dopiszemy sami.']) ?>
+      <?= $text('autorzy', ['hint' => 'Wpisz tylko pozostałe osoby, po przecinku. Ciebie dopiszemy sami. Jeśli piszesz sama lub sam, zostaw puste.']) ?>
       <div class="row">
         <?= $choice('wydanie', ['wrap' => 'col-md-6', 'other' => 'Np. Wydanie IV']) ?>
         <?= $choice('jezyk', ['wrap' => 'col-md-6', 'other' => 'Np. hiszpański']) ?>
         <?= $choice('rok', ['wrap' => 'col-md-6']) ?>
         <?= $text('miejsce', ['wrap' => 'col-md-6']) ?>
       </div>
-      <?= $choice('postacie', ['hint' => 'Zaznacz wszystkie. Każda postać dostaje własny numer ISBN.', 'otherLabel' => 'Inna postać', 'other' => 'Np. e-book DOCX (każda w osobnym wierszu albo po średniku)']) ?>
-      <?= $choice('dystrybucja', ['hint' => 'Zaznacz wszystkie, które planujesz.']) ?>
+      <?= $choice('postacie', ['hint' => 'Możesz zaznaczyć kilka. Każda wersja dostaje osobny numer ISBN.', 'otherLabel' => 'Inna', 'other' => 'Np. e-book DOCX']) ?>
+      <?= $choice('dystrybucja', ['hint' => 'Możesz zaznaczyć kilka.']) ?>
       <?= $nav('pub', 'ty', 'prawa') ?>
     </div></section>
 
     <section class="card mb-3 sw-step" id="s-prawa" aria-labelledby="s-prawa-h"><div class="card-body">
       <?= $head('prawa') ?>
-      <p class="small text-body-secondary">Te odpowiedzi trafią do oświadczenia o prawach do publikacji (Część I).</p>
+      <p class="small text-body-secondary">Te odpowiedzi trafią do oświadczenia o prawach autorskich. Najczęstsze odpowiedzi są już zaznaczone. Jeśli masz wątpliwości, napisz o nich w uwagach przy wysyłce skanu.</p>
       <?= $choice('podstawa') ?>
       <?= $choice('zakres') ?>
-      <?= $choice('wyjatki', ['otherLabel' => 'Tak, opiszę', 'other' => 'Opisz okoliczności']) ?>
+      <?= $choice('wyjatki', ['inline' => 1, 'labels' => ['brak' => 'Nie'], 'otherLabel' => 'Tak, opiszę', 'other' => 'Co i dlaczego?']) ?>
       <?= $choice('cudze') ?>
-      <?= $choice('zastrzezenie', ['otherLabel' => 'Tak, opiszę', 'other' => 'Np. wydanie elektroniczne ma ISBN nadany przez innego wydawcę']) ?>
-      <?= $text('zalacznik', ['hint' => 'Np. umowa wydawnicza, zgody współautorów. Zostaw puste, jeśli nie ma.']) ?>
-      <?= $nav('prawa', 'pub', 'pdf', 'Sprawdź dane') ?>
+      <?= $choice('zastrzezenie', ['inline' => 1, 'labels' => ['brak' => 'Nie'], 'otherLabel' => 'Tak, opiszę', 'other' => 'Np. e-book ma już ISBN od innego wydawcy']) ?>
+      <?= $text('zalacznik', ['hint' => 'Np. umowa wydawnicza albo zgody współautorów. Jeśli nic nie dołączasz, zostaw puste.']) ?>
+      <?= $nav('prawa', 'pub', 'pdf', 'Sprawdź i pobierz') ?>
     </div></section>
 
     <section class="card mb-3 sw-step" id="s-pdf" aria-labelledby="s-pdf-h"><div class="card-body">
       <?= $head('pdf') ?>
-      <dl class="row mb-3" id="swSummary"><dd class="col-12 text-body-secondary">Podsumowanie pojawi się po przejściu kroków.</dd></dl>
-      <div class="alert alert-info small"><b>Co dalej:</b> wydrukuj PDF, podpisz Część I i Część II (czytelnie), zeskanuj albo sfotografuj podpisane strony i wyślij je w następnym kroku. Część III podpisuje Fundacja.</div>
-      <p class="small text-body-secondary">Danych z kreatora nie zapisujemy. PDF powstaje od razu i trafia tylko do Ciebie.</p>
+      <p class="small text-body-secondary mb-2">Sprawdź, czy wszystko się zgadza. Błąd poprawisz przyciskiem „Zmień”.</p>
+      <div id="swSummary" class="mb-3"><p class="text-body-secondary">Podsumowanie pojawi się po przejściu kroków.</p></div>
+      <h3 class="h6">Co dalej</h3>
+      <ol class="small mb-3">
+        <li>Pobierz PDF i wydrukuj go.</li>
+        <li>Czytelnie podpisz Część I (oświadczenie) i Część II (prośbę). Części III nie podpisujesz, zrobi to Fundacja.</li>
+        <li>Zeskanuj podpisane strony albo zrób im zdjęcia telefonem i odeślij je w kroku 5.</li>
+        <li>Oryginały wyślij pocztą.</li>
+      </ol>
+      <div class="alert alert-warning border-2 small mb-3" role="note"><b><i class="bi bi-envelope-paper" aria-hidden="true"></i> Ważne: wyślij też oryginały pocztą.</b> Dzięki skanowi zaczniemy od razu, ale podpisane dokumenty na papierze musimy mieć w archiwum Fundacji. Wyślij je na adres:<br>
+        <span class="d-inline-block mt-1 fw-semibold">Fundacja Edukacji Empatii Rozwoju „FEER”<br>ul. Zamknięta 10/1.5<br>30-554 Kraków</span></div>
+      <p class="small text-body-secondary">Danych z kreatora nie przechowujemy. PDF tworzy się od razu i pobierasz go tylko Ty.</p>
       <div class="d-flex flex-wrap justify-content-between gap-2">
         <button type="button" class="btn btn-outline-secondary sw-stepnav d-none" data-go="s-prawa"><i class="bi bi-arrow-left" aria-hidden="true"></i> Wstecz</button>
         <button type="submit" class="btn btn-primary btn-lg"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> Pobierz PDF do podpisu</button>
       </div>
-      <p class="mt-3 mb-0 sw-stepnav d-none"><button type="button" class="btn btn-link p-0" data-go="s-wyslij">Mam już podpisane dokumenty — przejdź do wysyłki skanu</button></p>
+      <p class="mt-3 mb-0 sw-stepnav d-none"><button type="button" class="btn btn-link p-0" data-go="s-wyslij">Mam już podpisane dokumenty, przejdź do wysyłki</button></p>
     </div></section>
   </form>
 
@@ -169,11 +180,19 @@ $head = fn(string $id) => '<h2 class="h5" id="s-' . $id . '-h" tabindex="-1">Kro
     <div class="card-body">
       <?= $head('wyslij') ?>
       <?php if ($sent): ?>
-        <div class="alert alert-success" role="status" tabindex="-1" id="sentOk"><b>Wysłano.</b> Skan trafił do Fundacji<?= $rpwNr !== '' ? ' i został zarejestrowany jako przesyłka <b>' . h($rpwNr) . '</b>' : '' ?>. Odezwiemy się na podany adres e-mail.</div>
+        <div class="alert alert-success" role="status" tabindex="-1" id="sentOk"><b>Dziękujemy, skan dotarł do Fundacji.</b>
+          <?php if ($rpwNr !== ''): ?><span class="d-block mt-2">Numer Twojej sprawy: <b class="fs-5 font-monospace"><?= h($rpwNr) ?></b>. Podawaj go, gdy będziesz do nas pisać.</span><?php endif; ?>
+          <span class="d-block mt-2">Potwierdzenie wysłaliśmy na Twój e-mail. Napiszemy do Ciebie, gdy złożymy wniosek o ISBN.</span></div>
+        <?= str_replace('Ważne: wyślij też oryginały pocztą.', 'Nie zapomnij o oryginałach.', '<div class="alert alert-warning border-2 small mb-3" role="note"><b><i class="bi bi-envelope-paper" aria-hidden="true"></i> Ważne: wyślij też oryginały pocztą.</b> Dzięki skanowi zaczniemy od razu, ale podpisane dokumenty na papierze musimy mieć w archiwum Fundacji. Wyślij je na adres:<br>
+        <span class="d-inline-block mt-1 fw-semibold">Fundacja Edukacji Empatii Rozwoju „FEER”<br>ul. Zamknięta 10/1.5<br>30-554 Kraków</span></div>') ?>
       <?php endif; ?>
       <?php if ($sendErr !== ''): ?>
         <div class="alert alert-danger" role="alert" tabindex="-1" id="sendErr"><?= h($sendErr) ?></div>
       <?php endif; ?>
+      <div class="alert alert-info small" id="swAfterPdf" role="status" hidden><b>PDF się pobiera.</b> Wydrukuj go i podpisz Część I i II. Skan możesz wysłać od razu albo później: wróć wtedy na tę stronę i kliknij „Masz już podpisane dokumenty?”.</div>
+      <?php if (!$sent): ?><p class="small text-body-secondary">Dodaj skan albo zdjęcia podpisanych Części I i II. Imię, e-mail i tytuł uzupełnimy z kreatora, jeśli wypełniasz go w tej przeglądarce.</p><?php endif; ?>
+      <div class="s-fields"<?= $sent ? ' hidden' : '' ?>>
+      <input type="hidden" name="s_dane" id="s-dane" value="">
       <div class="row">
         <div class="mb-3 col-md-6"><label class="form-label fw-semibold" for="s-imie">Imię i nazwisko <span class="text-danger" aria-hidden="true">*</span><span class="visually-hidden"> (wymagane)</span></label>
           <input class="form-control" id="s-imie" name="s_imie" required maxlength="200" autocomplete="name" value="<?= h((string)($sv['s_imie'] ?? '')) ?>"></div>
@@ -184,17 +203,19 @@ $head = fn(string $id) => '<h2 class="h5" id="s-' . $id . '-h" tabindex="-1">Kro
         <input class="form-control" id="s-tytul" name="s_tytul" maxlength="300" value="<?= h((string)($sv['s_tytul'] ?? '')) ?>"></div>
       <div class="mb-3 col-md-6"><label class="form-label fw-semibold" for="s-znak">Znak pakietu <span class="fw-normal text-body-secondary small">(nieobowiązkowe)</span></label>
         <input class="form-control font-monospace" id="s-znak" name="s_znak" maxlength="60" value="<?= h((string)($sv['s_znak'] ?? $znak)) ?>" aria-describedby="h-znak">
-        <div class="form-text" id="h-znak">Kod spod kodu kreskowego w stopce PDF. Wpisze się sam, jeśli PDF był pobrany w tej przeglądarce.</div></div>
-      <div class="mb-3"><label class="form-label fw-semibold" for="s-skan">Skan lub zdjęcia podpisanych stron <span class="text-danger" aria-hidden="true">*</span><span class="visually-hidden"> (wymagane)</span></label>
+        <div class="form-text" id="h-znak">Znajdziesz go w stopce PDF pod kodem kreskowym. Jeśli pobierałeś PDF w tej przeglądarce, wpisze się sam.</div></div>
+      <div class="mb-3"><label class="form-label fw-semibold" for="s-skan">Skan albo zdjęcia podpisanych stron <span class="text-danger" aria-hidden="true">*</span><span class="visually-hidden"> (wymagane)</span></label>
         <input class="form-control" type="file" id="s-skan" name="skan[]" multiple required accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" aria-describedby="h-skan">
-        <div class="form-text" id="h-skan">PDF, JPG albo PNG, najwyżej 5 plików i razem do 15 MB.</div></div>
+        <div class="form-text" id="h-skan">PDF, JPG albo PNG. Do 5 plików, razem najwyżej 15 MB. Zdjęcia z telefonu też się nadają.</div></div>
       <div class="mb-3"><label class="form-label fw-semibold" for="s-uwagi">Uwagi <span class="fw-normal text-body-secondary small">(nieobowiązkowe)</span></label>
         <textarea class="form-control" id="s-uwagi" name="s_uwagi" rows="2" maxlength="2000"><?= h((string)($sv['s_uwagi'] ?? '')) ?></textarea></div>
       <div class="d-none" aria-hidden="true"><label for="s-www">Nie wypełniaj</label><input id="s-www" name="s_www" tabindex="-1" autocomplete="off"></div>
       <div class="d-flex justify-content-between gap-2">
         <button type="button" class="btn btn-outline-secondary sw-stepnav d-none" data-go="s-pdf"><i class="bi bi-arrow-left" aria-hidden="true"></i> Wstecz</button>
-        <button type="submit" class="btn btn-primary"><i class="bi bi-send" aria-hidden="true"></i> Wyślij do Fundacji</button>
+        <button type="submit" class="btn btn-primary"><i class="bi bi-send" aria-hidden="true"></i> Wyślij skan do Fundacji</button>
       </div>
+      </div>
+      <?php if ($sent): ?><a class="btn btn-outline-primary" href="<?= h(route('isbn.form')) ?>">Nowy wniosek o ISBN</a><?php endif; ?>
     </div>
   </form>
 </main>
@@ -268,24 +289,44 @@ $head = fn(string $id) => '<h2 class="h5" id="s-' . $id . '-h" tabindex="-1">Kro
     if (id === 's-wyslij') prefill();
     if (focus !== false) { var h = document.getElementById(id + '-h'); if (h) h.focus(); }
   }
-  function summary() {
-    var dl = document.getElementById('swSummary'); dl.innerHTML = '';
-    form.querySelectorAll('[data-f]').forEach(function (w) {
-      var v = value(w); if (!v) return;
-      var l = w.querySelector('label.form-label,legend');
-      var dt = document.createElement('dt'); dt.className = 'col-sm-4 fw-normal text-body-secondary'; dt.textContent = l ? l.firstChild.textContent.trim() : w.dataset.f;
-      var dd = document.createElement('dd'); dd.className = 'col-sm-8'; dd.textContent = v;
-      dl.appendChild(dt); dl.appendChild(dd);
+  function label(w) { var l = w.querySelector('label.form-label,legend'); return l ? l.firstChild.textContent.trim() : w.dataset.f; }
+  function summary() {   // pogrupowane wg kroków, z przyciskiem „Zmień”
+    var box = document.getElementById('swSummary'); box.innerHTML = '';
+    steps.slice(0, 3).forEach(function (sec) {
+      var card = document.createElement('div'); card.className = 'border rounded p-3 mb-2 bg-body';
+      var top = document.createElement('div'); top.className = 'd-flex justify-content-between align-items-center mb-2';
+      var h = document.createElement('h3'); h.className = 'h6 mb-0'; h.textContent = nav.querySelector('[data-step="' + sec.id + '"]').textContent.replace(/^\d+\.\s*/, '');
+      var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn btn-sm btn-outline-primary'; btn.dataset.go = sec.id;
+      btn.innerHTML = '<i class="bi bi-pencil" aria-hidden="true"></i> Zmień<span class="visually-hidden"> — ' + h.textContent + '</span>';
+      top.appendChild(h); top.appendChild(btn); card.appendChild(top);
+      var dl = document.createElement('dl'); dl.className = 'row mb-0 small';
+      sec.querySelectorAll('[data-f]').forEach(function (w) {
+        var v = value(w); if (!v) return;
+        var dt = document.createElement('dt'); dt.className = 'col-sm-5 fw-normal text-body-secondary'; dt.textContent = label(w);
+        var dd = document.createElement('dd'); dd.className = 'col-sm-7 mb-1'; dd.textContent = v;
+        dl.appendChild(dt); dl.appendChild(dd);
+      });
+      card.appendChild(dl); box.appendChild(card);
     });
+  }
+  function dataText() {   // dane z kreatora jako tekst do e-maila dla Fundacji (dane do e-ISBN)
+    var out = [];
+    steps.slice(0, 3).forEach(function (sec) {
+      out.push('— ' + nav.querySelector('[data-step="' + sec.id + '"]').textContent.replace(/^\d+\.\s*/, '').toUpperCase());
+      sec.querySelectorAll('[data-f]').forEach(function (w) { var v = value(w); if (v) out.push(label(w) + ' ' + v); });
+    });
+    return document.getElementById('f-tytul').value.trim() ? out.join('\n') : '';
   }
   function prefill() {   // dane z kreatora do formularza wysyłki (puste pola)
     [['s-imie', 'f-imie_nazwisko'], ['s-email', 'f-email'], ['s-tytul', 'f-tytul']].forEach(function (p) {
       var a = document.getElementById(p[0]), b = document.getElementById(p[1]);
       if (a && b && !a.value) a.value = b.value;
     });
+    document.getElementById('s-dane').value = dataText();
   }
   document.addEventListener('click', function (ev) {
     var b = ev.target.closest('[data-go]'); if (!b) return;
+    if (b.tagName === 'A') ev.preventDefault();
     if (b.hasAttribute('data-next') && !validStep(b.closest('.sw-step'))) return;
     show(b.dataset.go);
   });
@@ -296,13 +337,21 @@ $head = fn(string $id) => '<h2 class="h5" id="s-' . $id . '-h" tabindex="-1">Kro
     for (var i = cur; i < target && i < 3; i++) { if (!validStep(steps[i])) { show(steps[i].id, false); return; } }
     show(a.dataset.step);
   });
+  form.addEventListener('keydown', function (ev) {   // Enter w polu = „Dalej”, nie pobieranie PDF z pierwszego kroku
+    if (ev.key !== 'Enter' || ev.target.tagName === 'TEXTAREA' || ev.target.type === 'submit' || ev.target.tagName === 'BUTTON') return;
+    var sec = ev.target.closest('.sw-step'); if (!sec || sec.id === 's-pdf') return;
+    ev.preventDefault();
+    var nx = sec.querySelector('[data-next]'); if (nx) nx.click();
+  });
   form.addEventListener('input', function (ev) { var w = ev.target.closest('[data-f]'); if (w && w.querySelector('.is-invalid,[aria-invalid="true"]')) check(w); });
   form.addEventListener('submit', function (ev) {
     for (var i = 0; i < 3; i++) { if (!validStep(steps[i])) { ev.preventDefault(); show(steps[i].id, false); return; } }
-    var nx = document.querySelector('#s-pdf [data-go="s-wyslij"]');   // po pobraniu PDF zostajemy na stronie — podpowiedź do wysyłki
-    setTimeout(function () { if (nx) { nx.classList.add('btn-primary', 'text-white', 'px-3', 'py-2'); nx.classList.remove('btn-link', 'p-0'); nx.textContent = 'PDF pobrany — po podpisaniu wyślij skan'; } }, 800);
+    setTimeout(function () {   // PDF się pobiera, strona zostaje — przechodzimy do wysyłki z podpowiedzią
+      show('s-wyslij');
+      var info = document.getElementById('swAfterPdf'); if (info) info.hidden = false;
+    }, 1200);
   });
-  show(<?= json_encode('s-' . $start) ?>, false);
+  show(location.hash === '#s-wyslij' ? 's-wyslij' : <?= json_encode('s-' . $start) ?>, false);
   var first = document.getElementById('swErrors') || document.getElementById('sendErr') || document.getElementById('sentOk');
   if (first) {
     first.focus();

@@ -23,31 +23,31 @@ final class IsbnController
     private const EXT = ['pdf', 'jpg', 'jpeg', 'png'];
 
     /** Kroki kreatora: id => nagłówek. */
-    public const STEPS = ['ty' => 'Ty', 'pub' => 'Publikacja', 'prawa' => 'Prawa', 'pdf' => 'Pobierz PDF', 'wyslij' => 'Wyślij skan'];
+    public const STEPS = ['ty' => 'Twoje dane', 'pub' => 'Publikacja', 'prawa' => 'Prawa autorskie', 'pdf' => 'Pobierz i podpisz', 'wyslij' => 'Odeślij skan'];
 
     /** Pola: klucz => [etykieta, wymagane, krok]. */
     public const FIELDS = [
-        'plec'          => ['Forma w dokumentach', true, 'ty'],
+        'plec'          => ['Jak mamy się do Ciebie zwracać w dokumentach?', true, 'ty'],
         'imie_nazwisko' => ['Imię i nazwisko', true, 'ty'],
         'adres'         => ['Adres zamieszkania', true, 'ty'],
         'email'         => ['E-mail', true, 'ty'],
         'telefon'       => ['Telefon', true, 'ty'],
-        'miejscowosc'   => ['Miejscowość podpisania', true, 'ty'],
+        'miejscowosc'   => ['Gdzie podpiszesz dokumenty', true, 'ty'],
         'tytul'         => ['Tytuł publikacji', true, 'pub'],
         'podtytul'      => ['Podtytuł', false, 'pub'],
         'autorzy'       => ['Współautorzy', false, 'pub'],
         'wydanie'       => ['Wydanie', true, 'pub'],
-        'postacie'      => ['Postacie edytorskie / formaty', true, 'pub'],
+        'postacie'      => ['W jakiej postaci ukaże się publikacja?', true, 'pub'],
         'jezyk'         => ['Język publikacji', true, 'pub'],
-        'rok'           => ['Planowany rok wydania', true, 'pub'],
-        'miejsce'       => ['Planowane miejsce wydania', true, 'pub'],
-        'dystrybucja'   => ['Sposób udostępniania lub dystrybucji', true, 'pub'],
-        'podstawa'      => ['Skąd masz prawo zgodzić się na wydanie', true, 'prawa'],
-        'zakres'        => ['Zakres uprawnienia', true, 'prawa'],
-        'wyjatki'       => ['Czy coś może naruszać prawa innych osób', true, 'prawa'],
-        'cudze'         => ['Cudze materiały w publikacji', true, 'prawa'],
-        'zastrzezenie'  => ['Czy ktoś już występował o ISBN dla tej edycji', true, 'prawa'],
-        'zalacznik'     => ['Dodatkowe załączniki do prośby', false, 'prawa'],
+        'rok'           => ['Rok wydania', true, 'pub'],
+        'miejsce'       => ['Miejsce wydania', true, 'pub'],
+        'dystrybucja'   => ['Jak publikacja trafi do czytelników?', true, 'pub'],
+        'podstawa'      => ['Skąd masz prawo zgodzić się na wydanie?', true, 'prawa'],
+        'zakres'        => ['Na co się zgadzasz?', true, 'prawa'],
+        'wyjatki'       => ['Czy coś w publikacji może naruszać prawa innych osób?', true, 'prawa'],
+        'cudze'         => ['Czy korzystasz z cudzych materiałów (zdjęć, cytatów, ilustracji)?', true, 'prawa'],
+        'zastrzezenie'  => ['Czy ta edycja ma już ISBN od innego wydawcy?', true, 'prawa'],
+        'zalacznik'     => ['Inne dokumenty, które dołączasz', false, 'prawa'],
     ];
 
     /**
@@ -120,6 +120,7 @@ final class IsbnController
         $title = trim((string)($_POST['s_tytul'] ?? ''));
         $note  = trim(str_replace("\r", '', (string)($_POST['s_uwagi'] ?? '')));
         $znak  = mb_substr(trim((string)($_POST['s_znak'] ?? '')), 0, 60);
+        $dane  = mb_substr(trim(str_replace("\r", '', (string)($_POST['s_dane'] ?? ''))), 0, 6000);   // podsumowanie z kreatora (dane do e-ISBN)
         $fail = function (string $m) {
             http_response_code(422);
             $sv = [];
@@ -132,7 +133,7 @@ final class IsbnController
         if (mb_strlen($title) > 300 || mb_strlen($note) > 2000) return $fail('Za długi tekst.');
 
         $files = self::uploadedFiles();
-        if (!$files) return $fail('Dodaj skan podpisanych dokumentów (PDF, JPG albo PNG).');
+        if (!$files) return $fail('Dodaj skan albo zdjęcia podpisanych stron (PDF, JPG lub PNG).');
         if (count($files) > self::MAX_FILES) return $fail('Możesz dodać najwyżej ' . self::MAX_FILES . ' pliki.');
         $total = 0;
         foreach ($files as $f) {
@@ -156,14 +157,19 @@ final class IsbnController
             $att[] = $a;
         }
         $rpw = IsbnRpw::register($name, $email, $title, $znak, $note, $att);   // EZD: przesyłka wpływająca ze skanem
-        $rpwNr = $rpw ? 'RPW ' . $rpw['rpw_nr'] . '/' . $rpw['rok'] : '';
-        $subject = 'ISBN — podpisany pakiet dokumentów: ' . $name . ($title !== '' ? ' — „' . $title . '”' : '') . ($rpwNr !== '' ? ' (' . $rpwNr . ')' : '');
+        $rpwNr = $rpw ? (string)$rpw['label'] : '';
+        $sprawa = $rpw ? (string)$rpw['znak'] : '';
+        $nr = $sprawa !== '' ? $sprawa : $rpwNr;   // numer dla składającego: znak sprawy, a bez sprawy numer RPW
+        $subject = 'ISBN — podpisany pakiet dokumentów: ' . $name . ($title !== '' ? ' — „' . $title . '”' : '') . ($nr !== '' ? ' (' . $nr . ')' : '');
         $rows = [['Autor/autorka', $name], ['E-mail', $email], ['Tytuł publikacji', $title ?: '—'], ['Znak pakietu', $znak ?: '—'],
-                 ['EZD', $rpw ? $rpwNr . ' — ' . rtrim(APP_URL, '/') . '/ezd/rpw/view.php?id=' . (int)$rpw['id'] : 'nie zarejestrowano (EZD wyłączone albo błąd — zarejestruj ręcznie)'], ['Uwagi', $note ?: '—'],
+                 ['EZD', $rpw ? ($sprawa !== '' ? 'sprawa ' . $sprawa . ' (' . $rpwNr . ') — ' . rtrim(APP_URL, '/') . '/ezd/sprawy/view.php?id=' . (int)$rpw['sprawa_id']
+                                  : $rpwNr . ', bez sprawy — zadekretuj ręcznie: ' . rtrim(APP_URL, '/') . '/ezd/rpw/view.php?id=' . (int)$rpw['id'])
+                        : 'nie zarejestrowano (EZD wyłączone albo błąd) — zarejestruj ręcznie'], ['Uwagi', $note ?: '—'],
                  ['Pliki', implode(', ', array_column($att, 'name'))], ['Wysłano', date('d.m.Y H:i')]];
         $html = '<p>Przez kreator <a href="' . h(rtrim(APP_URL, '/') . '/isbn') . '">/isbn</a> przyszedł skan podpisanego pakietu dokumentów w sprawie nadania ISBN.</p><table cellpadding="4" style="border-collapse:collapse">';
         foreach ($rows as [$k, $x]) $html .= '<tr><th align="left" style="border:1px solid #ccc">' . h($k) . '</th><td style="border:1px solid #ccc">' . nl2br(h($x)) . '</td></tr>';
         $html .= '</table>';
+        if ($dane !== '') $html .= '<h3 style="font-size:15px;margin:18px 0 6px">Dane z kreatora (do zgłoszenia w e-ISBN)</h3><pre style="font-family:inherit;white-space:pre-wrap;background:#f4f6f8;padding:10px;border:1px solid #ddd">' . h($dane) . '</pre>';
         try {
             mail_queue_add(self::TO, '', $subject, $html, '', 'isbn_pakiet', null, '', true, $att, '', [], [], ['Reply-To' => $email]);
             email_log(self::TO, $subject, 'isbn_pakiet', null, 'queued');
@@ -171,9 +177,26 @@ final class IsbnController
             error_log('[isbn] ' . $e->getMessage());
             return $fail('Nie udało się wysłać. Spróbuj ponownie albo wyślij skan e-mailem na ' . self::TO . '.');
         }
-        if (session_status() === PHP_SESSION_ACTIVE) $_SESSION['isbn_rpw'] = $rpwNr;
+        try { self::confirm($name, $email, $title, $nr, count($att)); } catch (\Throwable $e) { error_log('[isbn] potwierdzenie: ' . $e->getMessage()); }
+        if (session_status() === PHP_SESSION_ACTIVE) $_SESSION['isbn_rpw'] = $nr;
         header('Location: ' . route('isbn.form') . '?wyslano=1#s-wyslij', true, 303);
         return null;
+    }
+
+    /** Adres do wysyłki oryginałów (kreator, potwierdzenie e-mailem). */
+    public const POST_ADDRESS = ['Fundacja Edukacji Empatii Rozwoju „FEER”', 'ul. Zamknięta 10/1.5', '30-554 Kraków'];
+
+    /** Potwierdzenie dla składającego: numer sprawy, co dalej, adres na oryginały. */
+    private static function confirm(string $name, string $email, string $title, string $nr, int $files): void
+    {
+        $subject = 'Otrzymaliśmy Twoje dokumenty do ISBN' . ($nr !== '' ? ' — ' . $nr : '');
+        $html = '<p>Dzień dobry,</p><p>dziękujemy, skan podpisanych dokumentów' . ($title !== '' ? ' do publikacji <b>„' . h($title) . '”</b>' : '') . ' dotarł do Fundacji'
+            . ' (plików: ' . $files . ').' . ($nr !== '' ? ' Sprawa ma numer <b>' . h($nr) . '</b>. Podawaj go, gdy będziesz do nas pisać.' : '') . '</p>'
+            . '<p><b>Ważne: wyślij też oryginały pocztą.</b> Skan pozwala nam zacząć od razu, ale podpisane dokumenty na papierze musimy mieć w archiwum. Adres:</p>'
+            . '<p style="padding:10px 14px;border-left:4px solid #0F4FD1;background:#f4f6f8">' . implode('<br>', array_map('h', self::POST_ADDRESS)) . '</p>'
+            . '<p>Co dalej: sprawdzimy dokumenty i złożymy wniosek w systemie e-ISBN Biblioteki Narodowej. Gdy dostaniemy numery ISBN albo czegoś zabraknie, napiszemy na ten adres.</p>'
+            . '<p>Pozdrawiamy<br>Fundacja FEER</p>';
+        mail_queue_add($email, $name, $subject, $html, '', 'isbn_pakiet', null, '', true);
     }
 
     private function view(array $raw, array $errors, string $start, array $extra = []): string
@@ -186,7 +209,7 @@ final class IsbnController
     public static function options(string $k): array
     {
         if ($k === 'rok') { $y = (int)date('Y'); $o = []; for ($i = 0; $i <= 3; $i++) $o[(string)($y + $i)] = (string)($y + $i); return $o; }
-        if ($k === 'plec') return ['K' => 'Pani (autorka)', 'M' => 'Pan (autor)'];
+        if ($k === 'plec') return ['K' => 'Pani', 'M' => 'Pan'];
         [$code, , , $fallback] = self::DICTS[$k];
         require_once dirname(__DIR__, 2) . '/dictionary/lib/dictionaryApi.php';
         $o = dictOptions($code, $fallback);
@@ -232,7 +255,7 @@ final class IsbnController
         $e = [];
         foreach (self::FIELDS as $k => [$label, $req]) {
             $choice = self::type($k) !== 'text';
-            if ($req && $v[$k] === '') $e[$k] = ($choice ? 'Wybierz albo wpisz: ' : 'Wpisz: ') . mb_strtolower($label) . '.';
+            if ($req && $v[$k] === '') $e[$k] = $choice ? 'Wybierz odpowiedź albo wpisz własną.' : 'Uzupełnij to pole.';
             elseif (mb_strlen($v[$k]) > 600) $e[$k] = 'Za długi tekst (maks. 600 znaków).';
         }
         if (!isset($e['imie_nazwisko']) && !preg_match('/\S+\s+\S+/u', $v['imie_nazwisko'])) $e['imie_nazwisko'] = 'Wpisz imię i nazwisko (dwa wyrazy).';

@@ -2924,4 +2924,17 @@ return [
             foreach ($res as $r) if ($r['errors']) throw new \RuntimeException('Słownik ' . $r['dictionary'] . ': ' . implode('; ', $r['errors']));
         },
     ],
+
+    // Kreator /isbn (2026-12-01): klasa JRWA „Wsparcie działalności wydawniczej — wnioski o ISBN” (pod 32, działalność statutowa)
+    // i segregator „Rejestr wniosków o wsparcie działalności wydawniczej {rok}”. Idempotentne (szukane po tytule klasy).
+    '2026-12_ezd_jrwa_isbn' => [
+        'desc' => 'EZD: klasa JRWA i segregator rejestru wniosków o wsparcie działalności wydawniczej (ISBN)',
+        'run'  => static function () use ($ROOT): void {
+            if (function_exists('module_enabled') && !module_enabled('ezd_enabled')) return;
+            require_once $ROOT . '/includes/ezd.php';
+            require_once $ROOT . '/modules/isbnPakiet/logic/IsbnController.php';
+            $uid = (int)(db_one("SELECT id FROM users WHERE lower(email) = lower(?)", [IsbnController::TO])['id'] ?? db_one("SELECT id FROM users WHERE role = 'admin' ORDER BY id LIMIT 1")['id'] ?? 0);
+            IsbnRpw::teczka($uid);
+        },
+    ],
 ];

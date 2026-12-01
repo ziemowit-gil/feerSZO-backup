@@ -6,11 +6,14 @@ declare(strict_types=1);
  * na wzór wniosków z Panelu współpracownika (appDocsAfterSubmit). Wszystkie wgrane pliki (PDF, JPG, PNG) składamy
  * w jeden PDF = skan przesyłki. Znak z PDF (kod rejestru dokumentów spod kodu kreskowego) → znak_obcy.
  * Zarejestrował(a): konto odbiorcy IsbnController::TO (kreator jest publiczny, bez zalogowanego użytkownika).
+ * Potem przesyłka idzie do NOWEJ sprawy w segregatorze „Rejestr wniosków o wsparcie działalności wydawniczej {rok}”
+ * z klasy JRWA 32.NNN „Wsparcie działalności wydawniczej — wnioski o ISBN” (klasa i segregator zakładane same, gdy ich brak;
+ * migracja 2026-12_ezd_jrwa_isbn) — składający dostaje znak sprawy, np. 32.005.1.2026.
  * Błąd EZD nie blokuje wysyłki e-maila — trafia do logu.
  */
 final class IsbnRpw
 {
-    /** @param array $att [['path' => względem UPLOAD_DIR, 'name', 'mime', 'size'], …] @return array|null ['id','rpw_nr','rok'] */
+    /** @param array $att [['path' => względem UPLOAD_DIR, 'name', 'mime', 'size'], …] @return array|null ['id','rpw_nr','rok','label','znak','sprawa_id'] */
     public static function register(string $name, string $email, string $title, string $znak, string $note, array $att): ?array
     {
         if (!function_exists('module_enabled') || !module_enabled('ezd_enabled')) return null;
@@ -38,11 +41,52 @@ final class IsbnRpw
                     try { require_once dirname(__DIR__, 2) . '/doc_registry/lib/DocRegistry.php'; DocRegistry::assign('ezd_rpw_scan', (int)$rpw['id']); } catch (\Throwable $e) {}
                 }
             }
+            $rpw['label'] = 'RPW ' . $rpw['rpw_nr'] . '/' . $rpw['rok'];
+            $rpw['znak'] = '';
+            $rpw['sprawa_id'] = 0;
+            try {   // sprawa w segregatorze ISBN — błąd zostawia samą przesyłkę w RPW (do ręcznej dekretacji)
+                $tid = self::teczka($uid);
+                ezd_rpw_assign((int)$rpw['id'], ['teczka_id' => $tid, 'sprawa_title' => 'Nadanie ISBN — „' . ($title ?: 'publikacja') . '” — ' . $name], $uid);
+                $sid = (int)(ezd_rpw_get((int)$rpw['id'])['sprawa_id'] ?? 0);
+                $sp = $sid ? ezd_sprawa_get($sid) : null;
+                if ($sp) { $rpw['znak'] = (string)$sp['znak_sprawy']; $rpw['sprawa_id'] = $sid; }
+            } catch (\Throwable $e) { error_log('[isbn] EZD sprawa dla ' . $rpw['label'] . ': ' . $e->getMessage()); }
             return $rpw;
         } catch (\Throwable $e) {
             error_log('[isbn] EZD RPW: ' . $e->getMessage());
             return null;
         }
+    }
+
+    /** Klasa JRWA wniosków (działalność statutowa, grupa 32 „Działalność edukacyjna”) — wyszukiwana po tytule. */
+    public const JRWA_PARENT = '32';
+    public const JRWA_TITLE = 'Wsparcie działalności wydawniczej — wnioski o ISBN';
+    public const TECZKA_TITLE = 'Rejestr wniosków o wsparcie działalności wydawniczej';
+
+    /** Id klasy JRWA; brak → zakłada ją pod JRWA_PARENT z pierwszym wolnym symbolem 32.NNN (jak 32.002–32.004). */
+    public static function jrwa(int $uid): int
+    {
+        $j = db_one("SELECT id FROM ezd_jrwa WHERE title = ?", [self::JRWA_TITLE]);
+        if ($j) return (int)$j['id'];
+        $parent = db_one("SELECT id FROM ezd_jrwa WHERE symbol = ?", [self::JRWA_PARENT]);
+        $used = array_column(db_all("SELECT symbol FROM ezd_jrwa WHERE symbol LIKE ?", [self::JRWA_PARENT . '.%']), 'symbol');
+        for ($n = 1; in_array(sprintf('%s.%03d', self::JRWA_PARENT, $n), $used, true); $n++);
+        $id = ezd_jrwa_create(['symbol' => sprintf('%s.%03d', self::JRWA_PARENT, $n), 'title' => self::JRWA_TITLE, 'kat_arch' => 'B10',
+            'description' => 'Wnioski autorów o wsparcie wydawnicze Fundacji: oświadczenia o prawach do publikacji, prośby o wystąpienie o ISBN, wnioski do Biblioteki Narodowej (kreator /isbn).',
+            'sort_order' => $n], $uid);
+        if ($parent) db()->prepare("UPDATE ezd_jrwa SET parent_id = ? WHERE id = ?")->execute([(int)$parent['id'], $id]);
+        return $id;
+    }
+
+    /** Otwarty segregator „Rejestr wniosków o wsparcie działalności wydawniczej {rok}” z klasy JRWA; brak → zakłada. */
+    public static function teczka(int $uid): int
+    {
+        $rok = (int)date('Y');
+        $jid = self::jrwa($uid);
+        $t = db_one("SELECT id FROM ezd_teczki WHERE jrwa_id = ? AND rok = ? AND status = 'open' ORDER BY id LIMIT 1", [$jid, $rok]);
+        if ($t) return (int)$t['id'];
+        $sym = (string)(db_one("SELECT symbol FROM ezd_jrwa WHERE id = ?", [$jid])['symbol'] ?? '32');
+        return ezd_teczka_create(['jrwa_id' => $jid, 'symbol' => $sym, 'title' => self::TECZKA_TITLE . ' ' . $rok, 'rok' => $rok, 'owner_id' => $uid ?: null], $uid);
     }
 
     /** PDF-y (strony importowane) i obrazy (strona A4 na obraz) → jeden PDF. */
