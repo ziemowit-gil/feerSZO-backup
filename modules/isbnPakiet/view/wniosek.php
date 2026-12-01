@@ -34,6 +34,7 @@ $fmt = fn($d) => $d ? date('d.m.Y H:i', (int)strtotime((string)$d)) : '';
       <dt class="col-sm-4 fw-normal text-body-secondary">Numer KRO</dt><dd class="col-sm-8 font-monospace"><?= h($w['kro']) ?></dd>
       <dt class="col-sm-4 fw-normal text-body-secondary">Złożono</dt><dd class="col-sm-8"><?= h($fmt($w['created_at'])) ?></dd>
     </dl>
+    <?php if (IsbnUpz::path($w)): ?><a class="btn btn-outline-primary btn-sm mt-3" href="<?= h(route('isbn.applicant.upz', ['token' => $w['token']])) ?>"><i class="bi bi-file-earmark-check" aria-hidden="true"></i> Pobierz potwierdzenie złożenia (UPZ)</a><?php endif; ?>
   </div></section>
 
   <?php $me = 'wnioskodawca'; $action = route('isbn.applicant.msg', ['token' => $w['token']]); $closed = $st === 'zakonczone'; include __DIR__ . '/_messages.php'; ?>

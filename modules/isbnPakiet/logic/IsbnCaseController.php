@@ -8,6 +8,7 @@ declare(strict_types=1);
  */
 require_once dirname(__DIR__) . '/lib/IsbnCase.php';
 require_once __DIR__ . '/IsbnController.php';
+require_once dirname(__DIR__) . '/lib/IsbnUpz.php';
 
 final class IsbnCaseController
 {
@@ -29,6 +30,13 @@ final class IsbnCaseController
         IsbnCase::markRead($id);
         $flash = $_SESSION['isbn_flash'] ?? null; unset($_SESSION['isbn_flash']);
         return Router::view(self::VIEW . 'rejestrWniosek.php', ['w' => $w, 'history' => IsbnCase::history($id), 'messages' => IsbnCase::messages($id), 'flash' => $flash]);
+    }
+
+    public function upz(int $id): ?string
+    {
+        $w = IsbnCase::get($id);
+        if (!$w) { http_response_code(404); return 'Nie ma takiego wniosku.'; }
+        return IsbnUpz::send($w);
     }
 
     public function status(int $id): ?string
@@ -60,6 +68,13 @@ final class IsbnCaseController
         if (!$w) { http_response_code(404); return Router::view(self::VIEW . 'wniosek.php', ['w' => null]); }
         $flash = $_SESSION['isbn_flash'] ?? null; unset($_SESSION['isbn_flash']);
         return Router::view(self::VIEW . 'wniosek.php', ['w' => $w, 'history' => IsbnCase::history((int)$w['id']), 'messages' => IsbnCase::messages((int)$w['id']), 'flash' => $flash]);
+    }
+
+    public function applicantUpz(string $token): ?string
+    {
+        $w = IsbnCase::byToken($token);
+        if (!$w) { http_response_code(404); return 'Nie znaleziono wniosku.'; }
+        return IsbnUpz::send($w);
     }
 
     public function applicantMessage(string $token): ?string

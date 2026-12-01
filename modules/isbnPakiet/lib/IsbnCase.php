@@ -40,7 +40,9 @@ final class IsbnCase
         foreach (["ALTER TABLE isbn_wnioski ADD COLUMN status VARCHAR(20) NOT NULL DEFAULT 'nowy'",
                   "ALTER TABLE isbn_wnioski ADD COLUMN token VARCHAR(64)",
                   "ALTER TABLE isbn_wnioski ADD COLUMN isbn_numery TEXT NOT NULL DEFAULT ''",
-                  "ALTER TABLE isbn_wnioski ADD COLUMN updated_at DATETIME"] as $sql) { try { db()->exec($sql); } catch (\Throwable $e) {} }
+                  "ALTER TABLE isbn_wnioski ADD COLUMN updated_at DATETIME",
+                  "ALTER TABLE isbn_wnioski ADD COLUMN upz_file VARCHAR(200) NOT NULL DEFAULT ''",
+                  "ALTER TABLE isbn_wnioski ADD COLUMN upz_sha VARCHAR(64) NOT NULL DEFAULT ''"] as $sql) { try { db()->exec($sql); } catch (\Throwable $e) {} }
         try { db()->exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_isbn_wnioski_token ON isbn_wnioski(token)"); } catch (\Throwable $e) {}
         db()->exec("CREATE TABLE IF NOT EXISTS isbn_wnioski_historia (
             id INTEGER PRIMARY KEY AUTOINCREMENT, wniosek_id INTEGER NOT NULL, status VARCHAR(20) NOT NULL, uwaga TEXT NOT NULL DEFAULT '',

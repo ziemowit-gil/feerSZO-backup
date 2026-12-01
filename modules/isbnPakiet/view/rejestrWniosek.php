@@ -30,6 +30,7 @@ $next = IsbnCase::FLOW[$st] ?? [];
           <dt class="col-5 fw-normal text-secondary">Konto SZO</dt><dd class="col-7"><?= $w['user_id'] ? '#' . (int)$w['user_id'] : 'bez logowania' ?></dd>
           <dt class="col-5 fw-normal text-secondary">Złożono</dt><dd class="col-7"><?= h($fmt($w['created_at'])) ?></dd>
           <?php if (trim((string)$w['isbn_numery']) !== ''): ?><dt class="col-5 fw-normal text-secondary">Nadane ISBN</dt><dd class="col-7 font-monospace" style="white-space:pre-wrap"><?= h($w['isbn_numery']) ?></dd><?php endif; ?>
+          <dt class="col-5 fw-normal text-secondary">UPZ</dt><dd class="col-7"><?= IsbnUpz::path($w) ? '<a href="' . h(route('isbn.case.upz', ['id' => (int)$w['id']])) . '" target="_blank" rel="noopener">pobierz PDF</a>' : 'brak' ?></dd>
           <dt class="col-5 fw-normal text-secondary">Link wnioskodawcy</dt><dd class="col-7"><a href="<?= h(IsbnCase::applicantUrl($w)) ?>" target="_blank" rel="noopener">podgląd</a></dd>
         </dl>
       </div></section>
