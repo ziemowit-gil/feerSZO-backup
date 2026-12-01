@@ -106,7 +106,7 @@ final class DostepAccount
             if ($same === null) throw new RuntimeException('Nie udało się sprawdzić, czy to hasło różni się od hasła do poczty. Spróbuj za kilka minut.');
         }
         NoweHasloLimit::hit('dostep:fix:' . $p['key']);
-        $by = 'samoobsługa /dostep (' . ($p['via'] === 'pesel' ? 'PESEL' : 'prywatny e-mail') . ' + ' . DostepAuth::confirmedBy() . ')';
+        $by = 'samoobsługa /dostep (' . ($p['via'] === 'link' ? DostepAuth::confirmedBy() : ($p['via'] === 'pesel' ? 'PESEL' : 'prywatny e-mail') . ' + ' . DostepAuth::confirmedBy()) . ')';
         $done = [];
 
         // 1) Odblokowanie po Mietku (Logto + SZO)

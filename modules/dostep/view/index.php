@@ -135,7 +135,7 @@ auth_screen_head(['title' => 'Odzyskaj dostęp', 'light' => true, 'width' => 560
       <button type="submit" class="ds-linkbtn">Popraw dane</button></form>
   </div>
   <?php if (($code['canResendIn'] ?? 0) > 0): ?><p class="ks-hint" id="ds-resend-h">Nowy kod możesz zamówić po minucie.</p><?php endif; ?>
-  <p class="ks-note">Kod nie przychodzi? Sprawdź folder spam albo napisz do Helpdesku IT.</p>
+  <p class="ks-note">Kod nie przychodzi? Sprawdź folder spam. Bez dostępu do e-maila i SMS-ów napisz do Helpdesku IT, a przyśle Ci jednorazowy link.</p>
 
 <?php elseif ($step === 3): ?>
   <h2 class="ds-h2" id="ds-step-h" tabindex="-1">Twoje konto</h2>

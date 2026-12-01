@@ -24,6 +24,7 @@ $r->post('/dostep/wejscie',     [DostepController::class, 'identPost'])->name('d
 $r->post('/dostep/kod',         [DostepController::class, 'codePost'])->name('ds.code');
 $r->post('/dostep/napraw',      [DostepController::class, 'repairPost'])->name('ds.repair');
 $r->post('/dostep/zgloszenie',  [DostepController::class, 'helpdeskPost'])->name('ds.helpdesk');
+$r->get('/dostep/link/{token}',  [DostepController::class, 'linkGet'])->name('ds.link');
 $r->post('/dostep/zakoncz',     [DostepController::class, 'endPost'])->name('ds.end');
 
 $r->dispatch();

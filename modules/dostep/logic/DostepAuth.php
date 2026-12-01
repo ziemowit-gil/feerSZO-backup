@@ -213,6 +213,14 @@ final class DostepAuth
         self::audit('dostep.confirmed', ['address' => $g['address'], 'user_id' => (int)($g['p']['user_id'] ?? 0)]);
     }
 
+    /** Link jednorazowy z CLI (DostepLink::open): potwierdzona sesja bez danych i kodu — tożsamość sprawdził administrator. */
+    public static function confirmByLink(?array $p, string $address, string $by): void
+    {
+        if (function_exists('session_regenerate_id')) @session_regenerate_id(true);
+        unset($_SESSION[self::K_CODE]);
+        $_SESSION[self::K] = ['p' => $p, 'address' => $address, 'confirmed' => true, 'confirmedBy' => $by, 'sends' => self::SENDS, 'until' => time() + self::TTL];
+    }
+
     /** Czym osoba się potwierdziła (do notatek). */
     public static function confirmedBy(): string
     {

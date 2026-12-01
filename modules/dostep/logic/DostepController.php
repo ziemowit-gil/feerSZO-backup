@@ -9,10 +9,12 @@ declare(strict_types=1);
  * POST /dostep/kod      — op=check (kod) | op=resend | op=restart;
  * POST /dostep/napraw   — odblokowanie / założenie konta / nowe hasło (DostepAccount::repair);
  * POST /dostep/zgloszenie — prośba do Helpdesku, gdy samoobsługa nie wystarcza;
- * POST /dostep/zakoncz  — koniec.
+ * POST /dostep/zakoncz  — koniec;
+ * GET  /dostep/link/{token} — link jednorazowy z CLI dla osoby bez SMS-a i prywatnego e-maila (logic/DostepLink.php).
  * PRG: komunikaty i błędy pól przez sesję; hasła nigdy nie wracają do widoku.
  */
 require_once __DIR__ . '/DostepAccount.php';
+require_once __DIR__ . '/DostepLink.php';
 
 final class DostepController
 {
@@ -108,6 +110,16 @@ final class DostepController
             return $this->fail($back . '#krok', $e->getMessage());
         }
         return $this->flash($back . '#krok', 'success', 'Wysłaliśmy zgłoszenie do Helpdesku IT. Odpowiedź przyjdzie e-mailem.');
+    }
+
+    /** GET /dostep/link/{token} — link jednorazowy z CLI (cli/dostep_link.php): od razu krok „Konto”. */
+    public function linkGet($token): ?string   // bez typu: Router zamienia same cyfry na int
+    {
+        $back = route('ds.index');
+        unset($_SESSION[self::K_DONE]);
+        try { DostepLink::open((string)$token); }
+        catch (\RuntimeException $e) { DostepAuth::end(); return $this->flash($back, 'danger', $e->getMessage()); }
+        return Router::redirect($back . '#krok');
     }
 
     public function endPost(): ?string
