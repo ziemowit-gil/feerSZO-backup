@@ -326,6 +326,8 @@ $_ppk_lbl = ['uczestnik' => 'Uczestnik PPK', 'rezygnacja' => 'Rezygnacja z wpła
   </div>
 </div>
 
+<?php if (can_edit()) { $esMode = 'card'; include dirname(dirname(__DIR__)) . '/modules/eSign/view/contractCard.php'; } ?>
+
 <?php if ($row['aneksy']): ?>
 <div class="card shadow-sm mb-3">
   <div class="card-header fw-semibold">Aneksy</div>

@@ -182,6 +182,8 @@ include dirname(__DIR__) . '/includes/convert_to_powierzenie.php';
 </div>
 </div>
 
+<?php if (can_edit()) { $esMode = 'card'; include dirname(dirname(__DIR__)) . '/modules/eSign/view/contractCard.php'; } ?>
+
 <?php if ($row['uwagi']): ?>
 <div class="card shadow-sm mb-3">
 <div class="card-header fw-semibold">Uwagi</div>

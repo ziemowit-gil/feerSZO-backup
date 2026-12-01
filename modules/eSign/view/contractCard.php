@@ -17,8 +17,11 @@ $esFmt = fn($d) => $d ? date('d.m.Y H:i', (int)strtotime((string)$d)) : '';
 <?php if ($esMode === 'tab'): ?><div class="tab-pane fade" id="tab-epodpis" role="tabpanel" aria-labelledby="tab-epodpis-btn"><?php endif; ?>
 <div class="card shadow-sm mb-3"><div class="card-body">
   <h3 class="h6 mb-1"><i class="bi bi-pen" aria-hidden="true"></i> Podpis w SZO (forma dokumentowa)</h3>
-  <p class="small text-secondary mb-2">Druga strona dostaje link e-mailem i podpisuje kodem SMS albo e-mail, bez konta i bez opłat za usługę zewnętrzną. Po podpisach system dołącza kartę podpisów i pieczęć, a podpisany PDF trafia do tej umowy jako plik potwierdzenia.
+  <p class="small text-secondary mb-2">Druga strona dostaje link e-mailem i podpisuje kodem z e-maila, bez konta i bez opłat za usługę zewnętrzną. Po podpisach system dołącza kartę podpisów i pieczęć, a podpisany PDF trafia do tej umowy jako plik potwierdzenia.
     <a href="<?= h($esApp) ?>/uslugi-it/uslugi/podpis-dokumentow">Jak to działa</a></p>
+  <?php if ($TYPE === 'praca'): ?>
+    <div class="alert alert-warning small py-2" role="note">Umowę o pracę zawiera się w formie pisemnej albo elektronicznej (podpis kwalifikowany). Forma dokumentowa jej nie zastępuje. Tu używaj jej do potwierdzeń i dokumentów towarzyszących, np. zapoznania z regulaminem.</div>
+  <?php endif; ?>
   <?php if ($esList): ?>
     <ul class="list-group list-group-flush mb-2">
       <?php foreach ($esList as $e): ?>
