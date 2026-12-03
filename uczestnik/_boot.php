@@ -256,6 +256,11 @@ html.pu-hc .pu-stats li { background:#000 !important; color:#FFD400 !important; 
 .pu-tacts .btn[data-tip]:hover::after, .pu-tacts .btn[data-tip]:focus-visible::after, .pu-tacts .btn[data-tip]:hover::before, .pu-tacts .btn[data-tip]:focus-visible::before { opacity:1; visibility:visible; }
 .pu-tacts .btn.pu-tip-off::after, .pu-tacts .btn.pu-tip-off::before { opacity:0 !important; visibility:hidden !important; }
 html.pu-hc .pu-tacts .btn[data-tip]::after { background:#FFD400; color:#000; }
+.pu-att { display:flex; flex-wrap:wrap; align-items:center; gap:.75rem 1.25rem; background:#fff; border:1px solid var(--pu-line); border-radius:12px; padding:.9rem 1.15rem; }
+.pu-att-num { font-size:2rem; font-weight:700; line-height:1; }
+.pu-att-body { flex:1 1 14rem; }
+html.pu-hc .pu-att { background:#000 !important; color:#FFD400 !important; border-color:#FFD400 !important; }
+html.pu-hc .pu-att-num { color:#FFD400 !important; }
 .btn { min-height:2.75rem; }
 .btn-primary { background:var(--pu-blue-d); border-color:var(--pu-blue-d); } .btn-primary:hover, .btn-primary:focus { background:#08307E; border-color:#08307E; }
 .btn-outline-primary { color:var(--pu-blue-d); border-color:var(--pu-blue-d); } .btn-outline-primary:hover, .btn-outline-primary:focus { background:var(--pu-blue-d); border-color:var(--pu-blue-d); color:#fff; }

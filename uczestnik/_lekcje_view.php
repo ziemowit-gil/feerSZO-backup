@@ -124,7 +124,16 @@ $view0 = 'cards';
     </div>
     <button type="button" class="btn btn-outline-dark" data-pu-dialog="dCal" aria-haspopup="dialog"><i class="bi bi-calendar-plus me-1" aria-hidden="true"></i>Dodaj do kalendarza</button>
   </div>
-  <p class="small pu-muted mb-1"><?= $fr_lessons ? 'Obecność: ' . (int)$pct . '% (' . (int)$attended_count . ' z ' . (int)$fr_lessons . ' zajęć).' : '' ?></p>
+  <?php if ($fr_lessons): $_pc = (int)$pct; $_col = $_pc >= 80 ? '#1E7A3C' : ($_pc >= 60 ? '#9A5B00' : '#B42318'); ?>
+  <div class="pu-att mb-2">
+    <div class="pu-att-num" style="color:<?= $_col ?>"><?= $_pc ?>%</div>
+    <div class="pu-att-body">
+      <p class="mb-1"><strong>Twoja obecność</strong> · <?= (int)$attended_count ?> z <?= (int)$fr_lessons ?> zajęć<?= $_pc < 80 ? ' <span class="pu-muted">(warto mieć co najmniej 80%)</span>' : '' ?></p>
+      <div class="pu-bar" role="img" aria-label="Obecność <?= $_pc ?> procent"><span style="width:<?= $_pc ?>%;background:<?= $_col ?>"></span></div>
+    </div>
+    <a class="btn btn-outline-dark" href="kursant.php?w=frekwencja"><i class="bi bi-graph-up me-1" aria-hidden="true"></i>Frekwencja</a>
+  </div>
+  <?php endif; ?>
   <p class="small pu-muted mb-3" id="puLn" aria-live="polite" x-text="info()"></p>
 
   <?php foreach (['up' => $upRows, 'past' => $pastRows] as $grp => $list): ?>
