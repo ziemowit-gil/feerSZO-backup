@@ -109,18 +109,20 @@ a { color:var(--pu-blue-d); text-underline-offset:.18em; } a:hover { color:#0830
 /* Menu boczne */
 .pu-wrap { max-width:72rem; }
 .pu-layout { display:grid; grid-template-columns:15.5rem minmax(0,1fr); gap:2.25rem; align-items:start; padding:2rem 0 3rem; }
-.pu-side { position:sticky; top:1rem; }
+.pu-side { position:sticky; top:1rem; background:#fff; border:1px solid var(--pu-line); border-radius:12px; padding:.5rem; }
 .pu-side ul { list-style:none; margin:0; padding:0; }
-.pu-side-g { font-size:.75rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--pu-muted); margin:1.1rem 0 .3rem .85rem; }
+/* Sekcje menu: nagłówek + linia oddzielająca */
+.pu-side-sec + .pu-side-sec { border-top:1px solid var(--pu-line); margin-top:.5rem; padding-top:.25rem; }
+.pu-side-g { font-size:.75rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--pu-muted); margin:.65rem 0 .3rem .85rem; }
 .pu-side a { display:flex; align-items:center; gap:.6rem; min-height:2.75rem; padding:.45rem .85rem; border-radius:8px; color:var(--pu-ink); text-decoration:none; font-weight:500; }
 .pu-side a .bi { font-size:1.1rem; color:var(--pu-muted); }
-.pu-side a:hover { background:#E9EEF8; }
-.pu-side a[aria-current="page"] { background:#fff; color:var(--pu-blue-d); font-weight:700; box-shadow:inset 4px 0 0 var(--pu-blue); }
+.pu-side a:hover { background:#F1F4FA; }
+.pu-side a[aria-current="page"] { background:#EEF3FF; color:var(--pu-blue-d); font-weight:700; box-shadow:inset 4px 0 0 var(--pu-blue); }
 .pu-side a[aria-current="page"] .bi { color:var(--pu-blue-d); }
 .pu-nav-toggle { display:none; }
 @media (max-width: 991.98px) {
   .pu-layout { grid-template-columns:1fr; gap:0; padding-top:0; }
-  .pu-side { position:static; background:#fff; border-bottom:1px solid var(--pu-line); margin:0 -1rem; padding:.5rem 1rem; }
+  .pu-side { position:static; border-radius:0; border-width:0 0 1px; margin:0 -1rem; padding:.5rem 1rem; }
   .pu-nav-toggle { display:flex; width:100%; justify-content:space-between; }
   .pu-side #pu-nav-list[hidden] { display:none; }
   .pu-user { display:none; }
@@ -202,10 +204,12 @@ html.pu-hc :focus-visible { outline-color:#fff !important; }
   <button type="button" class="pu-btn-plain pu-nav-toggle" aria-expanded="false" aria-controls="pu-nav-list"><span>Menu portalu</span><i class="bi bi-list" aria-hidden="true"></i></button>
   <div id="pu-nav-list">
   <?php foreach ($nav as $g => $items): ?>
+   <div class="pu-side-sec">
     <?php if ($g !== ''): ?><p class="pu-side-g" id="pu-g-<?= md5($g) ?>"><?= h($g) ?></p><?php endif; ?>
     <ul<?= $g !== '' ? ' aria-labelledby="pu-g-' . md5($g) . '"' : '' ?>>
       <?php foreach ($items as [$href, $l, $i]): ?><li><a href="<?= h(crm_portal_url($href)) ?>"<?= $isCur($href) ? ' aria-current="page"' : '' ?>><i class="bi <?= $i ?>" aria-hidden="true"></i><?= h($l) ?></a></li><?php endforeach; ?>
     </ul>
+   </div>
   <?php endforeach; ?>
   </div>
 </nav>
