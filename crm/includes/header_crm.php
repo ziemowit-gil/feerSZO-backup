@@ -760,7 +760,7 @@ window.openCommModal = function(contactId, channel, opts) {
 /*
  * ══ REJESTR MENU CRM ═══════════════════════════════════════════════════════
  * Menu ułożone WEDŁUG OBSZARÓW pracy (nie kolejności powstawania modułów):
- *   Pulpit · Skrzynka · Praca · Relacje · Komunikacja · Finanse · Porządek
+ *   Pulpit · Skrzynka · Praca · Relacje · Komunikacja · Finanse · Raporty · Porządek
  * Skrzynka jest osobnym odnośnikiem mimo że pasuje do „Pracy" — to najczęściej
  * otwierany ekran w module i ma żywy licznik nieprzeczytanych.
  *
@@ -786,11 +786,6 @@ $_hit = fn(string ...$frags) => (bool)array_filter($frags, fn($f) => str_contain
 $_crm_nav = [];
 
 $_crm_nav[] = ['label'=>'Pulpit', 'icon'=>'bi-grid-1x2-fill', 'path'=>'/crm/dashboard.php', 'active'=>$_hit('/crm/dashboard')];
-$_crm_nav[] = ['label'=>'Raporty', 'icon'=>'bi-bar-chart-line', 'active'=>$_hit('/crm/reports', '/crm/outcomes'),
-    'groups'=>[['label'=>'Analizy', 'items'=>[
-        ['label'=>'Raporty i wykresy', 'path'=>'/crm/reports.php', 'icon'=>'bi-bar-chart-line'],
-        ['label'=>'Efekty — wskaźniki rezultatu', 'path'=>'/crm/outcomes.php', 'icon'=>'bi-graph-up-arrow'],
-    ]]]];
 if (function_exists('crm_can') ? crm_can('inbox', 'read') : true)   // uprawnienie „CRM — Skrzynka”
 $_crm_nav[] = ['label'=>'Skrzynka', 'icon'=>'bi-inbox-fill', 'path'=>'/crm/inbox.php', 'active'=>$_hit('/crm/inbox'),
                'badge'=>(int)$_crm_inbox_unread, 'badge_hot'=>true, 'title'=>'Nieprzeczytane wiadomości w skrzynce'];
@@ -877,6 +872,18 @@ if (module_enabled('donations_enabled'))
 $_crm_nav[] = ['label'=>'Finanse', 'icon'=>'bi-cash-coin',
     'active'=>$_hit('/crm/offers','/crm/invoices','/crm/donations','/crm/pipeline'),
     'badge'=>(int)$_crm_offers_pending, 'title'=>'Oferty w toku', 'groups'=>$_fin_groups];
+
+// Raporty: wszystkie analizy w jednym miejscu, po obszarach, z których biorą dane (przed Porządkiem, za Finansami)
+$_crm_nav[] = ['label'=>'Raporty', 'icon'=>'bi-bar-chart-line', 'active'=>$_hit('/crm/reports', '/crm/outcomes', '/crm/mass_stats'),
+    'groups'=>[
+        ['label'=>'Własne raporty', 'items'=>[
+            ['label'=>'Konstruktor raportów', 'path'=>'/crm/reports.php', 'icon'=>'bi-bar-chart-line'],
+        ]],
+        ['label'=>'Gotowe zestawienia', 'items'=>[
+            ['label'=>'Efekty — wskaźniki rezultatu', 'path'=>'/crm/outcomes.php', 'icon'=>'bi-graph-up-arrow'],
+            ['label'=>'Statystyki wysyłek masowych', 'path'=>'/crm/mass_stats.php', 'icon'=>'bi-envelope-paper'],
+        ]],
+    ]];
 
 if ($_crm_can_write)
     $_crm_nav[] = ['label'=>'Porządek', 'icon'=>'bi-tools',
