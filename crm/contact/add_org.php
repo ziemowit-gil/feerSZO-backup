@@ -213,8 +213,11 @@ include __DIR__ . '/../includes/header_crm.php';
 <style>
 /* Formularz firmy — spójny z formularzem osoby i resztą CRM (akcent CRM-primary). */
 .of-accent        { --acc: var(--crm-primary, #0176D3); --acc-ring: rgba(1,118,211,.12); }
-.of-header        { background: linear-gradient(90deg, var(--crm-navy, #032D60), var(--crm-primary, #0176D3)); border-radius:10px; padding:1.25rem 1.5rem; color:#fff; margin-bottom:1.5rem; display:flex; align-items:center; gap:1rem; }
-.of-header-icon   { width:48px; height:48px; border-radius:12px; background:rgba(255,255,255,.2); border:2px solid rgba(255,255,255,.4); display:flex; align-items:center; justify-content:center; font-size:1.5rem; flex-shrink:0; }
+.of-header        { background:#fff; border:1px solid var(--crm-border, #DDE1E6); border-left:0; border-right:0; border-top:0; padding:.25rem 0 1rem; color:var(--crm-text, #1B1B1B); margin-bottom:1.25rem; display:flex; align-items:center; gap:.9rem; flex-wrap:wrap; }
+.of-header-icon   { width:44px; height:44px; border-radius:6px; background:#F3F2F1; color:#323130; border:1px solid #E1DFDD; display:flex; align-items:center; justify-content:center; font-size:1.35rem; flex-shrink:0; }
+.crm-fh-eyebrow   { font-size:.78rem; color:#605E5C; font-weight:600; letter-spacing:.01em; margin:0; }
+.crm-fh-title     { font-size:1.45rem; font-weight:600; color:#1B1B1B; line-height:1.2; margin:.1rem 0 .15rem; }
+.crm-fh-desc      { font-size:.85rem; color:#605E5C; margin:0; }
 .sec-label        { font-size:.67rem; font-weight:700; text-transform:uppercase; letter-spacing:.07em; color:#64748b; margin-bottom:.8rem; display:flex; align-items:center; gap:.4rem; }
 .sec-label::after { content:''; flex:1; height:1px; background:#e2e8f0; }
 .field-hint       { font-size:.75rem; color:#94a3b8; margin-top:.2rem; }
@@ -254,24 +257,22 @@ include __DIR__ . '/../includes/header_crm.php';
   </ol>
 </nav>
 
-<!-- Header formularza -->
-<div class="of-header of-accent" role="banner">
+<!-- Header formularza (jak formularz rekordu w Dynamics: jasny, płaski, typ nad tytułem, akcje po prawej) -->
+<header class="of-header of-accent">
   <div class="of-header-icon" aria-hidden="true"><i class="bi <?= h($ct_meta['icon']) ?>"></i></div>
   <div>
-    <div style="font-size:1.15rem;font-weight:700">
-      <?= $is_edit ? 'Edytuj ' . h(strtolower($ct_meta['label'])) : 'Nowy kontakt — ' . h($ct_meta['label']) ?>
-    </div>
-    <div style="font-size:.82rem;opacity:.8">Organizacja, kontrahent, partner — dowolna firma lub instytucja</div>
+    <p class="crm-fh-eyebrow"><?= $is_edit ? 'Edycja' : 'Nowy kontakt' ?> · <?= h($ct_meta['label']) ?></p>
+    <h1 class="crm-fh-title"><?= $is_edit && !empty($row['imie_nazwisko']) ? h($row['imie_nazwisko']) : h($ct_meta['label']) ?></h1>
+    <p class="crm-fh-desc">Organizacja, kontrahent, partner — dowolna firma lub instytucja</p>
   </div>
   <?php if (!$is_edit): ?>
   <div class="ms-auto">
-    <a href="<?= APP_URL ?>/crm/contact/add_person.php" class="btn btn-sm btn-light opacity-75"
-       aria-label="Przełącz na formularz osoby fizycznej">
-      <i class="bi bi-person me-1"></i>To osoba?
+    <a href="<?= APP_URL ?>/crm/contact/add_person.php" class="btn btn-sm btn-crm-outline">
+      <i class="bi bi-person me-1" aria-hidden="true"></i>To osoba fizyczna?
     </a>
   </div>
   <?php endif; ?>
-</div>
+</header>
 
 <?php if ($errors): ?>
 <div class="alert alert-danger d-flex align-items-start gap-2 mb-3" role="alert" aria-live="assertive">
