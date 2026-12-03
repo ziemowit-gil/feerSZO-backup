@@ -67,6 +67,11 @@ function portal_page_start(string $title, ?array $contact = null): void {
             if ($k === 'darowizny' && !db_one("SELECT 1 FROM donations WHERE contact_id=? AND deleted_at IS NULL LIMIT 1", [(int)$contact['id']])) continue;
             $nav[$g][] = [$k . '.php', $short[$k], CRM_PORTAL_SECTIONS[$k][1]];
         }
+        // Poczta kursanta i Claude (stud-cloude, uczestnik/_stud.php): tylko gdy osoba ma konto @stud
+        try {
+            require_once __DIR__ . '/_stud.php';
+            if (portal_stud_account($contact)) $nav['Ty'][] = ['claude.php', 'Poczta kursanta i Claude', 'bi-envelope-at'];
+        } catch (\Throwable $e) {}
     }
     $cur = basename($_SERVER['SCRIPT_NAME'] ?? '');
     // Pozycja z parametrem (kursant.php?w=lekcje) jest bieżąca, gdy zgadza się też ?w=; bez ?w= — strona startowa skryptu
