@@ -9,13 +9,28 @@ $cases = crm_portal_section_on('sprawy') ? db_all("SELECT id FROM crm_cases WHER
 $replies = crm_portal_section_on('sprawy') ? (int)(db_one("SELECT COUNT(*) n FROM crm_case_notes n JOIN crm_cases k ON k.id=n.case_id WHERE k.contact_id=? AND n.portal=2 AND n.created_at >= ?", [$cid, date('Y-m-d', strtotime('-14 days'))])['n'] ?? 0) : 0;
 portal_page_start('Dzień dobry' . (trim((string)$c['imie']) !== '' ? ', ' . trim((string)$c['imie']) : ''), $c);
 ?>
-<?php $intro = trim(crm_setting('crm_portal_intro')); ?>
-<section class="pu-intro mb-4" aria-label="Wstęp">
+<?php
+$intro = trim(crm_setting('crm_portal_intro'));
+$caseRows = $cases ? db_all("SELECT id, title, status, updated_at FROM crm_cases WHERE contact_id=? AND " . crm_case_active_sql() . " ORDER BY updated_at DESC LIMIT 3", [$cid]) : [];
+$coursesOn = array_values(array_filter($ti['courses'], fn($x) => $x['active']));
+$MON = [1 => 'sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru'];
+$DOW = ['niedziela', 'poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota'];
+$rel = function (string $d): string {
+    $n = (int)round((strtotime($d) - strtotime(date('Y-m-d'))) / 86400);
+    return $n === 0 ? 'dziś' : ($n === 1 ? 'jutro' : ($n > 1 && $n < 7 ? 'za ' . $n . ' dni' : ''));
+};
+// najbliższe zajęcia pogrupowane po dniach (najwyżej 4 dni)
+$days = [];
+foreach ($ti['upcoming'] as $u) { $days[(string)$u['lesson_date']][] = $u; if (count($days) > 4) { array_pop($days); break; } }
+?>
+<section class="pu-card pu-hello mb-4" aria-label="Wstęp">
 <?php if ($intro !== ''): ?>
-  <?= nl2br(h($intro)) ?>
+  <div class="pu-hello-lead"><?= nl2br(h($intro)) ?></div>
 <?php else: ?>
-  <p class="pu-intro-lead">Dobrze, że jesteś. Każda osoba, z którą działamy, ma prawo wiedzieć, co o niej zapisaliśmy, i decydować, jak się z nią kontaktujemy. Ten portal jest po to, żebyś mógł(-a) to zrobić sam(a), bez pisania próśb i czekania.</p>
-  <p class="mb-0">Sprawdź swoje zgody i dane, popraw to, co się zmieniło, zobacz działania, w których bierzesz udział. Zgodę możesz zmienić w każdej chwili, a my się do tego zastosujemy. Jeśli coś jest niejasne, napisz do nas, odpowie człowiek.</p>
+  <p class="pu-hello-lead mb-1">Tu sprawdzisz swoje zajęcia, zgody i dane, a gdy coś jest niejasne, napiszesz do nas. Odpowie człowiek.</p>
+  <details class="pu-hello-more"><summary>Po co jest ten portal</summary>
+    <p class="mb-0 mt-2">Każda osoba, z którą działamy, ma prawo wiedzieć, co o niej zapisaliśmy, i decydować, jak się z nią kontaktujemy. Zgodę możesz zmienić w każdej chwili, a my się do tego zastosujemy. Dane poprawisz sam(a), bez pisania próśb i czekania.</p>
+  </details>
 <?php endif; ?>
 </section>
 
@@ -35,40 +50,130 @@ if ($askTi): ?>
 </dialog>
 <script>(function(){ var d=document.getElementById('puTiDlg'); if (d && d.showModal) { d.showModal(); } else if (d) { d.setAttribute('open',''); } })();</script>
 <?php endif; ?>
-<?php if ($ti['accounts']): ?>
-<section class="pu-card mb-4 d-flex flex-wrap align-items-center gap-3" aria-labelledby="hTi">
-  <div class="flex-grow-1"><h2 class="h5 mb-1" id="hTi"><i class="bi bi-mortarboard me-2" aria-hidden="true"></i>Uczysz się w naszej instytucji szkoleniowej</h2>
-    <p class="mb-0 pu-muted">Lekcje, zadania i materiały są w menu „Mój kurs”. Do 1 stycznia przeniesiemy tu cały panel kursanta.</p></div>
-  <?php if (!crm_portal_is_preview()): ?>
-  <form method="post" action="kursant.php" class="m-0"><?= portal_csrf_field() ?><input type="hidden" name="op" value="go"><input type="hidden" name="account" value="<?= (int)$ti['accounts'][0]['id'] ?>">
-    <button class="btn btn-primary"><i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i>Przejdź do panelu kursanta</button></form>
-  <?php endif; ?>
-</section>
-<?php endif; ?>
-<?php if ($ti['upcoming']): ?>
-<section class="pu-card mb-4" aria-labelledby="hUp"><h2 class="h5" id="hUp"><i class="bi bi-calendar-check me-2" aria-hidden="true"></i>Najbliższe zajęcia</h2>
-  <ul class="list-unstyled mb-2">
-  <?php foreach (array_slice($ti['upcoming'], 0, 5) as $u): ?>
-    <li class="py-1 border-bottom"><strong><?= portal_date($u['lesson_date']) ?><?= $u['time_from'] ? ', godz. ' . h(substr((string)$u['time_from'], 0, 5)) : '' ?></strong>: <?= h((string)$u['name']) ?><?= $u['topic'] ? ': ' . h((string)$u['topic']) : '' ?></li>
-  <?php endforeach; ?>
-  </ul>
-  <a href="kursant.php?w=lekcje">Wszystkie lekcje i zmiany terminów</a>
-</section>
-<?php endif; ?>
 
-<section aria-labelledby="hTiles"><h2 class="visually-hidden" id="hTiles">Sekcje portalu</h2>
-<ul class="pu-tiles">
+<div class="pu-home">
+  <div class="pu-home-main">
+  <?php if ($days): $first = $ti['upcoming'][0]; $r0 = $rel((string)$first['lesson_date']); ?>
+    <section class="pu-card pu-next mb-4" aria-labelledby="hNext">
+      <p class="pu-next-k mb-1" id="hNext"><i class="bi bi-alarm me-1" aria-hidden="true"></i>Następne zajęcia<?= $r0 !== '' ? ' · ' . h($r0) : '' ?></p>
+      <p class="pu-next-t mb-1"><?= h($DOW[(int)date('w', strtotime((string)$first['lesson_date']))]) ?>, <?= portal_date($first['lesson_date']) ?><?= $first['time_from'] ? ', godz. ' . h(substr((string)$first['time_from'], 0, 5)) . (trim((string)($first['time_to'] ?? '')) !== '' ? '–' . h(substr((string)$first['time_to'], 0, 5)) : '') : '' ?></p>
+      <p class="mb-0"><?= h((string)$first['name']) ?><?= $first['topic'] ? ': <strong>' . h((string)$first['topic']) . '</strong>' : '' ?></p>
+    </section>
+
+    <section class="pu-card mb-4" aria-labelledby="hUp">
+      <div class="pu-sec-h"><h2 class="h5 mb-0" id="hUp"><i class="bi bi-calendar3 me-2" aria-hidden="true"></i>Najbliższe zajęcia</h2>
+        <a href="kursant.php?w=lekcje">Wszystkie lekcje i zmiany terminów</a></div>
+      <ol class="pu-agenda">
+      <?php foreach ($days as $d => $list): $ts = strtotime($d); $r = $rel($d); ?>
+        <li class="pu-agenda-day">
+          <p class="pu-agenda-date" aria-hidden="true"><span class="pu-agenda-dn"><?= date('j', $ts) ?></span><span><?= h($MON[(int)date('n', $ts)]) ?></span></p>
+          <div class="pu-agenda-body">
+            <h3 class="pu-agenda-dow"><?= h($DOW[(int)date('w', $ts)]) ?><span class="visually-hidden">, <?= portal_date($d) ?></span><?= $r !== '' ? ' <span class="pu-agenda-rel">' . h($r) . '</span>' : '' ?></h3>
+            <ul class="list-unstyled mb-0">
+            <?php foreach ($list as $u): ?>
+              <li><span class="pu-agenda-time"><?= $u['time_from'] ? h(substr((string)$u['time_from'], 0, 5)) : '—' ?></span> <?= h((string)$u['name']) ?><?= $u['topic'] ? '<span class="pu-muted">: ' . h((string)$u['topic']) . '</span>' : '' ?></li>
+            <?php endforeach; ?>
+            </ul>
+          </div>
+        </li>
+      <?php endforeach; ?>
+      </ol>
+    </section>
+  <?php endif; ?>
+
+  <?php if (crm_portal_section_on('sprawy')): ?>
+    <section class="pu-card mb-4" aria-labelledby="hCases">
+      <div class="pu-sec-h"><h2 class="h5 mb-0" id="hCases"><i class="bi bi-chat-left-text me-2" aria-hidden="true"></i>Sprawy i wiadomości</h2>
+        <a href="sprawy.php">Napisz do nas</a></div>
+      <?php if ($caseRows): ?>
+      <ul class="pu-rows">
+        <?php foreach ($caseRows as $k): ?>
+        <li><a href="sprawy.php?id=<?= (int)$k['id'] ?>"><?= h(preg_replace('/^Portal: /', '', (string)$k['title'])) ?></a>
+          <span class="pu-muted small"><?= h(crm_case_status_label((string)$k['status'])) ?> · <?= portal_date($k['updated_at']) ?></span></li>
+        <?php endforeach; ?>
+      </ul>
+      <?php if ($replies): ?><p class="mt-2 mb-0"><i class="bi bi-envelope-open me-1" aria-hidden="true"></i>Masz nowe odpowiedzi z ostatnich dwóch tygodni.</p><?php endif; ?>
+      <?php else: ?><p class="pu-muted mb-0">Nie masz otwartych spraw. Jeśli chcesz o coś zapytać albo coś zgłosić, napisz do nas.</p><?php endif; ?>
+    </section>
+  <?php endif; ?>
+
+  <?php if ($acts): ?>
+    <section class="pu-card mb-4" aria-labelledby="hActs">
+      <div class="pu-sec-h"><h2 class="h5 mb-0" id="hActs"><i class="bi bi-calendar-event me-2" aria-hidden="true"></i>Twoje działania</h2>
+        <a href="dzialania.php">Wszystkie działania</a></div>
+      <ul class="pu-rows">
+        <?php foreach (array_slice($acts, 0, 3) as $a): ?>
+        <li><span class="fw-semibold"><?= h((string)$a['nazwa']) ?></span>
+          <span class="pu-muted small"><?= $a['data_od'] ? portal_date($a['data_od']) . ($a['data_do'] && $a['data_do'] !== $a['data_od'] ? ' – ' . portal_date($a['data_do']) : '') : 'bez terminu' ?><?= trim((string)$a['lokalizacja']) !== '' ? ' · ' . h((string)$a['lokalizacja']) : '' ?></span></li>
+        <?php endforeach; ?>
+      </ul>
+    </section>
+  <?php endif; ?>
+  </div>
+
+  <aside class="pu-home-side" aria-label="Kurs i skróty">
+  <?php if ($ti['accounts'] || $coursesOn): ?>
+    <section class="pu-card pu-course mb-3" aria-labelledby="hTi">
+      <h2 class="h6 mb-1" id="hTi"><i class="bi bi-mortarboard me-2" aria-hidden="true"></i>Mój kurs</h2>
+      <?php foreach (array_slice($coursesOn, 0, 3) as $co): ?>
+        <p class="mb-1 small"><strong><?= h($co['name']) ?></strong><?= $co['pct'] !== null ? '<span class="d-block pu-muted">frekwencja ' . (int)$co['pct'] . '%</span>' : '' ?></p>
+      <?php endforeach; ?>
+      <p class="small pu-muted mb-2">Lekcje, zadania i materiały są w menu „Mój kurs”. Do 1 stycznia przeniesiemy tu cały panel kursanta.</p>
+      <?php if ($ti['accounts'] && !crm_portal_is_preview()): ?>
+      <form method="post" action="kursant.php" class="m-0"><?= portal_csrf_field() ?><input type="hidden" name="op" value="go"><input type="hidden" name="account" value="<?= (int)$ti['accounts'][0]['id'] ?>">
+        <button class="btn btn-primary btn-sm w-100"><i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i>Panel kursanta</button></form>
+      <?php endif; ?>
+    </section>
+  <?php endif; ?>
+    <nav class="pu-card pu-short" aria-labelledby="hShort">
+      <h2 class="h6" id="hShort">Na skróty</h2>
+      <ul class="list-unstyled mb-0">
 <?php
 $tiles = [];
-if (crm_portal_section_on('zgody')) $tiles[] = ['zgody.php', 'bi-shield-check', 'Moje zgody', 'zdecyduj, jak się z Tobą kontaktujemy'];
-if (crm_portal_section_on('dane')) $tiles[] = ['dane.php', 'bi-person-vcard', 'Moje dane', 'sprawdź i popraw telefon i adres'];
-if ($ti['courses']) $tiles[] = ['kursant.php', 'bi-mortarboard', 'Mój kurs', count(array_filter($ti['courses'], fn($x) => $x['active'])) . ' w trakcie' . ($ti['accounts'] ? ' · panel kursanta' : '')];
-if (crm_portal_section_on('dzialania')) $tiles[] = ['dzialania.php', 'bi-calendar-event', 'Moje działania i zajęcia', $acts ? count($acts) . ' aktualne' : 'zobacz, w czym bierzesz udział'];
-if (crm_portal_section_on('sprawy')) $tiles[] = ['sprawy.php', 'bi-chat-left-text', 'Sprawy i wiadomości', ($cases ? count($cases) . ' otwarte' : 'napisz do nas') . ($replies ? ' · nowe odpowiedzi: ' . $replies : '')];
+if (crm_portal_section_on('zgody')) $tiles[] = ['zgody.php', 'bi-shield-check', 'Moje zgody', 'jak się z Tobą kontaktujemy'];
+if (crm_portal_section_on('dane')) $tiles[] = ['dane.php', 'bi-person-vcard', 'Moje dane', 'telefon, adres, e-mail'];
+if (crm_portal_section_on('dzialania')) $tiles[] = ['dzialania.php', 'bi-calendar-event', 'Działania i zajęcia', 'w czym bierzesz udział'];
 if (crm_portal_section_on('darowizny') && db_one("SELECT 1 FROM donations WHERE contact_id=? AND deleted_at IS NULL LIMIT 1", [$cid])) $tiles[] = ['darowizny.php', 'bi-heart', 'Moje darowizny', 'historia i suma za rok'];
 if (crm_portal_section_on('formularze')) $tiles[] = ['formularze.php', 'bi-ui-checks', 'Zapisy i formularze', 'zgłoś się na zajęcia lub wydarzenie'];
 foreach ($tiles as [$href, $ico, $t, $sub]): ?>
-  <li><a class="pu-tile" href="<?= h($href) ?>"><i class="bi <?= $ico ?>" aria-hidden="true"></i><span><strong><?= h($t) ?></strong><small><?= h($sub) ?></small></span></a></li>
+        <li><a class="pu-short-a" href="<?= h($href) ?>"><i class="bi <?= $ico ?>" aria-hidden="true"></i><span><strong><?= h($t) ?></strong><small><?= h($sub) ?></small></span><i class="bi bi-chevron-right ms-auto" aria-hidden="true"></i></a></li>
 <?php endforeach; ?>
-</ul></section>
+      </ul>
+    </nav>
+  </aside>
+</div>
+<style>
+.pu-hello-lead { font-size:1.05rem; }
+.pu-hello-more summary { cursor:pointer; color:var(--pu-blue-d); font-weight:600; min-height:2.75rem; display:inline-flex; align-items:center; }
+.pu-home { display:grid; grid-template-columns:minmax(0,1fr); gap:1.25rem; align-items:start; }
+@media (min-width:1100px) { .pu-home { grid-template-columns:minmax(0,1fr) 19rem; } .pu-home-side { position:sticky; top:1rem; } }
+.pu-sec-h { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:.4rem 1rem; padding-bottom:.6rem; margin-bottom:.4rem; border-bottom:1px solid var(--pu-line); }
+.pu-sec-h a { font-size:.9rem; }
+.pu-next { background:#0B4FCC; border-color:#0B4FCC; color:#fff; }
+.pu-next-k { font-size:.85rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:#fff; }
+.pu-next-t { font-size:1.35rem; font-weight:700; line-height:1.3; color:#fff; }
+.pu-next strong { color:#fff; }
+.pu-agenda { list-style:none; padding:0; margin:0; }
+.pu-agenda-day { display:flex; gap:1rem; padding:.75rem 0; border-top:1px solid var(--pu-line); }
+.pu-agenda-day:first-child { border-top:0; }
+.pu-agenda-date { flex:0 0 3.4rem; margin:0; text-align:center; background:#EEF3FF; border-radius:10px; padding:.35rem 0; line-height:1.1; color:var(--pu-blue-d); font-weight:600; font-size:.8rem; text-transform:uppercase; }
+.pu-agenda-dn { display:block; font-size:1.45rem; font-weight:700; color:var(--pu-ink); }
+.pu-agenda-body { flex:1; min-width:0; }
+.pu-agenda-dow { font-size:1rem; font-weight:700; margin:0 0 .25rem; }
+.pu-agenda-rel { font-weight:600; color:var(--pu-blue-d); font-size:.9rem; }
+.pu-agenda-body li { padding:.1rem 0; }
+.pu-agenda-time { display:inline-block; min-width:3.2rem; font-weight:700; font-variant-numeric:tabular-nums; }
+.pu-rows { list-style:none; padding:0; margin:0; }
+.pu-rows li { display:flex; flex-direction:column; padding:.6rem 0; border-top:1px solid var(--pu-line); }
+.pu-rows li:first-child { border-top:0; }
+.pu-short .h6 { margin:.1rem .25rem .5rem; }
+.pu-short-a { display:flex; align-items:center; gap:.75rem; min-height:2.75rem; padding:.55rem .5rem; border-radius:8px; color:var(--pu-ink); text-decoration:none; }
+.pu-short-a:hover { background:#EEF3FF; color:var(--pu-ink); }
+.pu-short-a > .bi:first-child { font-size:1.25rem; color:var(--pu-blue-d); }
+.pu-short-a strong { display:block; font-size:.95rem; }
+.pu-short-a small { display:block; color:var(--pu-muted); font-size:.82rem; }
+.pu-short-a .bi-chevron-right { color:var(--pu-muted); }
+html.pu-hc .pu-next, html.pu-hc .pu-agenda-date, html.pu-hc .pu-short-a { background:#000 !important; color:#FFD400 !important; border-color:#FFD400 !important; }
+html.pu-hc .pu-next *, html.pu-hc .pu-agenda-dn, html.pu-hc .pu-short-a * { color:#FFD400 !important; }
+</style>
 <?php portal_page_end();
