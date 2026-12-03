@@ -739,12 +739,13 @@ if ($_crm_can_write) $_rel_add = [
     ['label'=>'Kartoteki bez pochodzenia', 'path'=>'/crm/contact/orphans.php', 'icon'=>'bi-question-diamond'],
 ];
 $_crm_nav[] = ['label'=>'Relacje', 'icon'=>'bi-people-fill',
-    'active'=>$_hit('/crm/index','/crm/groups','/crm/group/','/crm/tags','/crm/contact/'),
+    'active'=>$_hit('/crm/index','/crm/groups','/crm/group/','/crm/tags','/crm/contact/','/crm/households'),
     'badge'=>(int)$_crm_total, 'title'=>'Aktywne kartoteki',
     'groups'=>array_values(array_filter([
         ['label'=>'Kartoteki', 'items'=>[
             ['label'=>'Wszystkie kontakty', 'path'=>'/crm/index.php', 'icon'=>'bi-people-fill'],
             ['label'=>'Grupy', 'path'=>'/crm/groups.php', 'icon'=>'bi-collection-fill'],
+            ['label'=>'Gospodarstwa domowe', 'path'=>'/crm/households.php', 'icon'=>'bi-house-heart'],
             ['label'=>'Tagi', 'path'=>'/crm/tags.php', 'icon'=>'bi-tags-fill'],
             ['label'=>'Szybkie dzwonienie (mobile)', 'path'=>'/mobilna/', 'icon'=>'bi-telephone-outbound-fill'],
         ]],

@@ -91,9 +91,19 @@ function donor_segment(array $years, int $year): ?string
  * @return array<string, array> klucz donor_key => [name, contact_id, total, cash_total, count,
  *         first, last, largest, avg, years[], year_total, prev_total, segment, recurring, unthanked, unthanked_ids[]]
  */
-function donors_all(?int $year = null): array
+function donors_all(?int $year = null, bool $by_household = false): array
 {
     donors_migrate();
+    // Gospodarstwa domowe: wpłaty małżonków liczymy jako jednego darczyńcę,
+    // żeby segment i podziękowanie dotyczyły domu, a nie każdej osoby osobno.
+    $hh = [];
+    if ($by_household) {
+        require_once __DIR__ . '/crm_households.php';
+        crm_households_migrate();
+        foreach (crm_all("SELECT c.id, h.id AS hid, h.name FROM crm_contacts c JOIN crm_households h ON h.id=c.household_id") as $r) {
+            $hh[(int)$r['id']] = [(int)$r['hid'], (string)$r['name']];
+        }
+    }
     $year = $year ?: (int)date('Y');
     $rows = crm_all(
         "SELECT d.id, d.contact_id, d.donor_name, d.kind, d.amount, d.donation_date, d.is_anonymous,
@@ -108,10 +118,13 @@ function donors_all(?int $year = null): array
     $thank_since = date('Y-m-d', strtotime('-12 months'));
     foreach ($rows as $d) {
         $k = donor_key($d);
+        $hinfo = $d['contact_id'] ? ($hh[(int)$d['contact_id']] ?? null) : null;
+        if ($hinfo) $k = 'h' . $hinfo[0];
         if (!isset($out[$k])) {
             $out[$k] = [
                 'key' => $k, 'contact_id' => $d['contact_id'] ? (int)$d['contact_id'] : null,
-                'name' => (string)($d['contact_name'] ?: $d['donor_name']),
+                'household_id' => $hinfo[0] ?? null,
+                'name' => $hinfo ? $hinfo[1] : (string)($d['contact_name'] ?: $d['donor_name']),
                 'total' => 0.0, 'cash_total' => 0.0, 'count' => 0, 'first' => null, 'last' => null,
                 'largest' => 0.0, 'years' => [], 'year_total' => 0.0, 'prev_total' => 0.0,
                 'cash_dates' => [], 'unthanked' => 0, 'unthanked_ids' => [], 'anonymous' => true,

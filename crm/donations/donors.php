@@ -23,7 +23,7 @@ $year       = (int)date('Y');
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $can_write) {
     csrf_check();
     if (($_POST['_op'] ?? '') === 'thank') {
-        $all = donors_all($year);
+        $all = donors_all($year, ($_POST['hh'] ?? '1') === '1');
         $ids = [];
         foreach ((array)($_POST['keys'] ?? []) as $k) {
             if (isset($all[$k])) $ids = array_merge($ids, $all[$k]['unthanked_ids']);
@@ -47,8 +47,9 @@ $seg   = (string)($_GET['seg'] ?? '');
 $q     = mb_strtolower(trim((string)($_GET['q'] ?? '')), 'UTF-8');
 $thank = ($_GET['thank'] ?? '') === '1';
 $sort  = (string)($_GET['sort'] ?? 'last');
+$by_hh = ($_GET['hh'] ?? '1') === '1';
 
-$all = donors_all($year);
+$all = donors_all($year, $by_hh);
 $counts = array_fill_keys(array_keys(DONOR_SEGMENTS), 0);
 $sums   = array_fill_keys(array_keys(DONOR_SEGMENTS), 0.0);
 $recurring = 0; $to_thank = 0;
@@ -92,7 +93,7 @@ if (($_GET['format'] ?? '') === 'csv') {
 
 $money = fn(float $v) => number_format($v, 2, ',', ' ');
 $dmy   = fn(?string $d) => $d ? date('d.m.Y', strtotime($d)) : '—';
-$qs    = fn(array $over) => '?' . http_build_query(array_filter(array_merge(['seg' => $seg, 'q' => $_GET['q'] ?? '', 'thank' => $thank ? '1' : '', 'sort' => $sort], $over)));
+$qs    = fn(array $over) => '?' . http_build_query(array_filter(array_merge(['seg' => $seg, 'q' => $_GET['q'] ?? '', 'thank' => $thank ? '1' : '', 'sort' => $sort, 'hh' => $by_hh ? '' : '0'], $over)));
 
 include dirname(__DIR__) . '/includes/header_crm.php';
 ?>
@@ -153,6 +154,11 @@ include dirname(__DIR__) . '/includes/header_crm.php';
         <input type="checkbox" class="form-check-input" name="thank" value="1" id="dr_thank" <?= $thank ? 'checked' : '' ?>>
         <label class="form-check-label small" for="dr_thank">Tylko bez podziękowania (<?= $to_thank ?>)</label>
       </div>
+      <div class="col-auto form-check mb-1 ms-2">
+        <input type="hidden" name="hh" value="0">
+        <input type="checkbox" class="form-check-input" name="hh" value="1" id="dr_hh" <?= $by_hh ? 'checked' : '' ?>>
+        <label class="form-check-label small" for="dr_hh">Łącz gospodarstwa domowe</label>
+      </div>
       <div class="col-auto"><button class="btn btn-outline-secondary btn-sm">Pokaż</button></div>
     </div>
   </form>
@@ -163,6 +169,7 @@ include dirname(__DIR__) . '/includes/header_crm.php';
     <input type="hidden" name="seg" value="<?= h($seg) ?>">
     <input type="hidden" name="q" value="<?= h($_GET['q'] ?? '') ?>">
     <input type="hidden" name="thank" value="<?= $thank ? '1' : '' ?>">
+    <input type="hidden" name="hh" value="<?= $by_hh ? '1' : '0' ?>">
     <div class="card">
       <div class="table-responsive">
         <table class="table table-sm mb-0 align-middle">
@@ -194,7 +201,9 @@ include dirname(__DIR__) . '/includes/header_crm.php';
               <?php endif; ?></td>
               <?php endif; ?>
               <td>
-                <?php if ($d['contact_id']): ?>
+                <?php if (!empty($d['household_id'])): ?>
+                <a href="<?= APP_URL ?>/crm/households.php?id=<?= (int)$d['household_id'] ?>"><i class="bi bi-house-heart me-1" aria-hidden="true"></i><?= h($d['name']) ?></a>
+                <?php elseif ($d['contact_id']): ?>
                 <a href="<?= APP_URL ?>/crm/contact/view.php?id=<?= $d['contact_id'] ?>#crm-section-donations"><?= h($d['name']) ?></a>
                 <?php else: ?><?= h($d['name']) ?> <span class="text-body-secondary small">(bez kartoteki)</span><?php endif; ?>
                 <?php if ($d['recurring']): ?>

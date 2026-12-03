@@ -208,8 +208,28 @@ function _cv_notes_html(array $contact, int $id, bool $can_w, bool $can_d): stri
 }
 
 function _cv_relations_html(array $contact, int $id, bool $can_w, bool $can_d, array $all_contacts): string {
+    require_once dirname(dirname(__DIR__)) . '/includes/crm_households.php';
+    $hh = crm_household_for_contact($id);
     ob_start(); ?>
     <div id="crm-section-relations" aria-live="polite">
+      <div class="d-flex flex-wrap align-items-center gap-2 small mb-2 pb-2 border-bottom">
+        <i class="bi bi-house-heart" aria-hidden="true"></i>
+        <?php if ($hh): $others = array_filter($hh['members'], fn($m) => (int)$m['id'] !== $id); ?>
+          <span>Gospodarstwo: <a href="<?= APP_URL ?>/crm/households.php?id=<?= (int)$hh['id'] ?>"><?= h((string)$hh['name']) ?></a><?php if ($others): ?> — z: <?= implode(', ', array_map(fn($m) => '<a href="' . APP_URL . '/crm/contact/view.php?id=' . (int)$m['id'] . '">' . h((string)$m['imie_nazwisko']) . '</a>', $others)) ?><?php endif; ?></span>
+          <?php if ((int)$hh['primary_contact_id'] === $id): ?><span class="text-body-secondary">(adresat główny)</span><?php endif; ?>
+        <?php else: ?>
+          <span class="text-body-secondary">Bez gospodarstwa domowego.</span>
+          <?php if ($can_w): ?>
+          <form method="post" action="<?= APP_URL ?>/crm/households.php" class="d-inline">
+            <?= csrf_field() ?>
+            <input type="hidden" name="_op" value="create">
+            <input type="hidden" name="ids[]" value="<?= $id ?>">
+            <input type="hidden" name="name" value="<?= h('Gospodarstwo: ' . crm_household_surname((string)$contact['imie_nazwisko'])) ?>">
+            <button class="btn btn-link btn-sm p-0">Załóż gospodarstwo</button>
+          </form>
+          <?php endif; ?>
+        <?php endif; ?>
+      </div>
       <?php if ($contact['relations']): ?>
         <?php foreach ($contact['relations'] as $rel):
           $rt_label = CRM_RELATION_TYPES[$rel['relation_type']] ?? $rel['relation_type'];
@@ -950,7 +970,7 @@ function _cv_donations_html(array $contact, int $id, bool $can_w): string {
     }
     krsort($by_year);
 
-    $sum = $rows ? donor_summary_for_contact($id) : null;
+    $sum = $rows ? donor_summary_for_contact($id) : null;   // osobno — karta pokazuje wpłaty tej osoby
     $seg = $sum && $sum['segment'] ? (DONOR_SEGMENTS[$sum['segment']] ?? null) : null;
 
     ob_start(); ?>
@@ -974,6 +994,7 @@ function _cv_donations_html(array $contact, int $id, bool $can_w): string {
             <?= csrf_field() ?>
             <input type="hidden" name="_op" value="thank">
             <input type="hidden" name="keys[]" value="<?= h($sum['key']) ?>">
+            <input type="hidden" name="hh" value="0">
             <input type="hidden" name="back" value="/crm/contact/view.php?id=<?= $id ?>#crm-section-donations">
             <label for="cv_thank_how" class="visually-hidden">Sposób podziękowania</label>
             <select name="how" id="cv_thank_how" class="form-select form-select-sm py-0" style="width:auto;font-size:.75rem">

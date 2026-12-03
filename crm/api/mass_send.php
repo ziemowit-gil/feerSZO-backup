@@ -84,7 +84,13 @@ function collect_recipients(array $body): array {
         $ids[] = (int)$cid;
     }
 
-    return array_values(array_unique(array_filter($ids)));
+    $ids = array_values(array_unique(array_filter($ids)));
+    // Jedna wiadomość na gospodarstwo domowe (includes/crm_households.php)
+    if (!empty($body['one_per_household'])) {
+        require_once dirname(dirname(__DIR__)) . '/includes/crm_households.php';
+        [$ids, ] = crm_household_collapse($ids);
+    }
+    return $ids;
 }
 
 /**

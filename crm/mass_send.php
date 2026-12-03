@@ -683,6 +683,7 @@ include __DIR__ . '/includes/header_crm.php';
         <div><div class="ms-st-l">Status relacji</div>
           <?php foreach (crm_statuses() as $sk => $sv): ?><label class="ms-st-o"><input type="checkbox" data-st="<?= h($sk) ?>" onchange="MS.toggleStatusFilter()"> <?= h($sv['label']) ?></label><?php endforeach; ?>
           <label class="ms-st-o ms-st-inact"><input type="checkbox" id="ms_incl_inactive" onchange="MS.toggleStatusFilter()"> uwzględnij też „nieaktywny” (gdy nie wybrano statusów)</label></div>
+        <div><label class="ms-st-o"><input type="checkbox" id="ms_one_hh" onchange="MS.toggleStatusFilter()"> <i class="bi bi-house-heart" aria-hidden="true"></i> jedna wiadomość na gospodarstwo domowe (do adresata głównego)</label></div>
       </div>
     </fieldset>
 
@@ -1318,7 +1319,8 @@ const MS = (function() {
       category_slugs: [..._category_slugs],
       status_in:      [...document.querySelectorAll('[data-st]:checked')].map(x => x.dataset.st),
       primary_in:     [...document.querySelectorAll('[data-pri]:checked')].map(x => x.dataset.pri),
-      include_inactive: !!document.getElementById('ms_incl_inactive')?.checked
+      include_inactive: !!document.getElementById('ms_incl_inactive')?.checked,
+      one_per_household: !!document.getElementById('ms_one_hh')?.checked
     };
   }
 
