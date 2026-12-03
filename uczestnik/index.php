@@ -103,6 +103,41 @@ if ($askTi): ?>
     </section>
   <?php endif; ?>
 
+  <?php
+  // Komunikaty: z działań (modules/action_comms) i z panelu kursanta (komunikaty placówki TI) — najnowsze, nowe wyróżnione
+  $news = [];
+  if (crm_portal_section_on('sprawy')) {
+      try {
+          require_once dirname(__DIR__) . '/modules/action_comms/logic/actionComms.php';
+          foreach (action_comms_for_contact((int)$c['id']) as $x) $news[] = ['href' => 'sprawy.php?m=a' . (int)$x['id'], 'title' => (string)$x['title'], 'from' => (string)$x['action_name'], 'date' => (string)$x['created_at'], 'new' => !$x['read_at']];
+      } catch (\Throwable $e) {}
+      if ($ti['accounts']) {
+          try {
+              require_once dirname(__DIR__) . '/includes/ti_notices.php';
+              $seenTi = [];
+              foreach ($ti['accounts'] as $a) foreach (ti_notices_list_for_student((int)$a['id']) as $n) {
+                  $nid = (int)$n['id'];
+                  if (isset($seenTi[$nid])) { if (!(int)$n['is_read']) $news[$seenTi[$nid]]['new'] = true; continue; }
+                  $seenTi[$nid] = count($news);
+                  $news[] = ['href' => 'sprawy.php?m=t' . $nid, 'title' => (string)$n['title'], 'from' => 'Instytucja szkoleniowa', 'date' => (string)$n['created_at'], 'new' => !(int)$n['is_read']];
+              }
+          } catch (\Throwable $e) {}
+      }
+      usort($news, fn($a, $b) => [$b['new'], $b['date']] <=> [$a['new'], $a['date']]);
+  }
+  if ($news): ?>
+    <section class="pu-card" aria-labelledby="hNews">
+      <div class="pu-sec-h"><h2 class="h5 mb-0" id="hNews"><i class="bi bi-broadcast me-2" aria-hidden="true"></i>Komunikaty</h2>
+        <a href="sprawy.php?karta=komunikaty">Wszystkie komunikaty</a></div>
+      <ul class="pu-rows">
+        <?php foreach (array_slice($news, 0, 4) as $n): ?>
+        <li><a class="<?= $n['new'] ? 'fw-bold' : '' ?>" href="<?= h($n['href']) ?>"><?= h($n['title']) ?></a>
+          <span class="pu-muted small"><?= $n['new'] ? '<span class="pu-st pu-st-wait me-1">Nowy</span>' : '' ?><?= h($n['from']) ?> · <?= portal_date($n['date']) ?></span></li>
+        <?php endforeach; ?>
+      </ul>
+    </section>
+  <?php endif; ?>
+
   <?php if (crm_portal_section_on('sprawy')): ?>
     <section class="pu-card mb-4" aria-labelledby="hCases">
       <div class="pu-sec-h"><h2 class="h5 mb-0" id="hCases"><i class="bi bi-chat-left-text me-2" aria-hidden="true"></i>Sprawy i wiadomości</h2>
