@@ -125,6 +125,9 @@ main:focus, main:focus-visible { outline:none !important; }
 .pu-intro { background:#fff; border-left:4px solid var(--pu-focus); border-radius:0 12px 12px 0; padding:1.1rem 1.35rem; }
 .pu-intro p { max-width:46rem; }
 .pu-intro-lead { font-size:1.1rem; }
+.pu-dialog { border:0; border-radius:14px; padding:1.5rem 1.6rem; max-width:32rem; width:calc(100% - 2rem); box-shadow:0 20px 50px rgba(0,0,0,.3); color:var(--pu-ink); }
+.pu-dialog::backdrop { background:rgba(17,24,39,.55); }
+html.pu-hc .pu-dialog { background:#000; color:#FFD400; border:2px solid #FFD400; }
 html.pu-hc .pu-intro { background:#000 !important; color:#FFD400 !important; border-color:#FFD400 !important; }
 .pu-msg { background:#F3F4F6; border-left:4px solid #6B7280; } .pu-msg-me { background:#EEF3FF; border-left-color:var(--pu-blue); }
 html.pu-hc .pu-msg { background:#000 !important; color:#FFD400 !important; border-color:#FFD400 !important; }

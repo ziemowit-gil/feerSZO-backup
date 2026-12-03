@@ -19,6 +19,22 @@ portal_page_start('Dzień dobry' . (trim((string)$c['imie']) !== '' ? ', ' . tri
 <?php endif; ?>
 </section>
 
+<?php
+// Kursant TI: po każdym zalogowaniu propozycja przejścia do panelu kursanta (raz na sesję portalu)
+$askTi = $ti['accounts'] && !crm_portal_is_preview() && empty($_SESSION['portal']['ti_asked']);
+if ($askTi) $_SESSION['portal']['ti_asked'] = 1;
+if ($askTi): ?>
+<dialog class="pu-dialog" id="puTiDlg" aria-labelledby="puTiDlgH" aria-describedby="puTiDlgD">
+  <h2 class="h4" id="puTiDlgH"><i class="bi bi-mortarboard me-2" aria-hidden="true"></i>Przejść do panelu kursanta?</h2>
+  <p id="puTiDlgD">Masz konto w naszej instytucji szkoleniowej. Lekcje, materiały, zadania i rozliczenia są w panelu kursanta. Zgody i dane zostają tutaj, wrócisz do nich w każdej chwili.</p>
+  <div class="d-flex flex-wrap gap-2">
+    <form method="post" action="kursant.php" class="m-0"><?= portal_csrf_field() ?><input type="hidden" name="op" value="go"><input type="hidden" name="account" value="<?= (int)$ti['accounts'][0]['id'] ?>">
+      <button class="btn btn-primary" autofocus><i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i>Przejdź do panelu kursanta</button></form>
+    <form method="dialog" class="m-0"><button class="btn btn-outline-secondary">Zostań w portalu</button></form>
+  </div>
+</dialog>
+<script>(function(){ var d=document.getElementById('puTiDlg'); if (d && d.showModal) { d.showModal(); } else if (d) { d.setAttribute('open',''); } })();</script>
+<?php endif; ?>
 <?php if ($ti['accounts']): ?>
 <section class="pu-card mb-4 d-flex flex-wrap align-items-center gap-3" aria-labelledby="hTi">
   <div class="flex-grow-1"><h2 class="h5 mb-1" id="hTi"><i class="bi bi-mortarboard me-2" aria-hidden="true"></i>Uczysz się w naszej instytucji szkoleniowej</h2>
