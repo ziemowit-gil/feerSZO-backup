@@ -1201,6 +1201,7 @@ const Cal = (function() {
       return m < 1 ? 'przed chwilą' : m < 60 ? m + ' min temu' : m < 1440 ? Math.round(m / 60) + ' godz. temu' : Math.round(m / 1440) + ' dn. temu';
     };
     function paint(s) {
+      if (s.off) return;
       box.hidden = false;
       if (!s.connected) { st.textContent = 'konto bez Microsoft 365'; btn.hidden = true; chk.disabled = true; return; }
       if (!s.enabled) { st.textContent = 'synchronizacja wyłączona'; btn.hidden = true; return; }

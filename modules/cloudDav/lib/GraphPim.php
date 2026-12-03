@@ -41,6 +41,7 @@ final class GraphPim
 
     public static function configured(): bool
     {
+        if (function_exists('m365_on') && !m365_on()) return false;
         return m365_setting('m365_graph_client_id') !== '' && m365_setting('m365_graph_client_secret') !== ''
             && (m365_setting('m365_tenant_id') !== '' || (defined('MS_TENANT_ID') && MS_TENANT_ID !== ''));
     }

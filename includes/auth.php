@@ -688,7 +688,23 @@ function _ms_creds(): array {
     return [$tid ?: 'common', $cid, $secret];
 }
 
+if (!function_exists('m365_on')) {
+/**
+ * Główny wyłącznik Microsoft 365 (Moduły → „Microsoft 365 / Azure AD”, ustawienie m365_enabled).
+ * 2026-12-03: fundacja nie korzysta już z M365 — wyłączone logowanie, Graph, Outlook, OneDrive, wysyłka przez Graph.
+ */
+function m365_on(): bool {
+    static $on = null;
+    if ($on === null) {
+        try { $on = (string)(db_one("SELECT value FROM settings WHERE key_ = 'm365_enabled'")['value'] ?? '') === '1'; }
+        catch (\Throwable $e) { $on = false; }
+    }
+    return $on;
+}
+}
+
 function ms_login_available(): bool {
+    if (!m365_on()) return false;
     [$tid, $cid] = _ms_creds();
     return $cid !== '' && $tid !== 'common';
 }

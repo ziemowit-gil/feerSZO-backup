@@ -37,12 +37,14 @@ class M365Graph {
     public function tenant_id(): string { return $this->tenant_id; }
 
     public function is_configured(): bool {
+        if (function_exists('m365_on') && !m365_on()) return false;
         return !empty($this->client_id) && !empty($this->client_secret) && !empty($this->tenant_id);
     }
 
     // ── Token ────────────────────────────────────────────────────────────────
 
     private function token(): string {
+        if (function_exists('m365_on') && !m365_on()) throw new RuntimeException('Microsoft 365 jest wyłączony (Moduły → Microsoft 365 / Azure AD).');
         if ($this->token && time() < $this->token_expires - 60) return $this->token;
         $resp = $this->http_post(
             "https://login.microsoftonline.com/{$this->tenant_id}/oauth2/v2.0/token",

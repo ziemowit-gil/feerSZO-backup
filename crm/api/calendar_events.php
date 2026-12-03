@@ -67,11 +67,11 @@ if ($action === 'outlook_status' || $action === 'outlook_sync') {
     require_once dirname(dirname(__DIR__)) . '/includes/m365.php';
     require_once dirname(dirname(__DIR__)) . '/includes/outlook_sync.php';
     $u = current_user();
-    $connected = trim((string)($u['microsoft_id'] ?? '')) !== '';
+    $connected = m365_on() && trim((string)($u['microsoft_id'] ?? '')) !== '';
     $pref = $connected ? OutlookSync::get_user_pref($uid) : null;
     $status = static function () use ($uid, $connected, $pref): array {
         $r = db_one("SELECT COUNT(*) AS n, MAX(outlook_synced_at) AS last FROM crm_events WHERE created_by = ? AND outlook_id IS NOT NULL AND outlook_id != ''", [$uid]);
-        return ['connected' => $connected, 'enabled' => (bool)($pref['sync_enabled'] ?? false), 'calendar' => (string)($pref['calendar_name'] ?? ''),
+        return ['off' => !m365_on(), 'connected' => $connected, 'enabled' => (bool)($pref['sync_enabled'] ?? false), 'calendar' => (string)($pref['calendar_name'] ?? ''),
                 'count' => (int)($r['n'] ?? 0), 'last' => $r['last'] ?: null];
     };
     if ($action === 'outlook_status') api_ok($status());

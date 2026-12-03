@@ -62,6 +62,7 @@ function stopkaExAssertion(string $tenant, string $cid, array $cert): string {
  * $useCert=true: uwierzytelnienie certyfikatem (client_assertion) zamiast sekretu — wymagane przez Exchange.
  */
 function stopkaExAppToken(string $resource, bool $useCert = false): array {
+    if (function_exists('m365_on') && !m365_on()) throw new RuntimeException('Microsoft 365 jest wyłączony (Moduły → Microsoft 365 / Azure AD).');
     $tenant = m365_setting('m365_tenant_id') ?: (defined('MS_TENANT_ID') ? MS_TENANT_ID : '');
     $cid    = m365_setting('m365_graph_client_id');
     $sec    = m365_setting('m365_graph_client_secret');

@@ -865,6 +865,7 @@ class OutlookSync
      */
     public static function integration_enabled(): bool
     {
+        if (function_exists('m365_on') && !m365_on()) return false;
         $flag = crm_setting('m365_sync_enabled');
         if ($flag === '1') return true;
         if ($flag === '0') return false;

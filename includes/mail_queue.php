@@ -634,6 +634,7 @@ function _mail_from_name(): string {
 // ── M365 Graph API ────────────────────────────────────────────────────────────
 
 function _mail_m365_configured(): bool {
+    if (_mail_setting('m365_enabled') !== '1') return false; // M365 wyłączony — wysyłka przez SMTP
     // Wystarczy sender_user_id LUB send_from_email + credentials Graph API
     $has_sender = _mail_setting('m365_sender_user_id') || _mail_setting('m365_send_from_email');
     return (bool)($has_sender
