@@ -223,7 +223,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             flash_set('success', $msg);
         }
-        header('Location: ' . APP_URL . '/crm/communicate.php');
+        // Kreator korespondencji (crm/compose.php) wraca do siebie
+        header('Location: ' . APP_URL . (($_POST['_from'] ?? '') === 'compose' ? '/crm/compose.php' : '/crm/communicate.php'));
         exit;
     }
 }
@@ -261,6 +262,9 @@ include __DIR__ . '/includes/header_crm.php';
       <i class="bi bi-arrow-left me-1"></i>Wróć do grupy
     </a>
     <?php else: ?>
+    <a href="<?= APP_URL ?>/crm/compose.php" class="btn btn-sm btn-crm-primary">
+      <i class="bi bi-magic me-1" aria-hidden="true"></i>Kreator krok po kroku
+    </a>
     <a href="<?= APP_URL ?>/crm/index.php" class="btn btn-sm btn-outline-secondary">
       <i class="bi bi-arrow-left me-1"></i>Lista kontaktów
     </a>

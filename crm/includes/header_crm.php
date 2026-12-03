@@ -792,6 +792,7 @@ if ($_crm_can_write) $_kom_prep = [
     ['label'=>'Formularze', 'path'=>'/crm/form/manage.php', 'icon'=>'bi-window-split'],
 ];
 $_kom_send = [
+    ['label'=>'Kreator korespondencji', 'path'=>'/crm/compose.php', 'icon'=>'bi-magic'],
     ['label'=>'Wyślij wiadomość', 'path'=>'/crm/communicate.php', 'icon'=>'bi-send-fill'],
     ['label'=>'Wysyłka masowa', 'path'=>'/crm/mass_send.php', 'icon'=>'bi-megaphone-fill'],
 ];
@@ -801,7 +802,7 @@ $_kom_send = [...$_kom_send,
 ];
 if (crm_setting('roundcube_url')) $_kom_send[] = ['label'=>'Webmail (Roundcube)', 'path'=>'/crm/webmail.php', 'icon'=>'bi-envelope-at-fill'];
 $_crm_nav[] = ['label'=>'Komunikacja', 'icon'=>'bi-send-fill',
-    'active'=>$_hit('/crm/communicate','/crm/mass_send','/crm/paths','/crm/templates','/crm/campaign','/crm/form/','/crm/webmail','/crm/workflows'),
+    'active'=>$_hit('/crm/communicate','/crm/compose','/crm/mass_send','/crm/paths','/crm/templates','/crm/campaign','/crm/form/','/crm/webmail','/crm/workflows'),
     'groups'=>array_values(array_filter([
         ['label'=>'Wysyłka', 'items'=>$_kom_send],
         $_kom_prep ? ['label'=>'Przygotowanie', 'items'=>$_kom_prep] : null,
