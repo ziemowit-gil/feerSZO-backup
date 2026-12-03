@@ -169,11 +169,11 @@ include dirname(__DIR__, 2) . '/ti/view/portal/_header.php';
 <?php else: ?>
   <div class="lp-one">
   <h1 class="pp-h1">Zaloguj się</h1>
-  <p class="lp-lead"><?= $_lpPortal ? 'Dobrze Cię widzieć. Jeśli bierzesz udział w naszych działaniach, tu sam(a) zdecydujesz o swoich zgodach i sprawdzisz swoje dane. Tu logują się też kursanci i kadra.' : 'Panel kursanta i dydaktyka: jedno logowanie.' ?></p>
+  <p class="lp-lead"><?= $_lpPortal ? 'Dobrze Cię widzieć. To jeden portal dla wszystkich, którzy działają z nami. Zaloguj się, a zobaczysz to, co dotyczy Ciebie: swoje zgody, dane, działania, a jeśli się u nas uczysz albo pracujesz, także swój panel.' : 'Panel kursanta i dydaktyka: jedno logowanie.' ?></p>
   <?php if ($_lpPortal): ?>
   <div class="lp-where" role="note" aria-labelledby="lp-where-h">
-    <p class="lp-where-h" id="lp-where-h"><i class="bi bi-signpost-split" aria-hidden="true"></i> Szukasz panelu kursanta albo dydaktyka?</p>
-    <p class="mb-0">Jest tam, gdzie był, a logujesz się tak samo, swoim loginem. Kursant po zalogowaniu trafia najpierw do portalu beneficjenta, a do swojego panelu przechodzi przyciskiem „Panel kursanta” na górze strony. Kadra trafia od razu do panelu dydaktyka.</p>
+    <p class="lp-where-h" id="lp-where-h"><i class="bi bi-signpost-split" aria-hidden="true"></i> Gdzie jest panel kursanta i dydaktyka?</p>
+    <p class="mb-0">W tym samym portalu. Logujesz się tak jak dotąd, swoim loginem, a po zalogowaniu przechodzisz do swojego panelu przyciskiem na górze strony.</p>
   </div>
   <?php endif; ?>
   <?php if ($error): ?><div class="pp-error" role="alert" id="lp-err"><?= h($error) ?></div><?php endif; ?>
