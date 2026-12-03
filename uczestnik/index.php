@@ -79,7 +79,7 @@ if ($askTi): ?>
     <section class="pu-card pu-next mb-4" aria-labelledby="hNext">
       <p class="pu-next-k mb-1" id="hNext"><i class="bi bi-alarm me-1" aria-hidden="true"></i>Następne zajęcia<?= $r0 !== '' ? ' · ' . h($r0) : '' ?></p>
       <p class="pu-next-t mb-1"><?= h($DOW[(int)date('w', strtotime((string)$first['lesson_date']))]) ?>, <?= portal_date($first['lesson_date']) ?><?= $first['time_from'] ? ', godz. ' . h(substr((string)$first['time_from'], 0, 5)) . (trim((string)($first['time_to'] ?? '')) !== '' ? '–' . h(substr((string)$first['time_to'], 0, 5)) : '') : '' ?></p>
-      <p class="mb-0"><?= h((string)$first['name']) ?><?= $first['topic'] ? ': <strong>' . h((string)$first['topic']) . '</strong>' : '' ?></p>
+      <p class="mb-0"><?= h(portal_group_name((string)$first['name'], $c)) ?><?= $first['topic'] ? ': <strong>' . h((string)$first['topic']) . '</strong>' : '' ?></p>
     </section>
 
     <section class="pu-card mb-4" aria-labelledby="hUp">
@@ -93,7 +93,7 @@ if ($askTi): ?>
             <h3 class="pu-agenda-dow"><?= h($DOW[(int)date('w', $ts)]) ?><span class="visually-hidden">, <?= portal_date($d) ?></span><?= $r !== '' ? ' <span class="pu-agenda-rel">' . h($r) . '</span>' : '' ?></h3>
             <ul class="list-unstyled mb-0">
             <?php foreach ($list as $u): ?>
-              <li><span class="pu-agenda-time"><?= $u['time_from'] ? h(substr((string)$u['time_from'], 0, 5)) : '—' ?></span> <?= h((string)$u['name']) ?><?= $u['topic'] ? '<span class="pu-muted">: ' . h((string)$u['topic']) . '</span>' : '' ?></li>
+              <li><span class="pu-agenda-time"><?= $u['time_from'] ? h(substr((string)$u['time_from'], 0, 5)) : '—' ?></span><span><?= h(portal_group_name((string)$u['name'], $c)) ?><?= $u['topic'] ? '<span class="pu-muted">: ' . h((string)$u['topic']) . '</span>' : '' ?></span></li>
             <?php endforeach; ?>
             </ul>
           </div>
@@ -135,17 +135,19 @@ if ($askTi): ?>
 
   <aside class="pu-home-side" aria-label="Kurs i skróty">
   <?php if ($ti['accounts'] || $coursesOn): ?>
-    <section class="pu-card pu-course mb-3" aria-labelledby="hTi">
-      <h2 class="h6 mb-1" id="hTi"><i class="bi bi-mortarboard me-2" aria-hidden="true"></i>Mój kurs</h2>
+    <section class="pu-card pu-course" aria-labelledby="hTi">
+      <div class="pu-sec-h"><h2 class="h5 mb-0" id="hTi"><i class="bi bi-mortarboard me-2" aria-hidden="true"></i>Mój kurs</h2></div>
+      <ul class="pu-rows mb-3">
       <?php foreach (array_slice($coursesOn, 0, 3) as $co): ?>
-        <p class="mb-1 small"><strong><?= h($co['name']) ?></strong><?= $co['pct'] !== null ? '<span class="d-block pu-muted">frekwencja ' . (int)$co['pct'] . '%</span>' : '' ?></p>
+        <li><strong><?= h(portal_group_name((string)$co['name'], $c)) ?></strong><?= $co['pct'] !== null ? '<span class="small pu-muted">frekwencja ' . (int)$co['pct'] . '%</span>' : '' ?></li>
       <?php endforeach; ?>
-      <p class="small pu-muted mb-2">Panel kursanta jest teraz tutaj: lekcje, zadania, materiały, oceny i rozliczenia znajdziesz w menu „Mój kurs”.</p>
-      <a class="btn btn-primary btn-sm w-100" href="kursant.php"><i class="bi bi-mortarboard me-1" aria-hidden="true"></i>Przejdź do kursu</a>
+      </ul>
+      <p class="small pu-muted mb-3">Lekcje, zadania, materiały, oceny i rozliczenia są w menu „Mój kurs”.</p>
+      <a class="btn btn-primary w-100" href="kursant.php"><i class="bi bi-mortarboard me-1" aria-hidden="true"></i>Przejdź do kursu</a>
     </section>
   <?php endif; ?>
     <nav class="pu-card pu-short" aria-labelledby="hShort">
-      <h2 class="h6" id="hShort">Na skróty</h2>
+      <div class="pu-sec-h"><h2 class="h5 mb-0" id="hShort"><i class="bi bi-signpost-2 me-2" aria-hidden="true"></i>Na skróty</h2></div>
       <ul class="list-unstyled mb-0">
 <?php
 $tiles = [];
@@ -166,6 +168,11 @@ foreach ($tiles as [$href, $ico, $t, $sub]): ?>
 .pu-hello-ti { padding-top:.6rem; border-top:1px solid var(--pu-line); font-weight:500; }
 .pu-hello-more summary { cursor:pointer; color:var(--pu-blue-d); font-weight:600; min-height:2.75rem; display:inline-flex; align-items:center; }
 .pu-home { display:grid; grid-template-columns:minmax(0,1fr); gap:1.25rem; align-items:start; }
+/* Równe odstępy: kolumny jako stos kart z jednym odstępem, nagłówki kart w jednym stylu */
+.pu-home-main, .pu-home-side { display:flex; flex-direction:column; gap:1.25rem; min-width:0; }
+.pu-home-main > *, .pu-home-side > * { margin:0 !important; }
+.pu-home .pu-sec-h h2 { font-size:1.15rem; font-weight:600; display:flex; align-items:center; }
+.pu-home .pu-sec-h h2 .bi { color:var(--pu-blue-d); }
 @media (min-width:1100px) { .pu-home { grid-template-columns:minmax(0,1fr) 19rem; } .pu-home-side { position:sticky; top:1rem; } }
 .pu-sec-h { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:.4rem 1rem; padding-bottom:.6rem; margin-bottom:.4rem; border-bottom:1px solid var(--pu-line); }
 .pu-sec-h a { font-size:.9rem; }
@@ -176,18 +183,19 @@ foreach ($tiles as [$href, $ico, $t, $sub]): ?>
 .pu-agenda { list-style:none; padding:0; margin:0; }
 .pu-agenda-day { display:flex; gap:1rem; padding:.75rem 0; border-top:1px solid var(--pu-line); }
 .pu-agenda-day:first-child { border-top:0; }
-.pu-agenda-date { flex:0 0 3.4rem; margin:0; text-align:center; background:#EEF3FF; border-radius:10px; padding:.35rem 0; line-height:1.1; color:var(--pu-blue-d); font-weight:600; font-size:.8rem; text-transform:uppercase; }
+.pu-agenda-date { align-self:flex-start; flex:0 0 3.4rem; margin:0; text-align:center; background:#EEF3FF; border-radius:10px; padding:.35rem 0; line-height:1.1; color:var(--pu-blue-d); font-weight:600; font-size:.8rem; text-transform:uppercase; }
 .pu-agenda-dn { display:block; font-size:1.45rem; font-weight:700; color:var(--pu-ink); }
 .pu-agenda-body { flex:1; min-width:0; }
 .pu-agenda-dow { font-size:1rem; font-weight:700; margin:0 0 .25rem; }
 .pu-agenda-rel { font-weight:600; color:var(--pu-blue-d); font-size:.9rem; }
-.pu-agenda-body li { padding:.1rem 0; }
+.pu-agenda-body li { display:flex; gap:.5rem; padding:.1rem 0; }
+.pu-agenda-body li > :last-child { flex:1; min-width:0; }
 .pu-agenda-time { display:inline-block; min-width:3.2rem; font-weight:700; font-variant-numeric:tabular-nums; }
 .pu-rows { list-style:none; padding:0; margin:0; }
 .pu-rows li { display:flex; flex-direction:column; padding:.6rem 0; border-top:1px solid var(--pu-line); }
 .pu-rows li:first-child { border-top:0; }
-.pu-short .h6 { margin:.1rem .25rem .5rem; }
-.pu-short-a { display:flex; align-items:center; gap:.75rem; min-height:2.75rem; padding:.55rem .5rem; border-radius:8px; color:var(--pu-ink); text-decoration:none; }
+
+.pu-short-a { display:flex; align-items:center; gap:.75rem; min-height:2.75rem; padding:.55rem .5rem; margin:0 -.5rem; border-radius:8px; color:var(--pu-ink); text-decoration:none; }
 .pu-short-a:hover { background:#EEF3FF; color:var(--pu-ink); }
 .pu-short-a > .bi:first-child { font-size:1.25rem; color:var(--pu-blue-d); }
 .pu-short-a strong { display:block; font-size:.95rem; }

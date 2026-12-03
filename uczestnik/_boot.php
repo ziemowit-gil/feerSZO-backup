@@ -39,6 +39,29 @@ function portal_csrf_field(): string { return '<input type="hidden" name="_csrf"
  * skip-link, punkty orientacyjne (banner/nav/main/contentinfo), aria-current, komunikaty w aria-live,
  * fokus na nagłówku/komunikacie błędu po przeładowaniu, cele dotyku ≥ 44 px, prefers-reduced-motion.
  */
+/**
+ * Nazwa grupy bez imienia i nazwiska zalogowanej osoby (kursy indywidualne mają je w nazwie: „26RDI-ANG-S1 Maciej Krynicki”,
+ * „ANG.94826.Krynicki”). Bierze imię i nazwisko z kartoteki i z kont kursanta; gdy po wycięciu nic nie zostaje — nazwa bez zmian.
+ */
+function portal_group_name(string $name, array $contact): string {
+    static $people = [];
+    $cid = (int)($contact['id'] ?? 0);
+    if (!isset($people[$cid])) {
+        $full = [trim((string)($contact['imie_nazwisko'] ?? ''))];
+        try { foreach (crm_portal_student_accounts($cid) as $a) $full[] = trim((string)$a['client_name']); } catch (\Throwable $e) {}
+        $people[$cid] = array_values(array_unique(array_filter($full, fn($x) => mb_strlen($x) >= 3)));
+    }
+    $out = $name;
+    foreach ($people[$cid] as $full) {
+        $out = preg_replace('/[\s._:-]*' . preg_quote($full, '/') . '/iu', '', $out);
+        $parts = preg_split('/\s+/u', $full);
+        $last = end($parts);
+        if (mb_strlen($last) >= 3) $out = preg_replace('/[\s._-]+' . preg_quote($last, '/') . '\z/iu', '', $out);
+    }
+    $out = trim((string)$out, " \t.:-_");
+    return $out !== '' ? $out : $name;
+}
+
 function portal_page_start(string $title, ?array $contact = null): void {
     $org = org_setting('org_name') ?: (defined('ORG_NAME') ? ORG_NAME : 'Fundacja');
     $lf = basename((string)org_setting('org_logo'));
