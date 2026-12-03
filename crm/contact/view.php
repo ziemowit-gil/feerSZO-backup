@@ -17,7 +17,7 @@ require_once dirname(dirname(__DIR__)) . '/includes/crm_domains.php';   // crm_e
 require_once dirname(dirname(__DIR__)) . '/includes/mime_text.php';    // crm_mail_body_snippet()
 require_once dirname(dirname(__DIR__)) . '/includes/crm_consent.php';
 require_once dirname(dirname(__DIR__)) . '/includes/crm_beneficiary.php';
-if (module_enabled('donations_enabled')) require_once dirname(dirname(__DIR__)) . '/includes/donations.php';
+if (module_enabled('donations_enabled')) { require_once dirname(dirname(__DIR__)) . '/includes/donations.php'; require_once dirname(dirname(__DIR__)) . '/includes/donors.php'; }
 require_once dirname(dirname(__DIR__)) . '/includes/address.php';
 require_once dirname(dirname(__DIR__)) . '/includes/crm_offers.php';
 require_once dirname(dirname(__DIR__)) . '/modules/payment_portal/logic/paymentPortal.php'; // pp_vnrb_for_crm()
@@ -950,8 +950,42 @@ function _cv_donations_html(array $contact, int $id, bool $can_w): string {
     }
     krsort($by_year);
 
+    $sum = $rows ? donor_summary_for_contact($id) : null;
+    $seg = $sum && $sum['segment'] ? (DONOR_SEGMENTS[$sum['segment']] ?? null) : null;
+
     ob_start(); ?>
     <div id="crm-section-donations">
+      <?php if ($sum): ?>
+      <dl class="row g-0 small mb-2 py-2 px-2 rounded" style="background:var(--crm-bg-soft, #F3F4F6)">
+        <dt class="col-6 col-md-3 fw-normal text-body-secondary">Łącznie</dt>
+        <dd class="col-6 col-md-3 mb-1 fw-semibold"><?= h($m($sum['total'])) ?> zł · <?= (int)$sum['count'] ?> wpł.</dd>
+        <dt class="col-6 col-md-3 fw-normal text-body-secondary">Segment</dt>
+        <dd class="col-6 col-md-3 mb-1"><?= $seg ? '<span title="' . h($seg['hint']) . '">' . h($seg['label']) . '</span>' : '—' ?><?= $sum['recurring'] ? ' · <i class="bi bi-arrow-repeat" aria-hidden="true"></i> cykliczny' : '' ?></dd>
+        <dt class="col-6 col-md-3 fw-normal text-body-secondary">Pierwsza / ostatnia</dt>
+        <dd class="col-6 col-md-3 mb-1"><?= h(date('d.m.Y', strtotime($sum['first']))) ?> / <?= h(date('d.m.Y', strtotime($sum['last']))) ?></dd>
+        <dt class="col-6 col-md-3 fw-normal text-body-secondary">Największa / średnia</dt>
+        <dd class="col-6 col-md-3 mb-1"><?= h($m($sum['largest'])) ?> / <?= h($m($sum['avg'])) ?> zł</dd>
+        <dt class="col-6 col-md-3 fw-normal text-body-secondary">Podziękowanie</dt>
+        <dd class="col-6 col-md-9 mb-0">
+          <?php if ($sum['unthanked']): ?>
+          <span class="text-danger-emphasis">brak za <?= (int)$sum['unthanked'] ?> wpł.</span>
+          <?php if ($can_w): ?>
+          <form method="post" action="<?= APP_URL ?>/crm/donations/donors.php" class="d-inline-flex gap-1 align-items-center ms-2">
+            <?= csrf_field() ?>
+            <input type="hidden" name="_op" value="thank">
+            <input type="hidden" name="keys[]" value="<?= h($sum['key']) ?>">
+            <input type="hidden" name="back" value="/crm/contact/view.php?id=<?= $id ?>#crm-section-donations">
+            <label for="cv_thank_how" class="visually-hidden">Sposób podziękowania</label>
+            <select name="how" id="cv_thank_how" class="form-select form-select-sm py-0" style="width:auto;font-size:.75rem">
+              <?php foreach (DONOR_THANK_METHODS as $k => $l): ?><option value="<?= h($k) ?>"><?= h($l) ?></option><?php endforeach; ?>
+            </select>
+            <button class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size:.72rem">Podziękowano</button>
+          </form>
+          <?php endif; ?>
+          <?php else: ?><span class="text-success-emphasis"><i class="bi bi-check2" aria-hidden="true"></i> za wszystkie wpłaty</span><?php endif; ?>
+        </dd>
+      </dl>
+      <?php endif; ?>
       <?php if (!$rows): ?>
       <p class="cv-meta mb-0">
         Brak zapisanych darowizn.

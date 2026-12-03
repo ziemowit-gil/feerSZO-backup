@@ -785,7 +785,7 @@ if (module_enabled('invoices_enabled')) {
     $_fin_groups[] = ['label'=>'Faktury', 'items'=>$_fin_inv];
 }
 if (module_enabled('donations_enabled'))
-    $_fin_groups[] = ['label'=>'Darowizny', 'items'=>[['label'=>'Rejestr darowizn', 'path'=>'/crm/donations/index.php', 'icon'=>'bi-gift']]];
+    $_fin_groups[] = ['label'=>'Darowizny', 'items'=>[['label'=>'Rejestr darowizn', 'path'=>'/crm/donations/index.php', 'icon'=>'bi-gift'], ['label'=>'Darczyńcy', 'path'=>'/crm/donations/donors.php', 'icon'=>'bi-people']]];
 $_crm_nav[] = ['label'=>'Finanse', 'icon'=>'bi-cash-coin',
     'active'=>$_hit('/crm/offers','/crm/invoices','/crm/donations'),
     'badge'=>(int)$_crm_offers_pending, 'title'=>'Oferty w toku', 'groups'=>$_fin_groups];
