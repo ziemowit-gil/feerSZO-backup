@@ -49,6 +49,24 @@ $dayLabel = function (string $d): string {
 };
 $hasPast = (bool)$pastRows;
 ?>
+<?php
+/** Przyciski akcji lekcji — te same w kartach i w tabeli. */
+$acts = function (array $l, int $id, string $lbl) use ($today, $kid, $preview) { ?>
+          <?php if ($l['_link'] && $l['_up'] && $l['lesson_date'] === $today && $l['_state'][1] === 'plan'): ?>
+            <a class="btn btn-primary" href="<?= h($l['_link']) ?>" target="_blank" rel="noopener"><i class="bi bi-camera-video me-1" aria-hidden="true"></i>Dołącz do zajęć<span class="visually-hidden"> <?= h($lbl) ?> (nowa karta)</span></a>
+          <?php endif; ?>
+          <?php if ($l['_canCancel']): ?><button type="button" class="btn btn-outline-dark" @click="open('dCancel', <?= $id ?>, <?= h(json_encode($lbl, JSON_UNESCAPED_UNICODE)) ?>, $el)" aria-haspopup="dialog"><i class="bi bi-x-circle me-1" aria-hidden="true"></i>Odwołaj<span class="visually-hidden"> <?= h($lbl) ?></span></button><?php endif; ?>
+          <?php if ($l['_canMove']): ?><button type="button" class="btn btn-outline-dark" @click="open('dMove', <?= $id ?>, <?= h(json_encode($lbl, JSON_UNESCAPED_UNICODE)) ?>, $el, '<?= h($l['lesson_date']) ?>', '<?= h($l['_from']) ?>', '<?= h($l['_to']) ?>')" aria-haspopup="dialog"><i class="bi bi-calendar2-range me-1" aria-hidden="true"></i>Przesuń<span class="visually-hidden"> <?= h($lbl) ?></span></button><?php endif; ?>
+          <?php if ($l['_canUncancel']): ?>
+            <form method="post" action="kursant.php?w=lekcje" class="d-inline m-0"><?= portal_csrf_field() ?><input type="hidden" name="op" value="uncancel"><input type="hidden" name="k" value="<?= $kid ?>"><input type="hidden" name="session_id" value="<?= $id ?>">
+              <button class="btn btn-outline-dark"<?= $preview ? ' disabled' : '' ?>><i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Cofnij prośbę o odwołanie<span class="visually-hidden"> <?= h($lbl) ?></span></button></form>
+          <?php endif; ?>
+          <?php if ($l['_canExcuse']): ?><button type="button" class="btn btn-outline-dark" @click="open('dExcuse', <?= $id ?>, <?= h(json_encode($lbl, JSON_UNESCAPED_UNICODE)) ?>, $el)" aria-haspopup="dialog"><i class="bi bi-file-earmark-medical me-1" aria-hidden="true"></i>Usprawiedliw nieobecność<span class="visually-hidden"> <?= h($lbl) ?></span></button><?php endif; ?>
+          <?php if ($l['_canRate']): ?><button type="button" class="btn btn-outline-dark" @click="open('dRate', <?= $id ?>, <?= h(json_encode($lbl, JSON_UNESCAPED_UNICODE)) ?>, $el)" aria-haspopup="dialog"><i class="bi bi-star me-1" aria-hidden="true"></i>Oceń zajęcia<span class="visually-hidden"> <?= h($lbl) ?></span></button>
+          <?php elseif ($l['_rating']): ?><span class="pu-muted small align-self-center">Twoja ocena: <?= (int)$l['_rating'] ?>/5</span><?php endif; ?>
+<?php };
+$view0 = 'cards';
+?>
 <div class="pu-lv" x-data="puLessons()">
   <div class="pu-toolbar">
     <div class="pu-seg-tabs" role="group" aria-label="Które lekcje pokazać">
@@ -61,6 +79,10 @@ $hasPast = (bool)$pastRows;
       <i class="bi bi-search" aria-hidden="true"></i>
       <input type="search" id="puLq" class="form-control" placeholder="Szukaj: kurs, temat, data" x-model.debounce.150ms="q" @keydown.escape="q=''" autocomplete="off" aria-describedby="puLn">
     </div>
+    <div class="pu-seg-tabs" role="group" aria-label="Wygląd listy">
+      <button type="button" :aria-pressed="(view==='cards').toString()" @click="setView('cards')" aria-pressed="true"><i class="bi bi-view-stacked me-1" aria-hidden="true"></i>Karty</button>
+      <button type="button" :aria-pressed="(view==='table').toString()" @click="setView('table')" aria-pressed="false"><i class="bi bi-table me-1" aria-hidden="true"></i>Tabela</button>
+    </div>
     <button type="button" class="btn btn-outline-dark" data-pu-dialog="dCal" aria-haspopup="dialog"><i class="bi bi-calendar-plus me-1" aria-hidden="true"></i>Dodaj do kalendarza</button>
   </div>
   <p class="small pu-muted mb-3" id="puLn" aria-live="polite" x-text="info()"><?= $fr_lessons ? 'Obecność: ' . (int)$pct . '% (' . (int)$attended_count . ' z ' . (int)$fr_lessons . ' zajęć).' : '' ?></p>
@@ -69,6 +91,7 @@ $hasPast = (bool)$pastRows;
   <section class="pu-lgroup" data-grp="<?= $grp ?>" x-show="q || tab==='all' || tab==='<?= $grp ?>'" aria-labelledby="lg-<?= $grp ?>">
     <h2 class="h5 mt-2" id="lg-<?= $grp ?>"><?= $grp === 'up' ? 'Nadchodzące lekcje' : 'Minione lekcje' ?></h2>
     <?php if (!$list): ?><p class="pu-muted"><?= $grp === 'up' ? 'Nie masz zaplanowanych lekcji.' : 'Nie ma jeszcze minionych lekcji.' ?></p><?php endif; ?>
+    <div x-show="view==='cards'">
     <?php $prevM = ''; foreach ($list as $l): $id = (int)$l['id']; $mKey = substr((string)$l['lesson_date'], 0, 7);
       if ($mKey !== $prevM): $prevM = $mKey; ?>
       <h3 class="pu-month" x-show="!q"><?= h(ucfirst($months[(int)substr($mKey, 5, 2)]) . ' ' . substr($mKey, 0, 4)) ?></h3>
@@ -95,22 +118,34 @@ $hasPast = (bool)$pastRows;
         </ul>
         <?php endif; ?>
         <div class="pu-lcard-actions">
-          <?php if ($l['_link'] && $l['_up'] && $l['lesson_date'] === $today && $l['_state'][1] === 'plan'): ?>
-            <a class="btn btn-primary" href="<?= h($l['_link']) ?>" target="_blank" rel="noopener"><i class="bi bi-camera-video me-1" aria-hidden="true"></i>Dołącz do zajęć<span class="visually-hidden"> <?= h($lbl) ?> (nowa karta)</span></a>
-          <?php endif; ?>
-          <?php if ($l['_canCancel']): ?><button type="button" class="btn btn-outline-dark" @click="open('dCancel', <?= $id ?>, <?= h(json_encode($lbl, JSON_UNESCAPED_UNICODE)) ?>, $el)" aria-haspopup="dialog"><i class="bi bi-x-circle me-1" aria-hidden="true"></i>Odwołaj<span class="visually-hidden"> <?= h($lbl) ?></span></button><?php endif; ?>
-          <?php if ($l['_canMove']): ?><button type="button" class="btn btn-outline-dark" @click="open('dMove', <?= $id ?>, <?= h(json_encode($lbl, JSON_UNESCAPED_UNICODE)) ?>, $el, '<?= h($l['lesson_date']) ?>', '<?= h($l['_from']) ?>', '<?= h($l['_to']) ?>')" aria-haspopup="dialog"><i class="bi bi-calendar2-range me-1" aria-hidden="true"></i>Przesuń<span class="visually-hidden"> <?= h($lbl) ?></span></button><?php endif; ?>
-          <?php if ($l['_canUncancel']): ?>
-            <form method="post" action="kursant.php?w=lekcje" class="d-inline m-0"><?= portal_csrf_field() ?><input type="hidden" name="op" value="uncancel"><input type="hidden" name="k" value="<?= $kid ?>"><input type="hidden" name="session_id" value="<?= $id ?>">
-              <button class="btn btn-outline-dark"<?= $preview ? ' disabled' : '' ?>><i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Cofnij prośbę o odwołanie<span class="visually-hidden"> <?= h($lbl) ?></span></button></form>
-          <?php endif; ?>
-          <?php if ($l['_canExcuse']): ?><button type="button" class="btn btn-outline-dark" @click="open('dExcuse', <?= $id ?>, <?= h(json_encode($lbl, JSON_UNESCAPED_UNICODE)) ?>, $el)" aria-haspopup="dialog"><i class="bi bi-file-earmark-medical me-1" aria-hidden="true"></i>Usprawiedliw nieobecność<span class="visually-hidden"> <?= h($lbl) ?></span></button><?php endif; ?>
-          <?php if ($l['_canRate']): ?><button type="button" class="btn btn-outline-dark" @click="open('dRate', <?= $id ?>, <?= h(json_encode($lbl, JSON_UNESCAPED_UNICODE)) ?>, $el)" aria-haspopup="dialog"><i class="bi bi-star me-1" aria-hidden="true"></i>Oceń zajęcia<span class="visually-hidden"> <?= h($lbl) ?></span></button>
-          <?php elseif ($l['_rating']): ?><span class="pu-muted small align-self-center">Twoja ocena: <?= (int)$l['_rating'] ?>/5</span><?php endif; ?>
+          <?php $acts($l, $id, $lbl); ?>
         </div>
       </div>
     </article>
     <?php endforeach; ?>
+    </div>
+    <?php if ($list): ?>
+    <div class="table-responsive pu-card p-0 pu-ltable" x-show="view==='table'" style="display:none">
+    <table class="table mb-0">
+      <caption class="visually-hidden"><?= $grp === 'up' ? 'Nadchodzące lekcje' : 'Minione lekcje' ?></caption>
+      <thead><tr><th scope="col">Termin</th><th scope="col">Lekcja</th><th scope="col">Forma</th><th scope="col">Stan</th><th scope="col">Zadania i materiały</th><th scope="col"><span class="visually-hidden">Akcje</span></th></tr></thead>
+      <tbody>
+      <?php foreach ($list as $l): $id = (int)$l['id'];
+        $search = mb_strtolower($l['course_name'] . ' ' . $l['topic'] . ' ' . date('d.m.Y', strtotime((string)$l['lesson_date'])) . ' ' . $dayLabel($l['lesson_date']) . ' ' . $l['_state'][0]);
+        $lbl = $l['course_name'] . ', ' . date('d.m.Y', strtotime((string)$l['lesson_date'])) . ($l['_from'] ? ', ' . $l['_from'] : ''); ?>
+        <tr id="t<?= $id ?>" data-s="<?= h($search) ?>" x-show="match($el)">
+          <td data-l="Termin" class="text-nowrap"><strong><?= h(date('d.m.Y', strtotime((string)$l['lesson_date']))) ?></strong><span class="d-block small"><?= h($l['_from'] . ($l['_to'] ? '–' . $l['_to'] : '')) ?></span></td>
+          <th scope="row" data-l="Lekcja" class="fw-normal"><span class="fw-semibold"><?= h(trim((string)$l['topic']) !== '' ? $l['topic'] : 'Lekcja') ?></span><span class="d-block small pu-muted"><?= h($l['course_name']) ?></span></th>
+          <td data-l="Forma"><?= h($l['_method'] ?: '—') ?></td>
+          <td data-l="Stan"><span class="pu-st pu-st-<?= $l['_state'][1] ?>"><?= h($l['_state'][0]) ?></span></td>
+          <td data-l="Zadania i materiały" class="small"><?php if (!$l['_hw'] && !$l['_mat']): ?><span class="pu-muted">—</span><?php endif; ?>
+            <?php foreach ($l['_hw'] as $h): ?><a class="d-block" href="kursant.php?w=zadania#z<?= (int)$h['id'] ?>">Zadanie: <?= h($h['title']) ?></a><?php endforeach; ?>
+            <?php foreach ($l['_mat'] as $m): $u = trim((string)$m['url']); ?><?php if ((string)$m['attach_path'] !== ''): ?><a class="d-block" href="plik.php?t=material&amp;id=<?= (int)$m['id'] ?>&amp;k=<?= $kid ?>">Materiał: <?= h($m['title'] ?: $m['attach_name']) ?></a><?php elseif (preg_match('~^https?://~i', $u)): ?><a class="d-block" href="<?= h($u) ?>" target="_blank" rel="noopener">Materiał: <?= h($m['title'] ?: $u) ?><span class="visually-hidden"> (nowa karta)</span></a><?php else: ?><span class="d-block">Materiał: <?= h($m['title']) ?></span><?php endif; ?><?php endforeach; ?></td>
+          <td data-l="Akcje"><div class="pu-lcard-actions pu-tacts"><?php $acts($l, $id, $lbl); ?></div></td>
+        </tr>
+      <?php endforeach; ?>
+      </tbody></table></div>
+    <?php endif; ?>
   </section>
   <?php endforeach; ?>
 
@@ -163,11 +198,11 @@ $hasPast = (bool)$pastRows;
 function puLessons() {
   var norm = function (t) { return (t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l'); };
   return {
-    tab: 'up', q: '', sid: 0, label: '', date: '', from: '', to: '', opener: null, copied: false,
+    tab: 'up', q: '', view: (function(){ try { return localStorage.getItem('pu_lview') || 'cards'; } catch (e) { return 'cards'; } })(), sid: 0, label: '', date: '', from: '', to: '', opener: null, copied: false,
     match: function (el) { var g = el.closest('[data-grp]').dataset.grp; if (!this.q && this.tab !== 'all' && g !== this.tab) return false; return !this.q || norm(el.dataset.s).indexOf(norm(this.q)) > -1; },
     info: function () {
       if (!this.q) return '';
-      var self = this, n = Array.prototype.filter.call(document.querySelectorAll('.pu-lcard'), function (el) { return self.match(el); }).length;
+      var self = this, n = Array.prototype.filter.call(document.querySelectorAll(self.view === 'table' ? '.pu-ltable tr[data-s]' : '.pu-lcard'), function (el) { return self.match(el); }).length;
       return n ? 'Znaleziono lekcji: ' + n : 'Nic nie pasuje. Spróbuj innego słowa albo pokaż wszystkie lekcje.';
     },
     open: function (id, sid, label, el, date, from, to) {
@@ -175,6 +210,7 @@ function puLessons() {
       var d = document.getElementById(id); d.showModal();
       this.$nextTick(function () { var f = d.querySelector('textarea, input:not([type=hidden]):not([readonly])'); f && f.focus(); });
     },
+    setView: function (v) { this.view = v; try { localStorage.setItem('pu_lview', v); } catch (e) {} },
     back: function () { if (this.opener) this.opener.focus(); }
   };
 }

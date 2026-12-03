@@ -22,6 +22,10 @@ $cnt = ['todo' => 0, 'done' => 0, 'all' => count($rows)];
 foreach ($rows as $r) { if (in_array($r['s'][0], ['todo', 'overdue'], true)) $cnt['todo']++; if (in_array($r['s'][0], ['done', 'graded'], true)) $cnt['done']++; }
 $dt = fn(?string $t) => trim((string)$t) === '' ? '' : date('d.m.Y, H:i', strtotime((string)$t));
 ?>
+<?php
+$hwBtn = function (array $h) { $hid = (int)$h['id']; ?>
+<button type="button" class="btn <?= empty($h['sub_id']) ? 'btn-primary' : 'btn-outline-dark' ?>" @click="$dispatch('pu-hw', { id: <?= $hid ?>, title: <?= h(json_encode($h['title'] ?: 'Zadanie', JSON_UNESCAPED_UNICODE)) ?>, fix: <?= empty($h['sub_id']) ? 'false' : 'true' ?>, body: <?= h(json_encode((string)($h['sub_body'] ?? ''), JSON_UNESCAPED_UNICODE)) ?>, el: $el })" aria-haspopup="dialog"><i class="bi bi-<?= empty($h['sub_id']) ? 'upload' : 'pencil' ?> me-1" aria-hidden="true"></i><?= empty($h['sub_id']) ? 'Oddaj zadanie' : 'Popraw odpowiedź' ?><span class="visually-hidden">: <?= h($h['title']) ?></span></button>
+<?php }; ?>
 <div class="pu-lv" x-data="puHomework(<?= $cnt['todo'] ? "'todo'" : "'all'" ?>)">
   <div class="pu-toolbar">
     <div class="pu-seg-tabs" role="group" aria-label="Które zadania pokazać">
@@ -34,12 +38,17 @@ $dt = fn(?string $t) => trim((string)$t) === '' ? '' : date('d.m.Y, H:i', strtot
       <i class="bi bi-search" aria-hidden="true"></i>
       <input type="search" id="puHq" class="form-control" placeholder="Szukaj: tytuł, kurs, temat lekcji" x-model.debounce.150ms="q" @keydown.escape="q=''" autocomplete="off" aria-describedby="puHn">
     </div>
+    <div class="pu-seg-tabs" role="group" aria-label="Wygląd listy">
+      <button type="button" :aria-pressed="(view==='cards').toString()" @click="setView('cards')" aria-pressed="true"><i class="bi bi-view-stacked me-1" aria-hidden="true"></i>Karty</button>
+      <button type="button" :aria-pressed="(view==='table').toString()" @click="setView('table')" aria-pressed="false"><i class="bi bi-table me-1" aria-hidden="true"></i>Tabela</button>
+    </div>
   </div>
   <p class="small pu-muted mb-3" id="puHn" aria-live="polite" x-text="info()"></p>
 
   <?php if (!$rows): ?><p class="pu-muted">Prowadzący nie zadali jeszcze żadnych zadań.</p><?php endif; ?>
   <p class="pu-muted" x-show="tab==='todo' && !q && <?= $cnt['todo'] ?>===0"<?= $cnt['todo'] ? ' style="display:none"' : '' ?>>Wszystko oddane. Nie masz zadań do zrobienia.</p>
 
+  <div x-show="view==='cards'">
   <?php foreach ($rows as $r): $h = $r['h']; $hid = (int)$h['id']; [$key, $label, $cls] = $r['s'];
     $grp = in_array($key, ['todo', 'overdue'], true) ? 'todo' : (in_array($key, ['done', 'graded'], true) ? 'done' : 'other');
     $search = mb_strtolower($h['title'] . ' ' . $h['course_name'] . ' ' . $h['session_topic'] . ' ' . $label . ' ' . $dt($h['due_at']));
@@ -70,13 +79,32 @@ $dt = fn(?string $t) => trim((string)$t) === '' ? '' : date('d.m.Y, H:i', strtot
 
       <?php if ($r['open']): ?>
       <div class="pu-lcard-actions">
-        <button type="button" class="btn <?= empty($h['sub_id']) ? 'btn-primary' : 'btn-outline-dark' ?>" @click="$dispatch('pu-hw', { id: <?= $hid ?>, title: <?= h(json_encode($h['title'] ?: 'Zadanie', JSON_UNESCAPED_UNICODE)) ?>, fix: <?= empty($h['sub_id']) ? 'false' : 'true' ?>, body: <?= h(json_encode((string)($h['sub_body'] ?? ''), JSON_UNESCAPED_UNICODE)) ?>, el: $el })" aria-haspopup="dialog">
-          <i class="bi bi-<?= empty($h['sub_id']) ? 'upload' : 'pencil' ?> me-1" aria-hidden="true"></i><?= empty($h['sub_id']) ? 'Oddaj zadanie' : 'Popraw odpowiedź' ?><span class="visually-hidden">: <?= h($h['title']) ?></span></button>
+        <?php $hwBtn($h); ?>
       </div>
       <?php endif; ?>
     </div>
   </article>
   <?php endforeach; ?>
+  </div>
+  <?php if ($rows): ?>
+  <div class="table-responsive pu-card p-0 pu-ltable" x-show="view==='table'" style="display:none">
+  <table class="table mb-0">
+    <caption class="visually-hidden">Zadania domowe</caption>
+    <thead><tr><th scope="col">Zadanie</th><th scope="col">Termin</th><th scope="col">Stan</th><th scope="col">Ocena</th><th scope="col"><span class="visually-hidden">Akcje</span></th></tr></thead>
+    <tbody>
+    <?php foreach ($rows as $r): $h = $r['h']; $hid = (int)$h['id']; [$key, $label, $cls] = $r['s'];
+      $grp = in_array($key, ['todo', 'overdue'], true) ? 'todo' : (in_array($key, ['done', 'graded'], true) ? 'done' : 'other');
+      $search = mb_strtolower($h['title'] . ' ' . $h['course_name'] . ' ' . $h['session_topic'] . ' ' . $label . ' ' . $dt($h['due_at'])); ?>
+      <tr data-grp="<?= $grp ?>" data-s="<?= h($search) ?>" x-show="match($el)">
+        <th scope="row" data-l="Zadanie" class="fw-normal"><a class="fw-semibold" href="#z<?= $hid ?>" @click.prevent="setView('cards'); $nextTick(() => document.getElementById('z<?= $hid ?>').scrollIntoView())"><?= h($h['title'] ?: 'Zadanie') ?></a><span class="d-block small pu-muted"><?= h($h['course_name']) ?><?= !empty($h['session_date']) ? ' · lekcja ' . h(date('d.m', strtotime((string)$h['session_date']))) : '' ?></span></th>
+        <td data-l="Termin" class="text-nowrap"><?= !empty($h['due_at']) ? h($dt($h['due_at'])) : '<span class="pu-muted">—</span>' ?></td>
+        <td data-l="Stan"><span class="pu-st pu-st-<?= $cls ?>"><?= h($label) ?></span></td>
+        <td data-l="Ocena"><?= trim((string)$h['sub_grade']) !== '' ? h($h['sub_grade']) : '<span class="pu-muted">—</span>' ?></td>
+        <td data-l="Akcje"><div class="pu-lcard-actions pu-tacts"><?php if ($r['open']) $hwBtn($h); ?></div></td>
+      </tr>
+    <?php endforeach; ?>
+    </tbody></table></div>
+  <?php endif; ?>
 
   <dialog class="pu-dialog" id="dHw" aria-labelledby="dHwH" aria-describedby="dHwD" @pu-hw.window="open($event.detail)" @close="back()">
     <form method="post" action="kursant.php?w=zadania" enctype="multipart/form-data"><?= portal_csrf_field() ?><input type="hidden" name="op" value="homework"><input type="hidden" name="k" value="<?= (int)$kid ?>"><input type="hidden" name="homework_id" :value="id">
@@ -98,17 +126,18 @@ $dt = fn(?string $t) => trim((string)$t) === '' ? '' : date('d.m.Y, H:i', strtot
 function puHomework(start) {
   var norm = function (t) { return (t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l'); };
   return {
-    tab: start, q: '', id: 0, title: '', fix: false, body: '', opener: null,
+    tab: start, q: '', view: (function(){ try { return localStorage.getItem('pu_hview') || 'cards'; } catch (e) { return 'cards'; } })(), id: 0, title: '', fix: false, body: '', opener: null,
     match: function (el) { var g = el.dataset.grp; if (!this.q && this.tab !== 'all' && g !== this.tab) return false; return !this.q || norm(el.dataset.s).indexOf(norm(this.q)) > -1; },
     info: function () {
       if (!this.q) return '';
-      var self = this, n = Array.prototype.filter.call(document.querySelectorAll('.pu-lcard[data-grp]'), function (el) { return self.match(el); }).length;
+      var self = this, n = Array.prototype.filter.call(document.querySelectorAll(self.view === 'table' ? '.pu-ltable tr[data-grp]' : '.pu-lcard[data-grp]'), function (el) { return self.match(el); }).length;
       return n ? 'Znaleziono zadań: ' + n + ' (szukam we wszystkich).' : 'Nic nie pasuje. Spróbuj innego słowa.';
     },
     open: function (d) {
       this.id = d.id; this.title = d.title; this.fix = d.fix; this.body = d.fix ? d.body : ''; this.opener = d.el;
       var dl = document.getElementById('dHw'); dl.showModal(); setTimeout(function () { document.getElementById('dHwB').focus(); }, 30);
     },
+    setView: function (v) { this.view = v; try { localStorage.setItem('pu_hview', v); } catch (e) {} },
     back: function () { if (this.opener) this.opener.focus(); }
   };
 }
