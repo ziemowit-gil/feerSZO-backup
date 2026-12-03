@@ -45,8 +45,8 @@ function portal_page_start(string $title, ?array $contact = null): void {
     $logo = $lf !== '' && is_file(dirname(__DIR__) . '/assets/logo/' . $lf) ? APP_URL . '/assets/logo/' . rawurlencode($lf) : '';
     // Menu boczne w grupach, krótkie nazwy (2026-12-03, „przebuduj nawigację”)
     $short = ['zgody' => 'Zgody na kontakt', 'dane' => 'Moje dane', 'dzialania' => 'Działania', 'sprawy' => 'Sprawy i wiadomości',
-              'darowizny' => 'Darowizny', 'formularze' => 'Zapisy'];
-    $groups = ['Ty' => ['zgody', 'dane'], 'Twój udział' => ['dzialania', 'sprawy'], 'Więcej' => ['formularze', 'darowizny']];
+              'darowizny' => 'Darowizny', 'formularze' => 'Zapisy', 'dokumenty' => 'Dokumenty do podpisu'];
+    $groups = ['Ty' => ['zgody', 'dane'], 'Twój udział' => ['dzialania', 'sprawy', 'dokumenty'], 'Więcej' => ['formularze', 'darowizny']];
     $nav = [];
     if ($contact) {
         $nav[''][] = ['index.php', 'Start', 'bi-house'];

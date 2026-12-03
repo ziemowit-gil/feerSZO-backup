@@ -20,6 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     crm_setting_save('crm_portal_enabled', !empty($_POST['enabled']) ? '1' : '0');
     $sec = array_values(array_intersect(array_keys(CRM_PORTAL_SECTIONS), (array)($_POST['sections'] ?? [])));
+    $sec[] = '_v2';   // znacznik: lista zna sekcję „dokumenty” (crm_portal_sections)
     crm_setting_save('crm_portal_sections', json_encode($sec));
     crm_setting_save('crm_portal_auto', json_encode(['groups' => array_values(array_map('intval', (array)($_POST['auto_groups'] ?? []))),
         'ti' => !empty($_POST['auto_ti']), 'actions' => !empty($_POST['auto_actions'])]));

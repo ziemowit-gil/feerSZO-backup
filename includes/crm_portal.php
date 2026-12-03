@@ -22,6 +22,7 @@ const CRM_PORTAL_SECTIONS = [
     'darowizny'  => ['Moje darowizny', 'bi-heart'],
     'formularze' => ['Zapisy i formularze', 'bi-ui-checks'],
     'kursant'    => ['Moje kursy (instytucja szkoleniowa)', 'bi-mortarboard'],
+    'dokumenty'  => ['Dokumenty do podpisu', 'bi-pen'],
 ];
 const CRM_PORTAL_SESSION = 'feer_uczestnik';
 
@@ -64,6 +65,8 @@ function crm_portal_enabled(): bool { return crm_setting('crm_portal_enabled') =
 function crm_portal_sections(): array {
     $raw = crm_setting('crm_portal_sections');
     $list = $raw === '' ? array_keys(CRM_PORTAL_SECTIONS) : (json_decode($raw, true) ?: []);
+    // Sekcja dodana później (2026-12-03): włączona także przy zapisanych wcześniej ustawieniach, dopóki ktoś jej nie wyłączy (znacznik _v2)
+    if ($raw !== '' && !in_array('_v2', $list, true)) $list[] = 'dokumenty';
     return array_values(array_intersect(array_keys(CRM_PORTAL_SECTIONS), $list));
 }
 function crm_portal_section_on(string $s): bool { return in_array($s, crm_portal_sections(), true); }
