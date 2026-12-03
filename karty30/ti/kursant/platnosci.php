@@ -17,8 +17,9 @@ if ($parent) {
     $pid = (int)$parent['client_id']; $via = 'panel rodzica';
 } else {
     $student = student_current_via_api_token() ?? student_require();
-    $acc = db_one("SELECT is_minor FROM k30_ti_student_accounts WHERE id=?", [(int)$student['id']]);
+    $acc = db_one("SELECT is_minor, billing_hidden FROM k30_ti_student_accounts WHERE id=?", [(int)$student['id']]);
     if (!empty($acc['is_minor'])) { http_response_code(403); exit('Rozliczenia małoletnich prowadzi opiekun — zaloguj się do panelu rodzica.'); }
+    if (!empty($acc['billing_hidden'])) { http_response_code(403); exit('Rozliczenia nie są dostępne w panelu. Zapytaj w sekretariacie.'); }
     $pid = (int)$student['client_id']; $via = 'panel kursanta';
 }
 if (!pp_portal_login_participant($pid, $via)) { http_response_code(403); exit('Portal płatności jest dla tego konta niedostępny. Skontaktuj się z biurem.'); }

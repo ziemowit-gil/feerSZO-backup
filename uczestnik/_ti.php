@@ -19,6 +19,27 @@ function portal_ti_clients(array $contact): array {
     return $out;
 }
 
+/**
+ * Czy kontakt widzi rozliczenia kursanta $client_id: 'hidden' — kierownik ukrył rozliczenia w Ewidencji (billing_hidden),
+ * 'minor' — konto osoby niepełnoletniej oglądane przez nią samą (płatności prowadzi rodzic/opiekun), 'ok' — widoczne.
+ * Rodzic/opiekun (relacja w CRM albo e-mail opiekuna na koncie) widzi rozliczenia dziecka.
+ */
+function portal_ti_billing_state(array $contact, int $client_id): string {
+    $a = db_one("SELECT MAX(COALESCE(billing_hidden,0)) bh, MAX(COALESCE(is_minor,0)) mn, GROUP_CONCAT(LOWER(TRIM(COALESCE(guardian_email,''))), ' ') ge
+                 FROM k30_ti_student_accounts WHERE client_id=? AND is_active=1", [$client_id]);
+    if (!$a) return 'ok';
+    if ((int)$a['bh']) return 'hidden';
+    if (!(int)$a['mn']) return 'ok';
+    $mail = mb_strtolower(trim((string)($contact['email'] ?? '')));
+    if ($mail !== '' && in_array($mail, explode(' ', (string)$a['ge']), true)) return 'ok';
+    try {
+        require_once dirname(__DIR__) . '/includes/crm_beneficiary.php';
+        foreach (crm_portal_ward_contacts((int)$contact['id']) as $w)
+            foreach (crm_contact_beneficiaries($w)['linked'] as $cl) if ((int)$cl['id'] === $client_id) return 'ok';
+    } catch (\Throwable $e) {}
+    return 'minor';
+}
+
 /** Lekcja kursu, na który kursant jest aktywnie zapisany (albo null). */
 function portal_ti_own_session(int $client_id, int $session_id): ?array {
     return db_one("SELECT s.id, s.status, s.lesson_date, s.time_from, c.name AS course_name FROM k30_ti_sessions s

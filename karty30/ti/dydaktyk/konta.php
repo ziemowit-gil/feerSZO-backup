@@ -355,6 +355,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         header('Location: konta.php?selected=' . $aid . '#detail-panel'); exit;
     }
 
+    if ($op === 'toggle_billing_hidden') {
+        $aid = (int)($_POST['account_id'] ?? 0);
+        $acc = db_one("SELECT id, billing_hidden FROM k30_ti_student_accounts WHERE id=?", [$aid]);
+        if ($acc) {
+            $v = empty($acc['billing_hidden']) ? 1 : 0;
+            db()->prepare("UPDATE k30_ti_student_accounts SET billing_hidden=?, updated_at=datetime('now') WHERE id=?")->execute([$v, $aid]);
+            ti_account_log($aid, 'billing_hidden', $v ? 'Rozliczenia i płatności ukryte w panelu uczestnika.' : 'Rozliczenia i płatności znów widoczne w panelu uczestnika.');
+            flash_set('success', $v ? 'Rozliczenia i płatności ukryte w panelu kursanta i w Portalu beneficjenta. Naliczanie działa bez zmian.'
+                                    : 'Rozliczenia i płatności znów widoczne dla uczestnika.');
+        }
+        header('Location: konta.php?selected=' . $aid); exit;
+    }
+
     if ($op === 'toggle_no_billing') {
         $aid = (int)($_POST['account_id'] ?? 0);
         $acc = db_one("SELECT * FROM k30_ti_student_accounts WHERE id=?", [$aid]);
@@ -1729,6 +1742,19 @@ function printBulk(){
             <input type="hidden" name="_op"        value="toggle_licenses_only">
             <input type="hidden" name="account_id" value="<?= $_sid ?>">
             <button type="submit" class="btn btn-sm btn-outline-secondary"><?= !empty($sa['licenses_only']) ? 'Wyłącz' : 'Włącz' ?></button>
+          </form>
+        </div>
+        <div class="kk-row">
+          <div class="kk-row-info">
+            <div class="kk-row-title">Rozliczenia widoczne dla uczestnika
+              <span class="kk-state <?= empty($sa['billing_hidden']) ? 'kk-state-on' : 'kk-state-off' ?> ms-1"><?= empty($sa['billing_hidden']) ? 'tak' : 'nie' ?></span></div>
+            <div class="kk-row-desc">Płatności, rozliczenia i portfel w panelu kursanta oraz „Rozliczenia i płatności” w Portalu beneficjenta. Po wyłączeniu uczestnik ich nie widzi, a naliczanie działa jak dotąd.</div>
+          </div>
+          <form method="post" class="kk-row-ctl">
+            <input type="hidden" name="_token"     value="<?= h(dyd_token()) ?>">
+            <input type="hidden" name="_op"        value="toggle_billing_hidden">
+            <input type="hidden" name="account_id" value="<?= $_sid ?>">
+            <button type="submit" class="btn btn-sm btn-outline-secondary"><?= empty($sa['billing_hidden']) ? 'Ukryj' : 'Pokaż' ?></button>
           </form>
         </div>
         <div class="kk-row">

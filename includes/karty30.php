@@ -1073,6 +1073,8 @@ HTML;
         // CSV metod dozwolonych dla TEGO kursanta (np. 'stripe,payu,p24,transfer') — ustawia admin;
         // pusty string = brak ograniczenia (wszystkie globalnie włączone metody dostępne, jak dotychczas)
         "ALTER TABLE k30_ti_student_accounts ADD COLUMN allowed_payment_methods TEXT NOT NULL DEFAULT ''",
+        // Kierownik ukrywa rozliczenia i płatności w panelu kursanta i w Portalu beneficjenta (naliczanie bez zmian)
+        "ALTER TABLE k30_ti_student_accounts ADD COLUMN billing_hidden INTEGER NOT NULL DEFAULT 0",
     ] as $_sql) {
         try { $pdo->exec($_sql); } catch (\Throwable $e) {}
     }

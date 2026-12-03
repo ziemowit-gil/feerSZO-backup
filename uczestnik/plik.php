@@ -7,7 +7,7 @@
 require __DIR__ . '/_boot.php';
 $c = portal_require();
 if (!crm_portal_section_on('kursant')) { http_response_code(404); exit('Plik nie istnieje.'); }
-require __DIR__ . '/_ti.php';
+require_once __DIR__ . '/_ti.php';
 $clients = portal_ti_clients($c);
 $kid = (int)($_GET['k'] ?? 0);
 if (!isset($clients[$kid])) { http_response_code(403); exit('Brak dostępu.'); }

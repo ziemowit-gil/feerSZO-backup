@@ -1204,6 +1204,7 @@ $cal_gcal   = 'https://calendar.google.com/calendar/r?cid=' . rawurlencode($cal_
 
 $org        = defined('ORG_NAME') ? ORG_NAME : 'Zajęcia TI';
 $is_minor   = !empty($account['is_minor']);
+$billing_off = $is_minor || !empty($account['billing_hidden']);   // małoletni albo kierownik ukrył rozliczenia (Ewidencja)
 // Dokumenty kursanta (modules/ti_student_folder): ile dokumentów czeka na akceptację — licznik w menu i baner
 require_once dirname(dirname(dirname(__DIR__))) . '/modules/ti_student_folder/logic/studentFolder.php';
 $sf_pending = TiStudentFolder::pendingRequestCount((int)$student['id']);
@@ -1395,7 +1396,7 @@ include __DIR__ . '/_layout_head.php';
                       ['','book','Biblioteka materiałów','../ext/index.php?as=student'], ['zapisy','ticket-perforated','Zapisy na zajęcia'],
                       ['oceny','table','Oceny'], ['plan','list-check','Plan nauczania'], ['egzaminy','card-checklist','Testy'], ['testy','clock-history','Testy (starsze)']],
       'Komunikacja' => [['komunikaty','megaphone','Komunikaty'], ['wiadomosci','envelope','Wiadomości']],
-      'Konto' => array_merge($is_minor ? [] : [['platnosci','cash-coin','Płatności'], ['rozliczenia','receipt','Rozliczenia'],
+      'Konto' => array_merge($billing_off ? ($is_minor ? [] : [['upowaznieni','person-check','Upoważnieni']]) : [['platnosci','cash-coin','Płatności'], ['rozliczenia','receipt','Rozliczenia'],
                       ['portfel','wallet2','Portfel'], ['upowaznieni','person-check','Upoważnieni']], [['dokumenty','folder2-open','Dokumenty','dokumenty.php'], ['zgody','shield-check','Zgody','zgody.php'], ['ustawienia','gear','Ustawienia']]),
       'Dostępy' => array_merge([['licencje','key','Licencje i usługi']], $stud_mail ? [['poczta','envelope-at','Poczta kursanta']] : [], [['pfron','shield-lock','PFRON (konsultacje)']]),
       'Inne' => [['problem','life-preserver','Pomoc'], ['aktywnosc','clock-history','Aktywność konta'], ['regulaminy','file-earmark-text','Regulaminy']],
@@ -1485,13 +1486,14 @@ include __DIR__ . '/_layout_head.php';
         <li><a class="dropdown-item <?= $mc() ?>" href="dokumenty.php">
           <i class="bi bi-folder2-open me-2" aria-hidden="true"></i>Dokumenty<?php if ($sf_pending): ?> <span class="badge text-bg-warning ms-1"><?= $sf_pending ?><span class="visually-hidden"> do akceptacji</span></span><?php endif; ?></a></li>
         <li><a class="dropdown-item <?= $mc() ?>" href="zgody.php"><i class="bi bi-shield-check me-2" aria-hidden="true"></i>Zgody</a></li>
-        <?php if (!$is_minor): ?>
+        <?php if (!$billing_off): ?>
         <li><a class="dropdown-item <?= $mc() ?> <?= $tab==='platnosci'?'active':'' ?>" href="?tab=platnosci" <?= $tab==='platnosci'?'aria-current="page"':'' ?>>
           <i class="bi bi-cash-coin me-2" aria-hidden="true"></i>Płatności</a></li>
         <li><a class="dropdown-item <?= $mc() ?> <?= $tab==='rozliczenia'?'active':'' ?>" href="?tab=rozliczenia" <?= $tab==='rozliczenia'?'aria-current="page"':'' ?>>
           <i class="bi bi-receipt me-2" aria-hidden="true"></i>Rozliczenia</a></li>
         <li><a class="dropdown-item <?= $mc() ?> <?= $tab==='portfel'?'active':'' ?>" href="?tab=portfel" <?= $tab==='portfel'?'aria-current="page"':'' ?>>
           <i class="bi bi-wallet2 me-2" aria-hidden="true"></i>Portfel</a></li>
+        <?php endif; if (!$is_minor): ?>
         <li><a class="dropdown-item <?= $mc() ?> <?= $tab==='upowaznieni'?'active':'' ?>" href="?tab=upowaznieni" <?= $tab==='upowaznieni'?'aria-current="page"':'' ?>>
           <i class="bi bi-person-check me-2" aria-hidden="true"></i>Upoważnieni</a></li>
         <li><hr class="dropdown-divider"></li>
@@ -2028,9 +2030,11 @@ document.addEventListener('DOMContentLoaded', function() {
     ['tab' => 'komunikaty',  'icon' => 'megaphone',        'label' => 'Komunikaty',             'badge' => $notices_unread],
     ['tab' => 'wiadomosci',  'icon' => 'envelope',         'label' => 'Wiadomości',             'badge' => $msg_unread],
   ];
-  if (!$is_minor) {
+  if (!$billing_off) {
     $kp_start_items[] = ['tab' => 'rozliczenia',  'icon' => 'receipt',      'label' => 'Rozliczenia'];
     $kp_start_items[] = ['tab' => 'portfel',      'icon' => 'wallet2',      'label' => 'Portfel'];
+  }
+  if (!$is_minor) {
     $kp_start_items[] = ['tab' => 'upowaznieni',  'icon' => 'person-check', 'label' => 'Upoważnieni'];
   }
   $kp_start_items[] = ['tab' => 'licencje',    'icon' => 'key',          'label' => 'Licencje',   'badge' => !empty($my_licenses) ? count($my_licenses) : 0];
@@ -2179,7 +2183,7 @@ document.addEventListener('DOMContentLoaded', function() {
     } catch (\Throwable $e) { $kp_upcoming = []; }
     $kp_bal = null;
     // „tylko godziny” i konto „bez rozliczeń” (no_billing) — bez kafla salda (jak _oplaty_view.php)
-    if (!$is_minor && empty($account['no_billing']) && !ti_client_only_hours_only((int)$student['client_id'])) {
+    if (!$billing_off && empty($account['no_billing']) && !ti_client_only_hours_only((int)$student['client_id'])) {
         try {
             require_once dirname(dirname(dirname(__DIR__))) . '/includes/ti_payments.php';
             $kp_bal = ti_client_balance((int)$student['client_id']);
@@ -2979,7 +2983,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
   <?php endif; ?>
 
-<?php elseif ($tab === 'platnosci' && !$is_minor):
+<?php elseif ($tab === 'platnosci' && !$billing_off):
   $pay_acc = trim((string)($account['payment_bank_account'] ?? ''));
 ?>
 
@@ -3004,17 +3008,17 @@ document.addEventListener('DOMContentLoaded', function() {
   include __DIR__ . '/_konsultacje_view.php';
 ?>
 
-<?php elseif ($tab === 'oplaty' && $KUR_SIMPLE === 3 && !$is_minor):
+<?php elseif ($tab === 'oplaty' && $KUR_SIMPLE === 3 && !$billing_off):
   include __DIR__ . '/_oplaty_view.php';
 ?>
 
-<?php elseif ($tab === 'rozliczenia' && !$is_minor):
+<?php elseif ($tab === 'rozliczenia' && !$billing_off):
   $rv_client_id    = $student['client_id'];
   $rv_show_lessons = false; $rv_portal_redirect = true;
   include __DIR__ . '/_rozliczenia_view.php';
 ?>
 
-<?php elseif ($tab === 'portfel' && !$is_minor):
+<?php elseif ($tab === 'portfel' && !$billing_off):
   $pw_client_id  = $student['client_id'];
   $pw_student_id = (int)$student['id'];
   $rv_portal_redirect = true;
@@ -5560,10 +5564,10 @@ $authp_login_url = tiPanelUrl('ti', 'login.php?tab=up');
   if ($KUR_SIMPLE === 4) { $kp_bn = [['konsultacje', 'clipboard2-check', 'clipboard2-check-fill', 'Konsultacje', 0, ''], ['rozliczenia', 'receipt', 'receipt', 'Rozliczenia', 0, '']];
                            $kp_menu = ['Panel' => [['konsultacje', 'clipboard2-check', 'Moje konsultacje'], ['rozliczenia', 'receipt', 'Rozliczenia'],
                                                    ...(!empty($terms_pending) ? [['regulaminy', 'file-earmark-text', 'Regulaminy']] : [])]]; }
-  elseif ($KUR_SIMPLE) { $kp_bn = [$kp_bn[1], ...($KUR_SIMPLE === 3 && !$is_minor ? [['oplaty', 'cash-coin', 'cash-coin', 'Opłaty', 0, '']] : [])]; $kp_more_badge = !empty($terms_pending) ? count($terms_pending) : 0;
+  elseif ($KUR_SIMPLE) { $kp_bn = [$kp_bn[1], ...($KUR_SIMPLE === 3 && !$billing_off ? [['oplaty', 'cash-coin', 'cash-coin', 'Opłaty', 0, '']] : [])]; $kp_more_badge = !empty($terms_pending) ? count($terms_pending) : 0;
                      $kp_menu = ['Panel' => [['lekcje', 'calendar-check', 'Moje lekcje'],
-                                             ...($KUR_SIMPLE === 2 && !$is_minor ? [['platnosci', 'cash-coin', 'Płatności'], ['rozliczenia', 'receipt', 'Rozliczenia'], ['portfel', 'wallet2', 'Portfel']] : []),
-                                             ...($KUR_SIMPLE === 3 && !$is_minor ? [['oplaty', 'cash-coin', 'Opłaty']] : []),
+                                             ...($KUR_SIMPLE === 2 && !$billing_off ? [['platnosci', 'cash-coin', 'Płatności'], ['rozliczenia', 'receipt', 'Rozliczenia'], ['portfel', 'wallet2', 'Portfel']] : []),
+                                             ...($KUR_SIMPLE === 3 && !$billing_off ? [['oplaty', 'cash-coin', 'Opłaty']] : []),
                                              ...(!empty($terms_pending) ? [['regulaminy', 'file-earmark-text', 'Regulaminy']] : [])]]; }
 ?>
 <nav class="d-lg-none fixed-bottom bg-body border-top kp-bottomnav" style="padding-bottom:env(safe-area-inset-bottom)" aria-label="Nawigacja główna (telefon)">

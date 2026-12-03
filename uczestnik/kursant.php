@@ -34,7 +34,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $op === 'go') {
     header('Location: ' . tiPanelUrl('kursant', 'index.php')); exit;
 }
 
-require __DIR__ . '/_ti.php';
+require_once __DIR__ . '/_ti.php';
 $clients = portal_ti_clients($c);
 $accounts = crm_portal_student_accounts((int)$c['id']);
 $kid = (int)($_GET['k'] ?? $_POST['k'] ?? 0);
@@ -42,7 +42,7 @@ if (!isset($clients[$kid])) $kid = (int)(array_key_first($clients) ?? 0);
 // Widoki 1:1 z panelu kursanta linkują ?tab=lekcje / ?tab=zadania — w portalu to ?w=
 if (!isset($_GET['w']) && isset($_GET['tab'])) $_GET['w'] = ['lekcje' => 'lekcje', 'zadania' => 'zadania'][(string)$_GET['tab']] ?? 'start';
 $w = (string)($_GET['w'] ?? 'start');
-if (!in_array($w, ['start', 'lekcje', 'zadania', 'materialy', 'oceny', 'frekwencja'], true)) $w = 'start';
+if (!in_array($w, ['start', 'lekcje', 'zadania', 'materialy', 'oceny', 'frekwencja', 'rozliczenia'], true)) $w = 'start';
 $self = fn(string $ww) => 'kursant.php?' . http_build_query(array_merge(['w' => $ww], count($clients) > 1 ? ['k' => $kid] : []));
 
 // Oceny w PDF (ten sam wydruk co w panelu kursanta)
@@ -51,6 +51,41 @@ if ($w === 'oceny' && isset($_GET['pdf']) && $kid) {
     crm_portal_log((int)$c['id'], 'ti_grades_pdf', (string)$clients[$kid]);
     ti_grades_pdf_student($kid, (string)$clients[$kid]);
     exit;
+}
+
+// Rozliczenia i płatności: faktura (podgląd/pobranie), historia pobrań (PDF), przejście do portalu płatności
+$billState = ($w === 'rozliczenia' && $kid) ? portal_ti_billing_state($c, $kid) : 'ok';
+if ($w === 'rozliczenia' && $kid && $billState === 'ok') {
+    if (isset($_GET['inv'])) {
+        $b = db_one("SELECT invoice_path, invoice_name FROM k30_ti_billing WHERE id=? AND client_id=? AND status!='cancelled'", [(int)$_GET['inv'], $kid]);
+        $path = $b && $b['invoice_path'] !== '' ? rtrim(UPLOAD_DIR, '/') . '/ti_invoices/' . basename((string)$b['invoice_path']) : '';
+        if ($path === '' || !is_file($path)) { http_response_code(404); exit('Faktura nie istnieje.'); }
+        crm_portal_log((int)$c['id'], 'ti_invoice', (string)(int)$_GET['inv']);
+        $name = preg_replace('/[\r\n"]+/', '', (string)($b['invoice_name'] ?: basename($path)));
+        header('Content-Type: application/pdf');
+        header('Content-Disposition: ' . (isset($_GET['dl']) ? 'attachment' : 'inline') . '; filename="' . $name . '"');
+        header('Content-Length: ' . filesize($path));
+        header('X-Content-Type-Options: nosniff');
+        readfile($path); exit;
+    }
+    if (isset($_GET['ledger'])) {
+        require_once dirname(__DIR__) . '/modules/ti_lesson_ledger/logic/lessonLedger.php';
+        $m = (int)date('n'); $from = (($m >= 9) ? date('Y') : (string)((int)date('Y') - 1)) . '-09-01';
+        crm_portal_log((int)$c['id'], 'ti_ledger_pdf', (string)$clients[$kid]);
+        $pdf = ti_lesson_ledger_pdf($kid, $from, '');
+        header('Content-Type: application/pdf');
+        header('Content-Disposition: inline; filename="historia-pobran.pdf"');
+        echo $pdf; exit;
+    }
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && $op === 'pay') {
+        crm_portal_csrf_check();
+        if (crm_portal_is_preview()) { portal_flash('err', 'W podglądzie zmiany są wyłączone.'); header('Location: ' . $self('rozliczenia')); exit; }
+        require_once dirname(__DIR__) . '/modules/payment_portal/logic/paymentPortal.php';
+        crm_portal_log((int)$c['id'], 'to_payments', (string)$clients[$kid]);
+        if (pp_portal_login_participant($kid, 'portal beneficjenta')) { header('Location: /platnosci/'); exit; }
+        portal_flash('err', 'Nie udało się otworzyć portalu płatności. Spróbuj ponownie albo skontaktuj się z sekretariatem.');
+        header('Location: ' . $self('rozliczenia')); exit;
+    }
 }
 
 // ── Akcje kursanta (tylko własne lekcje i zadania; w podglądzie pracownika wyłączone) ──
@@ -162,7 +197,7 @@ $perLesson = [];
 foreach (array_merge($hwTodo, $hwDone) as $h) if (!empty($h['session_id'])) $perLesson[(int)$h['session_id']]['hw'][] = $h;
 foreach ($materials as $m) if (!empty($m['session_id'])) $perLesson[(int)$m['session_id']]['mat'][] = $m;
 
-portal_page_start(['start' => 'Mój kurs', 'lekcje' => 'Lekcje i terminy', 'zadania' => 'Zadania domowe', 'materialy' => 'Materiały', 'oceny' => 'Oceny', 'frekwencja' => 'Frekwencja'][$w], $c);
+portal_page_start(['start' => 'Mój kurs', 'lekcje' => 'Lekcje i terminy', 'zadania' => 'Zadania domowe', 'materialy' => 'Materiały', 'oceny' => 'Oceny', 'frekwencja' => 'Frekwencja', 'rozliczenia' => 'Rozliczenia i płatności'][$w], $c);
 ?>
 <style>
 .pu-tabs { display:flex; flex-wrap:wrap; gap:.25rem; list-style:none; padding:0; margin:0 0 1.5rem; border-bottom:1px solid var(--pu-line); }
@@ -341,6 +376,7 @@ if ($w === 'start'): ?>
 ?>
 <?php elseif ($w === 'oceny'): include __DIR__ . '/_oceny_view.php'; ?>
 <?php elseif ($w === 'frekwencja'): include __DIR__ . '/_frekwencja_view.php'; ?>
+<?php elseif ($w === 'rozliczenia'): include __DIR__ . '/_rozliczenia_view.php'; ?>
 <?php else: /* materialy */
   $byCourse = [];
   foreach ($materials as $m) $byCourse[(string)$m['course_name']][] = $m;

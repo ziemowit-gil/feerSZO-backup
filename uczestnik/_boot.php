@@ -56,6 +56,11 @@ function portal_page_start(string $title, ?array $contact = null): void {
             $nav['Mój kurs'] = [['kursant.php', 'Mój kurs', 'bi-mortarboard'], ['kursant.php?w=lekcje', 'Lekcje i terminy', 'bi-calendar-week'],
                 ['kursant.php?w=zadania', 'Zadania domowe', 'bi-journal-check'], ['kursant.php?w=materialy', 'Materiały', 'bi-folder2-open'],
                 ['kursant.php?w=oceny', 'Oceny', 'bi-award'], ['kursant.php?w=frekwencja', 'Frekwencja', 'bi-graph-up']];
+            // Rozliczenia — gdy choć jeden kursant ma je widoczne (kierownik może je ukryć w Ewidencji; małoletnim płatności prowadzi opiekun)
+            require_once __DIR__ . '/_ti.php';
+            foreach (crm_portal_student_accounts((int)$contact['id']) as $_a) {
+                try { if (portal_ti_billing_state($contact, (int)$_a['client_id']) === 'ok') { $nav['Mój kurs'][] = ['kursant.php?w=rozliczenia', 'Rozliczenia i płatności', 'bi-wallet2']; break; } } catch (\Throwable $e) {}
+            }
         }
         foreach ($groups as $g => $keys) foreach ($keys as $k) {
             if (!isset(CRM_PORTAL_SECTIONS[$k]) || !crm_portal_section_on($k)) continue;
