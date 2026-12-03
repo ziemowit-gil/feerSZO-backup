@@ -727,15 +727,45 @@ include __DIR__ . '/includes/header_crm.php';
     <?php endforeach; ?>
   </select>
 
+
+
+
+  <button type="submit" class="visually-hidden">Filtruj</button>
+  <?php foreach (['tag', 'category', 'group'] as $_hk): if (!empty($filters[$_hk])): ?>
+  <input type="hidden" name="<?= $_hk ?>" value="<?= h((string)$filters[$_hk]) ?>">
+  <?php endif; endforeach; ?>
+
+  <?php
+  // Czy aktywny jest którykolwiek z filtrów zaawansowanych?
+  $adv_keys   = ['wojewodztwo','action_id','owner','critical','q_all','source','branza','powiat','gmina','created_from','created_to','last_from','last_to','stale_days','has_email','has_phone','uslugi'];
+  $adv_active = (bool)array_filter(array_intersect_key($filters, array_flip($adv_keys)));
+  ?>
+  <?php $adv_n = count(array_filter(array_intersect_key($filters, array_flip($adv_keys)))); ?>
+  <div class="dropdown">
+  <button type="button" class="btn btn-crm-outline btn-sm dropdown-toggle<?= $adv_n ? ' active' : '' ?>" id="crm-adv-drop"
+          data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" aria-controls="crm-adv-panel">
+    <i class="bi bi-sliders me-1" aria-hidden="true"></i>Więcej filtrów<?php if ($adv_n): ?> <span class="badge bg-secondary ms-1"><?= $adv_n ?></span><?php endif; ?>
+  </button>
+  <?php
+  $crm_sources = db_all("SELECT DISTINCT source FROM crm_contacts
+                          WHERE crm_active=1 AND source IS NOT NULL AND source != ''
+                          ORDER BY source");
+  ?>
+  <!-- ── Panel wyszukiwania zaawansowanego ─────────────────────────────── -->
+  <div id="crm-adv-panel" class="dropdown-menu crm-adv-panel crm-adv-drop"
+       role="region" aria-label="Wyszukiwanie zaawansowane">
+    <div class="crm-adv-grid">
   <?php
   $woj_in_crm = db_all("SELECT DISTINCT wojewodztwo FROM crm_contacts
                          WHERE crm_active=1 AND wojewodztwo IS NOT NULL AND wojewodztwo != ''
                          ORDER BY wojewodztwo");
   if ($woj_in_crm):
   ?>
-  <select name="wojewodztwo" class="form-select" style="width:auto;min-width:150px"
+  <label class="crm-adv-field">
+    <span>Województwo</span>
+  <select name="wojewodztwo" class="form-select form-select-sm"
           aria-label="Filtruj po województwie">
-    <option value="">Wszystkie woj.</option>
+    <option value="">Dowolne</option>
     <?php foreach ($woj_in_crm as $w): ?>
     <option value="<?= h($w['wojewodztwo']) ?>"
             <?= $filters['wojewodztwo'] === $w['wojewodztwo'] ? 'selected' : '' ?>>
@@ -743,12 +773,14 @@ include __DIR__ . '/includes/header_crm.php';
     </option>
     <?php endforeach; ?>
   </select>
+  </label>
   <?php endif; ?>
-
   <?php if ($crm_actions): ?>
-  <select name="action_id" class="form-select" style="width:auto;min-width:160px"
+  <label class="crm-adv-field">
+    <span>Działanie</span>
+  <select name="action_id" class="form-select form-select-sm"
           aria-label="Filtruj po działaniu">
-    <option value="">Wszystkie działania</option>
+    <option value="">Dowolne</option>
     <?php foreach ($crm_actions as $a): ?>
     <option value="<?= (int)$a['id'] ?>"
             <?= (int)$filters['action_id'] === (int)$a['id'] ? 'selected' : '' ?>>
@@ -756,102 +788,8 @@ include __DIR__ . '/includes/header_crm.php';
     </option>
     <?php endforeach; ?>
   </select>
+  </label>
   <?php endif; ?>
-
-  <?php if ($all_groups): ?>
-  <select name="group" class="form-select" style="width:auto;min-width:140px"
-          aria-label="Filtruj po grupie">
-    <option value="">Wszystkie grupy</option>
-    <?php foreach ($all_groups as $g): ?>
-    <option value="<?= (int)$g['id'] ?>"
-            <?= (int)$filters['group'] === (int)$g['id'] ? 'selected' : '' ?>>
-      <?= h($g['name']) ?> (<?= (int)$g['member_count'] ?>)
-    </option>
-    <?php endforeach; ?>
-  </select>
-  <?php endif; ?>
-
-  <button type="submit" class="btn btn-crm-primary btn-sm">
-    <i class="bi bi-funnel me-1" aria-hidden="true"></i>Filtruj
-  </button>
-
-  <?php
-  // Czy aktywny jest którykolwiek z filtrów zaawansowanych?
-  $adv_keys   = ['q_all','source','branza','powiat','gmina','created_from','created_to','last_from','last_to','stale_days','has_email','has_phone','uslugi'];
-  $adv_active = (bool)array_filter(array_intersect_key($filters, array_flip($adv_keys)));
-  ?>
-  <button type="button" class="btn btn-crm-outline btn-sm" id="crm-adv-toggle"
-          aria-expanded="<?= $adv_active ? 'true' : 'false' ?>" aria-controls="crm-adv-panel">
-    <i class="bi bi-sliders me-1" aria-hidden="true"></i>Zaawansowane<?= $adv_active ? ' •' : '' ?>
-  </button>
-
-  <?php /* Zapisane segmenty: raz znaleziona grupa („darczyńcy z Pomorza bez wysyłki
-           od pół roku") ma dać się zapamiętać i użyć ponownie — także w kampanii,
-           bo segment zapisujemy w formacie, który rozumie silnik wysyłek. */ ?>
-  <?php require_once dirname(__DIR__) . '/includes/crm_segments_ui.php';
-        $crm_segments = crm_segments_list(); ?>
-  <div class="dropdown">
-    <button type="button" class="btn btn-crm-outline btn-sm dropdown-toggle" data-bs-toggle="dropdown"
-            aria-expanded="false" title="Zapisane zestawy filtrów">
-      <i class="bi bi-bookmark<?= $segment ? '-fill' : '' ?> me-1" aria-hidden="true"></i>Segmenty
-      <?php if ($crm_segments): ?><span class="badge bg-secondary ms-1"><?= count($crm_segments) ?></span><?php endif; ?>
-    </button>
-    <ul class="dropdown-menu shadow-sm" style="min-width:300px;font-size:.84rem">
-      <?php if (!$crm_segments): ?>
-      <li><span class="dropdown-item-text text-muted" style="font-size:.8rem">
-        Nie ma jeszcze zapisanych segmentów. Ustaw filtry i zapisz je pod nazwą.
-      </span></li>
-      <?php else: foreach ($crm_segments as $sg): ?>
-      <li class="d-flex align-items-center">
-        <a class="dropdown-item text-truncate<?= $segment_id === (int)$sg['id'] ? ' active' : '' ?>"
-           href="<?= APP_URL ?>/crm/index.php?segment=<?= (int)$sg['id'] ?>"
-           title="<?= h(crm_segment_describe(json_decode((string)$sg['filter_json'], true) ?: [])) ?>">
-          <i class="bi bi-bookmark me-2 text-muted" aria-hidden="true"></i><?= h($sg['name']) ?>
-          <?php if ($sg['cached_count'] !== null): ?>
-          <span class="text-muted">· <?= (int)$sg['cached_count'] ?></span>
-          <?php endif; ?>
-        </a>
-        <?php if ($crm_can_write): ?>
-        <form method="post" class="pe-2" onsubmit="return confirm('Usunąć segment „<?= h(addslashes($sg['name'])) ?>”?')">
-          <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
-          <input type="hidden" name="_action" value="seg_del">
-          <input type="hidden" name="seg_id" value="<?= (int)$sg['id'] ?>">
-          <button class="btn btn-link p-0 border-0 text-muted" style="line-height:1"
-                  title="Usuń segment" aria-label="Usuń segment <?= h($sg['name']) ?>">
-            <i class="bi bi-x-lg" style="font-size:.7rem" aria-hidden="true"></i>
-          </button>
-        </form>
-        <?php endif; ?>
-      </li>
-      <?php endforeach; endif; ?>
-      <?php if ($crm_can_write && array_filter($filters)): ?>
-      <li><hr class="dropdown-divider"></li>
-      <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#crmSegModal">
-        <i class="bi bi-bookmark-plus me-2 text-primary" aria-hidden="true"></i>Zapisz bieżące filtry jako segment
-      </button></li>
-      <?php endif; ?>
-    </ul>
-  </div>
-
-  <?php $active_filters = count(array_filter($filters)); if ($active_filters): ?>
-  <a href="<?= APP_URL ?>/crm/index.php"
-     class="btn btn-outline-danger btn-sm"
-     aria-label="Wyczyść wszystkie filtry (aktywne: <?= $active_filters ?>)"
-     title="Wyczyść wszystkie aktywne filtry">
-    <i class="bi bi-x-lg me-1" aria-hidden="true"></i>Wyczyść filtry
-    <span class="badge bg-danger ms-1"><?= $active_filters ?></span>
-  </a>
-  <?php endif; ?>
-
-  <?php
-  $crm_sources = db_all("SELECT DISTINCT source FROM crm_contacts
-                          WHERE crm_active=1 AND source IS NOT NULL AND source != ''
-                          ORDER BY source");
-  ?>
-  <!-- ── Panel wyszukiwania zaawansowanego ─────────────────────────────── -->
-  <div id="crm-adv-panel" class="crm-adv-panel<?= $adv_active ? '' : ' d-none' ?>"
-       role="region" aria-label="Wyszukiwanie zaawansowane">
-    <div class="crm-adv-grid">
       <label class="crm-adv-field crm-adv-wide">
         <span>Szukaj we wszystkich polach</span>
         <input type="text" name="q_all" value="<?= h($filters['q_all']) ?>"
@@ -984,11 +922,59 @@ include __DIR__ . '/includes/header_crm.php';
     </div>
   </div>
 
-</form>
+  </div>
+
+  <?php /* Zapisane segmenty: raz znaleziona grupa („darczyńcy z Pomorza bez wysyłki
+           od pół roku") ma dać się zapamiętać i użyć ponownie — także w kampanii,
+           bo segment zapisujemy w formacie, który rozumie silnik wysyłek. */ ?>
+  <?php require_once dirname(__DIR__) . '/includes/crm_segments_ui.php';
+        $crm_segments = crm_segments_list(); ?>
+  <div class="dropdown">
+    <button type="button" class="btn btn-crm-outline btn-sm dropdown-toggle" data-bs-toggle="dropdown"
+            aria-expanded="false" title="Zapisane zestawy filtrów">
+      <i class="bi bi-bookmark<?= $segment ? '-fill' : '' ?> me-1" aria-hidden="true"></i>Segmenty
+      <?php if ($crm_segments): ?><span class="badge bg-secondary ms-1"><?= count($crm_segments) ?></span><?php endif; ?>
+    </button>
+    <ul class="dropdown-menu shadow-sm" style="min-width:300px;font-size:.84rem">
+      <?php if (!$crm_segments): ?>
+      <li><span class="dropdown-item-text text-muted" style="font-size:.8rem">
+        Nie ma jeszcze zapisanych segmentów. Ustaw filtry i zapisz je pod nazwą.
+      </span></li>
+      <?php else: foreach ($crm_segments as $sg): ?>
+      <li class="d-flex align-items-center">
+        <a class="dropdown-item text-truncate<?= $segment_id === (int)$sg['id'] ? ' active' : '' ?>"
+           href="<?= APP_URL ?>/crm/index.php?segment=<?= (int)$sg['id'] ?>"
+           title="<?= h(crm_segment_describe(json_decode((string)$sg['filter_json'], true) ?: [])) ?>">
+          <i class="bi bi-bookmark me-2 text-muted" aria-hidden="true"></i><?= h($sg['name']) ?>
+          <?php if ($sg['cached_count'] !== null): ?>
+          <span class="text-muted">· <?= (int)$sg['cached_count'] ?></span>
+          <?php endif; ?>
+        </a>
+        <?php if ($crm_can_write): ?>
+        <form method="post" class="pe-2" onsubmit="return confirm('Usunąć segment „<?= h(addslashes($sg['name'])) ?>”?')">
+          <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
+          <input type="hidden" name="_action" value="seg_del">
+          <input type="hidden" name="seg_id" value="<?= (int)$sg['id'] ?>">
+          <button class="btn btn-link p-0 border-0 text-muted" style="line-height:1"
+                  title="Usuń segment" aria-label="Usuń segment <?= h($sg['name']) ?>">
+            <i class="bi bi-x-lg" style="font-size:.7rem" aria-hidden="true"></i>
+          </button>
+        </form>
+        <?php endif; ?>
+      </li>
+      <?php endforeach; endif; ?>
+      <?php if ($crm_can_write && array_filter($filters)): ?>
+      <li><hr class="dropdown-divider"></li>
+      <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#crmSegModal">
+        <i class="bi bi-bookmark-plus me-2 text-primary" aria-hidden="true"></i>Zapisz bieżące filtry jako segment
+      </button></li>
+      <?php endif; ?>
+    </ul>
+  </div>
 
 <!-- Filtry Tagi / Grupy — kompaktowe rozwijane (zamiast długich rzędów chipów) -->
 <?php if ($all_tags || $all_groups || true): ?>
-<div id="crm-chip-filters" class="d-flex flex-wrap align-items-center gap-2 mb-2" role="group" aria-label="Filtry kategorii, tagów i grup">
+<div id="crm-chip-filters" class="d-flex flex-wrap align-items-center gap-2" role="group" aria-label="Filtry kategorii, tagów i grup">
 
   <?php require_once dirname(__DIR__) . '/includes/crmCategories.php'; $_cats = crm_categories(); $_cat_on = ($filters['category'] ?? '') !== '';
         if ($_cats): ?>
@@ -1070,6 +1056,17 @@ include __DIR__ . '/includes/header_crm.php';
 
 </div>
 <?php endif; ?>
+
+  <?php $active_filters = count(array_filter($filters)); if ($active_filters): ?>
+  <a href="<?= APP_URL ?>/crm/index.php"
+     class="btn btn-outline-danger btn-sm"
+     aria-label="Wyczyść wszystkie filtry (aktywne: <?= $active_filters ?>)"
+     title="Wyczyść wszystkie aktywne filtry">
+    <i class="bi bi-x-lg me-1" aria-hidden="true"></i>Wyczyść filtry
+    <span class="badge bg-danger ms-1"><?= $active_filters ?></span>
+  </a>
+  <?php endif; ?>
+</form>
 
 <!-- ══ LISTA — region AJAX ════════════════════════════════════════════════════ -->
 <!-- Ukryty live region — ogłoszenia dla czytników ekranu -->
@@ -1678,7 +1675,7 @@ const Bulk = (function () {
   }
 
   /* ── Wyszukiwanie zaawansowane: toggle / clear / auto-load ── */
-  var advToggle = document.getElementById('crm-adv-toggle');
+  var advToggle = null;
   var advPanel  = document.getElementById('crm-adv-panel');
   if (advToggle && advPanel) {
     advToggle.addEventListener('click', function () {
