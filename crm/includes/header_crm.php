@@ -775,7 +775,7 @@ if ($_crm_can_write) $_fin_off[] = ['label'=>'Nowa oferta', 'path'=>'/crm/offers
 $_fin_off[] = ['label'=>'Katalog usług odpłatnych', 'path'=>'/crm/offers/catalog.php', 'icon'=>'bi-list-columns'];
 if (!empty($_crm_offers_noconf))
     $_fin_off[] = ['label'=>'Bez potwierdzenia', 'path'=>'/crm/offers/index.php?noconf=1', 'icon'=>'bi-exclamation-triangle-fill', 'cls'=>'text-warning-emphasis', 'badge'=>(int)$_crm_offers_noconf, 'badge_cls'=>'bg-warning text-dark'];
-$_fin_groups = [['label'=>'Oferty — działalność odpłatna', 'items'=>$_fin_off]];
+$_fin_groups = [['label'=>'Pozyskiwanie środków', 'items'=>[['label'=>'Lejek szans', 'path'=>'/crm/pipeline/index.php', 'icon'=>'bi-funnel']]], ['label'=>'Oferty — działalność odpłatna', 'items'=>$_fin_off]];
 if (module_enabled('invoices_enabled')) {
     $_fin_inv = [['label'=>'Rejestr faktur', 'path'=>'/crm/invoices/index.php', 'icon'=>'bi-receipt']];
     if ($_crm_can_write) {
@@ -787,7 +787,7 @@ if (module_enabled('invoices_enabled')) {
 if (module_enabled('donations_enabled'))
     $_fin_groups[] = ['label'=>'Darowizny', 'items'=>[['label'=>'Rejestr darowizn', 'path'=>'/crm/donations/index.php', 'icon'=>'bi-gift'], ['label'=>'Darczyńcy', 'path'=>'/crm/donations/donors.php', 'icon'=>'bi-people']]];
 $_crm_nav[] = ['label'=>'Finanse', 'icon'=>'bi-cash-coin',
-    'active'=>$_hit('/crm/offers','/crm/invoices','/crm/donations'),
+    'active'=>$_hit('/crm/offers','/crm/invoices','/crm/donations','/crm/pipeline'),
     'badge'=>(int)$_crm_offers_pending, 'title'=>'Oferty w toku', 'groups'=>$_fin_groups];
 
 if ($_crm_can_write)
