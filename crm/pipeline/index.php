@@ -36,7 +36,7 @@ catch (\Throwable $e) { try { $users = db_all("SELECT id, name FROM users ORDER 
 
 $zl  = fn(float $v) => number_format($v, 0, ',', ' ') . ' zł';
 $mon = ['01'=>'sty','02'=>'lut','03'=>'mar','04'=>'kwi','05'=>'maj','06'=>'cze','07'=>'lip','08'=>'sie','09'=>'wrz','10'=>'paź','11'=>'lis','12'=>'gru'];
-$max_month = max(1.0, ...array_map(fn($m) => $m['amount'], $forecast['months']));
+$max_month = max(1.0, ...array_values(array_map(fn($m) => (float)$m["amount"], $forecast["months"])));   // klucze to miesiące: bez array_values PHP bierze je za argumenty nazwane
 $today = date('Y-m-d');
 
 include dirname(__DIR__) . '/includes/header_crm.php';

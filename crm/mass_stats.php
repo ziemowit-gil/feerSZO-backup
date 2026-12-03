@@ -27,7 +27,7 @@ $tot_all = $tot_ok + $tot_fail;
 $tot_tracked = array_sum(array_column($rows, 'tracked'));
 $tot_open = array_sum(array_column($rows, 'opened'));
 $pct = static fn(int|float $a, int|float $b): string => $b > 0 ? number_format(100 * $a / $b, 1, ',', '') . '%' : '—';
-$max_m = max(1, ...array_map(fn($m) => (int)$m['ok'] + (int)$m['fail'], $monthly ?: [['ok' => 0, 'fail' => 0]]));
+$max_m = max(1, ...array_values(array_map(fn($m) => (int)$m["ok"] + (int)$m["fail"], $monthly ?: [["ok" => 0, "fail" => 0]])));   // klucze to miesiące (YYYY-MM)
 
 include __DIR__ . '/includes/header_crm.php';
 ?>
