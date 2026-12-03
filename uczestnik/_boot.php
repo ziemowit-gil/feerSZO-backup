@@ -55,7 +55,8 @@ function portal_page_start(string $title, ?array $contact = null): void {
             // Pierwsza pozycja to nagłówek podmenu (link + przycisk rozwijania), pozostałe to podstrony kursu
             $nav['Mój kurs'] = [['kursant.php', 'Mój kurs', 'bi-mortarboard'], ['kursant.php?w=lekcje', 'Lekcje i terminy', 'bi-calendar-week'],
                 ['kursant.php?w=zadania', 'Zadania domowe', 'bi-journal-check'], ['kursant.php?w=materialy', 'Materiały', 'bi-folder2-open'],
-                ['kursant.php?w=oceny', 'Oceny', 'bi-award'], ['kursant.php?w=frekwencja', 'Frekwencja', 'bi-graph-up']];
+                ['kursant.php?w=oceny', 'Oceny', 'bi-award'], ['kursant.php?w=frekwencja', 'Frekwencja', 'bi-graph-up'],
+                ['kursant.php?w=uslugi', 'Moje usługi', 'bi-globe2']];
             // Rozliczenia — gdy choć jeden kursant ma je widoczne (kierownik może je ukryć w Ewidencji; małoletnim płatności prowadzi opiekun)
             require_once __DIR__ . '/_ti.php';
             foreach (crm_portal_student_accounts((int)$contact['id']) as $_a) {
