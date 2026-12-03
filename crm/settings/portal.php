@@ -44,6 +44,7 @@ require __DIR__ . '/_nav.php';
 <h1 class="h5 mb-1"><i class="bi bi-person-badge me-2" aria-hidden="true"></i>Portal beneficjenta</h1>
 <p class="small text-body-secondary mb-3">Jedno miejsce dla beneficjenta: działania i kursy instytucji szkoleniowej, sprawy i wiadomości, dane, zgody na kontakt (CRM i TI), darowizny i zapisy.
   Logowanie wspólne z panelem kursanta: login i hasło z panelu kursanta albo link z kodem wysłany na e-mail z kartoteki.
+  Portal włącza się każdej osobie osobno przyciskiem <strong>„Aktywuj portal”</strong> w kartotece (od razu wysyła zaproszenie). Osoby bez aktywacji nie wejdą, a kursanci logują się wtedy prosto do panelu kursanta.
   Adres: <a href="<?= h(crm_portal_url()) ?>" target="_blank" rel="noopener"><?= h(crm_portal_url()) ?></a></p>
 <form method="post" class="card mb-3"><div class="card-body"><?= csrf_field() ?>
   <div class="form-check form-switch mb-3">

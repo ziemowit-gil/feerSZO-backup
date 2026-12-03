@@ -250,6 +250,14 @@ tr:hover .member-row-actions, .member-row-actions:focus-within { opacity: 1 }
     <a href="<?= APP_URL ?>/crm/index.php?group=<?= $id ?>" class="btn btn-crm-outline btn-sm">
       <i class="bi bi-funnel me-1"></i>Filtruj kontakty
     </a>
+    <?php if ($crm_can_write && $group['members']): ?>
+    <form method="post" action="<?= APP_URL ?>/crm/api/portal.php" class="d-inline"
+          onsubmit="return confirm('Aktywować Portal beneficjenta osobom z tej grupy, które go jeszcze nie mają, i wysłać im zaproszenia e-mailem?')">
+      <?= csrf_field() ?><input type="hidden" name="op" value="activate_group"><input type="hidden" name="group_id" value="<?= (int)$id ?>">
+      <input type="hidden" name="back" value="<?= h(parse_url(APP_URL, PHP_URL_PATH) . '/crm/group/view.php?id=' . (int)$id) ?>">
+      <button class="btn btn-crm-outline btn-sm" title="Zobaczą swoje działania, sprawy, dane i zgody na kontakt"><i class="bi bi-person-badge me-1" aria-hidden="true"></i>Aktywuj portal grupie</button>
+    </form>
+    <?php endif; ?>
     <?php if ($crm_can_write): ?>
     <a href="<?= APP_URL ?>/crm/groups.php" class="btn btn-crm-outline btn-sm">
       <i class="bi bi-pencil me-1"></i>Edytuj

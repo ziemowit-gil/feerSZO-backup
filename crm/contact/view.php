@@ -2017,25 +2017,41 @@ require_once dirname(__DIR__, 2) . '/includes/dynRecord.php';
       <i class="bi bi-layout-text-window-reverse me-1" aria-hidden="true"></i>Układ karty
     </button>
     <?php endif; ?>
-    <?php if (!$_is_tech && crm_setting('crm_portal_enabled') === '1'): $_pu_mail = trim((string)($contact['email'] ?? '')); ?>
+    <?php if (!$_is_tech):
+      require_once dirname(dirname(__DIR__)) . '/includes/crm_portal.php';
+      $_pu_mail = trim((string)($contact['email'] ?? '')); $_pu_ok = filter_var($_pu_mail, FILTER_VALIDATE_EMAIL);
+      $_pu_on = crm_portal_enabled() && crm_portal_is_active($id); ?>
+    <?php if (!$_pu_on && $crm_can_write): ?>
+    <form method="post" action="<?= APP_URL ?>/crm/api/portal.php" class="d-inline" onsubmit="return confirm(this.dataset.q)"
+          data-q="<?= h($_pu_ok ? 'Aktywować portal beneficjenta i wysłać zaproszenie na ' . $_pu_mail . '?' : 'Aktywować portal beneficjenta? Kontakt nie ma adresu e-mail, więc zaproszenie nie pójdzie. Dopisz e-mail, żeby mógł się logować kodem.') ?>">
+      <?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>"><input type="hidden" name="op" value="activate"><input type="hidden" name="invite" value="1">
+      <button class="btn btn-sm btn-crm-outline" title="Uczestnik zobaczy swoje działania, sprawy, zajęcia, dane i zgody na kontakt"><i class="bi bi-person-badge me-1" aria-hidden="true"></i>Aktywuj portal</button>
+    </form>
+    <?php elseif ($_pu_on): ?>
     <div class="dropdown d-inline-block">
-      <button type="button" class="btn btn-sm btn-crm-outline dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" title="Portal beneficjenta: zaproszenie i podgląd">
-        <i class="bi bi-person-badge me-1" aria-hidden="true"></i>Portal beneficjenta
+      <button type="button" class="btn btn-sm btn-crm-outline dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+        <i class="bi bi-person-badge me-1" aria-hidden="true"></i>Portal aktywny
       </button>
       <div class="dropdown-menu p-2" style="min-width:16rem">
         <?php if ($crm_can_write): ?>
         <form method="post" action="<?= APP_URL ?>/crm/api/portal.php" onsubmit="return confirm(this.dataset.q)" data-q="<?= h('Wysłać zaproszenie do portalu na adres ' . $_pu_mail . '?') ?>">
           <?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>"><input type="hidden" name="op" value="invite">
-          <button class="dropdown-item"<?= filter_var($_pu_mail, FILTER_VALIDATE_EMAIL) ? '' : ' disabled' ?>><i class="bi bi-envelope-paper me-2" aria-hidden="true"></i>Wyślij zaproszenie (link na 7 dni)</button>
+          <button class="dropdown-item"<?= $_pu_ok ? '' : ' disabled' ?>><i class="bi bi-envelope-paper me-2" aria-hidden="true"></i>Wyślij zaproszenie jeszcze raz</button>
         </form>
         <?php endif; ?>
         <form method="post" action="<?= APP_URL ?>/crm/api/portal.php" target="_blank">
           <?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>"><input type="hidden" name="op" value="preview">
           <button class="dropdown-item"><i class="bi bi-eye me-2" aria-hidden="true"></i>Podgląd oczami beneficjenta</button>
         </form>
+        <?php if ($crm_can_write): ?>
+        <form method="post" action="<?= APP_URL ?>/crm/api/portal.php" onsubmit="return confirm('Wyłączyć portal dla tej osoby? Nie zaloguje się do niego, dane zostaną.')">
+          <?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>"><input type="hidden" name="op" value="deactivate">
+          <button class="dropdown-item text-danger"><i class="bi bi-slash-circle me-2" aria-hidden="true"></i>Wyłącz portal</button>
+        </form>
+        <?php endif; ?>
       </div>
     </div>
-    <?php endif; ?>
+    <?php endif; endif; ?>
     <button type="button" class="btn btn-sm btn-crm-outline" onclick="openCommModal(<?= $id ?>,'email')">
       <i class="bi bi-envelope-fill me-1" aria-hidden="true"></i>Wyślij e-mail
     </button>

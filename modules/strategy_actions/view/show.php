@@ -181,6 +181,16 @@ include __DIR__ . '/_head.php';
         <?php endforeach; ?>
         </tbody>
       </table></div>
+      <?php $_puN = 0; try { $_puN = (int)(db_one("SELECT COUNT(*) n FROM crm_action_links l JOIN crm_contacts c ON c.id=l.contact_id WHERE l.action_id=? AND COALESCE(c.portal_active,0)=0", [(int)$id])['n'] ?? 0); } catch (\Throwable $e) { $_puN = count($participants); } ?>
+      <?php if ($_puN): ?>
+      <form method="post" action="<?= APP_URL ?>/crm/api/portal.php" class="mt-2"
+            onsubmit="return confirm('Aktywować Portal beneficjenta uczestnikom bez portalu (<?= $_puN ?>) i wysłać im zaproszenia e-mailem?')">
+        <?= csrf_field() ?><input type="hidden" name="op" value="activate_action"><input type="hidden" name="action_id" value="<?= (int)$id ?>">
+        <input type="hidden" name="back" value="<?= h(parse_url(ActionsService::url($id), PHP_URL_PATH) . (parse_url(ActionsService::url($id), PHP_URL_QUERY) ? '?' . parse_url(ActionsService::url($id), PHP_URL_QUERY) : '') . '#uczestnicy') ?>">
+        <button class="dz-btn dz-btn--sm"><i class="bi bi-person-badge" aria-hidden="true"></i>Aktywuj portal uczestnikom</button>
+        <span class="dz-muted small">Zobaczą swoje działania, sprawy, dane i zgody na kontakt.</span>
+      </form>
+      <?php endif; ?>
       <?php else: ?>
       <div class="dz-empty">Brak uczestników. Dodaj kontakty z CRM w panelu obok.</div>
       <?php endif; ?>

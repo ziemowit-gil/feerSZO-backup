@@ -51,7 +51,10 @@ function crm_portal_migrate(): void {
         created_at  DATETIME DEFAULT CURRENT_TIMESTAMP
     )");
     try { $pdo->exec("ALTER TABLE crm_case_notes ADD COLUMN portal INTEGER NOT NULL DEFAULT 0"); } catch (\Throwable $e) {}
-    try { $pdo->exec("ALTER TABLE crm_portal_tokens ADD COLUMN account_id INTEGER"); } catch (\Throwable $e) {}   // konto panelu kursanta (przejście TI → portal)
+    try { $pdo->exec("ALTER TABLE crm_portal_tokens ADD COLUMN account_id INTEGER"); } catch (\Throwable $e) {}
+    // Portal aktywowany dla konkretnej osoby (przycisk „Aktywuj portal” w kartotece) — bez tego nie da się wejść
+    try { $pdo->exec("ALTER TABLE crm_contacts ADD COLUMN portal_active INTEGER NOT NULL DEFAULT 0"); } catch (\Throwable $e) {}
+    try { $pdo->exec("ALTER TABLE crm_contacts ADD COLUMN portal_active_at DATETIME"); } catch (\Throwable $e) {}   // konto panelu kursanta (przejście TI → portal)
 }
 
 function crm_portal_enabled(): bool { return crm_setting('crm_portal_enabled') === '1'; }
@@ -117,7 +120,7 @@ function crm_portal_code_check(int $contact_id, string $code): bool {
 function crm_portal_contacts_by_email(string $email): array {
     $email = mb_strtolower(trim($email));
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) return [];
-    return db_all("SELECT * FROM crm_contacts WHERE LOWER(TRIM(email))=? AND crm_active=1 AND anonymized_at IS NULL ORDER BY updated_at DESC LIMIT 5", [$email]);
+    return db_all("SELECT * FROM crm_contacts WHERE LOWER(TRIM(email))=? AND crm_active=1 AND anonymized_at IS NULL AND portal_active=1 ORDER BY updated_at DESC LIMIT 5", [$email]);
 }
 
 /** Wyślij link i kod logowania (albo zaproszenie). */
@@ -129,19 +132,20 @@ function crm_portal_send_link(array $contact, string $purpose = 'login', ?int $b
     $url = crm_portal_url('wejdz.php?t=' . $t['token']);
     $org = org_setting('org_name') ?: (defined('ORG_NAME') ? ORG_NAME : 'Fundacja');
     $name = trim((string)($contact['imie'] ?? '')) ?: (string)$contact['imie_nazwisko'];
+    // Treści przepisane skillem humanizer (2026-12-03)
+    $hi = '<p>Dzień dobry' . ($name ? ', ' . h($name) : '') . ',</p>';
+    $btn = '<p><a href="' . h($url) . '" style="display:inline-block;background:#1E6DFF;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:600">Wejdź do portalu</a></p>';
     if ($purpose === 'invite') {
-        $subject = 'Zaproszenie do portalu beneficjenta — ' . $org;
-        $lead = 'zapraszamy do portalu beneficjenta. Znajdziesz w nim swoje zajęcia i sprawy, możesz napisać do nas i sprawdzić swoje dane oraz zgody.';
-        $valid = 'Link działa przez 7 dni. Później zalogujesz się, wpisując swój adres e-mail na stronie portalu.';
+        $subject = 'Zaproszenie do portalu beneficjenta, ' . $org;
+        $html = $hi . '<p>zapraszamy Cię do portalu beneficjenta. Zobaczysz tam swoje zajęcia i sprawy, sprawdzisz swoje dane i zgody, a jeśli będziesz mieć pytanie, napiszesz do nas wprost z portalu.</p>'
+            . $btn . '<p style="color:#4B5563;font-size:13px">Link jest ważny 7 dni. Potem wystarczy wpisać swój adres e-mail na stronie portalu, a wyślemy nowy.</p>';
     } else {
-        $subject = 'Logowanie do portalu beneficjenta — ' . $org;
-        $lead = 'ktoś (prawdopodobnie Ty) poprosił o zalogowanie do portalu beneficjenta.';
-        $valid = 'Link i kod działają przez 20 minut i tylko raz. Jeśli to nie Ty — zignoruj tę wiadomość.';
+        $subject = 'Kod do portalu beneficjenta, ' . $org;
+        $html = $hi . '<p>ktoś poprosił o zalogowanie do portalu beneficjenta na ten adres. Jeśli to Ty, kliknij przycisk' . ($t['code'] ? ' albo wpisz kod.' : '.') . '</p>' . $btn
+            . ($t['code'] ? '<p>Kod: <strong style="font-size:20px;letter-spacing:4px">' . $t['code'] . '</strong></p>' : '')
+            . '<p style="color:#4B5563;font-size:13px">Link i kod są ważne 20 minut i działają tylko raz. Jeśli to nie Ty, po prostu zignoruj tę wiadomość.</p>';
     }
-    $html = '<p>Dzień dobry' . ($name ? ', ' . h($name) : '') . ',</p><p>' . h($lead) . '</p>'
-        . '<p><a href="' . h($url) . '" style="display:inline-block;background:#1E6DFF;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:600">Wejdź do portalu</a></p>'
-        . ($t['code'] ? '<p>Albo wpisz kod: <strong style="font-size:20px;letter-spacing:4px">' . $t['code'] . '</strong></p>' : '')
-        . '<p style="color:#4B5563;font-size:13px">' . h($valid) . '</p><p>' . h($org) . '</p>';
+    $html .= '<p>Pozdrawiamy<br>' . h($org) . '</p>';
     $ok = (bool)mail_queue_add($email, (string)$contact['imie_nazwisko'], $subject, $html, '', 'crm_portal', (int)$contact['id'], '', true);
     crm_portal_log((int)$contact['id'], $purpose === 'invite' ? 'invite_sent' : 'link_sent', $email);
     return $ok;
@@ -173,6 +177,7 @@ function crm_portal_contact(): ?array {
     if (!$p || time() - (int)$p['ts'] > 7200) return null;
     $_SESSION['portal']['ts'] = time();
     $c = db_one("SELECT * FROM crm_contacts WHERE id=? AND crm_active=1 AND anonymized_at IS NULL", [(int)$p['cid']]);
+    if ($c && empty($p['preview']) && (int)($c['portal_active'] ?? 0) !== 1) return null;   // portal wyłączony dla tej osoby
     return $c ?: null;
 }
 function crm_portal_is_preview(): bool { return !empty($_SESSION['portal']['preview']); }
@@ -289,10 +294,23 @@ function crm_portal_notify_participant(int $contact_id, string $case_title): voi
     $org = org_setting('org_name') ?: (defined('ORG_NAME') ? ORG_NAME : 'Fundacja');
     $name = trim((string)($c['imie'] ?? '')) ?: (string)$c['imie_nazwisko'];
     $url = crm_portal_url('sprawy.php');
-    $html = '<p>Dzień dobry' . ($name ? ', ' . h($name) : '') . ',</p><p>w portalu beneficjenta czeka nowa odpowiedź w sprawie „'
-        . h(preg_replace('/^Portal:\s*/u', '', $case_title)) . '”.</p>'
-        . '<p><a href="' . h($url) . '" style="display:inline-block;background:#1E6DFF;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:600">Przeczytaj w portalu</a></p>'
-        . '<p>' . h($org) . '</p>';
-    mail_queue_add(trim((string)$c['email']), (string)$c['imie_nazwisko'], 'Nowa odpowiedź w portalu beneficjenta — ' . $org, $html, '', 'crm_portal', $contact_id, '', true);
+    // Treść przepisana skillem humanizer (2026-12-03)
+    $html = '<p>Dzień dobry' . ($name ? ', ' . h($name) : '') . ',</p><p>odpisaliśmy w sprawie „'
+        . h(preg_replace('/^Portal:\s*/u', '', $case_title)) . '”. Odpowiedź czeka w portalu beneficjenta.</p>'
+        . '<p><a href="' . h($url) . '" style="display:inline-block;background:#1E6DFF;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:600">Przeczytaj odpowiedź</a></p>'
+        . '<p>Pozdrawiamy<br>' . h($org) . '</p>';
+    mail_queue_add(trim((string)$c['email']), (string)$c['imie_nazwisko'], 'Odpowiedź w Twojej sprawie, ' . $org, $html, '', 'crm_portal', $contact_id, '', true);
     crm_portal_log($contact_id, 'reply_notified', $case_title);
+}
+
+/** Czy portal jest aktywny dla kontaktu (przycisk „Aktywuj portal” w kartotece). */
+function crm_portal_is_active(int $contact_id): bool {
+    crm_portal_migrate();
+    return (int)(db_one("SELECT portal_active FROM crm_contacts WHERE id=?", [$contact_id])['portal_active'] ?? 0) === 1;
+}
+/** Włącz / wyłącz portal dla osoby. */
+function crm_portal_set_active(int $contact_id, bool $on): void {
+    crm_portal_migrate();
+    db_exec("UPDATE crm_contacts SET portal_active=?, portal_active_at=? WHERE id=?", [$on ? 1 : 0, $on ? date('Y-m-d H:i:s') : null, $contact_id]);
+    crm_portal_log($contact_id, $on ? 'activated' : 'deactivated');
 }
