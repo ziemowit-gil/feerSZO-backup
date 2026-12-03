@@ -306,6 +306,52 @@ body {
 .crm-mega-col + .crm-mega-col { border-left: 1px solid #F3F4F6; padding-left: .7rem; }
 @media (max-width: 767.98px) { .crm-mega-grid { grid-template-columns: 1fr; } .crm-mega-col + .crm-mega-col { border: 0; padding: 0; } }
 
+
+/* ══ MENU BOCZNE (2026-12-03) ═══════════════════════════════════════ */
+html body { --crm-navbar-h: 0px !important; --crm-side-w: 232px; }
+html.crm-side-is-mini body { --crm-side-w: 60px; }
+.crm-side-toggle { background: none; border: 0; color: inherit; font-size: 1.35rem; line-height: 1; padding: .35rem .5rem; margin-right: .35rem; border-radius: 6px; }
+.crm-side-toggle:hover { background: rgba(255,255,255,.12); }
+.crm-side-toggle:focus-visible { outline: 3px solid #EA8F00; outline-offset: 1px; }
+.crm-side { position: fixed; top: var(--crm-topbar-h); left: 0; bottom: 0; width: var(--crm-side-w); z-index: 1030;
+  background: #fff; border-right: 1px solid #E5E7EB; display: flex; flex-direction: column; overflow-y: auto; overflow-x: hidden; transition: width .15s; }
+.crm-side-list, .crm-side-sub { list-style: none; margin: 0; padding: 0; }
+.crm-side-list { padding: .6rem .5rem; flex: 1; }
+.crm-side-link { display: flex; align-items: center; gap: .65rem; width: 100%; padding: .5rem .65rem; border: 0; background: none; border-radius: 6px;
+  color: #1F2937; font-size: .88rem; font-weight: 500; text-decoration: none; text-align: left; white-space: nowrap; cursor: pointer; }
+.crm-side-link > .bi:first-child { font-size: 1.05rem; color: #4B5563; width: 1.2rem; text-align: center; flex-shrink: 0; }
+.crm-side-link:hover { background: #F3F4F6; color: #111827; }
+.crm-side-link.active { color: var(--crm-primary); font-weight: 600; }
+.crm-side-link.active > .bi:first-child { color: var(--crm-primary); }
+.crm-side-list > li > a.crm-side-link.active { background: var(--crm-primary-bg); }
+.crm-side-link:focus-visible, .crm-side-item:focus-visible { outline: 3px solid #EA8F00; outline-offset: -3px; }
+.crm-side-txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.crm-side-chev { font-size: .7rem; color: #6B7280; transition: transform .15s; }
+.crm-side-sec.open > .crm-side-head .crm-side-chev { transform: rotate(180deg); }
+.crm-side-sub { margin: .1rem 0 .45rem 1.85rem; border-left: 1px solid #E5E7EB; }
+.crm-side-group { font-size: .68rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: #4B5563; padding: .55rem .7rem .15rem; }
+.crm-side-item { display: block; padding: .32rem .7rem; font-size: .84rem; color: #374151; text-decoration: none; border-radius: 0 6px 6px 0; margin-left: -1px; border-left: 2px solid transparent; }
+.crm-side-item:hover { background: #F3F4F6; color: #111827; }
+.crm-side-item.active { color: var(--crm-primary); font-weight: 600; border-left-color: var(--crm-primary); background: var(--crm-primary-bg); }
+.crm-side-dot { width: .45rem; height: .45rem; border-radius: 50%; background: #B91C1C; flex-shrink: 0; }
+.crm-side-foot { border-top: 1px solid #E5E7EB; padding: .45rem .5rem; }
+.crm-side-foot .crm-side-link { font-size: .8rem; color: #4B5563; }
+html.crm-side-is-mini .crm-side-mini-btn > .bi { transform: rotate(180deg); }
+.crm-shell { margin-top: var(--crm-topbar-h) !important; margin-left: var(--crm-side-w) !important; min-height: calc(100vh - var(--crm-topbar-h)) !important; transition: margin-left .15s; }
+@media (min-width: 992px) {
+  html.crm-side-is-mini .crm-side-txt, html.crm-side-is-mini .crm-side-chev, html.crm-side-is-mini .crm-side-sub { display: none !important; }
+  html.crm-side-is-mini .crm-side-link { justify-content: center; padding: .55rem 0; }
+  html.crm-side-is-mini .crm-side-dot { position: absolute; margin: -1rem 0 0 1rem; }
+}
+@media (max-width: 991.98px) {
+  .crm-side { width: 270px; transform: translateX(-100%); transition: transform .2s; box-shadow: 0 10px 30px rgba(0,0,0,.25); visibility: hidden; }
+  html.crm-side-open .crm-side { transform: none; visibility: visible; }
+  .crm-side-backdrop { position: fixed; inset: var(--crm-topbar-h) 0 0 0; background: rgba(17,24,39,.4); z-index: 1029; }
+  .crm-shell { margin-left: 0 !important; }
+  .crm-side-mini-btn { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .crm-side, .crm-shell, .crm-side-chev { transition: none; } }
+@media print { .crm-side, .crm-side-toggle { display: none !important; } .crm-shell { margin-left: 0 !important; } }
 /* ══ MAIN CONTENT ═══════════════════════════════════════════════════ */
 .crm-shell {
   margin-top: calc(var(--crm-topbar-h) + var(--crm-navbar-h));
@@ -537,6 +583,8 @@ window.openCommModal = function(contactId, channel, opts) {
 <!-- ══ TOPBAR ══════════════════════════════════════════════════════════════════ -->
 <header class="crm-topbar" role="banner">
 
+  <button type="button" class="crm-side-toggle" id="crmSideToggle" aria-controls="crmSide" aria-expanded="false" aria-label="Menu CRM">
+    <i class="bi bi-list" aria-hidden="true"></i></button>
   <!-- Marka -->
   <a href="<?= APP_URL ?>/crm/dashboard.php" class="crm-topbar-brand" aria-label="CRM — pulpit">
     <div class="crm-topbar-brand-icon" aria-hidden="true"><i class="bi bi-diagram-2-fill"></i></div>
@@ -856,70 +904,65 @@ $_crm_item = function (array $it) {
     return $html . '</a>';
 };
 ?>
-<!-- ══ PASEK ZAKŁADEK ═══════════════════════════════════════════════════════════ -->
-<nav class="crm-navbar" role="navigation" aria-label="Nawigacja CRM">
-  <div class="crm-navbar-scroll">
-    <?php foreach ($_crm_nav as $_n):
+<!-- ══ MENU BOCZNE (2026-12-03, zamiast paska zakładek) ════════════════════════════
+     Te same pozycje co dawny pasek ($_crm_nav). Sekcje rozwijane (aktywna otwarta), zwijanie do ikon
+     zapamiętane w localStorage (crm_side_mini), na wąskim ekranie menu wysuwane przyciskiem w pasku górnym. -->
+<nav class="crm-side" id="crmSide" aria-label="Nawigacja CRM">
+  <ul class="crm-side-list">
+    <?php foreach ($_crm_nav as $_si => $_n):
       $_act = !empty($_n['active']);
-      $_badge = '';
-      // Bez liczb w menu (2026-12-03): przy pilnych pozycjach tylko kropka z opisem dla czytników ekranu.
-      if (!empty($_n['badge']) && !empty($_n['badge_hot']))
-          $_badge = '<span class="crm-nav-dot" title="' . h($_n['title'] ?? 'Wymaga uwagi') . '"><span class="visually-hidden">' . h($_n['title'] ?? 'Wymaga uwagi') . '</span></span>';
+      $_dot = !empty($_n['badge']) && !empty($_n['badge_hot'])
+          ? '<span class="crm-side-dot" title="' . h($_n['title'] ?? 'Wymaga uwagi') . '"><span class="visually-hidden">(' . h($_n['title'] ?? 'wymaga uwagi') . ')</span></span>' : '';
       if (!empty($_n['path'])): ?>
-    <a href="<?= APP_URL . h($_n['path']) ?>" class="crm-navlink<?= $_act ? ' active' : '' ?>"<?= $_act ? ' aria-current="page"' : '' ?>>
-      <i class="bi <?= h($_n['icon']) ?>"></i><span><?= h($_n['label']) ?></span><?= $_badge ?>
-    </a>
-    <?php else: $_mega = count($_n['groups']) > 1; ?>
-    <div class="dropdown">
-      <button type="button" data-crm-dd data-bs-toggle="dropdown" aria-expanded="false"
-              class="crm-navlink dropdown-toggle<?= $_act ? ' active' : '' ?>">
-        <i class="bi <?= h($_n['icon']) ?>"></i><span><?= h($_n['label']) ?></span><?= $_badge ?>
+    <li><a href="<?= APP_URL . h($_n['path']) ?>" class="crm-side-link<?= $_act ? ' active' : '' ?>"<?= $_act ? ' aria-current="page"' : '' ?> title="<?= h($_n['label']) ?>">
+      <i class="bi <?= h($_n['icon']) ?>" aria-hidden="true"></i><span class="crm-side-txt"><?= h($_n['label']) ?></span><?= $_dot ?></a></li>
+    <?php else: $_sid = 'crmSideSec' . $_si; ?>
+    <li class="crm-side-sec<?= $_act ? ' open' : '' ?>">
+      <button type="button" class="crm-side-link crm-side-head<?= $_act ? ' active' : '' ?>" aria-expanded="<?= $_act ? 'true' : 'false' ?>" aria-controls="<?= $_sid ?>" title="<?= h($_n['label']) ?>">
+        <i class="bi <?= h($_n['icon']) ?>" aria-hidden="true"></i><span class="crm-side-txt"><?= h($_n['label']) ?></span><?= $_dot ?>
+        <i class="bi bi-chevron-down crm-side-chev" aria-hidden="true"></i>
       </button>
-      <?php if ($_mega): ?>
-      <div class="dropdown-menu crm-mega">
-        <div class="crm-mega-grid" style="--cols:<?= min(3, count($_n['groups'])) ?>">
-          <?php foreach ($_n['groups'] as $_g): ?>
-          <div class="crm-mega-col">
-            <?php if (!empty($_g['label'])): ?><h6 class="dropdown-header"><?= h($_g['label']) ?></h6><?php endif; ?>
-            <?php foreach ($_g['items'] as $_it) echo $_crm_item($_it); ?>
-          </div>
-          <?php endforeach; ?>
-        </div>
-      </div>
-      <?php else: ?>
-      <ul class="dropdown-menu">
+      <ul class="crm-side-sub" id="<?= $_sid ?>"<?= $_act ? '' : ' hidden' ?> aria-label="<?= h($_n['label']) ?>">
         <?php foreach ($_n['groups'] as $_g): ?>
-          <?php if (!empty($_g['label'])): ?><li><h6 class="dropdown-header"><?= h($_g['label']) ?></h6></li><?php endif; ?>
-          <?php foreach ($_g['items'] as $_it): ?><li><?= $_crm_item($_it) ?></li><?php endforeach; ?>
+          <?php if (!empty($_g['label']) && count($_n['groups']) > 1): ?><li class="crm-side-group" aria-hidden="true"><?= h($_g['label']) ?></li><?php endif; ?>
+          <?php foreach ($_g['items'] as $_it):
+            $_ia = str_contains($_SERVER['REQUEST_URI'] ?? '', preg_replace('/\?.*/', '', $_it['path'])); ?>
+          <li><a href="<?= APP_URL . h($_it['path']) ?>" class="crm-side-item<?= $_ia ? ' active' : '' ?><?= !empty($_it['cls']) ? ' ' . h($_it['cls']) : '' ?>"<?= $_ia ? ' aria-current="page"' : '' ?>><?= h($_it['label']) ?></a></li>
+          <?php endforeach; ?>
         <?php endforeach; ?>
       </ul>
-      <?php endif; ?>
-    </div>
+    </li>
     <?php endif; endforeach; ?>
+  </ul>
+  <div class="crm-side-foot">
+    <a class="crm-side-link" href="<?= APP_URL ?>/index.php" title="CRM jest modułem SZO — wróć do systemu">
+      <i class="bi bi-box-arrow-up-left" aria-hidden="true"></i><span class="crm-side-txt">Wróć do SZO</span></a>
+    <button type="button" class="crm-side-link crm-side-mini-btn" id="crmSideMini" aria-pressed="false" title="Zwiń menu do ikon">
+      <i class="bi bi-chevron-double-left" aria-hidden="true"></i><span class="crm-side-txt">Zwiń menu</span></button>
   </div>
-
-  <!-- Tytuł strony: mówi, gdzie jesteś -->
-  <div class="crm-navbar-title d-none d-lg-flex">
-    <i class="bi bi-chevron-right sep" aria-hidden="true"></i>
-    <span class="crm-topbar-page" title="<?= h($_crm_title) ?>"><?= h($_crm_title) ?></span>
-  </div>
-
-  <!-- Subtelna informacja, że CRM jest częścią SZO — wejście z powrotem do systemu -->
-  <a class="crm-szo-link ms-auto" href="<?= APP_URL ?>/index.php" title="CRM jest modułem Systemu Wspomagania Zarządzania Organizacją (SZO) — wróć do systemu">
-    <i class="bi bi-box-arrow-up-left" aria-hidden="true"></i><span>SZO</span>
-  </a>
-
 </nav>
+<div class="crm-side-backdrop" id="crmSideBackdrop" hidden></div>
 <script>
-// Kategorie w pasku menu: Popper ze strategią 'fixed', aby rozwijane menu nie było
-// obcinane przez przewijany w poziomie kontener nawigacji.
 (function(){
-  if (typeof bootstrap === 'undefined') return;
-  document.querySelectorAll('[data-crm-dd]').forEach(function(el){
-    bootstrap.Dropdown.getOrCreateInstance(el, {
-      popperConfig: function(defaultCfg){ return Object.assign({}, defaultCfg, { strategy: 'fixed' }); }
+  var html = document.documentElement, side = document.getElementById('crmSide');
+  var mini = document.getElementById('crmSideMini'), tog = document.getElementById('crmSideToggle'), bd = document.getElementById('crmSideBackdrop');
+  function setMini(on){ html.classList.toggle('crm-side-is-mini', on); mini.setAttribute('aria-pressed', on ? 'true' : 'false');
+    mini.title = on ? 'Rozwiń menu' : 'Zwiń menu do ikon'; mini.querySelector('.crm-side-txt').textContent = on ? 'Rozwiń menu' : 'Zwiń menu';
+    try { localStorage.setItem('crm_side_mini', on ? '1' : '0'); } catch(e){} }
+  try { if (localStorage.getItem('crm_side_mini') === '1') setMini(true); } catch(e){}
+  mini.addEventListener('click', function(){ setMini(!html.classList.contains('crm-side-is-mini')); });
+  side.querySelectorAll('.crm-side-head').forEach(function(b){
+    b.addEventListener('click', function(){
+      if (html.classList.contains('crm-side-is-mini') && window.innerWidth >= 992) setMini(false);
+      var sub = document.getElementById(b.getAttribute('aria-controls')), open = b.getAttribute('aria-expanded') !== 'true';
+      b.setAttribute('aria-expanded', open ? 'true' : 'false'); sub.hidden = !open; b.parentNode.classList.toggle('open', open);
     });
   });
+  function mob(open){ html.classList.toggle('crm-side-open', open); bd.hidden = !open; if (tog) tog.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) { var f = side.querySelector('a,button'); f && f.focus(); } }
+  if (tog) tog.addEventListener('click', function(){ if (window.innerWidth < 992) mob(!html.classList.contains('crm-side-open')); else setMini(!html.classList.contains('crm-side-is-mini')); });
+  bd.addEventListener('click', function(){ mob(false); if (tog) tog.focus(); });
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && html.classList.contains('crm-side-open')) { mob(false); tog && tog.focus(); } });
 })();
 </script>
 
