@@ -226,6 +226,7 @@ function portal_page_end(): void {
   <p class="mb-1">Masz problem z logowaniem albo portalem? Zadzwoń lub napisz do nas, pomożemy.</p>
   <p class="mb-0">Po 2 godzinach bez aktywności wylogujemy Cię dla bezpieczeństwa. To, co zapisane, zostaje.</p>
 </div></footer>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
 (function(){
   var d=document.documentElement;

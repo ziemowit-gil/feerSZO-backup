@@ -39,13 +39,22 @@ $clients = portal_ti_clients($c);
 $accounts = crm_portal_student_accounts((int)$c['id']);
 $kid = (int)($_GET['k'] ?? $_POST['k'] ?? 0);
 if (!isset($clients[$kid])) $kid = (int)(array_key_first($clients) ?? 0);
+// Widoki 1:1 z panelu kursanta linkują ?tab=lekcje / ?tab=zadania — w portalu to ?w=
+if (!isset($_GET['w']) && isset($_GET['tab'])) $_GET['w'] = ['lekcje' => 'lekcje', 'zadania' => 'zadania'][(string)$_GET['tab']] ?? 'start';
 $w = (string)($_GET['w'] ?? 'start');
 if (!in_array($w, ['start', 'lekcje', 'zadania', 'materialy'], true)) $w = 'start';
 $self = fn(string $ww) => 'kursant.php?' . http_build_query(array_merge(['w' => $ww], count($clients) > 1 ? ['k' => $kid] : []));
 
 // ── Akcje kursanta (tylko własne lekcje i zadania; w podglądzie pracownika wyłączone) ──
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $kid && isset($_POST['_op'])) {
+    if (!hash_equals(crm_portal_csrf(), (string)($_POST['_token'] ?? ''))) { http_response_code(403); exit('Sesja wygasła. Odśwież stronę i spróbuj ponownie.'); }
+    $_POST['_csrf'] = (string)$_POST['_token'];
+    $op = ['cancel_lesson' => 'cancel', 'uncancel_lesson' => 'uncancel', 'propose_reschedule' => 'move', 'submit_homework' => 'homework',
+           'excuse_absence' => 'excuse', 'rate_lesson' => 'rate', 'reset_calendar_token' => 'cal_reset'][(string)$_POST['_op']] ?? '';
+}
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $kid) {
     crm_portal_csrf_check();
+    $_SESSION['portal_ti_k'] = $kid;
     if (crm_portal_is_preview()) { portal_flash('err', 'W podglądzie zmiany są wyłączone.'); header('Location: ' . $self($w)); exit; }
     $by = (string)$c['imie_nazwisko'];
     $sid = (int)($_POST['session_id'] ?? 0);
@@ -72,6 +81,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $kid) {
             crm_portal_log((int)$c['id'], 'ti_move', $label . ' → ' . $date);
             portal_flash('ok', 'Wysłaliśmy propozycję nowego terminu. Zajęcia przesuną się, gdy prowadzący się zgodzi.');
         }
+        header('Location: ' . $self('lekcje')); exit;
+    }
+    if ($op === 'excuse') {
+        $reason = trim((string)($_POST['reason'] ?? ''));
+        $own = db_one("SELECT s.status, s.lesson_date, c.name AS course_name, COALESCE(a.attended,0) AS attended, COALESCE(a.cancelled,0) AS cancelled, COALESCE(a.cancel_pending,0) AS pending
+             FROM k30_ti_sessions s JOIN k30_ti_courses c ON c.id=s.course_id
+             JOIN k30_ti_enrollments e ON e.course_id=s.course_id AND e.client_id=? AND e.status='active'
+             LEFT JOIN k30_ti_attendance a ON a.session_id=s.id AND a.client_id=? WHERE s.id=?", [$kid, $kid, $sid]);
+        if (!$own || !in_array($own['status'], ['held', 'individual_change'], true) || (int)$own['attended'] || (int)$own['cancelled'] || (int)$own['pending']) portal_flash('err', 'Tej nieobecności nie można już usprawiedliwić.');
+        elseif ($reason === '') portal_flash('err', 'Napisz powód nieobecności.');
+        else {
+            k30_ti_request_cancel_attendance($sid, $kid, 'Usprawiedliwienie nieobecności: ' . mb_substr($reason, 0, 1000), 'beneficjent', $by);
+            crm_portal_log((int)$c['id'], 'ti_excuse', $own['course_name'] . ', ' . $own['lesson_date']);
+            portal_flash('ok', 'Usprawiedliwienie wysłane. Czeka na zatwierdzenie prowadzącego.');
+        }
+        header('Location: ' . $self('lekcje')); exit;
+    }
+    if ($op === 'rate') {
+        $rating = (int)($_POST['rating'] ?? 0);
+        $ok = $sid && $rating >= 1 && $rating <= 5 && portal_ti_own_session($kid, $sid) && k30_ti_rate_lesson($sid, $kid, $rating, (string)($_POST['comment'] ?? ''));
+        portal_flash($ok ? 'ok' : 'err', $ok ? 'Dziękujemy za ocenę zajęć.' : 'Nie udało się zapisać oceny.');
+        header('Location: ' . $self('lekcje')); exit;
+    }
+    if ($op === 'cal_reset') {
+        foreach ($accounts as $a) if ((int)$a['client_id'] === $kid) k30_ti_calendar_token_reset((int)$a['id']);
+        portal_flash('ok', 'Nowy adres kalendarza gotowy. Stary przestał działać.');
         header('Location: ' . $self('lekcje')); exit;
     }
     if ($op === 'homework') {
@@ -265,48 +300,20 @@ if ($w === 'start'): ?>
   <?php endif; ?>
   </section>
 
-<?php elseif ($w === 'lekcje'): ?>
-  <p>Przy zajęciach wybierz „Odwołaj” albo „Przesuń”. Prośba trafi do prowadzącego, a termin zmieni się dopiero po jego zgodzie.</p>
-  <section class="mb-4" aria-labelledby="hUp"><h2 class="h5" id="hUp">Najbliższe lekcje</h2>
-  <?php if ($upcoming): foreach ($upcoming as $l) $lessonCard($l, true); else: ?><p class="pu-muted">Brak zaplanowanych lekcji w najbliższych dwóch miesiącach.</p><?php endif; ?>
-  </section>
-  <?php if ($past): ?>
-  <section aria-labelledby="hPast"><h2 class="h5" id="hPast">Ostatni tydzień</h2>
-  <?php foreach (array_reverse($past) as $l) $lessonCard($l, false); ?>
-  </section>
-  <?php endif; ?>
-
-<?php elseif ($w === 'zadania'): ?>
-  <section class="mb-4" aria-labelledby="hHw"><h2 class="h5" id="hHw">Do oddania</h2>
-  <?php if (!$hwTodo): ?><p class="pu-muted">Wszystko oddane.</p><?php endif; ?>
-  <?php foreach ($hwTodo as $h): $hid = (int)$h['id']; $av = k30_ti_avail_status($h['open_at'] ?? null, $h['close_at'] ?? null); $late = !empty($h['due_at']) && (string)$h['due_at'] < date('Y-m-d H:i:s'); ?>
-    <article class="pu-lesson" id="z<?= $hid ?>" aria-labelledby="zh<?= $hid ?>">
-      <h3 id="zh<?= $hid ?>"><?= h($h['title'] ?: 'Zadanie') ?></h3>
-      <p class="pu-muted mb-2"><?= h($h['course_name']) ?><?= !empty($h['session_date']) ? ' · lekcja ' . h(portal_date($h['session_date'])) : '' ?>
-        <?php if (!empty($h['due_at'])): ?> · oddaj do <?= h(date('d.m.Y, H:i', strtotime((string)$h['due_at']))) ?><?php endif; ?></p>
-      <?php if ($late): ?><p><span class="pu-st pu-st-off">Po terminie</span></p><?php endif; ?>
-      <?php if (trim((string)$h['description']) !== ''): ?><p class="pu-pre"><?= h($h['description']) ?></p><?php endif; ?>
-      <?php if ((string)$h['attach_path'] !== ''): ?><p><a href="<?= h($fileUrl('zadanie', $hid)) ?>"><i class="bi bi-paperclip me-1" aria-hidden="true"></i>Plik do zadania: <?= h($h['attach_name']) ?></a></p><?php endif; ?>
-      <?php if ($av['state'] !== 'open'): ?><p><span class="pu-st pu-st-wait"><?= h(ucfirst($av['label'])) ?></span></p>
-      <?php else: $hwForm($h, false); endif; ?>
-    </article>
-  <?php endforeach; ?>
-  </section>
-  <?php if ($hwDone): ?>
-  <section aria-labelledby="hDone"><h2 class="h5" id="hDone">Oddane</h2>
-  <?php foreach ($hwDone as $h): $hid = (int)$h['id']; $graded = trim((string)$h['sub_grade']) !== ''; ?>
-    <article class="pu-lesson" id="z<?= $hid ?>" aria-labelledby="zh<?= $hid ?>">
-      <div class="d-flex flex-wrap justify-content-between gap-2"><h3 id="zh<?= $hid ?>"><?= h($h['title'] ?: 'Zadanie') ?></h3>
-        <span class="pu-st <?= $graded ? 'pu-st-done' : 'pu-st-wait' ?>"><?= $graded ? 'Ocena: ' . h($h['sub_grade']) : 'Czeka na sprawdzenie' ?></span></div>
-      <p class="pu-muted mb-1"><?= h($h['course_name']) ?><?= !empty($h['sub_at']) ? ' · oddane ' . h(date('d.m.Y, H:i', strtotime((string)$h['sub_at']))) : '' ?></p>
-      <?php if (trim((string)$h['sub_feedback']) !== ''): ?><p class="mb-1 pu-pre"><strong>Komentarz prowadzącego:</strong> <?= h($h['sub_feedback']) ?></p><?php endif; ?>
-      <?php if ((string)$h['sub_file_path'] !== ''): ?><p class="mb-1"><a href="<?= h($fileUrl('oddane', (int)$h['sub_id'])) ?>"><i class="bi bi-paperclip me-1" aria-hidden="true"></i>Twój plik: <?= h($h['sub_file_name']) ?></a></p><?php endif; ?>
-      <?php if (!$graded && k30_ti_is_available($h['open_at'] ?? null, $h['close_at'] ?? null)) $hwForm($h, true); ?>
-    </article>
-  <?php endforeach; ?>
-  </section>
-  <?php endif; ?>
-
+<?php elseif ($w === 'lekcje' || $w === 'zadania'):
+  // 1:1 z panelu kursanta: te same pliki widoków (karty30/ti/kursant), dane liczone jak w panelu (portal_ti_env)
+  $_acc = null; foreach ($accounts as $_a) if ((int)$_a['client_id'] === $kid) { $_acc = $_a; break; }
+  $_SESSION['portal_ti_k'] = $kid;
+  if ($_acc) {
+      extract(portal_ti_env($kid, $_acc, $w === 'lekcje' ? 'lekcje' : 'zadania'));
+      echo '<div class="kp-embed">';
+      ob_start();
+      include dirname(__DIR__) . '/karty30/ti/kursant/' . ($w === 'lekcje' ? '_tab_lekcje.php' : '_alt_zadania.php');
+      // Biblioteka materiałów i tytuły zewnętrzne zostają w panelu kursanta
+      echo str_replace(['href="../ext/'], ['href="' . h(rtrim(APP_URL, '/')) . '/karty30/ti/ext/'], (string)ob_get_clean());
+      echo '</div>';
+  }
+?>
 <?php else: /* materialy */
   $byCourse = [];
   foreach ($materials as $m) $byCourse[(string)$m['course_name']][] = $m;

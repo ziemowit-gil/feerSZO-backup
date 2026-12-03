@@ -88,3 +88,50 @@ function portal_ti_homework(int $client_id): array {
     foreach ($all as $h) { if (!empty($h['sub_id'])) $done[] = $h; else $todo[] = $h; }
     return [$todo, $done];
 }
+
+/**
+ * Zmienne, których potrzebują widoki panelu kursanta włączane 1:1 w portalu
+ * (karty30/ti/kursant/_tab_lekcje.php, _alt_zadania.php) — liczone tak samo jak w karty30/ti/kursant/index.php.
+ */
+function portal_ti_env(int $client_id, array $account, string $tab): array {
+    $root = dirname(__DIR__);
+    @require_once $root . '/includes/ext_access.php';
+    $client = db_one("SELECT * FROM k30_clients WHERE id=?", [$client_id]) ?: [];
+    $student = ['id' => (int)$account['id'], 'client_id' => $client_id, 'login' => (string)($account['login'] ?? '')];
+    try { $lessons = k30_ti_client_lessons($client_id, 40); } catch (\Throwable $e) { $lessons = []; }
+    try { $homeworks = k30_ti_homework_for_client($client_id); } catch (\Throwable $e) { $homeworks = []; }
+    try { $materials = k30_ti_materials_for_client($client_id); } catch (\Throwable $e) { $materials = []; }
+    try { $courses = k30_ti_client_courses($client_id); } catch (\Throwable $e) { $courses = []; }
+    $fr = fn($l) => ($l['status'] ?? '') !== 'remote_material' && (int)($l['course_track_attendance'] ?? 1) === 1;
+    $att = count(array_filter($lessons, fn($l) => $l['attended'] && $fr($l)));
+    $frn = count(array_filter($lessons, $fr));
+    $groups = [];
+    $add = function (array $item, bool $isHw) use (&$groups) {
+        $sid = (int)($item['session_id'] ?? 0);
+        if (!isset($groups[$sid])) $groups[$sid] = ['session_id' => $sid, 'course_name' => $item['course_name'] ?? '', 'date' => $item['session_date'] ?? '',
+            'topic' => $item['session_topic'] ?? '', 'materials' => [], 'homeworks' => []];
+        $groups[$sid][$isHw ? 'homeworks' : 'materials'][] = $item;
+    };
+    foreach ($materials as $m) $add($m, false);
+    foreach ($homeworks as $h) $add($h, true);
+    uasort($groups, function ($a, $b) {
+        if ($a['session_id'] === 0) return 1;
+        if ($b['session_id'] === 0) return -1;
+        return strcmp((string)$b['date'], (string)$a['date']);
+    });
+    $pins = [];
+    try { if (function_exists('ext_enabled') && ext_enabled()) { ext_migrate(); $pins = ext_pins_for_sessions(array_map(fn($g) => (int)$g['session_id'], $groups)); } } catch (\Throwable $e) {}
+    $calTok = k30_ti_calendar_token((int)$account['id']);
+    $calHttps = rtrim(APP_URL, '/') . '/karty30/ti/kursant/ical.php?id=' . (int)$account['id'] . '&t=' . $calTok;
+    $calWebcal = preg_replace('#^https?://#i', 'webcal://', $calHttps);
+    try { $enr = (int)(db_one("SELECT COUNT(*) n FROM k30_ti_enrollments WHERE client_id=? AND status='active'", [$client_id])['n'] ?? 0); } catch (\Throwable $e) { $enr = 0; }
+    return [
+        'KP_PORTAL' => true, 'KUR_UI' => 'alt', 'KUR_SIMPLE' => 0, 'tab' => $tab, 'vlab_token' => crm_portal_csrf(),
+        'student' => $student, 'account' => $account, 'client' => $client, 'is_minor' => !empty($account['is_minor']),
+        'lessons' => $lessons, 'homeworks_student' => $homeworks, 'materials_student' => $materials, 'courses' => $courses,
+        'fr_counts' => $fr, 'total_lessons' => count($lessons), 'attended_count' => $att, 'fr_lessons' => $frn, 'pct' => $frn ? round($att / $frn * 100) : 0,
+        'active_enroll_count' => $enr, 'dyd_groups' => $groups, 'ext_pins_by_session' => $pins, 'ti_ctx_switch_html' => '',
+        'cal_https' => $calHttps, 'cal_webcal' => $calWebcal, 'cal_gcal' => 'https://calendar.google.com/calendar/r?cid=' . rawurlencode($calWebcal),
+        'months_pl' => [1 => 'Sty', 2 => 'Lut', 3 => 'Mar', 4 => 'Kwi', 5 => 'Maj', 6 => 'Cze', 7 => 'Lip', 8 => 'Sie', 9 => 'Wrz', 10 => 'Paź', 11 => 'Lis', 12 => 'Gru'],
+    ];
+}
