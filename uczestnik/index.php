@@ -19,6 +19,16 @@ portal_page_start('Dzień dobry' . (trim((string)$c['imie']) !== '' ? ', ' . tri
 <?php endif; ?>
 </section>
 
+<?php if ($ti['accounts']): ?>
+<section class="pu-card mb-4 d-flex flex-wrap align-items-center gap-3" aria-labelledby="hTi">
+  <div class="flex-grow-1"><h2 class="h5 mb-1" id="hTi"><i class="bi bi-mortarboard me-2" aria-hidden="true"></i>Uczysz się w naszej instytucji szkoleniowej</h2>
+    <p class="mb-0 pu-muted">Lekcje, materiały, zadania, oceny i rozliczenia są w panelu kursanta.</p></div>
+  <?php if (!crm_portal_is_preview()): ?>
+  <form method="post" action="kursant.php" class="m-0"><?= portal_csrf_field() ?><input type="hidden" name="op" value="go"><input type="hidden" name="account" value="<?= (int)$ti['accounts'][0]['id'] ?>">
+    <button class="btn btn-primary"><i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i>Przejdź do panelu kursanta</button></form>
+  <?php endif; ?>
+</section>
+<?php endif; ?>
 <?php if ($ti['upcoming']): ?>
 <section class="pu-card mb-4" aria-labelledby="hUp"><h2 class="h5" id="hUp"><i class="bi bi-calendar-check me-2" aria-hidden="true"></i>Najbliższe zajęcia</h2>
   <ul class="list-unstyled mb-2">

@@ -170,6 +170,7 @@ include dirname(__DIR__, 2) . '/ti/view/portal/_header.php';
   <?php if ($error): ?><div class="pp-error" role="alert" id="lp-err"><?= h($error) ?></div><?php endif; ?>
   <?php if (!$error && $notice): ?><div class="pp-ok" role="status"><?= h($notice) ?></div><?php endif; ?>
   <form method="post" action="<?= h($formAction) ?>" autocomplete="on" id="lp-form" novalidate>
+    <?php if (($_GET['next'] ?? $_POST['next'] ?? '') === 'panel'): ?><input type="hidden" name="next" value="panel"><?php endif; ?>
     <div class="pp-field">
       <label for="lp-login">Login lub adres e-mail</label>
       <div class="lp-row">

@@ -255,6 +255,8 @@ final class TiLogin
                 student_login_user($acc, $method, 'login: ' . $login . ($method === 'sms' ? ', kod SMS' : '') . ' (wspólne logowanie TI)');
                 $sec = function_exists('ti_sec_image_required') ? db_one("SELECT sec_chosen FROM k30_ti_student_accounts WHERE id = ?", [$id]) : null;
                 if ($sec !== null && empty($sec['sec_chosen']) && ti_sec_image_required($id)) return tiPanelUrl('kursant', 'sec_choose.php');
+                // „Przejdź do panelu kursanta” z portalu (next=panel) — prosto do panelu, bez powrotu do portalu
+                if (($_POST['next'] ?? $_GET['next'] ?? '') === 'panel') return tiPanelUrl('kursant', 'index.php');
                 return self::beneficiaryPortalUrl($acc) ?? tiPanelUrl('kursant', 'index.php');
 
             case self::PARENT:

@@ -80,6 +80,7 @@ a { color:var(--pu-blue-d); text-underline-offset:.18em; } a:hover { color:#0830
 .pu-btn-plain { min-height:2.75rem; display:inline-flex; align-items:center; gap:.4rem; padding:.4rem .8rem; border:1px solid var(--pu-line); background:#fff; color:var(--pu-ink); border-radius:8px; font-size:.9rem; text-decoration:none; }
 .pu-btn-plain:hover { background:#EEF3FF; color:var(--pu-ink); }
 .pu-user { color:var(--pu-muted); font-size:.9rem; }
+.pu-btn-ti { background:#0B4FCC; color:#fff; border-color:#0B4FCC; } .pu-btn-ti:hover { background:#08307E; color:#fff; }
 /* Ułatwienia dostępu */
 .pu-a11y { position:relative; }
 .pu-a11y-pop { position:absolute; right:0; top:calc(100% + .4rem); z-index:1500; background:#fff; border:1px solid var(--pu-line); border-radius:10px; padding:1rem; width:17rem; box-shadow:0 10px 30px rgba(0,0,0,.15); }
@@ -160,6 +161,13 @@ html.pu-hc :focus-visible { outline-color:#fff !important; }
           <button type="button" id="pu-hc-btn" aria-pressed="false">Wysoki kontrast</button></div></fieldset>
       </div>
     </div>
+    <?php
+    // Kursant TI: skrót do panelu kursanta z każdej strony portalu (bez ponownego logowania, gdy to możliwe)
+    $tiAccs = ($contact && crm_portal_section_on('kursant') && crm_portal_client_ids($contact)) ? crm_portal_student_accounts((int)$contact['id']) : [];
+    if ($tiAccs && !crm_portal_is_preview()): ?>
+    <form method="post" action="<?= h(crm_portal_url('kursant.php')) ?>" class="m-0"><?= portal_csrf_field() ?><input type="hidden" name="op" value="go"><input type="hidden" name="account" value="<?= (int)$tiAccs[0]['id'] ?>">
+      <button class="pu-btn-plain pu-btn-ti"><i class="bi bi-mortarboard" aria-hidden="true"></i>Panel kursanta<span class="visually-hidden"> (instytucja szkoleniowa)</span></button></form>
+    <?php endif; ?>
     <?php if ($contact): ?><a class="pu-btn-plain" href="<?= h(crm_portal_url('wyloguj.php')) ?>"><i class="bi bi-box-arrow-right" aria-hidden="true"></i>Wyloguj</a><?php endif; ?>
   </div>
 </div></header>
