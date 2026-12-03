@@ -33,6 +33,7 @@ $_sn_groups = [
     ]],
     ['Zgody i wysyłki',      'bi-shield-check', [
         ['Cele zgód',            '/crm/settings/consents.php',      'bi-shield-check',       'settings/consents'],
+        ['Portal uczestnika',    '/crm/settings/portal.php',        'bi-person-badge',       'settings/portal'],
         ['Retencja danych',      '/crm/settings/retention.php',     'bi-eraser',             'settings/retention'],
         ['Lista wykluczeń',      '/crm/settings/suppressions.php',  'bi-slash-circle',       'settings/suppressions'],
     ]],

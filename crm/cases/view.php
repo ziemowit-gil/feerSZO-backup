@@ -172,14 +172,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $can_write) {
     if ($action === 'add_note') {
         $body = trim($_POST['note_body'] ?? '');
         if ($body) {
+            $_portal = !empty($_POST['note_portal']) && !empty($case['contact_id']) && crm_setting('crm_portal_enabled') === '1';
+            if ($_portal) { require_once dirname(dirname(__DIR__)) . '/includes/crm_portal.php'; crm_portal_migrate(); }
             db_insert('crm_case_notes', [
                 'case_id'    => $id,
                 'body'       => $body,
                 'created_by' => $uid,
                 'created_at' => date('Y-m-d H:i:s'),
-            ]);
+            ] + ($_portal ? ['portal' => 2] : []));
             db()->prepare("UPDATE crm_cases SET updated_at=? WHERE id=?")->execute([date('Y-m-d H:i:s'), $id]);
-            flash_set('success', 'Notatka dodana.');
+            if ($_portal) crm_portal_notify_participant((int)$case['contact_id'], (string)$case['title']);
+            flash_set('success', $_portal ? 'Odpowiedź dodana — uczestnik zobaczy ją w portalu.' : 'Notatka dodana.');
         }
         header('Location: view.php?id=' . $id . '#notes'); exit;
     }

@@ -1,0 +1,298 @@
+<?php
+/**
+ * includes/crm_portal.php — Portal uczestnika (2026-12-03): samoobsługa dla kontaktów CRM pod /uczestnik/.
+ *
+ * Logowanie bez hasła: link albo 6-cyfrowy kod wysyłany na e-mail z kartoteki (ważne 20 min, jednorazowe).
+ * Zaproszenie z karty kontaktu: link ważny 7 dni. Podgląd pracownika: link ważny 2 min, tryb tylko do odczytu.
+ * Połączenie z panelem kursanta: kontakt powiązany z kursantem (crm_beneficiary_links, confirmed) ma przycisk
+ * „Panel kursanta” — jednorazowy token k30_imp_tokens typu 'por' loguje do panelu (karty30/ti/kursant/from_portal.php);
+ * w drugą stronę panel kursanta wystawia token portalu (crm_portal_token_create(..., 'kursant')).
+ *
+ * Tabele: crm_portal_tokens (skrót tokenu i kodu, cel, ważność), crm_portal_log (logowania i zmiany).
+ * Ustawienia (settings): crm_portal_enabled, crm_portal_sections (JSON lista), crm_portal_welcome.
+ * Wiadomości w sprawach: crm_case_notes.portal = 1 (od uczestnika) albo 2 (odpowiedź widoczna w portalu).
+ */
+
+const CRM_PORTAL_SECTIONS = [
+    'dzialania'  => ['Moje działania i zajęcia', 'bi-calendar-event'],
+    'sprawy'     => ['Moje sprawy i wiadomości', 'bi-chat-left-text'],
+    'dane'       => ['Moje dane', 'bi-person-vcard'],
+    'zgody'      => ['Zgody na kontakt', 'bi-shield-check'],
+    'darowizny'  => ['Moje darowizny', 'bi-heart'],
+    'formularze' => ['Zapisy i formularze', 'bi-ui-checks'],
+    'kursant'    => ['Moje kursy (instytucja szkoleniowa)', 'bi-mortarboard'],
+];
+const CRM_PORTAL_SESSION = 'feer_uczestnik';
+
+function crm_portal_migrate(): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    $pdo = db();
+    $pdo->exec("CREATE TABLE IF NOT EXISTS crm_portal_tokens (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        contact_id  INTEGER NOT NULL REFERENCES crm_contacts(id) ON DELETE CASCADE,
+        token_hash  TEXT    NOT NULL UNIQUE,
+        code_hash   TEXT,
+        purpose     TEXT    NOT NULL DEFAULT 'login',
+        attempts    INTEGER NOT NULL DEFAULT 0,
+        created_by  INTEGER,
+        expires_at  DATETIME NOT NULL,
+        used_at     DATETIME,
+        created_at  DATETIME DEFAULT CURRENT_TIMESTAMP
+    )");
+    $pdo->exec("CREATE INDEX IF NOT EXISTS idx_crm_portal_tok_c ON crm_portal_tokens(contact_id, purpose)");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS crm_portal_log (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        contact_id  INTEGER,
+        event       TEXT    NOT NULL,
+        detail      TEXT    NOT NULL DEFAULT '',
+        ip          TEXT,
+        created_at  DATETIME DEFAULT CURRENT_TIMESTAMP
+    )");
+    try { $pdo->exec("ALTER TABLE crm_case_notes ADD COLUMN portal INTEGER NOT NULL DEFAULT 0"); } catch (\Throwable $e) {}
+    try { $pdo->exec("ALTER TABLE crm_portal_tokens ADD COLUMN account_id INTEGER"); } catch (\Throwable $e) {}   // konto panelu kursanta (przejście TI → portal)
+}
+
+function crm_portal_enabled(): bool { return crm_setting('crm_portal_enabled') === '1'; }
+
+/** Włączone sekcje (domyślnie wszystkie). */
+function crm_portal_sections(): array {
+    $raw = crm_setting('crm_portal_sections');
+    $list = $raw === '' ? array_keys(CRM_PORTAL_SECTIONS) : (json_decode($raw, true) ?: []);
+    return array_values(array_intersect(array_keys(CRM_PORTAL_SECTIONS), $list));
+}
+function crm_portal_section_on(string $s): bool { return in_array($s, crm_portal_sections(), true); }
+
+function crm_portal_url(string $path = ''): string { return rtrim(APP_URL, '/') . '/uczestnik/' . ltrim($path, '/'); }
+
+function crm_portal_log(?int $cid, string $event, string $detail = ''): void {
+    crm_portal_migrate();
+    try { db_insert('crm_portal_log', ['contact_id' => $cid, 'event' => $event, 'detail' => mb_substr($detail, 0, 500),
+        'ip' => $_SERVER['REMOTE_ADDR'] ?? null, 'created_at' => date('Y-m-d H:i:s')]); } catch (\Throwable $e) {}
+}
+
+/**
+ * Nowy token portalu. Zwraca ['token' => …, 'code' => '123456' | null].
+ * purpose: login (20 min, z kodem), invite (7 dni), preview (2 min, tylko do odczytu), kursant (2 min).
+ */
+function crm_portal_token_create(int $contact_id, string $purpose = 'login', ?int $by = null, ?int $account_id = null): array {
+    crm_portal_migrate();
+    $ttl = ['login' => 1200, 'invite' => 7 * 86400, 'preview' => 120, 'kursant' => 120][$purpose] ?? 1200;
+    $token = bin2hex(random_bytes(24));
+    $code = $purpose === 'login' ? str_pad((string)random_int(0, 999999), 6, '0', STR_PAD_LEFT) : null;
+    db_exec("DELETE FROM crm_portal_tokens WHERE expires_at < ? OR (used_at IS NOT NULL AND used_at < ?)",
+        [date('Y-m-d H:i:s'), date('Y-m-d H:i:s', time() - 86400)]);
+    db_insert('crm_portal_tokens', ['contact_id' => $contact_id, 'token_hash' => hash('sha256', $token),
+        'code_hash' => $code ? hash('sha256', $contact_id . ':' . $code) : null, 'purpose' => $purpose,
+        'created_by' => $by, 'account_id' => $account_id, 'expires_at' => date('Y-m-d H:i:s', time() + $ttl), 'created_at' => date('Y-m-d H:i:s')]);
+    return ['token' => $token, 'code' => $code];
+}
+
+/** Zużyj token z linku. Zwraca wiersz tokenu albo null. */
+function crm_portal_token_consume(string $token): ?array {
+    crm_portal_migrate();
+    if (!preg_match('/^[a-f0-9]{48}$/', $token)) return null;
+    $row = db_one("SELECT * FROM crm_portal_tokens WHERE token_hash=? AND used_at IS NULL AND expires_at >= ?", [hash('sha256', $token), date('Y-m-d H:i:s')]);
+    if (!$row) return null;
+    db_exec("UPDATE crm_portal_tokens SET used_at=? WHERE id=?", [date('Y-m-d H:i:s'), (int)$row['id']]);
+    return $row;
+}
+
+/** Sprawdź kod z e-maila (najnowszy aktywny token logowania kontaktu, maks. 5 prób). */
+function crm_portal_code_check(int $contact_id, string $code): bool {
+    crm_portal_migrate();
+    $row = db_one("SELECT * FROM crm_portal_tokens WHERE contact_id=? AND purpose='login' AND used_at IS NULL AND expires_at >= ? ORDER BY id DESC LIMIT 1",
+        [$contact_id, date('Y-m-d H:i:s')]);
+    if (!$row || (int)$row['attempts'] >= 5) return false;
+    if (!hash_equals((string)$row['code_hash'], hash('sha256', $contact_id . ':' . preg_replace('/\D/', '', $code)))) {
+        db_exec("UPDATE crm_portal_tokens SET attempts=attempts+1 WHERE id=?", [(int)$row['id']]);
+        return false;
+    }
+    db_exec("UPDATE crm_portal_tokens SET used_at=? WHERE id=?", [date('Y-m-d H:i:s'), (int)$row['id']]);
+    return true;
+}
+
+/** Kontakty, do których może się zalogować dany adres (aktywne, nieanonimizowane). */
+function crm_portal_contacts_by_email(string $email): array {
+    $email = mb_strtolower(trim($email));
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) return [];
+    return db_all("SELECT * FROM crm_contacts WHERE LOWER(TRIM(email))=? AND crm_active=1 AND anonymized_at IS NULL ORDER BY updated_at DESC LIMIT 5", [$email]);
+}
+
+/** Wyślij link i kod logowania (albo zaproszenie). */
+function crm_portal_send_link(array $contact, string $purpose = 'login', ?int $by = null): bool {
+    require_once __DIR__ . '/mail_queue.php';
+    $email = trim((string)$contact['email']);
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) return false;
+    $t = crm_portal_token_create((int)$contact['id'], $purpose, $by);
+    $url = crm_portal_url('wejdz.php?t=' . $t['token']);
+    $org = org_setting('org_name') ?: (defined('ORG_NAME') ? ORG_NAME : 'Fundacja');
+    $name = trim((string)($contact['imie'] ?? '')) ?: (string)$contact['imie_nazwisko'];
+    if ($purpose === 'invite') {
+        $subject = 'Zaproszenie do portalu uczestnika — ' . $org;
+        $lead = 'zapraszamy do portalu uczestnika. Znajdziesz w nim swoje zajęcia i sprawy, możesz napisać do nas i sprawdzić swoje dane oraz zgody.';
+        $valid = 'Link działa przez 7 dni. Później zalogujesz się, wpisując swój adres e-mail na stronie portalu.';
+    } else {
+        $subject = 'Logowanie do portalu uczestnika — ' . $org;
+        $lead = 'ktoś (prawdopodobnie Ty) poprosił o zalogowanie do portalu uczestnika.';
+        $valid = 'Link i kod działają przez 20 minut i tylko raz. Jeśli to nie Ty — zignoruj tę wiadomość.';
+    }
+    $html = '<p>Dzień dobry' . ($name ? ', ' . h($name) : '') . ',</p><p>' . h($lead) . '</p>'
+        . '<p><a href="' . h($url) . '" style="display:inline-block;background:#1E6DFF;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:600">Wejdź do portalu</a></p>'
+        . ($t['code'] ? '<p>Albo wpisz kod: <strong style="font-size:20px;letter-spacing:4px">' . $t['code'] . '</strong></p>' : '')
+        . '<p style="color:#4B5563;font-size:13px">' . h($valid) . '</p><p>' . h($org) . '</p>';
+    $ok = (bool)mail_queue_add($email, (string)$contact['imie_nazwisko'], $subject, $html, '', 'crm_portal', (int)$contact['id'], '', true);
+    crm_portal_log((int)$contact['id'], $purpose === 'invite' ? 'invite_sent' : 'link_sent', $email);
+    return $ok;
+}
+
+/* ── Sesja portalu (osobna od sesji pracowników SZO) ─────────────────────── */
+function crm_portal_session(): void {
+    if (session_status() === PHP_SESSION_ACTIVE) return;
+    session_name(CRM_PORTAL_SESSION);
+    // Zwykłe sesje PHP, jak panel kursanta (student_start) — wspólne logowanie otwiera obie w jednym żądaniu.
+    session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'secure' => !empty($_SERVER['HTTPS']), 'httponly' => true, 'samesite' => 'Lax']);
+    session_start();
+}
+function crm_portal_login(int $contact_id, string $how, bool $preview = false): void {
+    crm_portal_session();
+    session_regenerate_id(true);
+    $_SESSION['portal'] = ['cid' => $contact_id, 'ts' => time(), 'preview' => $preview, 'csrf' => bin2hex(random_bytes(16))];
+    crm_portal_log($contact_id, $preview ? 'preview' : 'login', $how);
+}
+function crm_portal_logout(): void {
+    crm_portal_session();
+    $_SESSION = [];
+    session_destroy();
+}
+/** Zalogowany kontakt albo null (sesja wygasa po 2 godzinach bezczynności). */
+function crm_portal_contact(): ?array {
+    crm_portal_session();
+    $p = $_SESSION['portal'] ?? null;
+    if (!$p || time() - (int)$p['ts'] > 7200) return null;
+    $_SESSION['portal']['ts'] = time();
+    $c = db_one("SELECT * FROM crm_contacts WHERE id=? AND crm_active=1 AND anonymized_at IS NULL", [(int)$p['cid']]);
+    return $c ?: null;
+}
+function crm_portal_is_preview(): bool { return !empty($_SESSION['portal']['preview']); }
+function crm_portal_csrf(): string { return (string)($_SESSION['portal']['csrf'] ?? ''); }
+function crm_portal_csrf_check(): void {
+    if (!hash_equals(crm_portal_csrf(), (string)($_POST['_csrf'] ?? ''))) { http_response_code(403); exit('Sesja wygasła. Odśwież stronę i spróbuj ponownie.'); }
+    if (crm_portal_is_preview()) { http_response_code(403); exit('Podgląd pracownika — zmiany są wyłączone.'); }
+}
+
+/* ── Dane dla sekcji ─────────────────────────────────────────────────────── */
+
+/** Kartoteki kursantów (k30_clients) powiązane z kontaktem — jak na karcie CRM (potwierdzone + PESEL), pamiętane 10 min w sesji. */
+function crm_portal_client_ids(array $contact): array {
+    $cid = (int)$contact['id'];
+    $cache = $_SESSION['portal_cl'] ?? null;
+    if (is_array($cache) && $cache['cid'] === $cid && time() - $cache['ts'] < 600) return $cache['ids'];
+    $ids = [];
+    try {
+        require_once __DIR__ . '/crm_beneficiary.php';
+        foreach (crm_contact_beneficiaries($contact)['linked'] as $c) $ids[] = (int)$c['id'];
+    } catch (\Throwable $e) {}
+    $ids = array_values(array_unique(array_filter($ids)));
+    if (session_status() === PHP_SESSION_ACTIVE) $_SESSION['portal_cl'] = ['cid' => $cid, 'ts' => time(), 'ids' => $ids];
+    return $ids;
+}
+
+/** Aktywne konta panelu kursanta powiązane z kontaktem. */
+function crm_portal_student_accounts(int $contact_id): array {
+    $c = db_one("SELECT * FROM crm_contacts WHERE id=?", [$contact_id]);
+    $ids = $c ? crm_portal_client_ids($c) : [];
+    if (!$ids) return [];
+    try {
+        return db_all("SELECT a.*, k.name AS client_name FROM k30_ti_student_accounts a JOIN k30_clients k ON k.id=a.client_id
+                       WHERE a.client_id IN (" . implode(',', array_map('intval', $ids)) . ") AND a.is_active=1 AND COALESCE(a.child_access_blocked,0)=0 ORDER BY a.id");
+    } catch (\Throwable $e) { return []; }
+}
+
+/**
+ * Kontakt CRM dla konta panelu kursanta (wspólne logowanie): powiązanie potwierdzone, potem PESEL,
+ * potem e-mail i imię z nazwiskiem naraz (wtedy powiązanie zapisujemy jak karta CRM). Null — brak kartoteki w CRM.
+ */
+function crm_portal_contact_for_account(array $acc): ?int {
+    $client_id = (int)$acc['client_id'];
+    $r = db_one("SELECT l.contact_id FROM crm_beneficiary_links l JOIN crm_contacts c ON c.id=l.contact_id
+                 WHERE l.client_id=? AND l.status='confirmed' AND c.crm_active=1 AND c.anonymized_at IS NULL ORDER BY l.id LIMIT 1", [$client_id]);
+    if ($r) return (int)$r['contact_id'];
+    $cl = db_one("SELECT * FROM k30_clients WHERE id=?", [$client_id]);
+    if (!$cl) return null;
+    require_once __DIR__ . '/crm_beneficiary.php';
+    $rejected = array_column(db_all("SELECT contact_id FROM crm_beneficiary_links WHERE client_id=? AND status='rejected'", [$client_id]), 'contact_id');
+    $pesel = preg_replace('/\D/', '', (string)($cl['pesel'] ?? ''));
+    if (strlen($pesel) === 11) {
+        foreach (db_all("SELECT id, pesel FROM crm_contacts WHERE crm_active=1 AND anonymized_at IS NULL AND COALESCE(pesel,'')<>''") as $c)
+            if (preg_replace('/\D/', '', (string)$c['pesel']) === $pesel && !in_array($c['id'], $rejected)) return (int)$c['id'];
+    }
+    $email = mb_strtolower(trim((string)($cl['email'] ?? '')));
+    if ($email !== '' && function_exists('_crm_benef_name_key')) {
+        $nk = _crm_benef_name_key($cl['name'] ?? null);
+        foreach (crm_portal_contacts_by_email($email) as $c) {
+            if (in_array($c['id'], $rejected) || $nk === '' || _crm_benef_name_key($c['imie_nazwisko']) !== $nk) continue;
+            if (function_exists('crm_beneficiary_autolink')) { try { crm_beneficiary_autolink((int)$c['id'], $client_id, 'portal_login'); } catch (\Throwable $e) {} }
+            return (int)$c['id'];
+        }
+    }
+    return null;
+}
+
+/** Instytucja szkoleniowa w portalu: kursy z frekwencją i najbliższe zajęcia (14 dni). */
+function crm_portal_ti(array $contact): array {
+    $ids = crm_portal_client_ids($contact);
+    $out = ['courses' => [], 'upcoming' => [], 'accounts' => crm_portal_student_accounts((int)$contact['id'])];
+    if (!$ids) return $out;
+    $in = implode(',', array_map('intval', $ids));
+    try {
+        foreach (db_all("SELECT e.course_id, e.status, e.start_date, e.end_date, k.name, k.group_code, k.status AS course_status
+                         FROM k30_ti_enrollments e LEFT JOIN k30_ti_courses k ON k.id=e.course_id WHERE e.client_id IN ($in)
+                         ORDER BY COALESCE(e.start_date, e.created_at) DESC") as $e) {
+            $att = db_one("SELECT COUNT(*) t, SUM(CASE WHEN a.attended=1 THEN 1 ELSE 0 END) p FROM k30_ti_attendance a JOIN k30_ti_sessions s ON s.id=a.session_id
+                           WHERE a.client_id IN ($in) AND s.course_id=? AND COALESCE(a.cancelled,0)=0", [(int)$e['course_id']]) ?: [];
+            $active = !in_array((string)$e['status'], ['completed', 'zakonczony', 'resigned', 'rezygnacja', 'removed', 'cancelled'], true) && (string)($e['course_status'] ?? '') !== 'closed';
+            $t = (int)($att['t'] ?? 0);
+            $out['courses'][] = ['name' => trim((string)($e['name'] ?? 'Kurs')), 'active' => $active, 'start' => $e['start_date'], 'end' => $e['end_date'],
+                'lessons' => $t, 'pct' => $t ? (int)round((int)$att['p'] * 100 / $t) : null, 'course_id' => (int)$e['course_id']];
+        }
+        $cids = array_column(array_filter($out['courses'], fn($c) => $c['active']), 'course_id');
+        if ($cids) $out['upcoming'] = db_all("SELECT s.lesson_date, s.time_from, s.time_to, s.topic, k.name FROM k30_ti_sessions s LEFT JOIN k30_ti_courses k ON k.id=s.course_id
+            WHERE s.course_id IN (" . implode(',', array_map('intval', $cids)) . ") AND s.lesson_date BETWEEN ? AND ? AND COALESCE(s.status,'') NOT IN ('cancelled','odwolane')
+            ORDER BY s.lesson_date, s.time_from LIMIT 20", [date('Y-m-d'), date('Y-m-d', strtotime('+14 days'))]);
+    } catch (\Throwable $e) {}
+    return $out;
+}
+
+function crm_portal_actions(int $contact_id): array {
+    try {
+        return db_all("SELECT a.id, a.nazwa, a.opis, a.status, a.data_od, a.data_do, a.lokalizacja, a.forma, a.link_online, l.rola
+                       FROM crm_action_links l JOIN actions a ON a.id=l.action_id WHERE l.contact_id=?
+                       ORDER BY COALESCE(a.data_od,'9999') DESC", [$contact_id]);
+    } catch (\Throwable $e) { return []; }
+}
+
+/** Powiadomienie opiekuna kontaktu (albo administratorów CRM) o zdarzeniu z portalu. */
+function crm_portal_notify_owner(array $contact, string $title, string $url): void {
+    require_once __DIR__ . '/notifications.php';
+    $uid = (int)($contact['owner_id'] ?? 0);
+    $uids = $uid ? [$uid] : array_column(db_all("SELECT id FROM users WHERE role='admin' AND COALESCE(is_active,1)=1 LIMIT 3"), 'id');
+    foreach ($uids as $u) { try { notif_create((int)$u, 'crm_portal', $title, 'Portal uczestnika: ' . $contact['imie_nazwisko'], $url); } catch (\Throwable $e) {} }
+}
+
+/** E-mail do uczestnika: nowa odpowiedź w sprawie (bez treści — treść tylko po zalogowaniu). */
+function crm_portal_notify_participant(int $contact_id, string $case_title): void {
+    $c = db_one("SELECT id, imie, imie_nazwisko, email FROM crm_contacts WHERE id=?", [$contact_id]);
+    if (!$c || !filter_var(trim((string)$c['email']), FILTER_VALIDATE_EMAIL)) return;
+    require_once __DIR__ . '/mail_queue.php';
+    $org = org_setting('org_name') ?: (defined('ORG_NAME') ? ORG_NAME : 'Fundacja');
+    $name = trim((string)($c['imie'] ?? '')) ?: (string)$c['imie_nazwisko'];
+    $url = crm_portal_url('sprawy.php');
+    $html = '<p>Dzień dobry' . ($name ? ', ' . h($name) : '') . ',</p><p>w portalu uczestnika czeka nowa odpowiedź w sprawie „'
+        . h(preg_replace('/^Portal:\s*/u', '', $case_title)) . '”.</p>'
+        . '<p><a href="' . h($url) . '" style="display:inline-block;background:#1E6DFF;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:600">Przeczytaj w portalu</a></p>'
+        . '<p>' . h($org) . '</p>';
+    mail_queue_add(trim((string)$c['email']), (string)$c['imie_nazwisko'], 'Nowa odpowiedź w portalu uczestnika — ' . $org, $html, '', 'crm_portal', $contact_id, '', true);
+    crm_portal_log($contact_id, 'reply_notified', $case_title);
+}
