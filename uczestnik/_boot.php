@@ -225,15 +225,24 @@ html.pu-hc .pu-clip-on { -webkit-mask-image:none; mask-image:none; }
   .pu-tacts { min-width:0; }
 }
 html.pu-hc .pu-ltable thead th { background:#000 !important; color:#FFD400 !important; }
-.pu-sub-head { display:flex; align-items:center; gap:.25rem; }
-.pu-sub-head a { flex:1; font-weight:600 !important; }
-.pu-sub-btn { flex:0 0 2.75rem; height:2.75rem; border:0; background:transparent; border-radius:8px; color:var(--pu-ink); }
-.pu-sub-btn:hover { background:#EEF3FF; }
+/* Podmenu „Mój kurs”: nagłówek jako jeden wiersz (link + strzałka), podstrony bez ikon na linii prowadzącej */
+.pu-sub-head { display:flex; align-items:center; border-radius:8px; }
+.pu-sub-head:hover { background:#F1F4FA; }
+.pu-sub-head.is-in { background:#EEF3FF; }
+.pu-side .pu-sub-head a { flex:1; font-weight:600; background:transparent !important; box-shadow:none !important; }
+.pu-sub-head.is-in a, .pu-sub-head.is-in a .bi { color:var(--pu-blue-d); }
+.pu-sub-btn { flex:0 0 2.75rem; height:2.75rem; border:0; background:transparent; border-radius:8px; color:var(--pu-muted); }
+.pu-sub-btn:hover { color:var(--pu-blue-d); background:rgba(30,109,255,.08); }
 .pu-sub-btn .bi { display:inline-block; transition:transform .15s; }
 .pu-sub-btn[aria-expanded="true"] .bi { transform:rotate(180deg); }
 @media (prefers-reduced-motion: reduce) { .pu-sub-btn .bi { transition:none; } }
-.pu-side ul.pu-sub { padding-left:.35rem !important; border-left:2px solid var(--pu-line); margin-left:1.35rem !important; }
-.pu-side ul.pu-sub a { min-height:2.6rem; }
+.pu-side ul.pu-subnav { margin:.2rem 0 .35rem 1.55rem; padding:0; border-left:2px solid var(--pu-line); }
+.pu-side ul.pu-subnav a { min-height:2.5rem; padding:.35rem .8rem; margin-left:-2px; border-left:2px solid transparent; border-radius:0 8px 8px 0; font-size:.95rem; color:var(--pu-ink); }
+.pu-side ul.pu-subnav a .bi { display:none; }
+.pu-side ul.pu-subnav a:hover { background:#F1F4FA; border-left-color:#8A93A0; }
+.pu-side ul.pu-subnav a[aria-current="page"] { background:transparent; box-shadow:none; border-left-color:var(--pu-blue); color:var(--pu-blue-d); font-weight:700; }
+html.pu-hc .pu-sub-head, html.pu-hc .pu-sub-btn { background:#000 !important; color:#FFD400 !important; }
+html.pu-hc .pu-side ul.pu-subnav, html.pu-hc .pu-side ul.pu-subnav a[aria-current="page"] { border-color:#FFD400 !important; }
 .pu-stats { list-style:none; padding:0; margin:0 0 1.5rem; display:grid; grid-template-columns:repeat(auto-fit, minmax(9rem, 1fr)); gap:.75rem; }
 .pu-stats li { background:#fff; border:1px solid var(--pu-line); border-radius:12px; padding:.9rem 1rem; }
 .pu-stats strong { display:block; font-size:1.6rem; line-height:1.2; }
@@ -296,11 +305,11 @@ html.pu-hc :focus-visible { outline-color:#fff !important; }
   <div id="pu-nav-list">
   <?php foreach ($nav as $g => $items): if ($g === 'Mój kurs'): $subOpen = $cur === 'kursant.php'; [$h0, $l0, $i0] = $items[0]; ?>
    <div class="pu-side-sec">
-    <div class="pu-sub-head">
+    <div class="pu-sub-head<?= $subOpen ? ' is-in' : '' ?>">
       <a href="<?= h(crm_portal_url($h0)) ?>"<?= $isCur($h0) ? ' aria-current="page"' : '' ?>><i class="bi <?= $i0 ?>" aria-hidden="true"></i><?= h($l0) ?></a>
       <button type="button" class="pu-sub-btn" aria-expanded="<?= $subOpen ? 'true' : 'false' ?>" aria-controls="pu-sub-kurs"><i class="bi bi-chevron-down" aria-hidden="true"></i><span class="visually-hidden">Podstrony: <?= h($l0) ?></span></button>
     </div>
-    <ul class="pu-sub" id="pu-sub-kurs"<?= $subOpen ? '' : ' hidden' ?>>
+    <ul class="pu-subnav" id="pu-sub-kurs"<?= $subOpen ? '' : ' hidden' ?>>
       <?php foreach (array_slice($items, 1) as [$href, $l, $i]): ?><li><a href="<?= h(crm_portal_url($href)) ?>"<?= $isCur($href) ? ' aria-current="page"' : '' ?>><i class="bi <?= $i ?>" aria-hidden="true"></i><?= h($l) ?></a></li><?php endforeach; ?>
     </ul>
    </div>
