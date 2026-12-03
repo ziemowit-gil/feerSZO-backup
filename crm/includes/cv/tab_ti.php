@@ -98,6 +98,43 @@ $_ewid = APP_URL . '/karty30/ti/dydaktyk/konta.php';
             </div>
           </div>
 
+          <?php /* Dokumenty kursanta (teczka i dokumenty do akceptacji) — modules/ti_student_folder, 2026-12-03 */
+            $_sf_list = [];
+            foreach ($_accs[$_cid] ?? [] as $_a) {
+                try {
+                    require_once dirname(__DIR__, 3) . '/modules/ti_student_folder/logic/studentFolder.php';
+                    foreach (TiStudentFolder::files((int)$_a['id']) as $_f) $_sf_list[] = ['f', $_f, $_a];
+                    foreach (TiStudentFolder::requests((int)$_a['id']) as $_r) $_sf_list[] = ['r', $_r, $_a];
+                } catch (\Throwable $e) {}
+            }
+            $_sf_dl = APP_URL . '/karty30/ti/dydaktyk/dokumentyKursanta.php?file=';
+            $_sf_st = ['approved' => ['przyjęty', '#EFF7ED', '#1E6B34'], 'pending' => ['czeka na sprawdzenie', '#FFF4DB', '#7A4B00'], 'rejected' => ['odrzucony', '#FDECEC', '#8A1C1C'],
+                       'accepted' => ['zaakceptowany', '#EFF7ED', '#1E6B34'], 'declined' => ['odmowa', '#FDECEC', '#8A1C1C']]; ?>
+          <div class="mt-3 pt-2 border-top">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+              <h3 class="h6 small text-uppercase text-body-secondary mb-0 me-auto">Dokumenty kursanta</h3>
+              <?php foreach ($_accs[$_cid] ?? [] as $_a): ?><a class="btn btn-sm btn-outline-secondary" href="<?= h(APP_URL . '/karty30/ti/dydaktyk/konta.php?selected=' . (int)$_a['id'] . '&ptab=dokumenty') ?>"><i class="bi bi-folder2-open me-1" aria-hidden="true"></i>Teczka w TI<?= count($_accs[$_cid]) > 1 ? ': ' . h((string)$_a['login']) : '' ?></a><?php endforeach; ?>
+            </div>
+            <?php if (!$_sf_list): ?><p class="small mb-0">Brak dokumentów w teczce kursanta.</p>
+            <?php else: ?>
+            <div class="table-responsive"><table class="table table-sm small mb-0">
+              <caption class="visually-hidden">Dokumenty kursanta: <?= h((string)$_cl['name']) ?></caption>
+              <thead><tr><th scope="col">Dokument</th><th scope="col">Rodzaj</th><th scope="col">Dodany</th><th scope="col">Stan</th></tr></thead>
+              <tbody><?php foreach ($_sf_list as [$_k, $_d, $_a]): $_s = $_k === 'r' && $_d['status'] === 'pending' ? ['czeka na kursanta', '#FFF4DB', '#7A4B00'] : ($_sf_st[$_d['status']] ?? [$_d['status'], '#F3F4F6', '#374151']); ?>
+                <tr>
+                  <td><?php if ($_k === 'f'): ?><a href="<?= h($_sf_dl . (int)$_d['id']) ?>" target="_blank" rel="noopener"><?= h((string)$_d['title']) ?><span class="visually-hidden"> (nowa karta)</span></a>
+                      <div class="text-body-secondary">dodał(a): <?= h(TiStudentFolder::SOURCES[$_d['source']] ?? '') ?><?= $_d['valid_until'] ? ' · ważny do ' . h($_fmt($_d['valid_until'])) : '' ?></div>
+                    <?php else: ?><?= h((string)$_d['title']) ?><?php if (!empty($_d['confirm_file_id'])): ?> · <a href="<?= h($_sf_dl . (int)$_d['confirm_file_id']) ?>" target="_blank" rel="noopener">potwierdzenie PDF<span class="visually-hidden"> (nowa karta)</span></a><?php endif; ?>
+                      <div class="text-body-secondary">do akceptacji przez kursanta<?= $_d['due_date'] ? ' · termin ' . h($_fmt($_d['due_date'])) : '' ?></div><?php endif; ?></td>
+                  <td><?= $_k === 'f' ? h(TiStudentFolder::CATEGORIES[$_d['category']] ?? '') : 'Akceptacja' ?></td>
+                  <td><?= h($_fmt($_d['created_at'])) ?></td>
+                  <td><span class="px-2 rounded" style="background:<?= $_s[1] ?>;color:<?= $_s[2] ?>"><?= h($_s[0]) ?></span></td>
+                </tr>
+              <?php endforeach; ?></tbody>
+            </table></div>
+            <?php endif; ?>
+          </div>
+
           <?php if ($_ti_manage): ?>
           <div class="mt-2 pt-2 border-top d-flex justify-content-end">
             <button type="button" class="btn btn-sm btn-link text-danger p-0" data-sa-op="unlink" data-client="<?= $_cid ?>"
