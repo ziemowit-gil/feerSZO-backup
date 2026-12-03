@@ -44,20 +44,31 @@ function portal_page_start(string $title, ?array $contact = null): void {
     $lf = basename((string)org_setting('org_logo'));
     $logo = $lf !== '' && is_file(dirname(__DIR__) . '/assets/logo/' . $lf) ? APP_URL . '/assets/logo/' . rawurlencode($lf) : '';
     // Menu boczne w grupach, krótkie nazwy (2026-12-03, „przebuduj nawigację”)
-    $short = ['zgody' => 'Zgody na kontakt', 'dane' => 'Moje dane', 'dzialania' => 'Działania i zajęcia', 'sprawy' => 'Sprawy i wiadomości',
-              'kursant' => 'Kursy', 'darowizny' => 'Darowizny', 'formularze' => 'Zapisy'];
-    $groups = ['Ty' => ['zgody', 'dane'], 'Twój udział' => ['dzialania', 'kursant', 'sprawy'], 'Więcej' => ['formularze', 'darowizny']];
+    $short = ['zgody' => 'Zgody na kontakt', 'dane' => 'Moje dane', 'dzialania' => 'Działania', 'sprawy' => 'Sprawy i wiadomości',
+              'darowizny' => 'Darowizny', 'formularze' => 'Zapisy'];
+    $groups = ['Ty' => ['zgody', 'dane'], 'Twój udział' => ['dzialania', 'sprawy'], 'Więcej' => ['formularze', 'darowizny']];
     $nav = [];
     if ($contact) {
         $nav[''][] = ['index.php', 'Start', 'bi-house'];
+        // Kursant instytucji szkoleniowej: osobna grupa „Mój kurs” (zakładka Zajęcia, 2026-12-03)
+        if (crm_portal_section_on('kursant') && crm_portal_client_ids($contact) && crm_portal_student_accounts((int)$contact['id'])) {
+            $nav['Mój kurs'] = [['kursant.php', 'Zajęcia', 'bi-sun'], ['kursant.php?w=lekcje', 'Lekcje i terminy', 'bi-calendar-week'],
+                ['kursant.php?w=zadania', 'Zadania domowe', 'bi-journal-check'], ['kursant.php?w=materialy', 'Materiały', 'bi-folder2-open']];
+        }
         foreach ($groups as $g => $keys) foreach ($keys as $k) {
             if (!isset(CRM_PORTAL_SECTIONS[$k]) || !crm_portal_section_on($k)) continue;
-            if ($k === 'kursant' && !crm_portal_client_ids($contact)) continue;
             if ($k === 'darowizny' && !db_one("SELECT 1 FROM donations WHERE contact_id=? AND deleted_at IS NULL LIMIT 1", [(int)$contact['id']])) continue;
             $nav[$g][] = [$k . '.php', $short[$k], CRM_PORTAL_SECTIONS[$k][1]];
         }
     }
     $cur = basename($_SERVER['SCRIPT_NAME'] ?? '');
+    // Pozycja z parametrem (kursant.php?w=lekcje) jest bieżąca, gdy zgadza się też ?w=; bez ?w= — strona startowa skryptu
+    $curW = (string)($_GET['w'] ?? '');
+    $isCur = function (string $href) use ($cur, $curW): bool {
+        [$f, $q] = array_pad(explode('?', $href, 2), 2, '');
+        parse_str($q, $qa);
+        return $f === $cur && (string)($qa['w'] ?? '') === ($curW === 'start' ? '' : $curW);
+    };
     $flash = portal_flash();
     ?><!doctype html>
 <html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -193,7 +204,7 @@ html.pu-hc :focus-visible { outline-color:#fff !important; }
   <?php foreach ($nav as $g => $items): ?>
     <?php if ($g !== ''): ?><p class="pu-side-g" id="pu-g-<?= md5($g) ?>"><?= h($g) ?></p><?php endif; ?>
     <ul<?= $g !== '' ? ' aria-labelledby="pu-g-' . md5($g) . '"' : '' ?>>
-      <?php foreach ($items as [$href, $l, $i]): ?><li><a href="<?= h(crm_portal_url($href)) ?>"<?= $cur === $href ? ' aria-current="page"' : '' ?>><i class="bi <?= $i ?>" aria-hidden="true"></i><?= h($l) ?></a></li><?php endforeach; ?>
+      <?php foreach ($items as [$href, $l, $i]): ?><li><a href="<?= h(crm_portal_url($href)) ?>"<?= $isCur($href) ? ' aria-current="page"' : '' ?>><i class="bi <?= $i ?>" aria-hidden="true"></i><?= h($l) ?></a></li><?php endforeach; ?>
     </ul>
   <?php endforeach; ?>
   </div>
