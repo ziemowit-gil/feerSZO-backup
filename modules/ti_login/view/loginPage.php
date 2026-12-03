@@ -102,6 +102,9 @@ $_lpPortal = (string)(db_one("SELECT value FROM settings WHERE key_='crm_portal_
   .lp-one .pp-h1 { font-size: 1.75rem; }
   .lp-help { color: #4B5563; }
   .lp-alt { display: block; margin: 1.1rem 0 0; text-align: center; font-weight: 600; }
+  .lp-where { background: #FFF7E6; border-left: 4px solid #EA8F00; border-radius: 0 8px 8px 0; padding: .8rem 1rem; margin: 0 0 1.25rem; font-size: .95rem; color: #1D1D1A; }
+  .lp-where-h { font-weight: 700; margin: 0 0 .25rem; }
+  html.pp-contrast .lp-where { background: #000; color: #ffd400; border-color: #ffd400; }
   .lp-note { font-size: .9rem; color: #4B5563; margin: 1.25rem 0 0; }
   .lp-more summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
   .lp-more li { margin: .35rem 0; }
@@ -167,6 +170,12 @@ include dirname(__DIR__, 2) . '/ti/view/portal/_header.php';
   <div class="lp-one">
   <h1 class="pp-h1">Zaloguj się</h1>
   <p class="lp-lead"><?= $_lpPortal ? 'Dobrze Cię widzieć. Jeśli bierzesz udział w naszych działaniach, tu sam(a) zdecydujesz o swoich zgodach i sprawdzisz swoje dane. Tu logują się też kursanci i kadra.' : 'Panel kursanta i dydaktyka: jedno logowanie.' ?></p>
+  <?php if ($_lpPortal): ?>
+  <div class="lp-where" role="note" aria-labelledby="lp-where-h">
+    <p class="lp-where-h" id="lp-where-h"><i class="bi bi-signpost-split" aria-hidden="true"></i> Szukasz panelu kursanta albo dydaktyka?</p>
+    <p class="mb-0">Jest tam, gdzie był, a logujesz się tak samo, swoim loginem. Kursant po zalogowaniu trafia najpierw do portalu beneficjenta, a do swojego panelu przechodzi przyciskiem „Panel kursanta” na górze strony. Kadra trafia od razu do panelu dydaktyka.</p>
+  </div>
+  <?php endif; ?>
   <?php if ($error): ?><div class="pp-error" role="alert" id="lp-err"><?= h($error) ?></div><?php endif; ?>
   <?php if (!$error && $notice): ?><div class="pp-ok" role="status"><?= h($notice) ?></div><?php endif; ?>
   <form method="post" action="<?= h($formAction) ?>" autocomplete="on" id="lp-form" novalidate>
