@@ -379,6 +379,8 @@ body.crm-fullscreen .crm-content { max-width: 100%; }
 .crm-page-subtitle { font-size: .82rem; color: #6B7280; }
 .crm-page-actions { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; flex-shrink: 0; }
 </style>
+<?php require_once dirname(dirname(__DIR__)) . '/includes/crm_list_layout.php'; $__lay_css = crm_list_layout_css(); ?>
+<style id="crm-user-layout"><?= $__lay_css /* reguły z białej listy selektorów, bez danych użytkownika */ ?></style>
 <?php /* CRM to głównie tabele i listy — tło ledwie zaznaczone */ ?>
 <?php require_once dirname(dirname(__DIR__)) . '/includes/app_bg.php'; app_bg_css('#EFF1F5', 'subtle'); ?>
 <?php /* Edytor treści (CKEditor 5) — ładowany globalnie, potrzebny dla modalnego kompozytora, Komunikacji,

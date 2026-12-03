@@ -478,6 +478,65 @@ include __DIR__ . '/includes/header_crm.php';
              dwa rzędy przycisków jeden pod drugim, z których połowa prowadziła
              w to samo miejsce. Zostaje eksport, bo jako jedyny zależy od tego,
              co widać: bierze bieżące filtry listy. */ ?>
+    <?php $__lay = crm_list_layout(); ?>
+    <button type="button" class="btn btn-crm-outline btn-sm" data-bs-toggle="modal" data-bs-target="#crmLayoutModal">
+      <i class="bi bi-layout-three-columns me-1" aria-hidden="true"></i>Widok<?= ($__lay['cols'] || $__lay['hide']) ? ' •' : '' ?>
+    </button>
+    <div class="modal fade" id="crmLayoutModal" tabindex="-1" aria-labelledby="crmLayoutLbl" aria-hidden="true">
+      <div class="modal-dialog">
+        <form class="modal-content" id="crmLayoutForm">
+          <div class="modal-header">
+            <h2 class="modal-title h6" id="crmLayoutLbl"><i class="bi bi-layout-three-columns me-2" aria-hidden="true"></i>Mój widok listy</h2>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zamknij"></button>
+          </div>
+          <div class="modal-body">
+            <p class="small text-body-secondary">Ustawienie dotyczy tylko Twojego konta. Odznaczone elementy znikają z ekranu, filtry z adresu strony dalej działają.</p>
+            <fieldset class="mb-3">
+              <legend class="h6" style="font-size:.85rem">Kolumny listy</legend>
+              <div class="form-check"><input class="form-check-input" type="checkbox" checked disabled id="lay_c_kontakt"><label class="form-check-label" for="lay_c_kontakt">Kontakt (zawsze widoczna)</label></div>
+              <?php foreach (CRM_LIST_COLUMNS as $k => [$lbl]): ?>
+              <div class="form-check"><input class="form-check-input" type="checkbox" name="show_col" value="<?= $k ?>" id="lay_c_<?= $k ?>" <?= in_array($k, $__lay['cols'], true) ? '' : 'checked' ?>><label class="form-check-label" for="lay_c_<?= $k ?>"><?= h($lbl) ?></label></div>
+              <?php endforeach; ?>
+            </fieldset>
+            <fieldset>
+              <legend class="h6" style="font-size:.85rem">Elementy ekranu</legend>
+              <?php foreach (CRM_LIST_ELEMENTS as $k => [$lbl]): ?>
+              <div class="form-check"><input class="form-check-input" type="checkbox" name="show_el" value="<?= $k ?>" id="lay_e_<?= $k ?>" <?= in_array($k, $__lay['hide'], true) ? '' : 'checked' ?>><label class="form-check-label" for="lay_e_<?= $k ?>"><?= h($lbl) ?></label></div>
+              <?php endforeach; ?>
+            </fieldset>
+            <div id="crmLayoutMsg" class="small mt-2" role="status" aria-live="polite"></div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-link btn-sm me-auto" id="crmLayoutReset">Pokaż wszystko</button>
+            <button type="submit" class="btn btn-crm-primary btn-sm">Zapisz mój widok</button>
+          </div>
+        </form>
+      </div>
+    </div>
+    <script>
+    (function () {
+      var f = document.getElementById('crmLayoutForm'), msg = document.getElementById('crmLayoutMsg');
+      function save() {
+        var fd = new FormData();
+        fd.append('_csrf', '<?= h(csrf_token()) ?>');
+        f.querySelectorAll('input[name="show_col"]:not(:checked)').forEach(function (c) { fd.append('cols[]', c.value); });
+        f.querySelectorAll('input[name="show_el"]:not(:checked)').forEach(function (c) { fd.append('hide[]', c.value); });
+        fetch('<?= APP_URL ?>/crm/api/list_layout.php', { method: 'POST', body: fd, credentials: 'same-origin' })
+          .then(function (r) { return r.json(); })
+          .then(function (d) {
+            if (!d.ok) throw new Error();
+            document.getElementById('crm-user-layout').textContent = d.css;
+            msg.textContent = 'Zapisano Twój widok.';
+          })
+          .catch(function () { msg.textContent = 'Nie udało się zapisać. Odśwież stronę i spróbuj ponownie.'; });
+      }
+      f.addEventListener('submit', function (e) { e.preventDefault(); save(); });
+      document.getElementById('crmLayoutReset').addEventListener('click', function () {
+        f.querySelectorAll('input[type="checkbox"]:not([disabled])').forEach(function (c) { c.checked = true; });
+        save();
+      });
+    })();
+    </script>
     <?php if ($crm_can_export): ?>
     <?php $export_q = http_build_query(array_filter($filters)); ?>
     <div class="dropdown">
@@ -929,7 +988,7 @@ include __DIR__ . '/includes/header_crm.php';
 
 <!-- Filtry Tagi / Grupy — kompaktowe rozwijane (zamiast długich rzędów chipów) -->
 <?php if ($all_tags || $all_groups || true): ?>
-<div class="d-flex flex-wrap align-items-center gap-2 mb-2" aria-label="Filtry kategorii, tagów i grup">
+<div id="crm-chip-filters" class="d-flex flex-wrap align-items-center gap-2 mb-2" role="group" aria-label="Filtry kategorii, tagów i grup">
 
   <?php require_once dirname(__DIR__) . '/includes/crmCategories.php'; $_cats = crm_categories(); $_cat_on = ($filters['category'] ?? '') !== '';
         if ($_cats): ?>
