@@ -42,8 +42,16 @@ if (!isset($clients[$kid])) $kid = (int)(array_key_first($clients) ?? 0);
 // Widoki 1:1 z panelu kursanta linkują ?tab=lekcje / ?tab=zadania — w portalu to ?w=
 if (!isset($_GET['w']) && isset($_GET['tab'])) $_GET['w'] = ['lekcje' => 'lekcje', 'zadania' => 'zadania'][(string)$_GET['tab']] ?? 'start';
 $w = (string)($_GET['w'] ?? 'start');
-if (!in_array($w, ['start', 'lekcje', 'zadania', 'materialy'], true)) $w = 'start';
+if (!in_array($w, ['start', 'lekcje', 'zadania', 'materialy', 'oceny', 'frekwencja'], true)) $w = 'start';
 $self = fn(string $ww) => 'kursant.php?' . http_build_query(array_merge(['w' => $ww], count($clients) > 1 ? ['k' => $kid] : []));
+
+// Oceny w PDF (ten sam wydruk co w panelu kursanta)
+if ($w === 'oceny' && isset($_GET['pdf']) && $kid) {
+    require_once dirname(__DIR__) . '/includes/ti_grades_pdf.php';
+    crm_portal_log((int)$c['id'], 'ti_grades_pdf', (string)$clients[$kid]);
+    ti_grades_pdf_student($kid, (string)$clients[$kid]);
+    exit;
+}
 
 // ── Akcje kursanta (tylko własne lekcje i zadania; w podglądzie pracownika wyłączone) ──
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $kid && isset($_POST['_op'])) {
@@ -154,7 +162,7 @@ $perLesson = [];
 foreach (array_merge($hwTodo, $hwDone) as $h) if (!empty($h['session_id'])) $perLesson[(int)$h['session_id']]['hw'][] = $h;
 foreach ($materials as $m) if (!empty($m['session_id'])) $perLesson[(int)$m['session_id']]['mat'][] = $m;
 
-portal_page_start(['start' => 'Zajęcia', 'lekcje' => 'Lekcje i terminy', 'zadania' => 'Zadania domowe', 'materialy' => 'Materiały'][$w], $c);
+portal_page_start(['start' => 'Mój kurs', 'lekcje' => 'Lekcje i terminy', 'zadania' => 'Zadania domowe', 'materialy' => 'Materiały', 'oceny' => 'Oceny', 'frekwencja' => 'Frekwencja'][$w], $c);
 ?>
 <style>
 .pu-tabs { display:flex; flex-wrap:wrap; gap:.25rem; list-style:none; padding:0; margin:0 0 1.5rem; border-bottom:1px solid var(--pu-line); }
@@ -331,6 +339,8 @@ if ($w === 'start'): ?>
       include __DIR__ . ($w === 'lekcje' ? '/_lekcje_view.php' : '/_zadania_view.php');
   }
 ?>
+<?php elseif ($w === 'oceny'): include __DIR__ . '/_oceny_view.php'; ?>
+<?php elseif ($w === 'frekwencja'): include __DIR__ . '/_frekwencja_view.php'; ?>
 <?php else: /* materialy */
   $byCourse = [];
   foreach ($materials as $m) $byCourse[(string)$m['course_name']][] = $m;

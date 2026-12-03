@@ -52,8 +52,10 @@ function portal_page_start(string $title, ?array $contact = null): void {
         $nav[''][] = ['index.php', 'Start', 'bi-house'];
         // Kursant instytucji szkoleniowej: osobna grupa „Mój kurs” (zakładka Zajęcia, 2026-12-03)
         if (crm_portal_section_on('kursant') && crm_portal_client_ids($contact) && crm_portal_student_accounts((int)$contact['id'])) {
-            $nav['Mój kurs'] = [['kursant.php', 'Zajęcia', 'bi-sun'], ['kursant.php?w=lekcje', 'Lekcje i terminy', 'bi-calendar-week'],
-                ['kursant.php?w=zadania', 'Zadania domowe', 'bi-journal-check'], ['kursant.php?w=materialy', 'Materiały', 'bi-folder2-open']];
+            // Pierwsza pozycja to nagłówek podmenu (link + przycisk rozwijania), pozostałe to podstrony kursu
+            $nav['Mój kurs'] = [['kursant.php', 'Mój kurs', 'bi-mortarboard'], ['kursant.php?w=lekcje', 'Lekcje i terminy', 'bi-calendar-week'],
+                ['kursant.php?w=zadania', 'Zadania domowe', 'bi-journal-check'], ['kursant.php?w=materialy', 'Materiały', 'bi-folder2-open'],
+                ['kursant.php?w=oceny', 'Oceny', 'bi-award'], ['kursant.php?w=frekwencja', 'Frekwencja', 'bi-graph-up']];
         }
         foreach ($groups as $g => $keys) foreach ($keys as $k) {
             if (!isset(CRM_PORTAL_SECTIONS[$k]) || !crm_portal_section_on($k)) continue;
@@ -223,6 +225,22 @@ html.pu-hc .pu-clip-on { -webkit-mask-image:none; mask-image:none; }
   .pu-tacts { min-width:0; }
 }
 html.pu-hc .pu-ltable thead th { background:#000 !important; color:#FFD400 !important; }
+.pu-sub-head { display:flex; align-items:center; gap:.25rem; }
+.pu-sub-head a { flex:1; font-weight:600 !important; }
+.pu-sub-btn { flex:0 0 2.75rem; height:2.75rem; border:0; background:transparent; border-radius:8px; color:var(--pu-ink); }
+.pu-sub-btn:hover { background:#EEF3FF; }
+.pu-sub-btn .bi { display:inline-block; transition:transform .15s; }
+.pu-sub-btn[aria-expanded="true"] .bi { transform:rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .pu-sub-btn .bi { transition:none; } }
+.pu-side ul.pu-sub { padding-left:.35rem !important; border-left:2px solid var(--pu-line); margin-left:1.35rem !important; }
+.pu-side ul.pu-sub a { min-height:2.6rem; }
+.pu-stats { list-style:none; padding:0; margin:0 0 1.5rem; display:grid; grid-template-columns:repeat(auto-fit, minmax(9rem, 1fr)); gap:.75rem; }
+.pu-stats li { background:#fff; border:1px solid var(--pu-line); border-radius:12px; padding:.9rem 1rem; }
+.pu-stats strong { display:block; font-size:1.6rem; line-height:1.2; }
+.pu-stats span { color:var(--pu-muted); font-size:.9rem; }
+.pu-bar { height:.6rem; background:#E5E7EB; border-radius:99px; overflow:hidden; }
+.pu-bar span { display:block; height:100%; border-radius:99px; }
+html.pu-hc .pu-stats li { background:#000 !important; color:#FFD400 !important; border-color:#FFD400 !important; }
 .btn { min-height:2.75rem; }
 .btn-primary { background:var(--pu-blue-d); border-color:var(--pu-blue-d); } .btn-primary:hover, .btn-primary:focus { background:#08307E; border-color:#08307E; }
 .btn-outline-primary { color:var(--pu-blue-d); border-color:var(--pu-blue-d); } .btn-outline-primary:hover, .btn-outline-primary:focus { background:var(--pu-blue-d); border-color:var(--pu-blue-d); color:#fff; }
@@ -276,7 +294,17 @@ html.pu-hc :focus-visible { outline-color:#fff !important; }
 <nav class="pu-side" aria-label="Portal beneficjenta" id="pu-menu">
   <button type="button" class="pu-btn-plain pu-nav-toggle" aria-expanded="false" aria-controls="pu-nav-list"><span>Menu portalu</span><i class="bi bi-list" aria-hidden="true"></i></button>
   <div id="pu-nav-list">
-  <?php foreach ($nav as $g => $items): ?>
+  <?php foreach ($nav as $g => $items): if ($g === 'Mój kurs'): $subOpen = $cur === 'kursant.php'; [$h0, $l0, $i0] = $items[0]; ?>
+   <div class="pu-side-sec">
+    <div class="pu-sub-head">
+      <a href="<?= h(crm_portal_url($h0)) ?>"<?= $isCur($h0) ? ' aria-current="page"' : '' ?>><i class="bi <?= $i0 ?>" aria-hidden="true"></i><?= h($l0) ?></a>
+      <button type="button" class="pu-sub-btn" aria-expanded="<?= $subOpen ? 'true' : 'false' ?>" aria-controls="pu-sub-kurs"><i class="bi bi-chevron-down" aria-hidden="true"></i><span class="visually-hidden">Podstrony: <?= h($l0) ?></span></button>
+    </div>
+    <ul class="pu-sub" id="pu-sub-kurs"<?= $subOpen ? '' : ' hidden' ?>>
+      <?php foreach (array_slice($items, 1) as [$href, $l, $i]): ?><li><a href="<?= h(crm_portal_url($href)) ?>"<?= $isCur($href) ? ' aria-current="page"' : '' ?>><i class="bi <?= $i ?>" aria-hidden="true"></i><?= h($l) ?></a></li><?php endforeach; ?>
+    </ul>
+   </div>
+  <?php continue; endif; ?>
    <div class="pu-side-sec">
     <?php if ($g !== ''): ?><p class="pu-side-g" id="pu-g-<?= md5($g) ?>"><?= h($g) ?></p><?php endif; ?>
     <ul<?= $g !== '' ? ' aria-labelledby="pu-g-' . md5($g) . '"' : '' ?>>
@@ -342,7 +370,8 @@ function portal_page_end(): void {
   <p class="mb-1">Masz problem z logowaniem albo portalem? Zadzwoń lub napisz do nas, pomożemy.</p>
   <p class="mb-0">Po 2 godzinach bez aktywności wylogujemy Cię dla bezpieczeństwa. To, co zapisane, zostaje.</p>
 </div></footer>
-<script>document.querySelectorAll('.pu-tacts .btn').forEach(function (b) { var t = b.querySelector('.pu-bt'); if (t && !b.title) b.title = t.textContent.trim(); });</script>
+<script>document.querySelectorAll('.pu-sub-btn').forEach(function (b) { b.addEventListener('click', function () { var o = b.getAttribute('aria-expanded') !== 'true', l = document.getElementById(b.getAttribute('aria-controls')); b.setAttribute('aria-expanded', o ? 'true' : 'false'); if (l) l.hidden = !o; }); });
+document.querySelectorAll('.pu-tacts .btn').forEach(function (b) { var t = b.querySelector('.pu-bt'); if (t && !b.title) b.title = t.textContent.trim(); });</script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
 (function(){
