@@ -67,6 +67,8 @@ function portal_page_start(string $title, ?array $contact = null): void {
             if ($k === 'darowizny' && !db_one("SELECT 1 FROM donations WHERE contact_id=? AND deleted_at IS NULL LIMIT 1", [(int)$contact['id']])) continue;
             $nav[$g][] = [$k . '.php', $short[$k], CRM_PORTAL_SECTIONS[$k][1]];
         }
+        // Upoważnione osoby z Ewidencji TI (uczestnik/upowaznieni.php): gdy osoba ma konto kursanta
+        if (crm_portal_section_on('kursant') && crm_portal_client_ids($contact) && crm_portal_student_accounts((int)$contact['id'])) $nav['Ty'][] = ['upowaznieni.php', 'Upoważnione osoby', 'bi-person-check'];
         // Poczta kursanta i Claude (stud-cloude, uczestnik/_stud.php): tylko gdy osoba ma konto @stud
         try {
             require_once __DIR__ . '/_stud.php';
