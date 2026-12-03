@@ -282,7 +282,7 @@ include __DIR__ . '/../includes/header_crm.php';
 </div>
 <?php endif; ?>
 
-<form method="post" novalidate class="of-accent" aria-label="Formularz firmy / organizacji CRM">
+<form method="post" novalidate data-dupcheck="<?= APP_URL ?>/crm/api/dup_check.php" class="of-accent" aria-label="Formularz firmy / organizacji CRM">
 <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
 <input type="hidden" name="contact_type" value="<?= h($contact_type) ?>">
 
@@ -1209,4 +1209,5 @@ document.getElementById('importWizardModal')?.addEventListener('shown.bs.modal',
 .autofilled-krs { animation: krsHighlight 1.2s ease }
 </style>
 
+<script src="<?= APP_URL ?>/assets/js/crm-dupcheck.js?v=1" defer></script>
 <?php include __DIR__ . '/../includes/footer_crm.php'; ?>

@@ -174,7 +174,7 @@ include __DIR__ . '/../includes/header_crm.php';
 <?php endif; ?>
 
 <!-- ══ FORMULARZ ════════════════════════════════════════════════════════════ -->
-<form method="post" novalidate aria-label="Formularz kontaktu CRM">
+<form method="post" novalidate data-dupcheck="<?= APP_URL ?>/crm/api/dup_check.php" aria-label="Formularz kontaktu CRM">
 <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
 
 <div class="row g-3">
@@ -531,4 +531,5 @@ include __DIR__ . '/../includes/header_crm.php';
 })();
 </script>
 
+<script src="<?= APP_URL ?>/assets/js/crm-dupcheck.js?v=1" defer></script>
 <?php include __DIR__ . '/../includes/footer_crm.php'; ?>

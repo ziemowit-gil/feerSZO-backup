@@ -167,7 +167,7 @@ include __DIR__ . '/../includes/header_crm.php';
   </div>
 </div>
 
-<form method="post" id="qwForm" novalidate>
+<form method="post" id="qwForm" novalidate data-dupcheck="<?= APP_URL ?>/crm/api/dup_check.php">
   <?= csrf_field() ?>
 
   <!-- ── KROK 1: Dane kontaktu ───────────────────────────────── -->
@@ -479,4 +479,5 @@ document.addEventListener('DOMContentLoaded', function() {
   gmiInp.addEventListener('blur', ()=>setTimeout(()=>{ if(gmiDD)gmiDD.remove(); }, 200));
 });
 </script>
+<script src="<?= APP_URL ?>/assets/js/crm-dupcheck.js?v=1" defer></script>
 <?php include __DIR__ . '/../includes/footer_crm.php'; ?>

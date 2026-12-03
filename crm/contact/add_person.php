@@ -177,7 +177,7 @@ include __DIR__ . '/../includes/header_crm.php';
 </div>
 <?php endif; ?>
 
-<form method="post" novalidate class="pf-accent">
+<form method="post" novalidate data-dupcheck="<?= APP_URL ?>/crm/api/dup_check.php" class="pf-accent">
 <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
 <input type="hidden" name="imie_nazwisko" id="imie_nazwisko_hidden" value="<?= h($row['imie_nazwisko'] ?? '') ?>">
 
@@ -490,4 +490,5 @@ function toggleFormal() {
 
 </script>
 
+<script src="<?= APP_URL ?>/assets/js/crm-dupcheck.js?v=1" defer></script>
 <?php include __DIR__ . '/../includes/footer_crm.php'; ?>
