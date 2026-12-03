@@ -178,8 +178,8 @@ portal_page_start(['start' => 'Zajęcia', 'lekcje' => 'Lekcje i terminy', 'zadan
 html.pu-hc .pu-note, html.pu-hc .pu-lesson, html.pu-hc .pu-lesson details form, html.pu-hc .pu-lesson summary, html.pu-hc .pu-st, html.pu-hc .pu-tabs a { background:#000 !important; color:#FFD400 !important; border-color:#FFD400 !important; }
 </style>
 
-<p class="pu-note mb-4"><strong>Panel kursanta przenosimy do portalu.</strong> Do 1 stycznia cały panel kursanta znajdzie się tutaj.
-Już teraz sprawdzisz tu lekcje, odwołasz lub przesuniesz zajęcia, oddasz zadanie domowe i pobierzesz materiały. Oceny, rozliczenia i wiadomości są na razie w panelu kursanta.</p>
+<?php if ($w === 'start'): ?><p class="pu-note mb-4"><strong>Panel kursanta przenosimy do portalu.</strong> Do 1 stycznia cały panel kursanta znajdzie się tutaj.
+Już teraz sprawdzisz tu lekcje, odwołasz lub przesuniesz zajęcia, oddasz zadanie domowe i pobierzesz materiały. Oceny, rozliczenia i wiadomości są na razie w panelu kursanta.</p><?php endif; ?>
 
 <?php if (!$clients): ?>
   <p>Nie widzimy jeszcze aktywnego konta kursanta połączonego z Twoimi danymi. Jeśli uczysz się u nas, napisz do nas, a połączymy konta.</p>
@@ -323,18 +323,12 @@ if ($w === 'start'): ?>
   </section>
 
 <?php elseif ($w === 'lekcje' || $w === 'zadania'):
-  // 1:1 z panelu kursanta: te same pliki widoków (karty30/ti/kursant), dane liczone jak w panelu (portal_ti_env)
+  // Te same dane co panel kursanta (portal_ti_env), własny układ kart z Alpine.js: _lekcje_view.php, _zadania_view.php
   $_acc = null; foreach ($accounts as $_a) if ((int)$_a['client_id'] === $kid) { $_acc = $_a; break; }
   $_SESSION['portal_ti_k'] = $kid;
   if ($_acc) {
-      extract(portal_ti_env($kid, $_acc, $w === 'lekcje' ? 'lekcje' : 'zadania'));
-      if ($w === 'zadania') $puSearch('Szukaj w zadaniach i materiałach', '.kp-embed tbody tr, .kp-embed .kp-lekcje-kafle > li, .kp-embed ul[class^="kp-"] > li, .kp-embed .alt-zad-kafle > li, .kp-embed ol > li');
-      echo '<div class="kp-embed">';
-      ob_start();
-      include dirname(__DIR__) . '/karty30/ti/kursant/' . ($w === 'lekcje' ? '_tab_lekcje.php' : '_alt_zadania.php');
-      // Biblioteka materiałów i tytuły zewnętrzne zostają w panelu kursanta
-      echo str_replace(['href="../ext/'], ['href="' . h(rtrim(APP_URL, '/')) . '/karty30/ti/ext/'], (string)ob_get_clean());
-      echo '</div>';
+      extract(portal_ti_env($kid, $_acc, $w));
+      include __DIR__ . ($w === 'lekcje' ? '/_lekcje_view.php' : '/_zadania_view.php');
   }
 ?>
 <?php else: /* materialy */

@@ -77,6 +77,7 @@ function portal_page_start(string $title, ?array $contact = null): void {
 <script>(function(){try{var d=document.documentElement,s=localStorage.getItem('pu_size'),c=localStorage.getItem('pu_contrast');if(s)d.setAttribute('data-size',s);if(c==='1')d.classList.add('pu-hc');}catch(e){}})();</script>
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
 <style>
 @font-face { font-family:"Montserrat"; font-style:normal; font-weight:400 500; font-display:swap; src:url("<?= h(APP_URL) ?>/assets/fonts/Montserrat-Regular.ttf") format("truetype"); }
 @font-face { font-family:"Montserrat"; font-style:normal; font-weight:600 800; font-display:swap; src:url("<?= h(APP_URL) ?>/assets/fonts/Montserrat-Bold.ttf") format("truetype"); }
@@ -151,6 +152,51 @@ ul.pu-tiles, .pu-nav ul { list-style:none; }
 .pu-tile i { font-size:1.6rem; color:var(--pu-blue-d); line-height:1; }
 .pu-tile strong { display:block; }
 .pu-tile small { display:block; color:var(--pu-muted); font-size:.9rem; }
+/* Dzisiejsze zajęcia (pasek pod nagłówkiem) */
+.pu-today { background:#fff; border:2px solid var(--pu-blue); border-radius:12px; padding:.9rem 1.1rem; margin:0 0 1.5rem; }
+.pu-today-h { font-size:1rem; font-weight:700; margin:0 0 .4rem; color:var(--pu-blue-d); display:flex; gap:.5rem; align-items:center; }
+.pu-today-row { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:.5rem 1rem; padding:.35rem 0; }
+.pu-today-row + .pu-today-row { border-top:1px solid var(--pu-line); }
+/* Listy kart (lekcje, zadania, dokumenty): pasek filtrów, karty, statusy */
+[x-cloak] { display:none !important; }
+.pu-toolbar { display:flex; flex-wrap:wrap; gap:.6rem; align-items:center; margin-bottom:.5rem; }
+.pu-seg-tabs { display:inline-flex; flex-wrap:wrap; background:#fff; border:1px solid #8A93A0; border-radius:10px; padding:3px; gap:3px; }
+.pu-seg-tabs button { min-height:2.5rem; border:0; background:transparent; color:var(--pu-ink); font-weight:600; padding:.3rem .9rem; border-radius:7px; }
+.pu-seg-tabs button:hover { background:#EEF3FF; }
+.pu-seg-tabs button[aria-pressed="true"] { background:var(--pu-ink); color:#fff; }
+.pu-toolbar-search { position:relative; flex:1 1 14rem; min-width:12rem; }
+.pu-toolbar-search .bi { position:absolute; left:.8rem; top:50%; transform:translateY(-50%); color:var(--pu-muted); }
+.pu-toolbar-search input { padding-left:2.3rem; min-height:2.75rem; }
+.pu-month { font-size:.8rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--pu-muted); margin:1.2rem 0 .5rem; }
+.pu-lcard { display:flex; gap:1rem; background:#fff; border:1px solid var(--pu-line); border-left:5px solid var(--pu-blue); border-radius:12px; padding:1rem 1.15rem; margin-bottom:.75rem; }
+.pu-l-wait { border-left-color:#EA8F00; } .pu-l-off { border-left-color:#B42318; } .pu-l-done { border-left-color:#1E7A3C; }
+.pu-lcard-when { flex:0 0 3.4rem; text-align:center; background:#EEF3FF; color:#0B3A99; border-radius:10px; padding:.45rem 0; align-self:flex-start; }
+.pu-lcard-day { display:block; font-size:1.45rem; font-weight:700; line-height:1.1; }
+.pu-lcard-mon { display:block; font-size:.8rem; font-weight:600; text-transform:uppercase; }
+.pu-lcard-main { flex:1; min-width:0; }
+.pu-lcard-date { font-weight:600; color:var(--pu-ink); }
+.pu-lcard-title { font-size:1.1rem; font-weight:700; margin:.1rem 0 .15rem; overflow-wrap:anywhere; }
+.pu-lcard-meta { color:var(--pu-muted); overflow-wrap:anywhere; }
+.pu-lcard-res { list-style:none; padding:0; margin:.25rem 0 .5rem; }
+.pu-lcard-res li { display:flex; gap:.45rem; align-items:baseline; padding:.15rem 0; }
+.pu-lcard-res .bi { color:var(--pu-blue-d); }
+.pu-lcard-actions { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:.6rem; }
+.pu-st { display:inline-block; font-size:.85rem; font-weight:600; padding:.15rem .6rem; border-radius:6px; }
+.pu-st-plan { background:#E6EEFF; color:#0B3A99; } .pu-st-wait { background:#FFF1D6; color:#5C3A00; }
+.pu-st-off { background:#FDE2E2; color:#7A1111; } .pu-st-done { background:#DDF3E4; color:#0F4D25; }
+.pu-sub { background:#F6F7F9; border-radius:10px; padding:.8rem 1rem; }
+.pu-pre { white-space:pre-line; }
+.pu-clip-on { max-height:6.5em; overflow:hidden; -webkit-mask-image:linear-gradient(#000 60%, transparent); mask-image:linear-gradient(#000 60%, transparent); }
+.pu-linkbtn { background:none; border:0; padding:.3rem 0; min-height:2.75rem; color:var(--pu-blue-d); text-decoration:underline; text-underline-offset:.18em; font-weight:600; }
+@media (max-width: 575.98px) {
+  .pu-lcard { padding:.85rem .9rem; gap:.7rem; }
+  .pu-lcard-when { flex-basis:2.9rem; }
+  .pu-lcard-actions .btn, .pu-today-row .btn { flex:1 1 100%; }
+  .pu-seg-tabs { width:100%; } .pu-seg-tabs button { flex:1; padding:.3rem .5rem; }
+}
+html.pu-hc .pu-today, html.pu-hc .pu-lcard, html.pu-hc .pu-lcard-when, html.pu-hc .pu-st, html.pu-hc .pu-sub, html.pu-hc .pu-seg-tabs, html.pu-hc .pu-today-h { background:#000 !important; color:#FFD400 !important; border-color:#FFD400 !important; }
+html.pu-hc .pu-seg-tabs button[aria-pressed="true"] { background:#FFD400 !important; color:#000 !important; }
+html.pu-hc .pu-clip-on { -webkit-mask-image:none; mask-image:none; }
 .btn { min-height:2.75rem; }
 .btn-primary { background:var(--pu-blue-d); border-color:var(--pu-blue-d); } .btn-primary:hover, .btn-primary:focus { background:#08307E; border-color:#08307E; }
 .form-control, .form-select { border-color:#8A93A0; }
@@ -217,6 +263,49 @@ html.pu-hc :focus-visible { outline-color:#fff !important; }
 <main id="tresc" class="pu-main" tabindex="-1"<?= $nav ? '' : ' style="max-width:34rem;margin:0 auto;padding:2rem 0 3rem;width:100%"' ?>>
   <h1 class="pu-h1" id="pu-h1" tabindex="-1"><?= h($title) ?></h1>
   <div id="pu-live" aria-live="polite"><?= $flash ?></div>
+<?php if ($contact) portal_today_banner($contact);
+}
+
+/**
+ * Dzisiejsze zajęcia kursanta (instytucja szkoleniowa) — pasek pod nagłówkiem każdej strony portalu z linkiem do zajęć zdalnych.
+ * Lekkie zapytanie bez ładowania karty30; tylko zaplanowane lekcje, które jeszcze się nie skończyły, bez odwołanego udziału.
+ */
+function portal_today_banner(array $contact): void {
+    if (!crm_portal_section_on('kursant')) return;
+    try { $accs = crm_portal_student_accounts((int)$contact['id']); } catch (\Throwable $e) { return; }
+    $ids = array_values(array_unique(array_map(fn($a) => (int)$a['client_id'], $accs)));
+    if (!$ids) return;
+    $in = implode(',', array_fill(0, count($ids), '?'));
+    $sql = fn(string $enr) => "SELECT s.id, s.time_from, s.time_to, s.topic, s.lesson_method, s.meeting_url, c.name AS course_name, c.default_meeting_url AS course_url, $enr AS enr_url, e.client_id
+        FROM k30_ti_sessions s JOIN k30_ti_courses c ON c.id=s.course_id
+        JOIN k30_ti_enrollments e ON e.course_id=s.course_id AND e.status='active' AND e.client_id IN ($in)
+        LEFT JOIN k30_ti_attendance a ON a.session_id=s.id AND a.client_id=e.client_id
+        WHERE s.lesson_date=? AND s.status='planned' AND COALESCE(a.cancelled,0)=0 ORDER BY s.time_from";
+    $p = array_merge($ids, [date('Y-m-d')]);
+    try { $rows = db_all($sql('e.zoom_meeting_url'), $p); } catch (\Throwable $e) { try { $rows = db_all($sql("''"), $p); } catch (\Throwable $e2) { return; } }
+    $now = date('H:i');
+    $rows = array_values(array_filter($rows, fn($r) => (substr((string)$r['time_to'], 0, 5) ?: '23:59') >= $now));
+    if (!$rows) return;
+    $multi = count($ids) > 1;
+    ?>
+  <section class="pu-today" aria-labelledby="pu-today-h">
+    <h2 class="pu-today-h" id="pu-today-h"><i class="bi bi-broadcast" aria-hidden="true"></i>Dziś masz zajęcia</h2>
+    <ul class="list-unstyled mb-0">
+    <?php foreach ($rows as $r):
+      $f = substr((string)$r['time_from'], 0, 5); $t = substr((string)$r['time_to'], 0, 5);
+      $link = (string)$r['lesson_method'] === 'stacjonarna' ? '' : (trim((string)$r['meeting_url']) ?: (trim((string)$r['enr_url']) ?: trim((string)$r['course_url'])));
+      if (!preg_match('~^https?://~i', $link)) $link = '';
+      $lbl = $r['course_name'] . ($f !== '' ? ', ' . $f . ($t !== '' ? '–' . $t : '') : ''); ?>
+      <li class="pu-today-row">
+        <span><strong><?= $f !== '' ? h($f . ($t !== '' ? '–' . $t : '')) : 'Dziś' ?></strong> · <?= h($r['course_name']) ?><?= trim((string)$r['topic']) !== '' ? ' · ' . h($r['topic']) : '' ?><?= $link === '' && (string)$r['lesson_method'] === 'stacjonarna' ? ' · stacjonarnie' : '' ?></span>
+        <span class="d-flex flex-wrap gap-2">
+          <?php if ($link !== ''): ?><a class="btn btn-primary" href="<?= h($link) ?>" target="_blank" rel="noopener"><i class="bi bi-camera-video me-1" aria-hidden="true"></i>Dołącz do zajęć<span class="visually-hidden"> <?= h($lbl) ?> (nowa karta)</span></a><?php endif; ?>
+          <a class="btn btn-outline-dark" href="<?= h(crm_portal_url('kursant.php?w=lekcje' . ($multi ? '&k=' . (int)$r['client_id'] : '') . '#l' . (int)$r['id'])) ?>">Szczegóły<span class="visually-hidden"> zajęć <?= h($lbl) ?></span></a>
+        </span>
+      </li>
+    <?php endforeach; ?>
+    </ul>
+  </section>
 <?php
 }
 function portal_page_end(): void {
