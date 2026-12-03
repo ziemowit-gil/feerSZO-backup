@@ -1308,14 +1308,10 @@ function _cv_activities_html(int $id, bool $can_w, bool $can_d): string {
     return ob_get_clean();
 }
 
-function _cv_communications_html(array $contact, int $id): string {
+function _cv_comm_item_html(array $comm): string {
+    $ch_info = CRM_CHANNELS[$comm['channel']] ?? ['label' => $comm['channel'], 'icon' => 'bi-chat'];
+    $is_out  = in_array($comm['direction'] ?? '', ['out', 'outgoing'], true);
     ob_start(); ?>
-    <div id="crm-section-comms">
-      <?php if ($contact['communications']): ?>
-        <?php foreach ($contact['communications'] as $comm):
-          $ch_info = CRM_CHANNELS[$comm['channel']] ?? ['label' => $comm['channel'], 'icon' => 'bi-chat'];
-          $is_out  = in_array($comm['direction'] ?? '', ['out', 'outgoing'], true);
-        ?>
         <div class="crm-comm-item cv-comm-open" role="button" tabindex="0"
              data-comm-id="<?= (int)$comm['id'] ?>"
              data-comm-title="<?= h(mb_strimwidth((string)($comm['subject'] ?: $ch_info['label']), 0, 80, '…')) ?>"
@@ -1352,7 +1348,26 @@ function _cv_communications_html(array $contact, int $id): string {
             </div>
           </div>
         </div>
-        <?php endforeach; ?>
+    <?php return ob_get_clean();
+}
+
+/** Na karcie 5 ostatnich wiadomości; reszta w okienku „Cała historia komunikacji”. */
+const CV_COMM_SHORT = 5;
+
+function _cv_communications_html(array $contact, int $id): string {
+    $all   = $contact['communications'] ?: [];
+    $short = array_slice($all, 0, CV_COMM_SHORT);
+    $rest  = count($all) - count($short);
+    ob_start(); ?>
+    <div id="crm-section-comms">
+      <?php if ($all): ?>
+        <?php foreach ($short as $comm) echo _cv_comm_item_html($comm); ?>
+        <?php if ($rest > 0): ?>
+        <button type="button" class="btn btn-sm btn-link px-0 mt-1" data-cv-comm-all aria-haspopup="dialog">
+          Pokaż wszystkie (<?= count($all) ?>)<?= count($all) >= 50 ? ' — ostatnie 50' : '' ?>
+        </button>
+        <template id="cvCommAllTpl"><?php foreach ($all as $comm) echo _cv_comm_item_html($comm); ?></template>
+        <?php endif; ?>
       <?php else: ?>
       <p class="text-muted small mb-0">Brak historii komunikacji.</p>
       <?php endif; ?>
@@ -3271,6 +3286,20 @@ const ActivityUI = (function () {
 })();
 </script>
 <?php endif; ?>
+<!-- Cała historia komunikacji — lista z <template id="cvCommAllTpl"> (fragment bywa przeładowywany AJAX-em) -->
+<div class="modal fade" id="cvCommAllModal" tabindex="-1" aria-labelledby="cvCommAllLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header py-2">
+        <h5 class="modal-title fw-bold" id="cvCommAllLabel" style="font-size:1rem">
+          <i class="bi bi-chat-left-text me-2 text-primary" aria-hidden="true"></i>Cała historia komunikacji
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zamknij"></button>
+      </div>
+      <div class="modal-body" id="cvCommAllBody"></div>
+    </div>
+  </div>
+</div>
 <!-- Podgląd wiadomości — modal POZA panelami kartoteki, treść doładowywana
      z crm/api/comm_view.php (50 wpisów historii nie może siedzieć w stronie). -->
 <div class="modal fade" id="cvCommModal" tabindex="-1" aria-labelledby="cvCommModalLabel" aria-hidden="true">
@@ -3307,10 +3336,33 @@ const ActivityUI = (function () {
       .catch(function () { body.innerHTML = '<div class="text-danger p-3">Nie udało się pobrać treści wiadomości.</div>'; });
   }
 
+  var allEl = document.getElementById('cvCommAllModal');
+  var reopenAll = false;
+  // Po zamknięciu podglądu wracamy do listy, z której go otwarto.
+  mEl.addEventListener('hidden.bs.modal', function () {
+    if (reopenAll) { reopenAll = false; bootstrap.Modal.getOrCreateInstance(allEl).show(); }
+  });
+
   // Delegacja — historia jest przeładowywana fragmentem po akcjach AJAX.
   document.addEventListener('click', function (ev) {
+    var more = ev.target.closest('[data-cv-comm-all]');
+    if (more) {
+      var tpl = document.getElementById('cvCommAllTpl');
+      var b = document.getElementById('cvCommAllBody');
+      b.textContent = '';
+      if (tpl) b.appendChild(tpl.content.cloneNode(true));
+      bootstrap.Modal.getOrCreateInstance(allEl).show();
+      return;
+    }
     var el = ev.target.closest('.cv-comm-open');
-    if (el) open(el);
+    if (!el) return;
+    if (allEl.contains(el)) {
+      reopenAll = true;
+      allEl.addEventListener('hidden.bs.modal', function h() { allEl.removeEventListener('hidden.bs.modal', h); open(el); });
+      bootstrap.Modal.getOrCreateInstance(allEl).hide();
+      return;
+    }
+    open(el);
   });
   document.addEventListener('keydown', function (ev) {
     if (ev.key !== 'Enter' && ev.key !== ' ') return;
@@ -3320,4 +3372,8 @@ const ActivityUI = (function () {
 })();
 </script>
 
+<?php /* Zwijanie i ukrywanie paneli karty — stan per użytkownik (crm/api/cv_panels.php) */
+  require_once dirname(__DIR__, 2) . '/includes/crm_sender.php'; ?>
+<script>window.CV_PANELS_CFG = <?= json_encode(['state' => json_decode(user_pref('cv_panels', '{}'), true) ?: new stdClass(), 'csrf' => csrf_token(), 'url' => APP_URL . '/crm/api/cv_panels.php'], JSON_HEX_TAG | JSON_HEX_AMP) ?>;</script>
+<script src="<?= APP_URL ?>/assets/js/crm-panels.js?v=1" defer></script>
 <?php include __DIR__ . '/../includes/footer_crm.php'; ?>
