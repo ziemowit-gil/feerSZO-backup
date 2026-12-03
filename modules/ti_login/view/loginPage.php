@@ -9,7 +9,7 @@
  *          $formAction, $officeUrl, $pfronOn, $naborOn, $TI_BASE, $smsOn, $ssoOn, $ssoUrl.
  * Logowanie jednokrotne (2026-11-14 „pozwól już na jednokrotne albo logowanie kursanta”, $ssoOn): kadra wchodzi przyciskiem
  * na górze (mostek dydaktyk/sso_enter.php), formularz niżej jest dla uczestnika, rodzica i osoby upoważnionej. Kadra może nadal
- * wpisać w nim adres e-mail (kod SMS dla prowadzącego z umową), a Microsoft 365 dla administratorów jest w „Inne sposoby logowania”.
+ * wpisać w nim adres e-mail (kod SMS dla prowadzącego z umową); administratorzy logują się przez SSO (Microsoft 365 tylko, gdy SSO wyłączone).
  */
 $smsOn = !empty($smsOn);
 $ssoOn = !empty($ssoOn) && !empty($ssoUrl);
@@ -195,7 +195,7 @@ include dirname(__DIR__, 2) . '/ti/view/portal/_header.php';
       </div>
     </div>
     <div class="lp-office" id="lp-office" role="status" hidden>
-      Adres <?= h(TiLogin::OFFICE_DOMAIN) ?>: wpisz hasło do SZO<?= $smsOn ? ' albo zostaw puste, a dostaniesz kod SMS' : '' ?>.
+      Adres <?= h(TiLogin::OFFICE_DOMAIN) ?>: wpisz hasło do SZO<?= $smsOn ? ' albo zostaw puste, a dostaniesz kod SMS' : '' ?>.<?= $ssoOn ? ' Administratorzy logują się przez logowanie jednokrotne.' : '' ?>
     </div>
     <div class="pp-field" id="lp-pass-field">
       <label for="lp-password">Hasło <span class="lp-help" style="font-weight:400">(jeśli masz)</span></label>
@@ -213,13 +213,13 @@ include dirname(__DIR__, 2) . '/ti/view/portal/_header.php';
   </form>
 
   <?php if ($ssoOn): ?>
-  <a class="lp-alt" href="<?= h($ssoUrl) ?>"><i class="bi bi-key" aria-hidden="true"></i> Kadra: logowanie jednokrotne</a>
+  <a class="lp-alt" href="<?= h($ssoUrl) ?>"><i class="bi bi-key" aria-hidden="true"></i> Kadra i administratorzy: logowanie jednokrotne</a>
   <?php endif; ?>
 
   <details class="lp-more mt-3"<?= in_array($hint, ['rodzic', 'up'], true) ? ' open' : '' ?>>
     <summary>Inne sposoby logowania</summary>
     <ul>
-      <li><a href="<?= h($officeUrl) ?>"><i class="bi bi-microsoft" aria-hidden="true"></i> Microsoft 365 (administratorzy<?= $ssoOn ? '' : ' i kadra' ?>)</a></li>
+      <?php if (!$ssoOn): ?><li><a href="<?= h($officeUrl) ?>"><i class="bi bi-microsoft" aria-hidden="true"></i> Microsoft 365 (kadra i administratorzy)</a></li><?php endif; ?>
       <li><a href="<?= h(tiPanelUrl('kursant', 'parent.php')) ?>"><i class="bi bi-chat-dots" aria-hidden="true"></i> Rodzic lub opiekun bez hasła: kod SMS</a></li>
       <li><button type="button" class="lp-link" id="lp-key"><i class="bi bi-usb-drive" aria-hidden="true"></i> Kursant: klucz sprzętowy (najpierw wpisz login)</button>
         <div class="pp-error" id="lp-key-err" role="alert" hidden style="margin:.5rem 0 0"></div></li>
@@ -274,7 +274,7 @@ include dirname(__DIR__, 2) . '/ti/view/portal/_footer.php';
     var isOffice = k === 'office';
     office.hidden = !isOffice;   // adres @feer.org.pl: podpowiedź, ale pole hasła zostaje (hasło do SZO)
     var empty = pass.value === '';
-    submit.textContent = empty ? ((isOffice && !smsOn) ? 'Dalej: Microsoft 365' : 'Dalej') : 'Zaloguj się';
+    submit.textContent = empty ? 'Dalej' : 'Zaloguj się';
     if (k !== 'panel') { sec.hidden = true; }
     lastKind = k;
   }

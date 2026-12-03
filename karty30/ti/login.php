@@ -136,7 +136,8 @@ if ($smsOn && $_SERVER['REQUEST_METHOD'] === 'POST' && (isset($_POST['kod']) || 
         // Administratorzy (konta „tylko Microsoft 365”) — zawsze logowanie Microsoft. Pozostali z adresem @feer.org.pl:
         // hasło do SZO (niżej, completeStaff), a bez hasła kod SMS (prowadzący z umową) albo Microsoft 365, gdy SMS wyłączone.
         // Polecenie 2026-11-15 „zrób też logowanie hasłem”: logowanie jednokrotne nie działało na ti.feer.org.pl.
-        $go(TiLogin::officeUrl());
+        // 2026-12-03: administratorzy logują się do TI przez logowanie jednokrotne (SSO), gdy jest włączone.
+        $go(TiLogin::ssoEnabled() && TiLogin::ssoUrl() ? TiLogin::ssoUrl() : TiLogin::officeUrl());
     } elseif (TiLogin::throttled($login)) {
         $error = TiLogin::ERROR_THROTTLE;
     } elseif (TiLogin::isAltConsultantLogin($login)) {
