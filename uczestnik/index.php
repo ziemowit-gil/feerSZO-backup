@@ -32,6 +32,9 @@ foreach ($ti['upcoming'] as $u) { $days[(string)$u['lesson_date']][] = $u; if (c
     <p class="mb-0 mt-2">Każda osoba, z którą działamy, ma prawo wiedzieć, co o niej zapisaliśmy, i decydować, jak się z nią kontaktujemy. Zgodę możesz zmienić w każdej chwili, a my się do tego zastosujemy. Dane poprawisz sam(a), bez pisania próśb i czekania.</p>
   </details>
 <?php endif; ?>
+<?php if ($ti['accounts'] || $ti['courses']): ?>
+  <p class="pu-hello-ti mb-0 mt-2"><i class="bi bi-mortarboard me-2" aria-hidden="true"></i>Jesteś kursantem albo uczestniczysz w szkoleniu, więc ten portal łączy dla Ciebie Panel Kursanta i inne nasze panele w jeden Portal beneficjenta.</p>
+<?php endif; ?>
 </section>
 
 <?php
@@ -144,6 +147,7 @@ foreach ($tiles as [$href, $ico, $t, $sub]): ?>
 </div>
 <style>
 .pu-hello-lead { font-size:1.05rem; }
+.pu-hello-ti { padding-top:.6rem; border-top:1px solid var(--pu-line); font-weight:500; }
 .pu-hello-more summary { cursor:pointer; color:var(--pu-blue-d); font-weight:600; min-height:2.75rem; display:inline-flex; align-items:center; }
 .pu-home { display:grid; grid-template-columns:minmax(0,1fr); gap:1.25rem; align-items:start; }
 @media (min-width:1100px) { .pu-home { grid-template-columns:minmax(0,1fr) 19rem; } .pu-home-side { position:sticky; top:1rem; } }

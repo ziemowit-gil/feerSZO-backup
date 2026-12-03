@@ -52,6 +52,10 @@ if (!defined('EZD_PDF_MODAL_RENDERED') && function_exists('current_user') && cur
 if (!defined('EZD_OFFICE_PULL_MODAL_RENDERED') && function_exists('current_user') && current_user()) {
     require __DIR__ . '/ezd_office_pull_modal.php';
 }
+// Okienko „Podepnij kalendarz w dPoczcie” — raz na sesję, gdy kalendarz z chmury nie jest podpięty (modules/cloudDav/lib/DavPrompt.php).
+if (function_exists('current_user') && current_user()) {
+    try { require __DIR__ . '/dav_connect_prompt.php'; } catch (\Throwable $e) { error_log('[dav_prompt] ' . $e->getMessage()); }
+}
 ?>
 
 <?php require_once __DIR__ . '/chat_widget.php'; ?>

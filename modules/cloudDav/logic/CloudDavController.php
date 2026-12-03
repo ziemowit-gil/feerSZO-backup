@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__) . '/lib/NcLoginFlow.php';
 require_once dirname(__DIR__) . '/lib/NcDav.php';
 require_once dirname(__DIR__) . '/lib/AppleProfile.php';
+require_once dirname(__DIR__) . '/lib/DavPrompt.php';
 require_once dirname(__DIR__, 2) . '/sso_logto/logic/SsoAccounts.php';
 
 /**
@@ -133,6 +134,7 @@ final class CloudDavController
             'calHome' => $dav->calendarHome($uid), 'abHome' => $dav->addressbookHome($uid),
             'cal' => $cal, 'ab' => $ab, 'note' => $note,
         ];
+        if (($st['purpose'] ?? '') === 'dpoczta') { try { DavPrompt::markConnected($ctx['userId']); } catch (\Throwable $e) {} }
         if (function_exists('log_user_action')) {
             try { log_user_action($ctx['userId'], $ctx['userId'], 'cloud_dav_connect', 'Kalendarz i kontakty z chmury: ' . (self::purposes()[$st['purpose'] ?? '']['label'] ?? '')); } catch (\Throwable $e) {}
         }
@@ -164,6 +166,15 @@ final class CloudDavController
         $_SESSION[self::SESSION_KEY] = ['starts' => $starts];
         if (($_POST['next'] ?? '') !== 'again') $this->flash('success', 'Gotowe. Hasła nie ma już na tej stronie. Urządzenie, w którym je wpisałeś, dalej działa.');
         return Router::redirect($this->home());
+    }
+
+    /** POST /kalendarz-kontakty/podpiete — „Mam już podpięty”: okienko po zalogowaniu więcej się nie pokaże. */
+    public function dismissPrompt(): ?string
+    {
+        DavPrompt::dismiss($this->context()['userId']);
+        $this->flash('success', 'Dobrze, nie będziemy już o to pytać. Kalendarz podepniesz zawsze w „Kalendarz i kontakty z chmury”.');
+        $back = (string)($_POST['back'] ?? '');
+        return Router::redirect(preg_match('~^/(?!/)~', $back) ? rtrim(APP_URL, '/') . preg_replace('~^' . preg_quote((string)parse_url(APP_URL, PHP_URL_PATH), '~') . '~', '', $back) : rtrim(APP_URL, '/') . '/');
     }
 
     // ── pomocnicze ─────────────────────────────────────────────────────────────
