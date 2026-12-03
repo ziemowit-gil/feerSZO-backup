@@ -10,8 +10,10 @@
 require_once __DIR__ . '/auth.php';
 require_once dirname(__DIR__, 3) . '/modules/ti_student_folder/logic/studentFolder.php';
 
-$me = dyd_require();
-if (!dyd_is_staff()) { header('Location: index.php'); exit; }
+// Tryb CRM (zakładka „Ewidencja IS”, crm/ewidencja.php): profil z konta CRM zamiast sesji panelu
+$KK_CRM_ME = $KK_CRM_ME ?? null;
+$me = $KK_CRM_ME ?? dyd_require();
+if (!$KK_CRM_ME && !dyd_is_staff()) { header('Location: index.php'); exit; }
 $uid      = (int)$me['user_id'];
 $dyd_name = (string)($me['name'] ?? '');
 karty30_migrate();

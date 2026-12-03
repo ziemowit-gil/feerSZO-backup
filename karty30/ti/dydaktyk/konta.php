@@ -19,11 +19,21 @@ require_once dirname(dirname(dirname(__DIR__))) . '/modules/payment_portal/logic
 require_once dirname(dirname(dirname(__DIR__))) . '/modules/sprawdz_konto/logic/sprawdz_konto.php';
 require_once dirname(dirname(dirname(__DIR__))) . '/modules/ti_licencje/logic/tiLicencjeManager.php'; // licencje kursantów: przypisanie, forma rozliczenia
 require_once dirname(dirname(dirname(__DIR__))) . '/modules/ti_products/logic/tiProductReminders.php'; // usługi i produkty: domeny, hosting, inne + przypomnienia
+require_once dirname(__DIR__, 3) . '/includes/crm_ewidencja.php';
 
-$me       = dyd_require();
+// Karta uczestnika jest w CRM (zakładka „Ewidencja IS” kontaktu, 2026-12-04). Tryb CRM: crm/ewidencja.php i zakładka
+// ustawiają $KK_CRM_ME (profil z konta CRM) — bez sesji panelu, bez paska TI i listy. Wejście na kartę w TI (GET ?selected=,
+// ?guardian=, ?authp=) przekierowuje do kontaktu CRM; ?w_ti=1 zostawia ją w TI (kursant bez kontaktu CRM zostaje tu zawsze).
+$KK_CRM_ME = $KK_CRM_ME ?? null;
+if (!$KK_CRM_ME && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET' && empty($_GET['w_ti']) && !isset($_GET['doc_view']) && !isset($_GET['export'])
+    && (isset($_GET['selected']) || isset($_GET['guardian']) || isset($_GET['authp']))) {
+    $_kk_url = crm_ewidencja_url_from_query($_GET);
+    if ($_kk_url) { header('Location: ' . $_kk_url); exit; }
+}
+$me       = $KK_CRM_ME ?? dyd_require();
 /** Tryby panelu kursanta (k30_ti_student_accounts.simple_mode) — te same wartości co STUDENT_SIMPLE_MODES w kursant/auth.php. */
 const KK_SIMPLE_MODES = [0 => 'pełny panel (albo wg grupy uproszczonej)', 1 => 'uproszczony — tylko terminy', 2 => 'uproszczony — terminy + płatności', 3 => 'uproszczony — terminy + płatności uproszczone', 4 => 'beneficjent konsultacji — konsultacje i rozliczenia'];
-if (!dyd_is_staff()) { header('Location: index.php'); exit; }
+if (!$KK_CRM_ME && !dyd_is_staff()) { header('Location: index.php'); exit; }
 $uid      = (int)$me['user_id'];
 $dyd_name = (string)($me['name'] ?? '') ?: 'Kierownik';
 karty30_migrate();
@@ -1142,6 +1152,7 @@ $authp_list_admin  = $authp_account ? db_all(
 // renderuje) — wróć do Ogólnych zamiast pustego panelu bez aktywnej zakładki.
 if ($active_tab === 'upowaznieni' && !$authp_account) $active_tab = 'ogolne';
 
+if (!$KK_CRM_ME):
 $KP_TITLE  = 'Ewidencja Uczestników — Panel dydaktyka';
 $KP_TOPBAR = ['brand' => 'Panel dydaktyka', 'icon' => 'easel2', 'user' => $dyd_name, 'logout' => 'logout.php'];
 $KP_BODY_CLASS = 'dyd-usos ti-skin';
@@ -1151,7 +1162,7 @@ $_skin_css = __DIR__ . '/../assets/ti_skin.css';
 <link rel="stylesheet" href="../assets/ti_skin.css?v=<?= is_file($_skin_css) ? (int)filemtime($_skin_css) : 1 ?>">
 
 <?php $KIER_CUR = 'konta.php'; $KIER_LABEL = 'Ewidencja Uczestników';
-   include __DIR__ . '/_kierownik_bar.php'; ?>
+   include __DIR__ . '/_kierownik_bar.php'; endif; // !$KK_CRM_ME ?>
 
 <style>
   /* Ewidencja Uczestników — szczegóły konta w tej samej szacie co karty po lewej (ti-skin): jasny nagłówek, pasek szybkich akcji,
@@ -1236,6 +1247,7 @@ $_skin_css = __DIR__ . '/../assets/ti_skin.css';
   #detail-panel .btn:focus-visible, #detail-panel .form-control:focus, #detail-panel .form-select:focus { outline: 3px solid #1ba1e2; outline-offset: 1px; box-shadow: none; }
 </style>
 
+<?php if (!$KK_CRM_ME): ?>
 <main id="main" class="dyd-wrap">
 <div class="container-fluid py-3" style="max-width:1600px">
 
@@ -1266,6 +1278,7 @@ $_skin_css = __DIR__ . '/../assets/ti_skin.css';
 </div>
 
 <?= flash_html() ?>
+<?php endif; // !$KK_CRM_ME ?>
 
 <script>
 function printCredCard(title, rows, portalUrl){
@@ -1396,9 +1409,9 @@ function printBulk(){
 </div>
 <?php endforeach; ?>
 <?php if ($selected_acc): $sa = $selected_acc; $sa_has_ms = !empty($sa['ms_user_id']); ?>
-<a href="konta.php?last=<?= (int)$sa['id'] ?>" class="btn btn-sm btn-outline-secondary mb-3">
+<?php if (!$KK_CRM_ME): ?><a href="konta.php?last=<?= (int)$sa['id'] ?>" class="btn btn-sm btn-outline-secondary mb-3">
   <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Wróć do listy uczestników
-</a>
+</a><?php endif; ?>
 <div class="card border-0 shadow-sm mb-4" id="detail-panel">
   <div class="card-header fw-semibold d-flex align-items-center flex-wrap gap-2">
     <i class="bi bi-person-badge text-primary" aria-hidden="true"></i>
@@ -2231,7 +2244,7 @@ function printBulk(){
 </div>
 <?php endif; // selected_acc ?>
 
-<?php if (!$selected_acc): ?>
+<?php if (!$selected_acc && !$KK_CRM_ME): ?>
 <!-- ── Lista uczestników na całą szerokość: wyszukiwarka, filtry, sortowanie
      (po stronie klienta — wszystkie wiersze są już w DOM) ── -->
 <section class="card border-0 shadow-sm" aria-labelledby="ewid-h">
@@ -2332,7 +2345,7 @@ function printBulk(){
 </section>
 <?php endif; // !selected_acc ?>
 
-<?php if ($no_account): ?>
+<?php if ($no_account && !$KK_CRM_ME): ?>
 <!-- Okno: utwórz konto (poza zakładkami kartoteki) -->
 <div class="modal fade" id="createAccModal" tabindex="-1" aria-labelledby="createAccModalLabel" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
@@ -2561,7 +2574,9 @@ function tiPayAccBack() {
 })();
 </script>
 
+<?php if (!$KK_CRM_ME): ?>
 </div>
 </main>
 
 <?php include dirname(__DIR__) . '/kursant/_layout_foot.php'; ?>
+<?php endif; ?>

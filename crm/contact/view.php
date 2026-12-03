@@ -2255,6 +2255,11 @@ $case_status_cfg = crm_case_statuses();
   // Kursant (powiązany z kartoteką TI) → karta otwiera się na zakładce „Instytucja szkoleniowa”
   $_cv_is_kursant  = !$_is_tech && !empty($c360['clients']);
   $_cv_default_ti  = $_cv_is_kursant;
+  // „Ewidencja IS”: karta uczestnika z Ewidencji TI — własne konta kursanta i konta dzieci / osób pod opieką (2026-12-04)
+  require_once dirname(__DIR__, 2) . '/includes/crm_ewidencja.php';
+  $_cv_ewid_accs = [];
+  if (!$_is_tech) { try { $_cv_ewid_accs = crm_ewidencja_accounts($contact); } catch (\Throwable $e) { error_log('[crm_ewidencja] ' . $e->getMessage()); } }
+  $_cv_ewid_prof = $_cv_ewid_accs ? crm_ewidencja_profile() : null;
   $_can_link  = !empty($contact['pesel']) || !empty($contact['nip']) || !empty($contact['person_id']);
 ?>
 <div class="cv-single">
@@ -2283,6 +2288,7 @@ $case_status_cfg = crm_case_statuses();
     <ul class="nav cv-tabs cv-tabs--sticky mb-3" id="cvTabs" role="tablist">
       <?= $_tab('360', 'bi-bullseye', 'Przegląd') ?>
       <?php if ($_cv_is_kursant): ?><?= $_tab('ti', 'bi-mortarboard', 'Instytucja szkoleniowa', true, count($c360['clients']) > 1 ? count($c360['clients']) : null) ?><?php endif; ?>
+      <?php if ($_cv_ewid_accs): ?><?= $_tab('ewidencja', 'bi-person-vcard', 'Ewidencja IS') ?><?php endif; ?>
       <?= $_tab('activity', 'bi-activity', 'Aktywność', !$_cv_default_ti, count($contact['notes']) ?: null) ?>
       <?= $_tab('cases', 'bi-briefcase', 'Sprawy i oferty', false, $_n_cases_offers) ?>
       <?php if ($_contracts || $_can_link): ?><?= $_tab('contracts', 'bi-file-earmark-text', 'Umowy', false, $_contracts ? count($_contracts) : null) ?><?php endif; ?>
@@ -2456,6 +2462,7 @@ $case_status_cfg = crm_case_statuses();
       <?php include dirname(__DIR__) . '/includes/cv/tab_engage.php'; ?>
       <?php include dirname(__DIR__) . '/includes/cv/tab_360.php'; ?>
       <?php if ($_cv_is_kursant) include dirname(__DIR__) . '/includes/cv/tab_ti.php'; ?>
+      <?php if ($_cv_ewid_accs) include dirname(__DIR__) . '/includes/cv/tab_ewidencja.php'; ?>
       <?php endif; ?>
     </div><!-- /tab-content -->
 </div><!-- /cv-single -->
