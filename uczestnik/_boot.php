@@ -224,6 +224,14 @@ html.pu-hc .pu-clip-on { -webkit-mask-image:none; mask-image:none; }
 .pu-tacts .btn .bi { margin:0 !important; font-size:1.05rem; }
 .pu-tacts .pu-bt { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
 .pu-tacts form { display:inline-flex; }
+/* Karty stron (Dokumenty, Sprawy i wiadomości) */
+.pu-tabs { display:flex; flex-wrap:wrap; gap:.25rem; list-style:none; padding:0; margin:0 0 1.5rem; border-bottom:1px solid var(--pu-line); }
+.pu-tabs a { display:inline-flex; align-items:center; gap:.45rem; min-height:2.75rem; padding:.5rem 1rem; color:var(--pu-ink); text-decoration:none; font-weight:500; border-bottom:3px solid transparent; margin-bottom:-1px; }
+.pu-tabs a:hover { color:var(--pu-blue-d); }
+.pu-tabs a[aria-current="page"] { color:var(--pu-blue-d); font-weight:700; border-bottom-color:var(--pu-blue); }
+.pu-dot { display:inline-block; width:.55rem; height:.55rem; border-radius:50%; background:var(--pu-blue-d); }
+.pu-table td, .pu-table th { vertical-align:middle; padding:.7rem .8rem; }
+html.pu-hc .pu-dot { background:#FFD400; }
 /* Spokojniejsze przyciski w kartach i tabelach */
 .pu-lv .btn-outline-dark { border-color:#8A93A0; color:var(--pu-ink); background:#fff; }
 .pu-lv .btn-outline-dark:hover, .pu-lv .btn-outline-dark:focus-visible { background:#EEF3FF; border-color:var(--pu-blue-d); color:var(--pu-blue-d); }
