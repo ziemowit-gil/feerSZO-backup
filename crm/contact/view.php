@@ -2314,7 +2314,7 @@ $case_status_cfg = crm_case_statuses();
     </ul>
     <?php else:
       $_tab = function (string $key, string $icon, string $label, bool $active = false, $count = null) {
-          $c = $count !== null && $count !== '' ? ' <span class="cv-count">' . (int)$count . '</span>' : '';
+          $c = ''; // bez liczb na zakładkach (2026-12-03)
           return '<li class="nav-item" role="presentation"><button class="nav-link' . ($active ? ' active' : '') . '" id="cv-tab-' . $key . '-btn" data-bs-toggle="tab"'
                . ' data-bs-target="#cv-tab-' . $key . '" type="button" role="tab" aria-controls="cv-tab-' . $key . '" aria-selected="' . ($active ? 'true' : 'false') . '">'
                . '<i class="bi ' . $icon . '" aria-hidden="true"></i>' . $label . $c . '</button></li>';

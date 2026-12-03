@@ -255,6 +255,7 @@ body {
 .crm-navlink.active > i { color: var(--crm-primary); }
 .crm-navlink:focus-visible { outline: 2px solid var(--crm-primary); outline-offset: -2px; }
 .crm-navlink.dropdown-toggle::after { margin-left: .05rem; opacity: .45; vertical-align: .12em; }
+.crm-navlink .crm-nav-dot { display:inline-block; width:.45rem; height:.45rem; border-radius:50%; background:#B91C1C; margin-left:.1rem; align-self:flex-start; margin-top:.35rem; }
 .crm-navlink .crm-nav-badge {
   background: #E5E7EB; color: #6B7280; font-size: .65rem; font-weight: 700;
   padding: .1rem .4rem; border-radius: 10px; min-width: 18px; text-align: center; line-height: 1.3;
@@ -852,7 +853,6 @@ if ($_crm_can_write)
 $_crm_item = function (array $it) {
     $cls = 'dropdown-item' . (!empty($it['cls']) ? ' ' . $it['cls'] : '') . (str_contains($_SERVER['REQUEST_URI'] ?? '', preg_replace('/\?.*/', '', $it['path'])) ? ' active' : '');
     $html = '<a class="' . $cls . '" href="' . APP_URL . h($it['path']) . '"><i class="bi ' . h($it['icon']) . '"></i>' . h($it['label']);
-    if (!empty($it['badge'])) $html .= '<span class="badge ' . h($it['badge_cls'] ?? 'bg-secondary') . '">' . (int)$it['badge'] . '</span>';
     return $html . '</a>';
 };
 ?>
@@ -862,8 +862,9 @@ $_crm_item = function (array $it) {
     <?php foreach ($_crm_nav as $_n):
       $_act = !empty($_n['active']);
       $_badge = '';
-      if (!empty($_n['badge']))
-          $_badge = '<span class="crm-nav-badge' . (!empty($_n['badge_hot']) ? ' hot' : '') . '"' . (!empty($_n['title']) ? ' title="' . h($_n['title']) . '"' : '') . '>' . ($_n['badge'] > 999 ? '999+' : (int)$_n['badge']) . '</span>';
+      // Bez liczb w menu (2026-12-03): przy pilnych pozycjach tylko kropka z opisem dla czytników ekranu.
+      if (!empty($_n['badge']) && !empty($_n['badge_hot']))
+          $_badge = '<span class="crm-nav-dot" title="' . h($_n['title'] ?? 'Wymaga uwagi') . '"><span class="visually-hidden">' . h($_n['title'] ?? 'Wymaga uwagi') . '</span></span>';
       if (!empty($_n['path'])): ?>
     <a href="<?= APP_URL . h($_n['path']) ?>" class="crm-navlink<?= $_act ? ' active' : '' ?>"<?= $_act ? ' aria-current="page"' : '' ?>>
       <i class="bi <?= h($_n['icon']) ?>"></i><span><?= h($_n['label']) ?></span><?= $_badge ?>
