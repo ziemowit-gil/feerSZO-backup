@@ -38,8 +38,27 @@ foreach ($ti['upcoming'] as $u) { $days[(string)$u['lesson_date']][] = $u; if (c
 </section>
 
 <?php
+// Dokumenty czekające na podpis albo akceptację: okienko raz na sesję portalu (pierwszeństwo przed okienkiem kursanta)
+require_once __DIR__ . '/_sign_pending.php';
+$waitDocs = !crm_portal_is_preview() && empty($_SESSION['portal']['sign_asked']) ? portal_docs_waiting($c) : [];
+if ($waitDocs) { $_SESSION['portal']['sign_asked'] = 1; ?>
+<dialog class="pu-dialog" id="puSignDlg" aria-labelledby="puSignDlgH" aria-describedby="puSignDlgD">
+  <h2 class="h4" id="puSignDlgH"><i class="bi bi-pen me-2" aria-hidden="true"></i><?= count($waitDocs) === 1 ? 'Dokument czeka na Ciebie' : 'Dokumenty czekają na Ciebie' ?></h2>
+  <p id="puSignDlgD"><?= count($waitDocs) === 1 ? 'Jeden dokument czeka na Twój podpis albo akceptację.' : 'Kilka dokumentów czeka na Twój podpis albo akceptację.' ?> Przeczytaj go spokojnie. Podpiszesz kodem z SMS-a albo e-maila.</p>
+  <ul class="mb-3">
+    <?php foreach (array_slice($waitDocs, 0, 5) as $wd): ?>
+    <li><a href="<?= h($wd['href']) ?>"><?= h($wd['title']) ?></a> <span class="pu-muted">(<?= h($wd['type']) ?><?= $wd['due'] !== '' ? ', do ' . portal_date($wd['due']) : '' ?>)</span></li>
+    <?php endforeach; ?>
+  </ul>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-primary" href="<?= h(count($waitDocs) === 1 ? $waitDocs[0]['href'] : 'dokumenty.php') ?>" autofocus><i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i><?= count($waitDocs) === 1 ? 'Otwórz dokument' : 'Przejdź do dokumentów' ?></a>
+    <form method="dialog" class="m-0"><button class="btn btn-outline-secondary">Później</button></form>
+  </div>
+</dialog>
+<script>(function(){ var d=document.getElementById('puSignDlg'); if (d && d.showModal) { d.showModal(); } else if (d) { d.setAttribute('open',''); } })();</script>
+<?php }
 // Kursant TI: po każdym zalogowaniu propozycja przejścia do panelu kursanta (raz na sesję portalu)
-$askTi = $ti['accounts'] && !crm_portal_is_preview() && empty($_SESSION['portal']['ti_asked']);
+$askTi = !$waitDocs && $ti['accounts'] && !crm_portal_is_preview() && empty($_SESSION['portal']['ti_asked']);
 if ($askTi) $_SESSION['portal']['ti_asked'] = 1;
 if ($askTi): ?>
 <dialog class="pu-dialog" id="puTiDlg" aria-labelledby="puTiDlgH" aria-describedby="puTiDlgD">
