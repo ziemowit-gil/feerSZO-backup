@@ -737,7 +737,11 @@ $_hit = fn(string ...$frags) => (bool)array_filter($frags, fn($f) => str_contain
 $_crm_nav = [];
 
 $_crm_nav[] = ['label'=>'Pulpit', 'icon'=>'bi-grid-1x2-fill', 'path'=>'/crm/dashboard.php', 'active'=>$_hit('/crm/dashboard')];
-$_crm_nav[] = ['label'=>'Raporty', 'icon'=>'bi-bar-chart-line', 'path'=>'/crm/reports.php', 'active'=>$_hit('/crm/reports')];
+$_crm_nav[] = ['label'=>'Raporty', 'icon'=>'bi-bar-chart-line', 'active'=>$_hit('/crm/reports', '/crm/outcomes'),
+    'groups'=>[['label'=>'Analizy', 'items'=>[
+        ['label'=>'Raporty i wykresy', 'path'=>'/crm/reports.php', 'icon'=>'bi-bar-chart-line'],
+        ['label'=>'Efekty — wskaźniki rezultatu', 'path'=>'/crm/outcomes.php', 'icon'=>'bi-graph-up-arrow'],
+    ]]]];
 if (function_exists('crm_can') ? crm_can('inbox', 'read') : true)   // uprawnienie „CRM — Skrzynka”
 $_crm_nav[] = ['label'=>'Skrzynka', 'icon'=>'bi-inbox-fill', 'path'=>'/crm/inbox.php', 'active'=>$_hit('/crm/inbox'),
                'badge'=>(int)$_crm_inbox_unread, 'badge_hot'=>true, 'title'=>'Nieprzeczytane wiadomości w skrzynce'];
