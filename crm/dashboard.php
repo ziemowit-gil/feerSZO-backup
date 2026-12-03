@@ -37,6 +37,34 @@ if (!crm_can('contacts', 'read')) {
 crm_migrate();
 crm_offers_migrate();
 
+/* Pulpit ustawiany per użytkownik (2026-12-03): każdy moduł i każdy kafelek „Wymaga reakcji”
+   można ukryć w oknie „Dostosuj pulpit”. Ukryte klucze w user_pref('crm_dash_hidden'). */
+require_once dirname(__DIR__) . '/includes/crm_sender.php';
+const CRM_DASH_MODULES = [
+    'search'  => 'Wyszukiwarka',
+    'react'   => 'Wymaga reakcji (kafelki)',
+    'reports' => 'Moje raporty',
+    'acts'    => 'Moje działania — zaległe i na dziś',
+    'cases'   => 'Otwarte sprawy',
+    'quick'   => 'Szybkie akcje',
+    'hygiene' => 'Porządek w bazie',
+    'statuses'=> 'Statusy kontaktów',
+    'recent'  => 'Ostatnio zmienione kontakty',
+    'comms'   => 'Ostatnia komunikacja',
+    'stats'   => 'Stan bazy (pasek na dole)',
+];
+const CRM_DASH_TILES = ['Zaległe działania', 'Działania na dziś', 'Nieprzeczytane w skrzynce', 'Otwarte sprawy', 'Sprawy bez ruchu', 'Oferty w toku'];
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['_op'] ?? '') === 'dash_save') {
+    csrf_check();
+    $show = array_map('strval', (array)($_POST['show'] ?? []));
+    $all  = array_merge(array_keys(CRM_DASH_MODULES), array_map(fn($t) => 'tile:' . $t, CRM_DASH_TILES));
+    user_pref_set('crm_dash_hidden', implode('|', array_values(array_diff($all, $show))));
+    flash_set('success', 'Zapisano wygląd pulpitu.');
+    header('Location: ' . APP_URL . '/crm/dashboard.php'); exit;
+}
+$GLOBALS['_dash_hidden'] = array_values(array_filter(explode('|', user_pref('crm_dash_hidden', ''))));
+function crm_dash_on(string $key): bool { return !in_array($key, $GLOBALS['_dash_hidden'], true); }
+
 $PAGE_TITLE  = 'Dashboard CRM';
 $user        = current_user();
 $uid         = (int)($user['id'] ?? 0);
@@ -155,6 +183,7 @@ $recent_comms = db_all(
 function crm_dash_tile(string $href, string $icon, string $color, string $bg,
                        int|string $value, string $label, string $note = '', string $note_color = ''): void
 {
+    if (!crm_dash_on('tile:' . $label)) return;
     $zero = ($value === 0 || $value === '0');
     ?>
     <div class="col-6 col-lg">
@@ -211,10 +240,13 @@ include __DIR__ . '/includes/header_crm.php';
     </div>
   </div>
   <?php /* Przyciski „Nowy kontakt” i „Wyślij wiadomość” były tu zdublowane z paskiem u góry (menu „Nowe”) — usunięte. */ ?>
+  <button type="button" class="btn btn-crm-outline btn-sm" data-bs-toggle="modal" data-bs-target="#dashCfg">
+    <i class="bi bi-layout-wtf me-1" aria-hidden="true"></i>Dostosuj pulpit<?= $GLOBALS['_dash_hidden'] ? ' <span class="badge bg-secondary ms-1" title="Ukryte elementy">' . count($GLOBALS['_dash_hidden']) . '</span>' : '' ?>
+  </button>
 </div>
 
 <!-- ══ WYSZUKIWARKA ═════════════════════════════════════════════════════════ -->
-<div class="cs-wrap">
+<div class="cs-wrap"<?= crm_dash_on('search') ? '' : ' hidden' ?>>
   <div class="cs-box">
     <i class="bi bi-search cs-ico" aria-hidden="true"></i>
     <label class="visually-hidden" for="crmSearch">Szukaj w CRM</label>
@@ -300,6 +332,7 @@ include __DIR__ . '/includes/header_crm.php';
 </script>
 
 <!-- ══ WYMAGA REAKCJI ════════════════════════════════════════════════════════ -->
+<?php if (crm_dash_on('react')): ?>
 <h2 class="crm-sect-hd"><i class="bi bi-hand-index-thumb" aria-hidden="true"></i>Wymaga reakcji</h2>
 <div class="row g-3 mb-4">
   <?php
@@ -327,12 +360,13 @@ include __DIR__ . '/includes/header_crm.php';
       $offer_noconf ? $offer_noconf . ' bez potwierdzenia' : '', $offer_noconf ? '#B45309' : '');
   ?>
 </div>
+<?php endif; ?>
 
 <?php
   // Raporty przypięte do Pulpitu (crm/reports.php)
   require_once dirname(__DIR__) . '/includes/crm_reports.php';
   $_pinned = [];
-  try { $_pinned = crm_reports_visible(true); } catch (\Throwable $e) {}
+  if (crm_dash_on('reports')) try { $_pinned = crm_reports_visible(true); } catch (\Throwable $e) {}
   if ($_pinned):
 ?>
 <h2 class="crm-sect-hd"><i class="bi bi-bar-chart-line" aria-hidden="true"></i>Moje raporty
@@ -362,6 +396,7 @@ include __DIR__ . '/includes/header_crm.php';
   <div class="col-lg-8">
 
     <!-- Moje działania -->
+    <?php if (crm_dash_on('acts')): ?>
     <div class="crm-panel mb-3">
       <div class="crm-panel-header">
         <div class="crm-panel-title">
@@ -395,8 +430,10 @@ include __DIR__ . '/includes/header_crm.php';
       </div>
       <?php endif; ?>
     </div>
+    <?php endif; ?>
 
     <!-- Otwarte sprawy -->
+    <?php if (crm_dash_on('cases')): ?>
     <div class="crm-panel">
       <div class="crm-panel-header">
         <div class="crm-panel-title">
@@ -444,12 +481,13 @@ include __DIR__ . '/includes/header_crm.php';
       </div>
       <?php endif; ?>
     </div>
+    <?php endif; ?>
   </div>
 
   <!-- ── Prawa kolumna ─────────────────────────────────────────────────── -->
   <div class="col-lg-4">
 
-    <?php if ($can_write || $can_mailing): ?>
+    <?php if (($can_write || $can_mailing) && crm_dash_on('quick')): ?>
     <div class="crm-panel mb-3">
       <div class="crm-panel-header">
         <div class="crm-panel-title"><i class="bi bi-lightning-fill text-warning me-1"></i>Szybkie akcje</div>
@@ -490,7 +528,7 @@ include __DIR__ . '/includes/header_crm.php';
     <?php endif; ?>
 
     <!-- Porządek w bazie -->
-    <?php if ($can_write): ?>
+    <?php if ($can_write && crm_dash_on('hygiene')): ?>
     <div class="crm-panel mb-3">
       <div class="crm-panel-header">
         <div class="crm-panel-title"><i class="bi bi-tools text-muted me-1"></i>Porządek w bazie</div>
@@ -526,7 +564,7 @@ include __DIR__ . '/includes/header_crm.php';
     <?php endif; ?>
 
     <!-- Statusy kontaktów -->
-    <?php if ($status_counts): ?>
+    <?php if ($status_counts && crm_dash_on('statuses')): ?>
     <div class="crm-panel">
       <div class="crm-panel-header">
         <div class="crm-panel-title"><i class="bi bi-pie-chart text-muted me-1"></i>Statusy kontaktów</div>
@@ -559,6 +597,7 @@ include __DIR__ . '/includes/header_crm.php';
 
 <!-- ══ OSTATNIA AKTYWNOŚĆ ════════════════════════════════════════════════════ -->
 <div class="row g-3 mt-0">
+  <?php if (crm_dash_on('recent')): ?>
   <div class="col-lg-6">
     <div class="crm-panel h-100">
       <div class="crm-panel-header">
@@ -601,7 +640,9 @@ include __DIR__ . '/includes/header_crm.php';
       <?php endif; ?>
     </div>
   </div>
+  <?php endif; ?>
 
+  <?php if (crm_dash_on('comms')): ?>
   <div class="col-lg-6">
     <div class="crm-panel h-100">
       <div class="crm-panel-header">
@@ -641,12 +682,13 @@ include __DIR__ . '/includes/header_crm.php';
       <?php endif; ?>
     </div>
   </div>
+  <?php endif; ?>
 </div>
 
 <!-- ══ STAN BAZY ═════════════════════════════════════════════════════════════
      Liczby inwentarzowe. Nie mówią, co robić, więc nie zaczynają ekranu —
      ale raz na jakiś czas ktoś chce je zobaczyć. Jeden pasek, na dole. -->
-<div class="crm-stats-bar mt-3">
+<div class="crm-stats-bar mt-3"<?= crm_dash_on('stats') ? '' : ' hidden' ?>>
   <a href="<?= APP_URL ?>/crm/index.php"><strong><?= number_format((int)$stats['total'], 0, ',', ' ') ?></strong> kontaktów</a>
   <span aria-hidden="true">·</span>
   <a href="<?= APP_URL ?>/crm/index.php?type=osoba"><strong><?= $persons ?></strong> osób</a>
@@ -782,4 +824,32 @@ include __DIR__ . '/includes/header_crm.php';
 .crm-stats-up { color: #2E844A; font-weight: 600; }
 </style>
 
+
+<div class="modal fade" id="dashCfg" tabindex="-1" aria-labelledby="dashCfgH" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable"><form method="post" class="modal-content">
+    <?= csrf_field() ?><input type="hidden" name="_op" value="dash_save">
+    <div class="modal-header"><h2 class="modal-title h5" id="dashCfgH">Dostosuj pulpit</h2>
+      <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zamknij"></button></div>
+    <div class="modal-body">
+      <p class="small text-body-secondary">Zaznacz, co ma być widoczne na Twoim pulpicie. Ustawienie dotyczy tylko Twojego konta.</p>
+      <fieldset class="mb-3"><legend class="h6">Moduły</legend>
+        <?php foreach (CRM_DASH_MODULES as $k => $l): ?>
+        <div class="form-check"><input class="form-check-input" type="checkbox" name="show[]" value="<?= h($k) ?>" id="dm_<?= h($k) ?>"<?= crm_dash_on($k) ? ' checked' : '' ?>>
+          <label class="form-check-label" for="dm_<?= h($k) ?>"><?= h($l) ?></label></div>
+        <?php endforeach; ?>
+      </fieldset>
+      <fieldset><legend class="h6">Kafelki „Wymaga reakcji”</legend>
+        <?php foreach (CRM_DASH_TILES as $n => $t): ?>
+        <div class="form-check"><input class="form-check-input" type="checkbox" name="show[]" value="<?= h('tile:' . $t) ?>" id="dt_<?= $n ?>"<?= crm_dash_on('tile:' . $t) ? ' checked' : '' ?>>
+          <label class="form-check-label" for="dt_<?= $n ?>"><?= h($t) ?></label></div>
+        <?php endforeach; ?>
+      </fieldset>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-link btn-sm me-auto" onclick="this.form.querySelectorAll('input[type=checkbox]').forEach(c=>c.checked=true)">Pokaż wszystko</button>
+      <button type="button" class="btn btn-crm-outline btn-sm" data-bs-dismiss="modal">Anuluj</button>
+      <button class="btn btn-crm-primary btn-sm">Zapisz</button>
+    </div>
+  </form></div>
+</div>
 <?php include __DIR__ . '/includes/footer_crm.php'; ?>
