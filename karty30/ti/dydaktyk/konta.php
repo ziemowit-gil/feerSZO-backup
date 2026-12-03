@@ -1164,6 +1164,7 @@ $_skin_css = __DIR__ . '/../assets/ti_skin.css';
 <?php $KIER_CUR = 'konta.php'; $KIER_LABEL = 'Ewidencja Uczestników';
    include __DIR__ . '/_kierownik_bar.php'; endif; // !$KK_CRM_ME ?>
 
+<?php if (!$KK_CRM_ME): /* w CRM karta dostaje style karty kontaktu (crm/includes/cv/tab_ewidencja.php) */ ?>
 <style>
   /* Ewidencja Uczestników — szczegóły konta w tej samej szacie co karty po lewej (ti-skin): jasny nagłówek, pasek szybkich akcji,
      zakładki poziomo, a w „Ogólne” sekcje wierszami „opis | akcja” zamiast rozsypanych przycisków. */
@@ -1246,6 +1247,7 @@ $_skin_css = __DIR__ . '/../assets/ti_skin.css';
   #detail-panel .kk-sec-danger > h3 .bi { color: #a20025; }
   #detail-panel .btn:focus-visible, #detail-panel .form-control:focus, #detail-panel .form-select:focus { outline: 3px solid #1ba1e2; outline-offset: 1px; box-shadow: none; }
 </style>
+<?php endif; ?>
 
 <?php if (!$KK_CRM_ME): ?>
 <main id="main" class="dyd-wrap">

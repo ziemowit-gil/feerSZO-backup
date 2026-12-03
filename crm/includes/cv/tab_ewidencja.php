@@ -76,5 +76,32 @@ $_ew_ptab = preg_replace('/[^a-z]/', '', (string)($_GET['ptab'] ?? ''));
 .cv-ewid-zg-row > .bi { margin-top:.15rem; }
 .cv-ewid-switch { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; }
 .cv-ewid-sub { font-weight:400; }
-.cv-ewid #detail-panel { box-shadow:none !important; border:1px solid var(--crm-border, #DDE1E6) !important; }
+/* Karta z Ewidencji w szacie karty kontaktu (crm_metro.php): sekcje jak cv-panel, nagłówki jak cv-shead.
+   Zakładki (.nav-tabs), przyciski, pola i tabele dziedziczą szatę CRM — tu tylko układ sekcji. */
+.cv-ewid #detail-panel { background:transparent; border:0 !important; box-shadow:none !important; }
+.cv-ewid #detail-panel > .card-header { background:#fff; border:1px solid var(--crm-border); border-bottom:0; padding:.85rem 1.15rem !important; color:var(--crm-text); }
+.cv-ewid #detail-panel > .card-header .bi { color:var(--crm-primary) !important; }
+.cv-ewid .kk-name { font-size:1.15rem; font-weight:300; color:var(--crm-text); }
+.cv-ewid #detail-panel > .card-header .font-monospace, .cv-ewid #detail-panel > .card-header .text-body-secondary { color:#5f5f5f !important; }
+.cv-ewid .kk-akcje { background:#fff; border:1px solid var(--crm-border); border-top:1px solid var(--crm-border); padding:.6rem 1.15rem !important; margin-bottom:1rem; display:flex; flex-wrap:wrap; gap:.4rem; }
+.cv-ewid #detailTabs { padding:0 !important; margin-bottom:1rem; background:transparent; }
+.cv-ewid #detail-panel > .tab-content { padding:0 !important; }
+.cv-ewid .kk-sec { background:#fff; border:1px solid var(--crm-border); margin-bottom:1rem; padding:.35rem 1.15rem .4rem; }
+.cv-ewid .kk-sec > h3 { display:flex; align-items:center; gap:.55rem; font-size:1.15rem; font-weight:300; letter-spacing:-.01em; color:var(--crm-text); text-transform:none; margin:.6rem 0 .3rem; padding:0 0 .55rem; border:0; border-bottom:1px solid var(--crm-border); background:none; }
+.cv-ewid .kk-sec > h3 .bi { color:var(--crm-primary); font-size:1.05rem; margin:0; }
+.cv-ewid .kk-sec-danger { border-left:6px solid #c00000; }
+.cv-ewid .kk-sec-danger > h3, .cv-ewid .kk-sec-danger > h3 .bi { color:#c00000; }
+.cv-ewid .kk-row { display:flex; align-items:center; flex-wrap:wrap; gap:.5rem 1rem; padding:.65rem 0; border-top:1px solid var(--crm-border); }
+.cv-ewid .kk-sec > h3 + .kk-row { border-top:0; }
+.cv-ewid .kk-row-info { flex:1 1 260px; min-width:0; }
+.cv-ewid .kk-row-title { font-weight:600; font-size:.9rem; color:var(--crm-text); }
+.cv-ewid .kk-row-desc { font-size:.82rem; color:#5f5f5f; }
+.cv-ewid .kk-row-ctl { display:flex; align-items:center; flex-wrap:wrap; gap:.4rem; }
+.cv-ewid .kk-row-ctl form { margin:0; }
+.cv-ewid .kk-state { font-size:.66rem; font-weight:700; letter-spacing:.04em; text-transform:uppercase; padding:.2rem .45rem; border:0; }
+.cv-ewid .kk-state-on { background:var(--crm-primary); color:#fff; }
+.cv-ewid .kk-state-off { background:#f2f2f2; color:#1d1d1d; }
+.cv-ewid .tab-pane h3.h6 { font-size:1.15rem; font-weight:300; color:var(--crm-text); padding-bottom:.5rem; border-bottom:1px solid var(--crm-border); }
+.cv-ewid .tab-pane > .row { background:#fff; border:1px solid var(--crm-border); margin:0 0 1rem; padding:.6rem .4rem 1rem; }
+.cv-ewid .text-muted, .cv-ewid .text-body-secondary { color:#5f5f5f !important; }
 </style>
