@@ -140,7 +140,7 @@ include __DIR__ . '/includes/header_crm.php';
       <div class="col-12" id="acSmsBox">
         <label class="form-label fw-semibold" for="acSms">Treść SMS-a <span class="fw-normal ac-muted">(puste = krótka informacja z tytułem i linkiem do portalu)</span></label>
         <textarea class="form-control" id="acSms" name="sms_text" rows="3" maxlength="480" aria-describedby="acSmsH"><?= h((string)($old['sms_text'] ?? '')) ?></textarea>
-        <p class="form-text" id="acSmsH">Do 480 znaków (3 części SMS). SMS wychodzi między 7:00 a 22:00, później czeka do rana.</p>
+        <p class="form-text" id="acSmsH">Do 480 znaków. Z polskimi znakami SMS mieści 402 znaki, dłuższy wyjdzie bez ogonków. SMS wychodzi między 7:00 a 22:00, później czeka do rana.</p>
       </div>
     </div>
     <button class="btn btn-primary mt-2" id="acSend"><i class="bi bi-send me-1" aria-hidden="true"></i>Wyślij komunikat</button>

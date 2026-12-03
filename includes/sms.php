@@ -612,7 +612,9 @@ function _sms_send_serwersms(string $phone, string $message, string $kind = ''):
     $text   = $message;
     $fields = ['phone' => '+' . ltrim($phone, '+'), 'details' => '1'];
     if (preg_match('/[^\x00-\x7F]/', $text)) {                   // znaki spoza ASCII (np. polskie litery): UTF tylko w FULL, ECO → ASCII
-        if ($eco) $text = sms_ascii($text); else $fields['utf'] = '1';
+        // SerwerSMS przyjmuje w UTF najwyżej 402 znaki (6 części po 67), zwykłym kodowaniem 918 — dłuższy tekst idzie bez ogonków,
+        // inaczej bramka odrzuca go błędem „Wiadomość przekroczyła dozwoloną ilość znaków”
+        if ($eco || mb_strlen($text) > 402) $text = sms_ascii($text); else $fields['utf'] = '1';
     }
     $fields['text'] = $text;
     if (!$eco) $fields['sender'] = $sender;

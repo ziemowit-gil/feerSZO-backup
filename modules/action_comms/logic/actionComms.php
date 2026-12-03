@@ -94,7 +94,10 @@ function action_comms_recipients(int $action_id, string $rola = ''): array {
 
 function action_comms_default_sms(string $action_name, string $title): string {
     $org = org_setting('org_short_name') ?: (defined('ORG_NAME') ? ORG_NAME : 'Fundacja');
-    return mb_substr($org . ': nowy komunikat w działaniu „' . $action_name . '”: ' . $title . '. Przeczytasz go w Portalu beneficjenta: ' . crm_portal_url('sprawy.php?karta=komunikaty'), 0, 480);
+    // Krótko (SerwerSMS: z polskimi znakami najwyżej 402 znaki): nazwa działania i tytuł przycięte, adres zawsze w całości
+    $cut = fn(string $s, int $n) => mb_strlen($s) > $n ? rtrim(mb_substr($s, 0, $n - 1)) . '…' : $s;
+    return $org . ': nowy komunikat „' . $cut($title, 70) . '” (' . $cut($action_name, 50) . '). Przeczytasz go w Portalu beneficjenta: '
+        . crm_portal_url('sprawy.php?karta=komunikaty');
 }
 
 function action_comms_email_html(array $action, string $title, string $body, string $name): string {
