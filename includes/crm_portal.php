@@ -211,13 +211,17 @@ function crm_portal_client_ids(array $contact): array {
 }
 
 /**
- * Kartoteki CRM, za które kontakt odpowiada: relacja „rodzic” (A rodzic, B dziecko) i „opiekun” (A opiekun prawny, B pod opieką).
+ * Kartoteki CRM, za które kontakt odpowiada: relacja „rodzic”/„dziecko” i „opiekun prawny”/„pod opieką” (crm_relations, obie strony).
  * Tylko aktywne, nieanonimizowane kartoteki.
  */
 function crm_portal_ward_contacts(int $contact_id): array {
     try {
+        // Ustawiane z karty rodzica („rodzic”, „opiekun prawny”) albo z karty dziecka („dziecko”, „pod opieką”)
         return db_all("SELECT c.* FROM crm_relations r JOIN crm_contacts c ON c.id=r.contact_b_id
-                       WHERE r.contact_a_id=? AND r.relation_type IN ('rodzic','opiekun') AND c.crm_active=1 AND c.anonymized_at IS NULL", [$contact_id]);
+                       WHERE r.contact_a_id=? AND r.relation_type IN ('rodzic','opiekun') AND c.crm_active=1 AND c.anonymized_at IS NULL
+                       UNION
+                       SELECT c.* FROM crm_relations r JOIN crm_contacts c ON c.id=r.contact_a_id
+                       WHERE r.contact_b_id=? AND r.relation_type IN ('dziecko','pod_opieka') AND c.crm_active=1 AND c.anonymized_at IS NULL", [$contact_id, $contact_id]);
     } catch (\Throwable $e) { return []; }
 }
 
