@@ -202,10 +202,23 @@ function crm_portal_client_ids(array $contact): array {
     try {
         require_once __DIR__ . '/crm_beneficiary.php';
         foreach (crm_contact_beneficiaries($contact)['linked'] as $c) $ids[] = (int)$c['id'];
+        // Rodzic → dziecko, opiekun prawny → osoba pod opieką (crm_relations): portal pokazuje też ich konta kursanta
+        foreach (crm_portal_ward_contacts($cid) as $w) foreach (crm_contact_beneficiaries($w)['linked'] as $c) $ids[] = (int)$c['id'];
     } catch (\Throwable $e) {}
     $ids = array_values(array_unique(array_filter($ids)));
     if (session_status() === PHP_SESSION_ACTIVE) $_SESSION['portal_cl'] = ['cid' => $cid, 'ts' => time(), 'ids' => $ids];
     return $ids;
+}
+
+/**
+ * Kartoteki CRM, za które kontakt odpowiada: relacja „rodzic” (A rodzic, B dziecko) i „opiekun” (A opiekun prawny, B pod opieką).
+ * Tylko aktywne, nieanonimizowane kartoteki.
+ */
+function crm_portal_ward_contacts(int $contact_id): array {
+    try {
+        return db_all("SELECT c.* FROM crm_relations r JOIN crm_contacts c ON c.id=r.contact_b_id
+                       WHERE r.contact_a_id=? AND r.relation_type IN ('rodzic','opiekun') AND c.crm_active=1 AND c.anonymized_at IS NULL", [$contact_id]);
+    } catch (\Throwable $e) { return []; }
 }
 
 /** Aktywne konta panelu kursanta powiązane z kontaktem. */
@@ -213,9 +226,16 @@ function crm_portal_student_accounts(int $contact_id): array {
     $c = db_one("SELECT * FROM crm_contacts WHERE id=?", [$contact_id]);
     $ids = $c ? crm_portal_client_ids($c) : [];
     if (!$ids) return [];
+    // Blokada dostępu dziecka nie dotyczy rodzica ani opiekuna, który widzi konto dziecka
+    $ward = [];
+    try {
+        require_once __DIR__ . '/crm_beneficiary.php';
+        foreach (crm_portal_ward_contacts($contact_id) as $w) foreach (crm_contact_beneficiaries($w)['linked'] as $x) $ward[] = (int)$x['id'];
+    } catch (\Throwable $e) {}
     try {
         return db_all("SELECT a.*, k.name AS client_name FROM k30_ti_student_accounts a JOIN k30_clients k ON k.id=a.client_id
-                       WHERE a.client_id IN (" . implode(',', array_map('intval', $ids)) . ") AND a.is_active=1 AND COALESCE(a.child_access_blocked,0)=0 ORDER BY a.id");
+                       WHERE a.client_id IN (" . implode(',', array_map('intval', $ids)) . ") AND a.is_active=1
+                         AND (COALESCE(a.child_access_blocked,0)=0 OR a.client_id IN (" . implode(',', array_map('intval', $ward ?: [0])) . ")) ORDER BY a.id");
     } catch (\Throwable $e) { return []; }
 }
 

@@ -31,6 +31,7 @@ function crm_relation_types(): array
         'pracownik'   => ['a' => 'pracuje w',            'b' => 'zatrudnia',             'icon' => 'bi-person-badge',   'sym' => false],
         'wolontariusz'=> ['a' => 'wolontariusz przy',    'b' => 'ma wolontariusza',      'icon' => 'bi-heart',          'sym' => false],
         'opiekun'     => ['a' => 'opiekun prawny',       'b' => 'pod opieką',            'icon' => 'bi-people',         'sym' => false],
+        'rodzic'      => ['a' => 'rodzic',               'b' => 'dziecko',               'icon' => 'bi-person-hearts',  'sym' => false],
         'rodzina'     => ['a' => 'rodzina',              'b' => 'rodzina',               'icon' => 'bi-house-heart',    'sym' => true],
         'partner'     => ['a' => 'partner',              'b' => 'partner',               'icon' => 'bi-handshake',      'sym' => true],
         'podwykonawca'=> ['a' => 'podwykonawca',         'b' => 'zleca podwykonawstwo',  'icon' => 'bi-tools',          'sym' => false],
