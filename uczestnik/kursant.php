@@ -195,6 +195,13 @@ Już teraz sprawdzisz tu lekcje, odwołasz lub przesuniesz zajęcia, oddasz zada
 <?php endif; ?>
 
 
+<?php $puSearch = function (string $label, string $target) { ?>
+  <div class="pu-search mb-3" role="search" aria-label="<?= h($label) ?>">
+    <label class="form-label fw-semibold mb-1" for="puQ"><i class="bi bi-search me-1" aria-hidden="true"></i><?= h($label) ?></label>
+    <input class="form-control" type="search" id="puQ" data-pu-filter="<?= h($target) ?>" autocomplete="off" aria-describedby="puQn" placeholder="Wpisz tytuł, temat, kurs albo datę">
+    <p class="small pu-muted mb-0 mt-1" id="puQn" aria-live="polite"></p>
+  </div>
+<?php }; ?>
 <?php
 /** Karta lekcji z akcjami: odwołaj / przesuń / cofnij prośbę. */
 $lessonCard = function (array $l, bool $actions) use ($preview, $kid, $today, $perLesson, $self, $fileUrl) {
@@ -321,6 +328,7 @@ if ($w === 'start'): ?>
   $_SESSION['portal_ti_k'] = $kid;
   if ($_acc) {
       extract(portal_ti_env($kid, $_acc, $w === 'lekcje' ? 'lekcje' : 'zadania'));
+      if ($w === 'zadania') $puSearch('Szukaj w zadaniach i materiałach', '.kp-embed tbody tr, .kp-embed .kp-lekcje-kafle > li, .kp-embed ul[class^="kp-"] > li, .kp-embed .alt-zad-kafle > li, .kp-embed ol > li');
       echo '<div class="kp-embed">';
       ob_start();
       include dirname(__DIR__) . '/karty30/ti/kursant/' . ($w === 'lekcje' ? '_tab_lekcje.php' : '_alt_zadania.php');
@@ -332,9 +340,10 @@ if ($w === 'start'): ?>
 <?php else: /* materialy */
   $byCourse = [];
   foreach ($materials as $m) $byCourse[(string)$m['course_name']][] = $m;
-  if (!$materials): ?><p class="pu-muted">Prowadzący nie dodali jeszcze materiałów.</p><?php endif; ?>
+  if (!$materials): ?><p class="pu-muted">Prowadzący nie dodali jeszcze materiałów.</p><?php else: $puSearch('Szukaj w materiałach', '#puMat li.pu-card'); endif; ?>
+  <div id="puMat">
   <?php foreach ($byCourse as $course => $list): $hid = 'm' . substr(md5($course), 0, 8); ?>
-  <section class="mb-4" aria-labelledby="<?= $hid ?>"><h2 class="h5" id="<?= $hid ?>"><?= h($course) ?></h2>
+  <section class="mb-4" data-pu-group aria-labelledby="<?= $hid ?>"><h2 class="h5" id="<?= $hid ?>"><?= h($course) ?></h2>
     <ul class="list-unstyled">
     <?php foreach ($list as $m): $url = trim((string)$m['url']); ?>
       <li class="pu-card mb-2"><div class="d-flex gap-3 align-items-start">
@@ -349,5 +358,6 @@ if ($w === 'start'): ?>
     </ul>
   </section>
   <?php endforeach; ?>
+  </div>
 <?php endif; ?>
 <?php portal_page_end();

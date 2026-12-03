@@ -264,6 +264,19 @@ function portal_page_end(): void {
     dlg.querySelectorAll('[data-pu-close]').forEach(function(x){ x.addEventListener('click',function(){ dlg.close(); }); });
     dlg.addEventListener('click',function(e){ if(e.target===dlg) dlg.close(); });   // klik w tło
   });
+  // Wyszukiwarka na liście (data-pu-filter = selektor pozycji): bez wielkości liter i polskich znaków; liczba wyników w aria-live;
+  // pusta sekcja (data-pu-group) chowa się razem z nagłówkiem; Esc czyści pole
+  var norm=function(t){ return (t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ł/g,'l'); };
+  document.querySelectorAll('input[data-pu-filter]').forEach(function(inp){
+    var sel=inp.getAttribute('data-pu-filter'), out=document.getElementById(inp.getAttribute('aria-describedby')), t=null;
+    var items=function(){ return Array.prototype.filter.call(document.querySelectorAll(sel), function(el){ return !el.closest('nav') && !el.closest('.pu-search') && !el.querySelector('table'); }); };
+    function run(){ var q=norm(inp.value.trim()), n=0, all=items();
+      all.forEach(function(el){ var ok=!q || norm(el.textContent).indexOf(q)>-1; el.hidden=!ok; if(ok) n++; });
+      document.querySelectorAll('[data-pu-group]').forEach(function(g){ var vis=Array.prototype.some.call(g.querySelectorAll(sel), function(el){ return !el.hidden; }); g.hidden=!!q && !vis; });
+      if(out) out.textContent = q ? (n ? 'Znaleziono: ' + n : 'Nic nie pasuje. Spróbuj innego słowa.') : ''; }
+    inp.addEventListener('input', function(){ clearTimeout(t); t=setTimeout(run, 150); });
+    inp.addEventListener('keydown', function(e){ if(e.key==='Escape' && inp.value){ e.preventDefault(); inp.value=''; run(); } });
+  });
   // Pola wymagane: dopisek dla czytników
   document.querySelectorAll('main input[required], main textarea[required], main select[required]').forEach(function(f){ f.setAttribute('aria-required','true'); });
 })();
