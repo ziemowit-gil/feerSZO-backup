@@ -227,30 +227,45 @@ $lessonCard = function (array $l, bool $actions) use ($preview, $kid, $today, $p
       <form method="post" class="mt-2"><?= portal_csrf_field() ?><input type="hidden" name="op" value="uncancel"><input type="hidden" name="k" value="<?= $kid ?>"><input type="hidden" name="session_id" value="<?= $id ?>">
         <button class="btn btn-outline-dark"<?= $preview ? ' disabled' : '' ?>><i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Cofnij prośbę o odwołanie</button></form>
       <?php elseif ($planned): ?>
-      <div class="d-flex flex-wrap gap-2 align-items-start">
-        <details><summary><i class="bi bi-x-circle" aria-hidden="true"></i>Odwołaj<span class="visually-hidden"> zajęcia <?= h($l['course_name'] . ', ' . portal_date($l['lesson_date'])) ?></span></summary>
-          <form method="post"><?= portal_csrf_field() ?><input type="hidden" name="op" value="cancel"><input type="hidden" name="k" value="<?= $kid ?>"><input type="hidden" name="session_id" value="<?= $id ?>">
-            <label class="form-label fw-semibold" for="cr<?= $id ?>">Dlaczego nie możesz przyjść?</label>
-            <textarea class="form-control" id="cr<?= $id ?>" name="reason" rows="2" required aria-describedby="cd<?= $id ?>"></textarea>
-            <p class="form-text" id="cd<?= $id ?>">Prośba trafi do prowadzącego. Gdy ją potwierdzi, te zajęcia nie wliczą się do opłat.</p>
-            <button class="btn btn-primary"<?= $preview ? ' disabled' : '' ?>>Wyślij prośbę o odwołanie</button></form>
-        </details>
-        <?php if (!$l['resch']): ?>
-        <details><summary><i class="bi bi-calendar2-range" aria-hidden="true"></i>Przesuń<span class="visually-hidden"> zajęcia <?= h($l['course_name'] . ', ' . portal_date($l['lesson_date'])) ?></span></summary>
-          <form method="post"><?= portal_csrf_field() ?><input type="hidden" name="op" value="move"><input type="hidden" name="k" value="<?= $kid ?>"><input type="hidden" name="session_id" value="<?= $id ?>">
-            <fieldset><legend class="fs-6 fw-semibold">Zaproponuj nowy termin</legend>
-            <div class="row g-2">
-              <div class="col-sm-5"><label class="form-label" for="md<?= $id ?>">Dzień</label><input class="form-control" type="date" id="md<?= $id ?>" name="lesson_date" min="<?= $today ?>" value="<?= h($l['lesson_date']) ?>" required></div>
-              <div class="col-6 col-sm-3"><label class="form-label" for="mf<?= $id ?>">Od</label><input class="form-control" type="time" id="mf<?= $id ?>" name="time_from" value="<?= h(substr((string)$l['time_from'], 0, 5)) ?>"></div>
-              <div class="col-6 col-sm-3"><label class="form-label" for="mt<?= $id ?>">Do</label><input class="form-control" type="time" id="mt<?= $id ?>" name="time_to" value="<?= h(substr((string)$l['time_to'], 0, 5)) ?>"></div>
-            </div></fieldset>
-            <label class="form-label mt-2" for="mr<?= $id ?>">Wiadomość do prowadzącego (nieobowiązkowa)</label>
-            <textarea class="form-control" id="mr<?= $id ?>" name="reason" rows="2"></textarea>
-            <p class="form-text">Termin zmieni się dopiero, gdy prowadzący się zgodzi.</p>
-            <button class="btn btn-primary"<?= $preview ? ' disabled' : '' ?>>Wyślij propozycję</button></form>
-        </details>
-        <?php endif; ?>
+      <?php $lbl = $l['course_name'] . ', ' . portal_date($l['lesson_date']) . ($hours !== '' ? ', ' . $hours : ''); ?>
+      <div class="d-flex flex-wrap gap-2 mt-2">
+        <button type="button" class="btn btn-outline-dark" data-pu-dialog="dc<?= $id ?>" aria-haspopup="dialog"><i class="bi bi-x-circle me-1" aria-hidden="true"></i>Odwołaj<span class="visually-hidden"> zajęcia <?= h($lbl) ?></span></button>
+        <?php if (!$l['resch']): ?><button type="button" class="btn btn-outline-dark" data-pu-dialog="dm<?= $id ?>" aria-haspopup="dialog"><i class="bi bi-calendar2-range me-1" aria-hidden="true"></i>Przesuń<span class="visually-hidden"> zajęcia <?= h($lbl) ?></span></button><?php endif; ?>
       </div>
+      <dialog class="pu-dialog" id="dc<?= $id ?>" aria-labelledby="dch<?= $id ?>" aria-describedby="dcd<?= $id ?>">
+        <form method="post"><?= portal_csrf_field() ?><input type="hidden" name="op" value="cancel"><input type="hidden" name="k" value="<?= $kid ?>"><input type="hidden" name="session_id" value="<?= $id ?>">
+          <h2 class="h4" id="dch<?= $id ?>">Odwołaj zajęcia</h2>
+          <p class="fw-semibold mb-1"><?= h($lbl) ?></p>
+          <p id="dcd<?= $id ?>">Prośba trafi do prowadzącego. Gdy ją potwierdzi, te zajęcia nie wliczą się do opłat.</p>
+          <label class="form-label fw-semibold" for="cr<?= $id ?>">Dlaczego nie możesz przyjść? <span class="pu-muted fw-normal">(wymagane)</span></label>
+          <textarea class="form-control" id="cr<?= $id ?>" name="reason" rows="3" required></textarea>
+          <div class="d-flex flex-wrap gap-2 mt-3">
+            <button class="btn btn-primary"<?= $preview ? ' disabled' : '' ?>>Wyślij prośbę o odwołanie</button>
+            <button type="button" class="btn btn-outline-dark" data-pu-close>Anuluj</button>
+          </div>
+        </form>
+      </dialog>
+      <?php if (!$l['resch']): ?>
+      <dialog class="pu-dialog" id="dm<?= $id ?>" aria-labelledby="dmh<?= $id ?>" aria-describedby="dmd<?= $id ?>">
+        <form method="post"><?= portal_csrf_field() ?><input type="hidden" name="op" value="move"><input type="hidden" name="k" value="<?= $kid ?>"><input type="hidden" name="session_id" value="<?= $id ?>">
+          <h2 class="h4" id="dmh<?= $id ?>">Przesuń zajęcia</h2>
+          <p class="fw-semibold mb-1"><?= h($lbl) ?></p>
+          <p id="dmd<?= $id ?>">Zaproponuj nowy termin. Zajęcia przesuną się dopiero, gdy prowadzący się zgodzi.</p>
+          <fieldset><legend class="fs-6 fw-semibold">Nowy termin</legend>
+          <div class="row g-2">
+            <div class="col-sm-6"><label class="form-label" for="md<?= $id ?>">Dzień <span class="pu-muted">(wymagane)</span></label><input class="form-control" type="date" id="md<?= $id ?>" name="lesson_date" min="<?= $today ?>" value="<?= h($l['lesson_date']) ?>" required></div>
+            <div class="col-6 col-sm-3"><label class="form-label" for="mf<?= $id ?>">Od</label><input class="form-control" type="time" id="mf<?= $id ?>" name="time_from" value="<?= h(substr((string)$l['time_from'], 0, 5)) ?>"></div>
+            <div class="col-6 col-sm-3"><label class="form-label" for="mt<?= $id ?>">Do</label><input class="form-control" type="time" id="mt<?= $id ?>" name="time_to" value="<?= h(substr((string)$l['time_to'], 0, 5)) ?>"></div>
+          </div></fieldset>
+          <label class="form-label mt-2" for="mr<?= $id ?>">Wiadomość do prowadzącego (nieobowiązkowa)</label>
+          <textarea class="form-control" id="mr<?= $id ?>" name="reason" rows="2"></textarea>
+          <div class="d-flex flex-wrap gap-2 mt-3">
+            <button class="btn btn-primary"<?= $preview ? ' disabled' : '' ?>>Wyślij propozycję</button>
+            <button type="button" class="btn btn-outline-dark" data-pu-close>Anuluj</button>
+          </div>
+        </form>
+      </dialog>
+      <?php endif; ?>
       <?php endif; ?>
     <?php endif; ?>
   </article>

@@ -138,7 +138,7 @@ main:focus, main:focus-visible { outline:none !important; }
 .pu-intro { background:#fff; border-left:4px solid var(--pu-focus); border-radius:0 12px 12px 0; padding:1.1rem 1.35rem; }
 .pu-intro p { max-width:46rem; }
 .pu-intro-lead { font-size:1.1rem; }
-.pu-dialog { border:0; border-radius:14px; padding:1.5rem 1.6rem; max-width:32rem; width:calc(100% - 2rem); box-shadow:0 20px 50px rgba(0,0,0,.3); color:var(--pu-ink); }
+.pu-dialog { border:0; border-radius:14px; padding:1.5rem 1.6rem; max-width:36rem; width:calc(100% - 2rem); box-shadow:0 20px 50px rgba(0,0,0,.3); color:var(--pu-ink); }
 .pu-dialog::backdrop { background:rgba(17,24,39,.55); }
 html.pu-hc .pu-dialog { background:#000; color:#FFD400; border:2px solid #FFD400; }
 html.pu-hc .pu-intro { background:#000 !important; color:#FFD400 !important; border-color:#FFD400 !important; }
@@ -254,6 +254,16 @@ function portal_page_end(): void {
   var err=document.querySelector('#pu-live .alert-danger, .alert-danger[role="alert"]');
   if(err){ err.setAttribute('tabindex','-1'); err.focus(); }
   else if(document.referrer && document.referrer.indexOf(location.host)>-1 && !location.hash){ var h=document.getElementById('pu-h1'); h&&h.focus({preventScroll:true}); }
+  // Okna dialogowe (natywny <dialog>, WCAG 2.2): przycisk z data-pu-dialog otwiera okno modalnie (fokus w oknie,
+  // tło niedostępne), Esc lub „Anuluj” zamyka, fokus wraca na przycisk, który otworzył okno
+  document.querySelectorAll('[data-pu-dialog]').forEach(function(b){
+    var dlg=document.getElementById(b.getAttribute('data-pu-dialog')); if(!dlg||!dlg.showModal) return;
+    b.setAttribute('aria-controls', dlg.id);
+    b.addEventListener('click',function(){ dlg.showModal(); var f=dlg.querySelector('textarea, input:not([type=hidden]), select'); f&&f.focus(); });
+    dlg.addEventListener('close',function(){ b.focus(); });
+    dlg.querySelectorAll('[data-pu-close]').forEach(function(x){ x.addEventListener('click',function(){ dlg.close(); }); });
+    dlg.addEventListener('click',function(e){ if(e.target===dlg) dlg.close(); });   // klik w tło
+  });
   // Pola wymagane: dopisek dla czytników
   document.querySelectorAll('main input[required], main textarea[required], main select[required]').forEach(function(f){ f.setAttribute('aria-required','true'); });
 })();
