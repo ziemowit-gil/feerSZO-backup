@@ -20,7 +20,6 @@ $_lpTiles = [TiLogin::STUDENT => '#0f6fa8', TiLogin::PARENT => '#00a300', TiLogi
 <?php
 // Portal beneficjenta (CRM) — ta strona jest wspólnym logowaniem dla uczestników wszystkich działań, nie tylko TI
 $_lpPortal = (string)(db_one("SELECT value FROM settings WHERE key_='crm_portal_enabled'")['value'] ?? '') === '1';
-$_lpPortalMail = rtrim(APP_URL, '/') . '/uczestnik/login.php?email=1';
 ?>
 <html lang="pl">
 <head>
@@ -96,23 +95,17 @@ $_lpPortalMail = rtrim(APP_URL, '/') . '/uczestnik/login.php?email=1';
             background: #1e6dff; border: 2px solid #1e6dff; color: #fff !important; font-size: 1.2rem; font-weight: 700; text-decoration: none; }
   .lp-sso:hover { background: #1559e0; border-color: #1559e0; }
   .lp-sso-h { text-align: center; }
-  .lp-benef { background: #EEF3FF; border-radius: 8px; padding: 1rem 1.1rem; margin-bottom: .4rem; color: #1D1D1A; }
-  /* 2026-11-30 („logowanie i TI w stylu jak biurko”): zdjęcie biurka z ciemną nakładką, białe logo i pasek na zdjęciu,
-     treść na białej karcie z zaokrągleniem i cieniem — jak biurko.feer.org.pl. Fokus na ciemnym tle żółty (#ffd400). */
-  body.pp { background: linear-gradient(rgba(8,12,30,.55), rgba(8,12,30,.72)), #0b1026 url("<?= h($_lpBase) ?>/assets/img/desk-bg.jpg") center / cover fixed; }
-  .pp-top { background: transparent; border-bottom: 0; }
-  .pp-top-in { min-height: 88px; }
-  .pp-brand, .pp-brand .pp-title { color: #fff !important; }
-  .pp-brand img { height: 48px; }
-  .pp-title-sep { background: rgba(255,255,255,.55); }
-  .pp-top-link, .pp-a11y-menu > summary { color: #fff !important; border-radius: 8px; }
-  .pp-top-link:hover, .pp-a11y-menu > summary:hover, .pp-a11y-menu[open] > summary { background: rgba(255,255,255,.16); }
-  .pp-btn-acc, .pp-btn-log { border-radius: 8px; }
-  .pp-btn-acc { background: #1e6dff; border-color: #1e6dff; } .pp-btn-acc:hover { background: #1559e0; border-color: #1559e0; }
-  .pp-btn-log { background: rgba(255,255,255,.14); color: #fff !important; border-color: #fff; } .pp-btn-log:hover { background: rgba(255,255,255,.26); }
-  .pp-a11y-pop { border-radius: 12px; border-color: #fff; box-shadow: 0 14px 34px rgba(0,0,0,.4); }
-  .pp-top :focus-visible, .pp-foot-links a:focus-visible { outline: 3px solid #ffd400 !important; outline-offset: 2px; }
-  #pp-main { border-radius: 12px; box-shadow: 0 14px 34px rgba(0,0,0,.4); }
+  /* 2026-12-03 („zmień layout, uprość logowanie”): jasne tło bez zdjęcia, jedna wąska karta, jeden formularz. */
+  body.pp { background: #F3F5F8; }
+  .pp-top { background: #fff; border-bottom: 1px solid #D9DDE3; }
+  #pp-main { border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.08); border: 1px solid #D9DDE3; max-width: 32rem !important; margin-left: auto; margin-right: auto; }
+  .lp-one .pp-h1 { font-size: 1.75rem; }
+  .lp-help { color: #4B5563; }
+  .lp-alt { display: block; margin: 1.1rem 0 0; text-align: center; font-weight: 600; }
+  .lp-note { font-size: .9rem; color: #4B5563; margin: 1.25rem 0 0; }
+  .lp-more summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+  .lp-more li { margin: .35rem 0; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
   .lp-one .pp-input, .lp-pass-btn, .lp-ms, .lp-sso, .lp-one .pp-submit, .pp-error, .pp-ok, .lp-sms, .lp-office, .lp-imp, .lp-more a, .lp-more button.lp-link, .lp-tile { border-radius: 8px !important; }
   .lp-pass-btn { right: 3px; top: 3px; bottom: 3px; }
   .pp-foot-links a { color: #e2e8f0; } .pp-foot-links a:hover { color: #fff; }
@@ -124,7 +117,7 @@ $_lpPortalMail = rtrim(APP_URL, '/') . '/uczestnik/login.php?email=1';
 <body class="pp">
 <?php
 $ppTitle = $_lpPortal ? 'Portal beneficjenta' : 'Panel kursanta / dydaktyka';   // nazwa wg polecenia 2026-11-14 „Panel TI = Panel kursanta / dydaktyka”
- $ppOrg = $_lpOrg; $ppCrumb = 'Logowanie'; $ppLogo = $_lpBase . '/assets/img/feer-logo-white.png'; $ppLoginUrl = $formAction; $ppAccount = null;
+ $ppOrg = $_lpOrg; $ppCrumb = 'Logowanie'; $ppLogo = $_lpBase . '/assets/img/feer-logo-white.png'; $ppLoginUrl = $formAction; $ppAccount = null; $ppHideAuth = true;
 include dirname(__DIR__, 2) . '/ti/view/portal/_header.php';
 ?>
 <main id="pp-main" class="pp-wrap" tabindex="-1">
@@ -173,35 +166,17 @@ include dirname(__DIR__, 2) . '/ti/view/portal/_header.php';
 <?php else: ?>
   <div class="lp-one">
   <h1 class="pp-h1">Zaloguj się</h1>
-  <p class="lp-lead"><?= $_lpPortal ? 'Jedno logowanie dla uczestników wszystkich działań fundacji, kursantów i kadry.' : '' ?> <?= $ssoOn ? 'Kadra wchodzi przez logowanie jednokrotne. Uczestnik, rodzic i osoba upoważniona wpisują swój login.'
-                                 : 'Wpisz login, a rozpoznamy, do którego panelu należy.' ?></p>
+  <p class="lp-lead"><?= $_lpPortal ? 'Portal beneficjenta, panel kursanta i panel kadry: jedno logowanie.' : 'Panel kursanta i dydaktyka: jedno logowanie.' ?></p>
   <?php if ($error): ?><div class="pp-error" role="alert" id="lp-err"><?= h($error) ?></div><?php endif; ?>
   <?php if (!$error && $notice): ?><div class="pp-ok" role="status"><?= h($notice) ?></div><?php endif; ?>
-  <?php if ($_lpPortal): ?>
-  <div class="lp-benef">
-    <p class="mb-0"><strong>Uczestnik naszych działań?</strong> Wpisz niżej swój adres e-mail i zostaw hasło puste, a wyślemy kod do portalu beneficjenta.
-      Kursant wpisuje swój login. <a href="<?= h($_lpPortalMail) ?>">Inny sposób: logowanie kodem z e-maila</a></p>
-  </div>
-  <?php endif; ?>
-  <?php if ($ssoOn): ?>
-  <a class="lp-sso" href="<?= h($ssoUrl) ?>" aria-describedby="lp-sso-h"><i class="bi bi-key" aria-hidden="true"></i> Zaloguj przez logowanie jednokrotne</a>
-  <p class="lp-help lp-sso-h" id="lp-sso-h">Prowadzący, konsultant i kierownik. Na następnej stronie wpisz adres e-mail albo login z kreską dolną, np. jan_kowalski.</p>
-  <div class="lp-or">albo login uczestnika</div>
-  <?php endif; ?>
-  <?php if ($smsOn): ?>
-  <div class="lp-sms"><?= $ssoOn ? 'Uczestnik wpisuje sam login i dostaje kod SMS.'
-                                 : 'Uczestnik i prowadzący z umową wpisują sam login (prowadzący: adres e-mail) i dostają kod SMS.' ?>
-    Rodzic, opiekun i osoba upoważniona wpisują hasło.</div>
-  <?php endif; ?>
-  <form method="post" action="<?= h($formAction) ?>" autocomplete="on" id="lp-form">
+  <form method="post" action="<?= h($formAction) ?>" autocomplete="on" id="lp-form" novalidate>
     <div class="pp-field">
-      <label for="lp-login"><?= ($ssoOn && !$_lpPortal) ? 'Login' : 'Login lub e-mail' ?></label>
+      <label for="lp-login">Login lub adres e-mail</label>
       <div class="lp-row">
         <div>
-          <input type="text" class="pp-input" id="lp-login" name="login" value="<?= h($login) ?>" required autocomplete="username"
-                 autocapitalize="none" spellcheck="false"<?= $ssoOn ? '' : ' autofocus' ?> aria-describedby="lp-login-h<?= $error ? ' lp-err' : '' ?>"<?= $error ? ' aria-invalid="true"' : '' ?>>
-          <p id="lp-login-h" class="lp-help">Uczestnik: np. <span class="font-monospace">j.kowalski</span> albo <span class="font-monospace">k1234</span>.
-            Rodzic: login z końcówką <span class="font-monospace">-r</span>. Kadra: adres e-mail i hasło do SZO.</p>
+          <input type="text" class="pp-input" id="lp-login" name="login" value="<?= h($login) ?>" required aria-required="true" autocomplete="username"
+                 autocapitalize="none" spellcheck="false" autofocus aria-describedby="lp-login-h<?= $error ? ' lp-err' : '' ?>"<?= $error ? ' aria-invalid="true"' : '' ?>>
+          <p id="lp-login-h" class="lp-help"><?= $_lpPortal ? 'Login z panelu kursanta albo adres e-mail, który podajesz w fundacji.' : 'Login z panelu kursanta albo adres e-mail kadry.' ?></p>
         </div>
         <div class="lp-sec" id="lp-sec" hidden aria-live="polite">
           <div class="lp-sec-img" id="lp-sec-img" aria-hidden="true"></div>
@@ -210,75 +185,43 @@ include dirname(__DIR__, 2) . '/ti/view/portal/_header.php';
       </div>
     </div>
     <div class="lp-office" id="lp-office" role="status" hidden>
-      <?php if ($smsOn): ?>
-      Adres <?= h(TiLogin::OFFICE_DOMAIN) ?>: wpisz hasło do SZO albo zostaw pole puste, a prowadzący z umową dostanie kod SMS. Administratora przeniesiemy do logowania Microsoft 365.
-      <?php else: ?>
-      Adres <?= h(TiLogin::OFFICE_DOMAIN) ?>: wpisz hasło do SZO. Bez hasła przeniesiemy Cię do logowania Microsoft 365.
-      <?php endif; ?>
+      Adres <?= h(TiLogin::OFFICE_DOMAIN) ?>: wpisz hasło do SZO<?= $smsOn ? ' albo zostaw puste, a dostaniesz kod SMS' : '' ?>.
     </div>
     <div class="pp-field" id="lp-pass-field">
-      <label for="lp-password">Hasło</label>
+      <label for="lp-password">Hasło <span class="lp-help" style="font-weight:400">(jeśli masz)</span></label>
       <div class="lp-pass">
         <input type="password" class="pp-input" id="lp-password" name="password" autocomplete="current-password" aria-describedby="lp-pass-h">
         <button type="button" class="lp-pass-btn" id="lp-pass-btn" aria-label="Pokaż hasło" aria-pressed="false" aria-controls="lp-password">
           <i class="bi bi-eye" aria-hidden="true"></i>
         </button>
       </div>
-      <?php if ($smsOn): ?>
-      <p id="lp-pass-h" class="lp-help"><?= $ssoOn ? 'Uczestnik zostawia to pole puste' : 'Uczestnik i prowadzący z umową zostawiają to pole puste' ?>, kod przyjdzie SMS-em.</p>
-      <?php else: ?>
-      <p id="lp-pass-h" class="lp-help">Pierwsze logowanie uczestnika: zostaw to pole puste, kod przyjdzie SMS-em. Kadra po haśle poda kod z aplikacji.</p>
-      <?php endif; ?>
+      <p id="lp-pass-h" class="lp-help">Bez hasła wyślemy Ci kod<?= $smsOn ? ' SMS-em albo e-mailem' : ' e-mailem' ?>.</p>
     </div>
     <div class="lp-actions">
-      <button type="submit" class="pp-submit" id="lp-submit"><?= $smsOn ? 'Wyślij kod SMS' : 'Zaloguj się' ?></button>
+      <button type="submit" class="pp-submit" id="lp-submit">Dalej</button>
     </div>
   </form>
 
-  <?php if (!$ssoOn): ?>
-  <div class="lp-or">albo</div>
-  <a class="lp-ms" href="<?= h($officeUrl) ?>"><i class="bi bi-microsoft" aria-hidden="true"></i> <?= $smsOn ? 'Administratorzy: Microsoft 365' : 'Kadra ' . h(TiLogin::OFFICE_DOMAIN) . ': Microsoft 365' ?></a>
+  <?php if ($ssoOn): ?>
+  <a class="lp-alt" href="<?= h($ssoUrl) ?>"><i class="bi bi-key" aria-hidden="true"></i> Kadra: logowanie jednokrotne</a>
   <?php endif; ?>
 
-  <details class="lp-more">
-    <summary>Jak wygląda login</summary>
-    <ul class="lp-kinds2">
-      <li>Uczestnik: login z SMS-a albo z wydruku, np. <code>j.kowalski</code> albo <code>k1234</code> (konsultacje), albo własny alias.</li>
-      <li>Rodzic lub opiekun: login rodzica, np. <code>j.kowalski-r</code>.</li>
-      <li>Osoba upoważniona: login od uczestnika, np. <code>a.nowak-up</code>.</li>
-      <?php if ($ssoOn): ?>
-      <li>Kadra (prowadzący, konsultant, kierownik): logowanie jednokrotne, czyli adres e-mail albo login z kreską dolną, np. <code>jan_kowalski</code>.
-        Kreska dolna zastępuje kropkę z adresu, bo login w logowaniu jednokrotnym nie może mieć kropki. Możesz też wpisać tu adres e-mail i hasło do SZO.<?= $smsOn ? ' Prowadzący z umową bez hasła dostanie kod SMS.' : '' ?></li>
-      <?php else: ?>
-      <li>Kadra (prowadzący, konsultant, kierownik): adres e-mail i hasło do SZO.<?= $smsOn ? ' Prowadzący z umową bez hasła dostaje kod SMS.' : '' ?> Administratorzy logują się przez Microsoft 365.</li>
-      <?php endif; ?>
-    </ul>
-  </details>
-
-  <details class="lp-more"<?= in_array($hint, ['rodzic', 'up'], true) ? ' open' : '' ?>>
+  <details class="lp-more mt-3"<?= in_array($hint, ['rodzic', 'up'], true) ? ' open' : '' ?>>
     <summary>Inne sposoby logowania</summary>
     <ul>
-      <?php if ($ssoOn): ?>
-      <li><a href="<?= h($officeUrl) ?>"><i class="bi bi-microsoft" aria-hidden="true"></i> Administratorzy: Microsoft 365</a></li>
-      <?php endif; ?>
-      <li><a href="<?= h(tiPanelUrl('kursant', 'parent.php')) ?>"><i class="bi bi-chat-dots" aria-hidden="true"></i> Rodzic lub opiekun bez hasła: kod SMS na telefon opiekuna</a></li>
-      <li><button type="button" class="lp-link" id="lp-key"><i class="bi bi-usb-drive" aria-hidden="true"></i> Uczestnik: klucz sprzętowy (najpierw wpisz login)</button>
+      <li><a href="<?= h($officeUrl) ?>"><i class="bi bi-microsoft" aria-hidden="true"></i> Microsoft 365 (administratorzy<?= $ssoOn ? '' : ' i kadra' ?>)</a></li>
+      <li><a href="<?= h(tiPanelUrl('kursant', 'parent.php')) ?>"><i class="bi bi-chat-dots" aria-hidden="true"></i> Rodzic lub opiekun bez hasła: kod SMS</a></li>
+      <li><button type="button" class="lp-link" id="lp-key"><i class="bi bi-usb-drive" aria-hidden="true"></i> Kursant: klucz sprzętowy (najpierw wpisz login)</button>
         <div class="pp-error" id="lp-key-err" role="alert" hidden style="margin:.5rem 0 0"></div></li>
       <?php if ($pfronOn): ?>
-      <li><a href="<?= h(tiPanelUrl('kursant', 'pfron.php')) ?>"><i class="bi bi-shield-lock" aria-hidden="true"></i> Rozliczenia PFRON (Aktywny Samorząd): numer umowy i telefon</a></li>
+      <li><a href="<?= h(tiPanelUrl('kursant', 'pfron.php')) ?>"><i class="bi bi-shield-lock" aria-hidden="true"></i> Rozliczenia PFRON: numer umowy i telefon</a></li>
       <?php endif; ?>
       <li><a href="/nabor/logowanie"><i class="bi bi-person-badge" aria-hidden="true"></i> Kandydat na zajęcia: konto kandydata</a></li>
     </ul>
   </details>
 
-  <div class="lp-imp" role="note" aria-labelledby="lp-imp-h">
-    <p class="lp-imp-h" id="lp-imp-h">Ważne</p>
-    <p>Po wpisaniu loginu uczestnik widzi swój obrazek. Gdy widzisz inny, nie wpisuj hasła.</p>
-    <p>Nikt z Fundacji nie poprosi Cię o hasło ani o kod z SMS-a. Nie pamiętasz loginu albo hasła? Skontaktuj się z placówką.</p>
-  </div>
-
-  <p class="lp-new">Nie masz konta?
-    <?php if ($naborOn): ?><a href="/nabor">Zapisz się na zajęcia</a><?php else: ?><a href="<?= h($TI_BASE) ?>zapisy.php">Zostaw kontakt</a><?php endif; ?> albo <a href="/nabor/rejestracja">załóż konto kandydata</a>.</p>
+  <p class="lp-note">Nikt z fundacji nie poprosi Cię o hasło ani o kod. Nie pamiętasz loginu? Skontaktuj się z nami.
+    Nie masz konta? <?php if ($naborOn): ?><a href="/nabor">Zapisz się na zajęcia</a><?php else: ?><a href="<?= h($TI_BASE) ?>zapisy.php">Zostaw kontakt</a><?php endif; ?>.</p>
   </div>
 <?php endif; ?>
 </main>
@@ -321,8 +264,7 @@ include dirname(__DIR__, 2) . '/ti/view/portal/_footer.php';
     var isOffice = k === 'office';
     office.hidden = !isOffice;   // adres @feer.org.pl: podpowiedź, ale pole hasła zostaje (hasło do SZO)
     var empty = pass.value === '';
-    submit.textContent = (smsOn && empty) ? 'Wyślij kod SMS'
-                       : ((isOffice && empty) ? 'Dalej: Microsoft 365' : 'Zaloguj się');
+    submit.textContent = empty ? ((isOffice && !smsOn) ? 'Dalej: Microsoft 365' : 'Dalej') : 'Zaloguj się';
     if (k !== 'panel') { sec.hidden = true; }
     lastKind = k;
   }

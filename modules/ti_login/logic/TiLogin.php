@@ -288,7 +288,7 @@ final class TiLogin
             require_once $root . '/includes/crm_portal.php';
             if (!crm_portal_enabled() || !crm_portal_section_on('kursant')) return null;
             $cid = crm_portal_contact_for_account($acc);
-            if (!$cid || !crm_portal_is_active($cid)) return null;
+            if (!$cid || !(crm_portal_is_active($cid) || crm_portal_auto()['ti'])) return null;
             $t = crm_portal_token_create($cid, 'kursant', null, (int)$acc['id']);
             return crm_portal_url('wejdz.php?t=' . $t['token']);
         } catch (\Throwable $e) {

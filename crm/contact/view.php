@@ -2020,7 +2020,7 @@ require_once dirname(__DIR__, 2) . '/includes/dynRecord.php';
     <?php if (!$_is_tech):
       require_once dirname(dirname(__DIR__)) . '/includes/crm_portal.php';
       $_pu_mail = trim((string)($contact['email'] ?? '')); $_pu_ok = filter_var($_pu_mail, FILTER_VALIDATE_EMAIL);
-      $_pu_on = crm_portal_enabled() && crm_portal_is_active($id); ?>
+      $_pu_on = crm_portal_enabled() && crm_portal_is_active($id); $_pu_auto = $_pu_on && crm_portal_is_auto($id); ?>
     <?php if (!$_pu_on && $crm_can_write): ?>
     <form method="post" action="<?= APP_URL ?>/crm/api/portal.php" class="d-inline" onsubmit="return confirm(this.dataset.q)"
           data-q="<?= h($_pu_ok ? 'Aktywować portal beneficjenta i wysłać zaproszenie na ' . $_pu_mail . '?' : 'Aktywować portal beneficjenta? Kontakt nie ma adresu e-mail, więc zaproszenie nie pójdzie. Dopisz e-mail, żeby mógł się logować kodem.') ?>">
@@ -2043,7 +2043,9 @@ require_once dirname(__DIR__, 2) . '/includes/dynRecord.php';
           <?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>"><input type="hidden" name="op" value="preview">
           <button class="dropdown-item"><i class="bi bi-eye me-2" aria-hidden="true"></i>Podgląd oczami beneficjenta</button>
         </form>
-        <?php if ($crm_can_write): ?>
+        <?php if ($_pu_auto): ?>
+        <p class="small text-body-secondary px-2 mb-0 mt-1">Portal jest włączony obowiązkowo dla grupy tej osoby (CRM → Ustawienia → Portal beneficjenta).</p>
+        <?php elseif ($crm_can_write): ?>
         <form method="post" action="<?= APP_URL ?>/crm/api/portal.php" onsubmit="return confirm('Wyłączyć portal dla tej osoby? Nie zaloguje się do niego, dane zostaną.')">
           <?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>"><input type="hidden" name="op" value="deactivate">
           <button class="dropdown-item text-danger"><i class="bi bi-slash-circle me-2" aria-hidden="true"></i>Wyłącz portal</button>

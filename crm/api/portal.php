@@ -30,9 +30,9 @@ if (in_array($_POST['op'] ?? '', ['activate_action', 'activate_group'], true)) {
     $isGroup = $_POST['op'] === 'activate_group';
     $rows = db_all($isGroup
         ? "SELECT DISTINCT c.* FROM crm_group_members l JOIN crm_contacts c ON c.id=l.contact_id
-           WHERE l.group_id=? AND c.crm_active=1 AND c.anonymized_at IS NULL AND COALESCE(c.portal_active,0)=0"
+           WHERE l.group_id=? AND c.crm_active=1 AND c.anonymized_at IS NULL AND NOT " . crm_portal_active_sql('c') . ""
         : "SELECT DISTINCT c.* FROM crm_action_links l JOIN crm_contacts c ON c.id=l.contact_id
-           WHERE l.action_id=? AND c.crm_active=1 AND c.anonymized_at IS NULL AND COALESCE(c.portal_active,0)=0",
+           WHERE l.action_id=? AND c.crm_active=1 AND c.anonymized_at IS NULL AND NOT " . crm_portal_active_sql('c') . "",
         [$isGroup ? (int)($_POST['group_id'] ?? 0) : $aid]);
     $sent = 0; $noMail = 0;
     foreach ($rows as $c) {

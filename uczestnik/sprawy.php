@@ -55,9 +55,9 @@ if ($open && isset($by_id[$open])):
     <h2 class="h5 mb-1" id="hCase"><?= h(preg_replace('/^Portal: /', '', (string)$k['title'])) ?></h2>
     <p class="pu-muted mb-3"><?= h((string)($k['case_number'] ?? '')) ?> · <?= h(crm_case_status_label((string)$k['status'])) ?> · założona <?= portal_date($k['created_at']) ?></p>
     <?php if (!$msgs): ?><p class="pu-muted">W tej sprawie nie ma jeszcze wiadomości w portalu.</p><?php endif; ?>
-    <ol class="list-unstyled mb-0">
+    <ol class="list-unstyled mb-0" role="list" aria-label="Wiadomości w sprawie">
     <?php foreach ($msgs as $m): $mine = (int)$m['portal'] === 1; ?>
-      <li class="mb-3 p-3 rounded" style="background:<?= $mine ? '#EEF3FF' : '#F3F4F6' ?>">
+      <li class="mb-3 p-3 rounded pu-msg<?= $mine ? ' pu-msg-me' : '' ?>">
         <div class="small fw-semibold mb-1"><?= $mine ? 'Ty' : h(trim((string)($m['first_name'] ?: $m['name'])) ?: 'Fundacja') ?> · <?= date('d.m.Y H:i', strtotime($m['created_at'])) ?></div>
         <div><?= nl2br(h((string)$m['body'])) ?></div>
       </li>
@@ -65,17 +65,19 @@ if ($open && isset($by_id[$open])):
     </ol>
   </section>
   <form method="post" class="pu-card"><?= portal_csrf_field() ?><input type="hidden" name="op" value="reply"><input type="hidden" name="case_id" value="<?= $open ?>">
-    <label class="form-label fw-semibold" for="body">Twoja wiadomość</label>
-    <textarea class="form-control mb-3" id="body" name="body" rows="5" maxlength="5000" required></textarea>
+    <label class="form-label fw-semibold" for="body">Twoja wiadomość <span class="fw-normal pu-muted">(wymagane)</span></label>
+    <textarea class="form-control mb-1" id="body" name="body" rows="5" maxlength="5000" required aria-describedby="bodyHelp"></textarea>
+    <p class="form-text mb-3" id="bodyHelp">Do 5000 znaków. Odpowiedź zobaczysz w tej sprawie i dostaniesz o niej e-mail.</p>
     <button class="btn btn-primary"<?= crm_portal_is_preview() ? ' disabled' : '' ?>>Wyślij</button>
   </form>
 <?php else: ?>
   <form method="post" class="pu-card mb-4" aria-labelledby="hNew"><?= portal_csrf_field() ?><input type="hidden" name="op" value="new">
     <h2 class="h5" id="hNew">Napisz do nas</h2>
-    <label class="form-label fw-semibold" for="title">Temat</label>
+    <label class="form-label fw-semibold" for="title">Temat <span class="fw-normal pu-muted">(nieobowiązkowy)</span></label>
     <input class="form-control mb-3" id="title" name="title" maxlength="150" placeholder="np. Pytanie o zajęcia w maju">
-    <label class="form-label fw-semibold" for="body">Wiadomość</label>
-    <textarea class="form-control mb-3" id="body" name="body" rows="5" maxlength="5000" required></textarea>
+    <label class="form-label fw-semibold" for="body">Wiadomość <span class="fw-normal pu-muted">(wymagane)</span></label>
+    <textarea class="form-control mb-1" id="body" name="body" rows="5" maxlength="5000" required aria-describedby="bodyHelp"></textarea>
+    <p class="form-text mb-3" id="bodyHelp">Do 5000 znaków. Odpowiedź zobaczysz tutaj i dostaniesz o niej e-mail.</p>
     <button class="btn btn-primary"<?= crm_portal_is_preview() ? ' disabled' : '' ?>>Wyślij wiadomość</button>
   </form>
   <h2 class="h5">Twoje sprawy</h2>

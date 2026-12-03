@@ -59,7 +59,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     portal_flash('ok', $changed ? 'Zapisaliśmy Twoje zgody.' : 'Nic się nie zmieniło.');
     header('Location: zgody.php'); exit;
 }
-portal_page_start('Zgody na kontakt', $c);
+portal_page_start('Moje zgody', $c);
 ?>
 <p>Zdecyduj, jak możemy się z Tobą kontaktować. Zgodę możesz w każdej chwili wycofać — nie wpływa to na to, co zrobiliśmy wcześniej.
   Wiadomości dotyczące Twoich zajęć i spraw wysyłamy niezależnie od zgód marketingowych.</p>

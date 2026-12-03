@@ -13,11 +13,12 @@
  * Wiadomości w sprawach: crm_case_notes.portal = 1 (od uczestnika) albo 2 (odpowiedź widoczna w portalu).
  */
 
+// Kolejność: portal powstał po to, by beneficjent każdego działania sam zarządzał zgodami i danymi — te sekcje są pierwsze.
 const CRM_PORTAL_SECTIONS = [
+    'zgody'      => ['Moje zgody', 'bi-shield-check'],
+    'dane'       => ['Moje dane', 'bi-person-vcard'],
     'dzialania'  => ['Moje działania i zajęcia', 'bi-calendar-event'],
     'sprawy'     => ['Moje sprawy i wiadomości', 'bi-chat-left-text'],
-    'dane'       => ['Moje dane', 'bi-person-vcard'],
-    'zgody'      => ['Zgody na kontakt', 'bi-shield-check'],
     'darowizny'  => ['Moje darowizny', 'bi-heart'],
     'formularze' => ['Zapisy i formularze', 'bi-ui-checks'],
     'kursant'    => ['Moje kursy (instytucja szkoleniowa)', 'bi-mortarboard'],
@@ -120,7 +121,7 @@ function crm_portal_code_check(int $contact_id, string $code): bool {
 function crm_portal_contacts_by_email(string $email): array {
     $email = mb_strtolower(trim($email));
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) return [];
-    return db_all("SELECT * FROM crm_contacts WHERE LOWER(TRIM(email))=? AND crm_active=1 AND anonymized_at IS NULL AND portal_active=1 ORDER BY updated_at DESC LIMIT 5", [$email]);
+    return db_all("SELECT * FROM crm_contacts WHERE LOWER(TRIM(email))=? AND crm_active=1 AND anonymized_at IS NULL AND " . crm_portal_active_sql('crm_contacts') . " ORDER BY updated_at DESC LIMIT 5", [$email]);
 }
 
 /** Wyślij link i kod logowania (albo zaproszenie). */
@@ -177,7 +178,7 @@ function crm_portal_contact(): ?array {
     if (!$p || time() - (int)$p['ts'] > 7200) return null;
     $_SESSION['portal']['ts'] = time();
     $c = db_one("SELECT * FROM crm_contacts WHERE id=? AND crm_active=1 AND anonymized_at IS NULL", [(int)$p['cid']]);
-    if ($c && empty($p['preview']) && (int)($c['portal_active'] ?? 0) !== 1) return null;   // portal wyłączony dla tej osoby
+    if ($c && empty($p['preview']) && (int)($c['portal_active'] ?? 0) !== 1 && !crm_portal_is_auto((int)$c['id'])) return null;   // portal wyłączony dla tej osoby
     return $c ?: null;
 }
 function crm_portal_is_preview(): bool { return !empty($_SESSION['portal']['preview']); }
@@ -306,7 +307,7 @@ function crm_portal_notify_participant(int $contact_id, string $case_title): voi
 /** Czy portal jest aktywny dla kontaktu (przycisk „Aktywuj portal” w kartotece). */
 function crm_portal_is_active(int $contact_id): bool {
     crm_portal_migrate();
-    return (int)(db_one("SELECT portal_active FROM crm_contacts WHERE id=?", [$contact_id])['portal_active'] ?? 0) === 1;
+    return (int)(db_one("SELECT portal_active FROM crm_contacts WHERE id=?", [$contact_id])['portal_active'] ?? 0) === 1 || crm_portal_is_auto($contact_id);
 }
 /** Włącz / wyłącz portal dla osoby. */
 function crm_portal_set_active(int $contact_id, bool $on): void {
@@ -344,4 +345,34 @@ function crm_portal_email_login_handoff(string $email): ?string {
     db_insert('crm_portal_tokens', ['contact_id' => $first, 'token_hash' => hash('sha256', $token), 'purpose' => 'handoff',
         'expires_at' => date('Y-m-d H:i:s', time() + 300), 'created_at' => date('Y-m-d H:i:s')]);
     return crm_portal_url('login.php?email=1&h=' . $token);
+}
+
+/* ── Obowiązkowe włączenie portalu (CRM → Ustawienia → Portal beneficjenta, 2026-12-03) ─────────────────────
+ * crm_portal_auto (JSON): {"groups":[id grup CRM], "ti":bool (kursanci TI z powiązaną kartoteką), "actions":bool (uczestnicy działań)}.
+ * Osoba ma portal, gdy portal_active=1 ALBO należy do którejś z tych grup. Ręczne „Wyłącz portal” nie działa wbrew grupie. */
+function crm_portal_auto(): array {
+    $raw = crm_setting('crm_portal_auto');
+    // Domyślnie (nic nie zapisano): portal mają wszyscy uczestnicy działań i kursanci — każdy beneficjent zarządza swoimi zgodami i danymi.
+    $a = $raw === '' ? ['actions' => true, 'ti' => true] : json_decode($raw, true);
+    $a = is_array($a) ? $a : [];
+    return ['groups' => array_values(array_filter(array_map('intval', (array)($a['groups'] ?? [])))), 'ti' => !empty($a['ti']), 'actions' => !empty($a['actions'])];
+}
+/** Warunek SQL „portal aktywny” dla aliasu tabeli crm_contacts. */
+function crm_portal_active_sql(string $al = 'c'): string {
+    $a = crm_portal_auto();
+    $or = ["COALESCE($al.portal_active,0)=1"];
+    if ($a['groups']) $or[] = "$al.id IN (SELECT contact_id FROM crm_group_members WHERE group_id IN (" . implode(',', $a['groups']) . "))";
+    if ($a['actions']) $or[] = "$al.id IN (SELECT contact_id FROM crm_action_links)";
+    if ($a['ti']) $or[] = "$al.id IN (SELECT contact_id FROM crm_beneficiary_links WHERE status='confirmed')";
+    return '(' . implode(' OR ', $or) . ')';
+}
+/** Czy portal jest włączony obowiązkowo (z grupy), a nie tylko ręcznie. */
+function crm_portal_is_auto(int $contact_id): bool {
+    $a = crm_portal_auto();
+    if (!$a['groups'] && !$a['ti'] && !$a['actions']) return false;
+    $or = [];
+    if ($a['groups']) $or[] = "c.id IN (SELECT contact_id FROM crm_group_members WHERE group_id IN (" . implode(',', $a['groups']) . "))";
+    if ($a['actions']) $or[] = "c.id IN (SELECT contact_id FROM crm_action_links)";
+    if ($a['ti']) $or[] = "c.id IN (SELECT contact_id FROM crm_beneficiary_links WHERE status='confirmed')";
+    try { return (bool)db_one("SELECT 1 FROM crm_contacts c WHERE c.id=? AND (" . implode(' OR ', $or) . ")", [$contact_id]); } catch (\Throwable $e) { return false; }
 }

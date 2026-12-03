@@ -9,31 +9,32 @@ $cases = crm_portal_section_on('sprawy') ? db_all("SELECT id FROM crm_cases WHER
 $replies = crm_portal_section_on('sprawy') ? (int)(db_one("SELECT COUNT(*) n FROM crm_case_notes n JOIN crm_cases k ON k.id=n.case_id WHERE k.contact_id=? AND n.portal=2 AND n.created_at >= ?", [$cid, date('Y-m-d', strtotime('-14 days'))])['n'] ?? 0) : 0;
 portal_page_start('Dzień dobry' . (trim((string)$c['imie']) !== '' ? ', ' . trim((string)$c['imie']) : ''), $c);
 ?>
-<p class="pu-muted">To Twoje miejsce w Fundacji: zajęcia, sprawy, dane i zgody.</p>
+<p class="pu-muted">Tu sam(a) decydujesz, jak możemy się z Tobą kontaktować, sprawdzasz i poprawiasz swoje dane, a także widzisz swoje działania i sprawy.</p>
 
 <?php if ($ti['upcoming']): ?>
 <section class="pu-card mb-4" aria-labelledby="hUp"><h2 class="h5" id="hUp"><i class="bi bi-calendar-check me-2" aria-hidden="true"></i>Najbliższe zajęcia</h2>
   <ul class="list-unstyled mb-2">
   <?php foreach (array_slice($ti['upcoming'], 0, 5) as $u): ?>
-    <li class="py-1 border-bottom"><strong><?= portal_date($u['lesson_date']) ?><?= $u['time_from'] ? ', ' . h(substr((string)$u['time_from'], 0, 5)) : '' ?></strong> — <?= h((string)$u['name']) ?><?= $u['topic'] ? ': ' . h((string)$u['topic']) : '' ?></li>
+    <li class="py-1 border-bottom"><strong><?= portal_date($u['lesson_date']) ?><?= $u['time_from'] ? ', godz. ' . h(substr((string)$u['time_from'], 0, 5)) : '' ?></strong>: <?= h((string)$u['name']) ?><?= $u['topic'] ? ': ' . h((string)$u['topic']) : '' ?></li>
   <?php endforeach; ?>
   </ul>
   <a href="kursant.php">Wszystkie kursy i plan</a>
 </section>
 <?php endif; ?>
 
-<div class="row g-3">
+<section aria-labelledby="hTiles"><h2 class="visually-hidden" id="hTiles">Sekcje portalu</h2>
+<ul class="pu-tiles">
 <?php
 $tiles = [];
+if (crm_portal_section_on('zgody')) $tiles[] = ['zgody.php', 'bi-shield-check', 'Moje zgody', 'zdecyduj, jak się z Tobą kontaktujemy'];
+if (crm_portal_section_on('dane')) $tiles[] = ['dane.php', 'bi-person-vcard', 'Moje dane', 'sprawdź i popraw telefon i adres'];
 if ($ti['courses']) $tiles[] = ['kursant.php', 'bi-mortarboard', 'Moje kursy', count(array_filter($ti['courses'], fn($x) => $x['active'])) . ' w trakcie' . ($ti['accounts'] ? ' · panel kursanta' : '')];
 if (crm_portal_section_on('dzialania')) $tiles[] = ['dzialania.php', 'bi-calendar-event', 'Moje działania i zajęcia', $acts ? count($acts) . ' aktualne' : 'zobacz, w czym bierzesz udział'];
 if (crm_portal_section_on('sprawy')) $tiles[] = ['sprawy.php', 'bi-chat-left-text', 'Sprawy i wiadomości', ($cases ? count($cases) . ' otwarte' : 'napisz do nas') . ($replies ? ' · nowe odpowiedzi: ' . $replies : '')];
-if (crm_portal_section_on('zgody')) $tiles[] = ['zgody.php', 'bi-shield-check', 'Zgody na kontakt', 'e-mail, SMS, newsletter'];
-if (crm_portal_section_on('dane')) $tiles[] = ['dane.php', 'bi-person-vcard', 'Moje dane', 'telefon, adres, e-mail'];
 if (crm_portal_section_on('darowizny') && db_one("SELECT 1 FROM donations WHERE contact_id=? AND deleted_at IS NULL LIMIT 1", [$cid])) $tiles[] = ['darowizny.php', 'bi-heart', 'Moje darowizny', 'historia i suma za rok'];
 if (crm_portal_section_on('formularze')) $tiles[] = ['formularze.php', 'bi-ui-checks', 'Zapisy i formularze', 'zgłoś się na zajęcia lub wydarzenie'];
 foreach ($tiles as [$href, $ico, $t, $sub]): ?>
-  <div class="col-sm-6"><a class="pu-tile" href="<?= h($href) ?>"><i class="bi <?= $ico ?>" aria-hidden="true"></i><span><strong><?= h($t) ?></strong><small><?= h($sub) ?></small></span></a></div>
+  <li><a class="pu-tile" href="<?= h($href) ?>"><i class="bi <?= $ico ?>" aria-hidden="true"></i><span><strong><?= h($t) ?></strong><small><?= h($sub) ?></small></span></a></li>
 <?php endforeach; ?>
-</div>
+</ul></section>
 <?php portal_page_end();

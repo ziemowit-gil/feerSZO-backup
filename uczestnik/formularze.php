@@ -8,9 +8,9 @@ $forms = $sel ? db_all("SELECT slug, title, description FROM crm_web_forms WHERE
 portal_page_start('Zapisy i formularze', $c);
 ?>
 <?php if ($forms): ?>
-<div class="row g-3"><?php foreach ($forms as $f): ?>
-  <div class="col-md-6"><a class="pu-tile" href="<?= h(APP_URL . '/crm/form/index.php?slug=' . rawurlencode($f['slug'])) ?>"><i class="bi bi-ui-checks" aria-hidden="true"></i>
-    <span><strong><?= h($f['title']) ?></strong><small><?= h(mb_strimwidth(strip_tags((string)$f['description']), 0, 160, '…')) ?></small></span></a></div>
-<?php endforeach; ?></div>
+<ul class="pu-tiles"><?php foreach ($forms as $f): ?>
+  <li><a class="pu-tile" href="<?= h(APP_URL . '/crm/form/index.php?slug=' . rawurlencode($f['slug'])) ?>"><i class="bi bi-ui-checks" aria-hidden="true"></i>
+    <span><strong><?= h($f['title']) ?></strong><small><?= h(mb_strimwidth(strip_tags((string)$f['description']), 0, 160, '…')) ?></small></span></a></li>
+<?php endforeach; ?></ul>
 <?php else: ?><p class="pu-muted">Teraz nie ma otwartych zapisów.</p><?php endif; ?>
 <?php portal_page_end();

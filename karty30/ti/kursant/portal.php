@@ -14,7 +14,7 @@ $student = student_require();
 if (!crm_portal_enabled()) { header('Location: index.php'); exit; }
 $acc = db_one("SELECT * FROM k30_ti_student_accounts WHERE id=?", [(int)$student['id']]);
 $cid = $acc ? crm_portal_contact_for_account($acc) : null;
-if (!$cid || !crm_portal_is_active($cid)) {
+if (!$cid || !(crm_portal_is_active($cid) || crm_portal_auto()['ti'])) {
     header('Location: index.php?portal=brak'); exit;
 }
 $t = crm_portal_token_create($cid, 'kursant', null, (int)$acc['id']);

@@ -181,7 +181,7 @@ include __DIR__ . '/_head.php';
         <?php endforeach; ?>
         </tbody>
       </table></div>
-      <?php $_puN = 0; try { $_puN = (int)(db_one("SELECT COUNT(*) n FROM crm_action_links l JOIN crm_contacts c ON c.id=l.contact_id WHERE l.action_id=? AND COALESCE(c.portal_active,0)=0", [(int)$id])['n'] ?? 0); } catch (\Throwable $e) { $_puN = count($participants); } ?>
+      <?php $_puN = 0; try { require_once dirname(__DIR__, 3) . '/includes/crm_portal.php'; $_puN = (int)(db_one("SELECT COUNT(*) n FROM crm_action_links l JOIN crm_contacts c ON c.id=l.contact_id WHERE l.action_id=? AND NOT " . crm_portal_active_sql('c'), [(int)$id])['n'] ?? 0); } catch (\Throwable $e) { $_puN = count($participants); } ?>
       <?php if ($_puN): ?>
       <form method="post" action="<?= APP_URL ?>/crm/api/portal.php" class="mt-2"
             onsubmit="return confirm('Aktywować Portal beneficjenta uczestnikom bez portalu (<?= $_puN ?>) i wysłać im zaproszenia e-mailem?')">

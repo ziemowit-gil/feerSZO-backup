@@ -29,7 +29,8 @@ if ($ppLogo !== '') $ppLogo = (string)(parse_url($ppLogo, PHP_URL_PATH) ?: $ppLo
         <summary><i class="bi bi-universal-access" aria-hidden="true"></i> <span>Ułatwienia dostępu</span></summary>
         <div class="pp-a11y-pop"><?php include __DIR__ . '/_a11y.php'; ?></div>
       </details>
-      <?php if (!empty($ppAccount)): ?>
+      <?php if (!empty($ppHideAuth)): /* strona logowania: bez dublujących przycisków (2026-12-03) */ ?>
+      <?php elseif (!empty($ppAccount)): ?>
         <a class="pp-top-link" href="/nabor/konto"><i class="bi bi-person-badge" aria-hidden="true"></i> Moje konto</a>
         <form method="post" action="/nabor/wyloguj" class="pp-top-form"><input type="hidden" name="_csrf" value="<?= h($ppCsrf ?? '') ?>"><button class="pp-btn-log">Wyloguj</button></form>
       <?php else: ?>

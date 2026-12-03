@@ -21,6 +21,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     crm_setting_save('crm_portal_enabled', !empty($_POST['enabled']) ? '1' : '0');
     $sec = array_values(array_intersect(array_keys(CRM_PORTAL_SECTIONS), (array)($_POST['sections'] ?? [])));
     crm_setting_save('crm_portal_sections', json_encode($sec));
+    crm_setting_save('crm_portal_auto', json_encode(['groups' => array_values(array_map('intval', (array)($_POST['auto_groups'] ?? []))),
+        'ti' => !empty($_POST['auto_ti']), 'actions' => !empty($_POST['auto_actions'])]));
     crm_setting_save('crm_portal_forms', json_encode(array_values(array_map('intval', (array)($_POST['forms'] ?? [])))));
     flash_set('success', 'Zapisano ustawienia portalu beneficjenta.');
     header('Location: ' . APP_URL . '/crm/settings/portal.php'); exit;
@@ -29,6 +31,9 @@ $on = crm_portal_enabled();
 $secs = crm_portal_sections();
 $forms_sel = json_decode(crm_setting('crm_portal_forms'), true) ?: [];
 $forms = db_all("SELECT id, title, slug FROM crm_web_forms WHERE is_active=1 ORDER BY title");
+$auto = crm_portal_auto();
+$groups = db_all("SELECT g.id, g.name, (SELECT COUNT(*) FROM crm_group_members m WHERE m.group_id=g.id) AS n FROM crm_groups g ORDER BY g.name");
+$activeN = (int)(db_one("SELECT COUNT(*) n FROM crm_contacts c WHERE c.crm_active=1 AND c.anonymized_at IS NULL AND " . crm_portal_active_sql('c'))['n'] ?? 0);
 $stats = db_one("SELECT COUNT(DISTINCT CASE WHEN event='login' THEN contact_id END) AS users,
     SUM(CASE WHEN event='login' AND created_at >= ? THEN 1 ELSE 0 END) AS logins30,
     SUM(CASE WHEN event='invite_sent' THEN 1 ELSE 0 END) AS invites FROM crm_portal_log", [date('Y-m-d', strtotime('-30 days'))]);
@@ -57,6 +62,23 @@ require __DIR__ . '/_nav.php';
     <div class="form-check"><input class="form-check-input" type="checkbox" name="sections[]" value="<?= h($k) ?>" id="ps_<?= h($k) ?>"<?= in_array($k, $secs, true) ? ' checked' : '' ?>>
       <label class="form-check-label" for="ps_<?= h($k) ?>"><i class="bi <?= h($i) ?> me-1" aria-hidden="true"></i><?= h($l) ?></label></div>
   <?php endforeach; ?>
+  </fieldset>
+  <fieldset class="mb-3" aria-describedby="pAutoH"><legend class="h6">Komu portal włącza się obowiązkowo</legend>
+    <p class="small text-body-secondary" id="pAutoH">Portal jest po to, żeby każdy beneficjent sam zarządzał zgodami i danymi, więc domyślnie mają go wszyscy uczestnicy działań i kursanci. Osoby z zaznaczonych grup mają portal bez przycisku „Aktywuj portal” i nie da się go im wyłączyć ręcznie.
+      Pozostałym włączasz go w kartotece, w działaniu albo w grupie. Teraz portal ma <?= $activeN ?> os.</p>
+    <div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" name="auto_actions" value="1" id="pa_act"<?= $auto['actions'] ? ' checked' : '' ?>>
+      <label class="form-check-label" for="pa_act">Wszyscy uczestnicy działań</label></div>
+    <div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" role="switch" name="auto_ti" value="1" id="pa_ti"<?= $auto['ti'] ? ' checked' : '' ?>>
+      <label class="form-check-label" for="pa_ti">Wszyscy kursanci instytucji szkoleniowej (z powiązaną kartoteką)</label></div>
+    <?php if ($groups): ?>
+    <div class="small fw-semibold mb-1" id="pa_gl">Grupy CRM</div>
+    <div role="group" aria-labelledby="pa_gl" style="max-height:16rem;overflow:auto" class="border rounded p-2">
+    <?php foreach ($groups as $g): ?>
+      <div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" name="auto_groups[]" value="<?= (int)$g['id'] ?>" id="pa_g<?= (int)$g['id'] ?>"<?= in_array((int)$g['id'], $auto['groups'], true) ? ' checked' : '' ?>>
+        <label class="form-check-label" for="pa_g<?= (int)$g['id'] ?>"><?= h($g['name']) ?></label></div>
+    <?php endforeach; ?>
+    </div>
+    <?php else: ?><p class="small text-body-secondary mb-0">Brak grup CRM.</p><?php endif; ?>
   </fieldset>
   <fieldset class="mb-3"><legend class="h6">Formularze w sekcji „Zapisy i formularze”</legend>
   <?php foreach ($forms as $f): ?>
