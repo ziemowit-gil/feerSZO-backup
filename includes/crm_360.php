@@ -18,6 +18,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/crm.php';
 require_once __DIR__ . '/crm_beneficiary.php';
+if (is_file(__DIR__ . '/donors.php')) require_once __DIR__ . '/donors.php';
 
 const CRM_360_KINDS = [
     'course'   => ['Kurs',          'bi-mortarboard'],
@@ -32,7 +33,16 @@ const CRM_360_KINDS = [
     'activity' => ['Działanie',     'bi-telephone'],
     'donation' => ['Wpłata',        'bi-heart'],
     'opp'      => ['Szansa',        'bi-funnel'],
-    'mautic'   => ['Komunikacja',   'bi-envelope-open'],
+    'mautic'   => ['Mautic',        'bi-envelope-open'],
+    'comm'     => ['Wiadomość',     'bi-chat-left-text'],
+    'campaign' => ['Kampania',      'bi-megaphone'],
+    'contract' => ['Umowa',         'bi-file-earmark-text'],
+    'volunteer'=> ['Wolontariat',   'bi-people'],
+    'task'     => ['Zadanie',       'bi-check2-square'],
+    'note'     => ['Notatka',       'bi-sticky'],
+    'payment'  => ['Płatność',      'bi-cash-coin'],
+    'homework' => ['Praca domowa',  'bi-journal-check'],
+    'consent'  => ['Zgoda',         'bi-shield-check'],
 ];
 
 const CRM_360_ENROLL_STATUS = [
@@ -72,7 +82,12 @@ function crm_360_for_contact(array $contact): array
         'courses' => 0, 'courses_active' => 0, 'lessons' => 0, 'present' => 0, 'attendance_pct' => null,
         'consultations' => 0, 'events' => 0, 'certs' => 0, 'exams' => 0, 'grade_avg' => null,
         'cases_open' => 0, 'donations_sum' => 0.0, 'last_activity' => null,
+        'comms_in' => 0, 'comms_out' => 0, 'last_in' => null, 'last_out' => null,
+        'camp_sent' => 0, 'camp_opened' => 0, 'camp_clicked' => 0,
+        'contracts' => 0, 'tasks_open' => 0, 'tasks_late' => 0,
+        'billed' => 0.0, 'paid' => 0.0, 'homework' => 0, 'volunteer' => 0,
     ];
+    $alerts = [];
 
     $can_view = crm_beneficiary_can_view();
     $clients  = [];
@@ -156,6 +171,27 @@ function crm_360_for_contact(array $contact): array
             $add((string)$l['loaned_at'], 'loan', 'Wypożyczenie laptopa', $l['returned_at'] ? 'zwrócony ' . date('d.m.Y', strtotime((string)$l['returned_at'])) : 'niezwrócony');
         }
 
+        // Rozliczenia kursanta: naliczone i wpłacone
+        $bill = _c360_one("SELECT SUM(COALESCE(manual_amount, amount) + COALESCE(adjustment,0)) s FROM k30_ti_billing WHERE client_id IN ($in) AND cancelled_at IS NULL", $client_ids);
+        $paid = _c360_one("SELECT SUM(amount) s FROM k30_ti_payments WHERE client_id IN ($in)", $client_ids);
+        $stats['billed'] = (float)($bill['s'] ?? 0); $stats['paid'] = (float)($paid['s'] ?? 0);
+        foreach (_c360_all("SELECT amount, paid_at, method FROM k30_ti_payments WHERE client_id IN ($in) ORDER BY paid_at DESC LIMIT 10", $client_ids) as $pm) {
+            $add((string)$pm['paid_at'], 'payment', 'Wpłata za zajęcia ' . number_format((float)$pm['amount'], 2, ',', ' ') . ' zł', (string)($pm['method'] ?? ''));
+        }
+        foreach (_c360_all("SELECT h.submitted_at, h.status, h.grade, hw.title FROM k30_ti_homework_submissions h LEFT JOIN k30_ti_homework hw ON hw.id=h.homework_id
+                             WHERE h.client_id IN ($in) ORDER BY h.submitted_at DESC LIMIT 10", $client_ids) as $hw) {
+            $stats['homework']++;
+            $add((string)$hw['submitted_at'], 'homework', 'Praca domowa' . (!empty($hw['title']) ? ': ' . $hw['title'] : ''), trim(($hw['grade'] ? 'ocena ' . $hw['grade'] : '') . ' ' . ($hw['status'] ?? '')));
+        }
+        foreach (_c360_all("SELECT created_at, status, reason FROM k30_ti_unenroll_requests WHERE client_id IN ($in) ORDER BY created_at DESC LIMIT 5", $client_ids) as $u) {
+            $add((string)$u['created_at'], 'course', 'Wniosek o wypisanie z kursu', (string)$u['status']);
+        }
+        foreach (_c360_all("SELECT expires_at, status FROM k30_ti_client_licenses WHERE client_id IN ($in) AND expires_at IS NOT NULL AND status='active'", $client_ids) as $lc) {
+            if ($lc['expires_at'] >= date('Y-m-d') && $lc['expires_at'] <= date('Y-m-d', strtotime('+30 days'))) {
+                $alerts[] = ['warn', 'Licencja programu wygasa ' . date('d.m.Y', strtotime((string)$lc['expires_at'])) . '.'];
+            }
+        }
+
         // Konto w panelu kursanta
         $account = _c360_one("SELECT client_id, login, is_active, last_login, created_at FROM k30_ti_student_accounts
                                WHERE client_id IN ($in) ORDER BY is_active DESC, last_login DESC LIMIT 1", $client_ids);
@@ -195,10 +231,128 @@ function crm_360_for_contact(array $contact): array
         $add((string)$m['occurred_at'], 'mautic', (string)$m['title']);
     }
 
+    // Korespondencja (wszystkie kanały) i kampanie mailowe
+    $since12 = date('Y-m-d', strtotime('-12 months'));
+    foreach (_c360_all("SELECT direction, COUNT(*) n, MAX(sent_at) last FROM crm_communications
+                         WHERE contact_id=? AND COALESCE(crm_hidden,0)=0 AND sent_at >= ? GROUP BY direction", [$cid, $since12]) as $r) {
+        $out = in_array($r['direction'], ['out', 'outgoing'], true);
+        $stats[$out ? 'comms_out' : 'comms_in'] += (int)$r['n'];
+        $k = $out ? 'last_out' : 'last_in';
+        if ((string)$r['last'] > (string)$stats[$k]) $stats[$k] = $r['last'];
+    }
+    foreach (_c360_all("SELECT id, channel, direction, subject, sent_at FROM crm_communications
+                         WHERE contact_id=? AND COALESCE(crm_hidden,0)=0 ORDER BY sent_at DESC LIMIT 25", [$cid]) as $m) {
+        $out = in_array($m['direction'], ['out', 'outgoing'], true);
+        $add((string)$m['sent_at'], 'comm', ($out ? '→ ' : '← ') . ($m['subject'] ?: (CRM_CHANNELS[$m['channel']]['label'] ?? $m['channel'])),
+             (CRM_CHANNELS[$m['channel']]['label'] ?? (string)$m['channel']) . ($out ? ', wysłana' : ', odebrana'));
+    }
+    foreach (_c360_all("SELECT r.sent_at, r.opened_at, r.first_clicked_at, r.unsubscribed_at, c.name FROM crm_campaign_recipients r
+                          LEFT JOIN crm_campaigns c ON c.id=r.campaign_id WHERE r.contact_id=? AND r.sent_at IS NOT NULL ORDER BY r.sent_at DESC LIMIT 20", [$cid], true) as $r) {
+        $stats['camp_sent']++; if ($r['opened_at']) $stats['camp_opened']++; if ($r['first_clicked_at']) $stats['camp_clicked']++;
+        $add((string)$r['sent_at'], 'campaign', 'Kampania: ' . ($r['name'] ?? ''),
+             $r['unsubscribed_at'] ? 'wypisał(a) się' : ($r['first_clicked_at'] ? 'kliknął(-ęła)' : ($r['opened_at'] ? 'otworzył(a)' : 'nieotwarta')));
+    }
+
+    // Umowy
+    try {
+        foreach (crm_contact_contracts($contact) as $k) {
+            $stats['contracts']++;
+            $add($k['date'] ?: null, 'contract', $k['label'] . ($k['number'] ? ' ' . $k['number'] : ''), (string)$k['status']);
+        }
+    } catch (\Throwable $e) {}
+
+    // Wolontariat (zgłoszenia po e-mailu)
+    if ($email !== '') {
+        foreach (_c360_all("SELECT a.created_at, a.status, o.title FROM volunteer_applications a LEFT JOIN volunteer_offers o ON o.id=a.volunteer_offer_id
+                             WHERE LOWER(a.candidate_email)=? ORDER BY a.created_at DESC LIMIT 10", [$email]) as $v) {
+            $stats['volunteer']++;
+            $add((string)$v['created_at'], 'volunteer', 'Zgłoszenie wolontariackie' . ($v['title'] ? ': ' . $v['title'] : ''), (string)$v['status']);
+        }
+    }
+
+    // Zadania i notatki CRM
+    foreach (_c360_all("SELECT title, due_date, status, done_at, created_at FROM crm_tasks WHERE contact_id=? ORDER BY COALESCE(done_at, due_date, created_at) DESC LIMIT 20", [$cid], true) as $t) {
+        $done = !empty($t['done_at']) || in_array($t['status'], ['done', 'zrobione', 'closed'], true);
+        if (!$done) { $stats['tasks_open']++; if ($t['due_date'] && $t['due_date'] < date('Y-m-d')) $stats['tasks_late']++; }
+        $add($done ? ($t['done_at'] ?: $t['created_at']) : ($t['due_date'] ?: $t['created_at']), 'task', (string)$t['title'], $done ? 'zrobione' : 'do zrobienia');
+    }
+    foreach (_c360_all("SELECT body, created_at FROM crm_notes WHERE contact_id=? ORDER BY created_at DESC LIMIT 10", [$cid], true) as $n) {
+        $add((string)$n['created_at'], 'note', mb_strimwidth(trim(preg_replace('/\s+/u', ' ', strip_tags((string)$n['body']))), 0, 90, '…'));
+    }
+
+    // Zgody (ostatnia decyzja dla każdego celu)
+    $consents = [];
+    foreach (_c360_all("SELECT c.purpose_id, c.granted, c.event_at, p.nazwa, p.valid_months FROM crm_consents c JOIN crm_consent_purposes p ON p.id=c.purpose_id
+                         WHERE c.contact_id=? ORDER BY c.event_at", [$cid], true) as $c) {
+        $consents[(int)$c['purpose_id']] = $c;
+    }
+    foreach ($consents as $c) {
+        $add((string)$c['event_at'], 'consent', ((int)$c['granted'] ? 'Zgoda: ' : 'Wycofanie zgody: ') . $c['nazwa']);
+        if ((int)$c['granted'] && (int)$c['valid_months'] > 0) {
+            $exp = date('Y-m-d', strtotime($c['event_at'] . ' +' . (int)$c['valid_months'] . ' months'));
+            if ($exp < date('Y-m-d', strtotime('+30 days'))) $alerts[] = ['warn', 'Zgoda „' . $c['nazwa'] . '” ' . ($exp < date('Y-m-d') ? 'wygasła ' : 'wygasa ') . date('d.m.Y', strtotime($exp)) . '.'];
+        }
+    }
+
     usort($tl, fn($a, $b) => strcmp($b['date'], $a['date']));
     foreach ($tl as $t) if (!$t['future']) { $stats['last_activity'] = $t['date']; break; }
 
+    // ── Na co zwrócić uwagę ──
+    foreach ($courses as $c) {
+        if ($c['active'] && $c['lessons'] >= 4 && $c['pct'] !== null && $c['pct'] < 60) {
+            $alerts[] = ['danger', 'Niska frekwencja na kursie „' . $c['name'] . '”: ' . $c['pct'] . '%.'];
+        }
+    }
+    $due = $stats['billed'] - $stats['paid'];
+    if ($due > 0.5) $alerts[] = ['warn', 'Do zapłaty za zajęcia: ' . number_format($due, 2, ',', ' ') . ' zł.'];
+    if ($stats['tasks_late']) $alerts[] = ['danger', 'Zadania po terminie: ' . $stats['tasks_late'] . '.'];
+    try {
+        if (function_exists('donor_summary_for_contact')) {
+            $don = donor_summary_for_contact($cid);
+            if ($don && $don['unthanked']) $alerts[] = ['warn', 'Wpłaty bez podziękowania: ' . $don['unthanked'] . '.'];
+            if ($don) $stats['donor_segment'] = DONOR_SEGMENTS[$don['segment']] ?? $don['segment'];
+        }
+    } catch (\Throwable $e) {}
+    $lastTouch = max((string)$stats['last_in'], (string)$stats['last_out'], (string)($stats['last_activity'] ?? ''));
+    if ($lastTouch !== '' && $lastTouch < date('Y-m-d', strtotime('-90 days'))) {
+        $alerts[] = ['info', 'Brak kontaktu od ' . (int)floor((time() - strtotime($lastTouch)) / 86400) . ' dni.'];
+    }
+    if (trim((string)($contact['email'] ?? '')) === '') $alerts[] = ['info', 'Brak adresu e-mail — nie trafi do wysyłek ani ścieżek.'];
+    elseif (!empty($contact['email_opt_out'])) $alerts[] = ['info', 'Wypisany(-a) z wysyłek e-mail.'];
+    if ($stats['camp_sent'] >= 3 && !$stats['camp_opened']) $alerts[] = ['info', 'Nie otwiera kampanii mailowych (' . $stats['camp_sent'] . ' bez otwarcia).'];
+
+    // ── Wskaźnik zaangażowania 0–100: aktywność z 12 miesięcy, świeżość i różnorodność kontaktu ──
+    $recent = array_filter($tl, fn($t) => !$t['future'] && $t['date'] >= $since12);
+    $kinds  = count(array_unique(array_column($recent, 'kind')));
+    $days   = $stats['last_activity'] ? (time() - strtotime((string)$stats['last_activity'])) / 86400 : 9999;
+    $fresh  = $days <= 30 ? 40 : ($days <= 90 ? 28 : ($days <= 180 ? 15 : ($days <= 365 ? 6 : 0)));
+    $score  = (int)min(100, $fresh + min(35, count($recent) * 1.5) + min(25, $kinds * 5));
+    $stats['score'] = $score;
+    $stats['score_label'] = $score >= 70 ? 'wysokie' : ($score >= 40 ? 'średnie' : ($score > 0 ? 'niskie' : 'brak'));
+
+    // ── Profil ──
+    $profile = [
+        'age'       => !empty($contact['data_urodzenia']) ? (int)date_diff(date_create((string)$contact['data_urodzenia']), date_create('today'))->y : null,
+        'groups'    => array_column(_c360_all("SELECT g.name FROM crm_group_members m JOIN crm_groups g ON g.id=m.group_id WHERE m.contact_id=? ORDER BY g.name", [$cid], true), 'name'),
+        'tags'      => array_column(_c360_all("SELECT tag FROM crm_tags WHERE contact_id=? ORDER BY tag", [$cid], true), 'tag'),
+        'categories'=> array_column(_c360_all("SELECT c.label FROM crm_contact_categories cc JOIN crm_categories c ON c.id=cc.category_id WHERE cc.contact_id=? ORDER BY c.sort_order", [$cid], true), 'label'),
+        'services'  => array_column(_c360_all("SELECT t.nazwa FROM crm_contact_services s JOIN crm_service_types t ON t.id=s.service_type_id WHERE s.contact_id=? ORDER BY t.sort_order", [$cid], true), 'nazwa'),
+        'household' => null,
+        'relations' => _c360_all("SELECT r.relation_type, c.id, c.imie_nazwisko FROM crm_relations r JOIN crm_contacts c ON c.id = CASE WHEN r.contact_a_id=? THEN r.contact_b_id ELSE r.contact_a_id END
+                                   WHERE (r.contact_a_id=? OR r.contact_b_id=?) AND c.crm_active=1 ORDER BY c.imie_nazwisko LIMIT 12", [$cid, $cid, $cid], true),
+        'consents'  => array_map(fn($c) => ['name' => $c['nazwa'], 'granted' => (bool)(int)$c['granted'], 'at' => $c['event_at']], array_values($consents)),
+    ];
+    if (!empty($contact['household_id'])) {
+        $hh = _c360_one("SELECT id, name FROM crm_households WHERE id=?", [(int)$contact['household_id']], true);
+        if ($hh) {
+            $hh['members'] = _c360_all("SELECT id, imie_nazwisko FROM crm_contacts WHERE household_id=? AND id<>? AND crm_active=1 ORDER BY imie_nazwisko", [(int)$hh['id'], $cid], true);
+            $profile['household'] = $hh;
+        }
+    }
+
     return [
+        'alerts'      => $alerts,
+        'profile'     => $profile,
         'participant' => (bool)$client_ids || $stats['events'] > 0,
         'can_view'    => $can_view,
         'clients'     => $clients,
