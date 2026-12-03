@@ -44,7 +44,6 @@ $_sn_groups = [
 if (is_admin()) $_sn_groups[] = ['Zaawansowane', 'bi-sliders2', [
     ['Wymaganie IKA',        '/crm/settings/ika.php',           'bi-shield-lock',        'settings/ika'],
     ['Śledzenie skrzynki',   '/crm/settings/inbox.php',         'bi-inbox',              'settings/inbox'],
-    ['Microsoft 365',        '/crm/settings/office.php',        'bi-microsoft',          'settings/office'],
     ['Nozbe',                '/crm/settings/nozbe.php',         'bi-check2-circle',      'settings/nozbe'],
     ['Telefonia Spikon',     '/modules/spikon/router.php',      'bi-telephone-outbound', 'modules/spikon'],
     ['Import TERYT',         '/admin/teryt_import.php',         'bi-geo-alt',            ''],

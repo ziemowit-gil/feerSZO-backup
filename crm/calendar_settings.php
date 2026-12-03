@@ -15,6 +15,8 @@ require_once dirname(__DIR__) . '/includes/m365.php';
 require_once dirname(__DIR__) . '/includes/outlook_sync.php';
 
 require_login();
+// 2026-12-03: synchronizacja z Outlookiem wycofana (fundacja nie korzysta z Microsoft 365)
+header('Location: ' . APP_URL . '/crm/calendar.php'); exit;
 require_module_enabled('crm_enabled', 'Moduł CRM');
 crm_migrate();
 

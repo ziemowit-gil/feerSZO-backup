@@ -233,15 +233,7 @@ include __DIR__ . '/includes/header_crm.php';
         <span class="cal-title" id="calTitle"></span>
       </div>
       <div class="d-flex align-items-center gap-2 flex-wrap">
-        <?php /* Integracja z Outlookiem: stan połączenia, filtr zdarzeń z Outlooka, synchronizacja na żądanie, ustawienia */ ?>
         <label class="cal-ol cal-done-tgl" title="Pokaż także zadania i zdarzenia oznaczone jako wykonane"><input type="checkbox" id="showDone"> Wykonane</label>
-        <span class="cal-ol" id="calOl" hidden>
-          <i class="bi bi-microsoft" aria-hidden="true"></i>
-          <label class="cal-ol-tgl"><input type="checkbox" id="olShow" checked> Outlook</label>
-          <span class="cal-ol-st" id="olStatus" role="status"></span>
-          <button type="button" class="cal-nav-btn" id="olSync" style="width:auto;padding:0 .55rem;font-size:.75rem" title="Pobierz teraz zdarzenia z Outlooka"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Synchronizuj</button>
-          <a class="cal-ol-set" href="<?= APP_URL ?>/crm/calendar_settings.php" title="Wybór kalendarza i ustawienia synchronizacji"><i class="bi bi-gear" aria-hidden="true"></i><span class="visually-hidden">Ustawienia Outlook</span></a>
-        </span>
         <button class="cal-view-btn active" id="btnMonth" onclick="Cal.setView('month')">Miesiąc</button>
         <button class="cal-view-btn"        id="btnWeek"  onclick="Cal.setView('week')">Tydzień</button>
         <button class="cal-view-btn"        id="btnAgenda" onclick="Cal.setView('agenda')" title="Najbliższe 14 dni — zwarta lista dzień po dniu">Agenda</button>
@@ -277,7 +269,6 @@ include __DIR__ . '/includes/header_crm.php';
         ['deadline', '#DC2626', 'bi-flag-fill',           'Termin'],
         ['reminder', '#D97706', 'bi-bell-fill',           'Przypomnienie'],
         ['call',     '#7C3AED', 'bi-telephone-fill',      'Rozmowa'],
-        ['outlook',  '#0078D4', 'bi-microsoft',           'Outlook (synchronizacja)'],
         ['case',     '#6B7280', 'bi-briefcase-fill',      'Sprawa (auto)'],
         ['comm',     '#9CA3AF', 'bi-chat-dots-fill',      'Komunikacja (auto)'],
       ];
@@ -1191,34 +1182,6 @@ const Cal = (function() {
     if ((e.key==='n'||e.key==='N') && CAN_EDIT) { openNewModal(); return; }
   });
 
-  // ── Outlook: stan, filtr, synchronizacja na żądanie ───────────────────────────
-  (function outlookInit() {
-    const box = document.getElementById('calOl'); if (!box) return;
-    const st = document.getElementById('olStatus'), btn = document.getElementById('olSync'), chk = document.getElementById('olShow');
-    const ago = (iso) => {
-      if (!iso) return 'jeszcze nie synchronizowano';
-      const d = new Date(iso.replace(' ', 'T') + 'Z'); const m = Math.max(0, Math.round((Date.now() - d.getTime()) / 60000));
-      return m < 1 ? 'przed chwilą' : m < 60 ? m + ' min temu' : m < 1440 ? Math.round(m / 60) + ' godz. temu' : Math.round(m / 1440) + ' dn. temu';
-    };
-    function paint(s) {
-      if (s.off) return;
-      box.hidden = false;
-      if (!s.connected) { st.textContent = 'konto bez Microsoft 365'; btn.hidden = true; chk.disabled = true; return; }
-      if (!s.enabled) { st.textContent = 'synchronizacja wyłączona'; btn.hidden = true; return; }
-      btn.hidden = false;
-      st.textContent = (s.calendar ? s.calendar + ' · ' : '') + s.count + ' zdarzeń · ' + ago(s.last);
-    }
-    fetch(API + '?action=outlook_status', {credentials: 'same-origin'}).then(r => r.json()).then(r => { if (r.ok) paint(r.data); }).catch(() => {});
-    chk.addEventListener('change', () => { _showOutlook = chk.checked; load(); });
-    btn.addEventListener('click', () => {
-      btn.disabled = true; st.textContent = 'synchronizuję…';
-      fetch(API, {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({action: 'outlook_sync'})})
-        .then(r => r.json()).then(r => {
-          if (r.ok) { paint(r.data.status); load(); const x = r.data.report || {}; st.textContent += ' · +' + (x.created || 0) + ' / ~' + (x.updated || 0); }
-          else st.textContent = r.error || 'nie udało się zsynchronizować';
-        }).catch(() => { st.textContent = 'błąd połączenia'; }).finally(() => { btn.disabled = false; });
-    });
-  })();
 
   document.getElementById('showDone')?.addEventListener('change', (ev) => { _showDone = ev.target.checked; load(); });
 

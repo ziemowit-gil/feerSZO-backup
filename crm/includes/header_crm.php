@@ -642,7 +642,7 @@ window.openCommModal = function(contactId, channel, opts) {
     <!-- Menu „⋯" — narzędzia, po które sięga się rzadziej -->
     <div class="dropdown">
       <button type="button" class="crm-topbar-icon" data-bs-toggle="dropdown" aria-expanded="false"
-              aria-label="Więcej narzędzi" title="Więcej: Outlook, ustawienia CRM, zgłoszenie błędu">
+              aria-label="Więcej narzędzi" title="Więcej: ustawienia CRM, zgłoszenie błędu">
         <i class="bi bi-three-dots" aria-hidden="true"></i>
       </button>
       <ul class="dropdown-menu dropdown-menu-end shadow-sm" style="min-width:240px;font-size:.85rem">
@@ -652,14 +652,6 @@ window.openCommModal = function(contactId, channel, opts) {
             <i class="bi bi-search text-secondary"></i>Szukaj kontaktu
           </button>
         </li>
-        <?php $_crm_has_ms = !empty($_cu['microsoft_id'] ?? ''); if ($_crm_has_ms): ?>
-        <li>
-          <a class="dropdown-item d-flex align-items-center gap-2<?= _crm_nav_active('/crm/calendar_settings') ? ' active' : '' ?>"
-             href="<?= APP_URL ?>/crm/calendar_settings.php" title="Synchronizuj swój kalendarz Outlook">
-            <i class="bi bi-microsoft text-primary"></i>Kalendarz Outlook
-          </a>
-        </li>
-        <?php endif; ?>
         <?php if (is_admin()): ?>
         <li>
           <a class="dropdown-item d-flex align-items-center gap-2<?= _crm_nav_active('/crm/settings') ? ' active' : '' ?>"
