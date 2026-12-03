@@ -328,6 +328,34 @@ include __DIR__ . '/includes/header_crm.php';
   ?>
 </div>
 
+<?php
+  // Raporty przypięte do Pulpitu (crm/reports.php)
+  require_once dirname(__DIR__) . '/includes/crm_reports.php';
+  $_pinned = [];
+  try { $_pinned = crm_reports_visible(true); } catch (\Throwable $e) {}
+  if ($_pinned):
+?>
+<h2 class="crm-sect-hd"><i class="bi bi-bar-chart-line" aria-hidden="true"></i>Moje raporty
+  <a href="<?= APP_URL ?>/crm/reports.php" class="small fw-normal ms-2">wszystkie raporty</a></h2>
+<div class="row g-3 mb-4">
+  <?php foreach ($_pinned as $_rp):
+    $_rcfg = crm_report_normalize(json_decode((string)$_rp['config'], true) ?: []);
+    $_rres = crm_report_run($_rcfg); ?>
+  <div class="col-md-6 col-xl-4">
+    <section class="card h-100" aria-label="Raport: <?= h((string)$_rp['name']) ?>"><div class="card-body">
+      <h3 class="h6 d-flex gap-2"><a href="<?= APP_URL ?>/crm/reports.php?id=<?= (int)$_rp['id'] ?>" class="me-auto text-decoration-none"><?= h((string)$_rp['name']) ?></a>
+        <?php if ($_rres['total']): ?><span class="fw-semibold"><?= h(crm_report_fmt($_rres['total'], $_rres['metric_label'])) ?></span><?php endif; ?></h3>
+      <p class="small text-body-secondary mb-2"><?= h($_rres['metric_label']) ?></p>
+      <?= $_rres['error'] ? '<p class="small text-danger mb-0">Błąd raportu.</p>' : (crm_report_bars_html($_rres, 8) ?: '<p class="small text-body-secondary mb-0">Brak danych.</p>') ?>
+      <?php if ($_rres['rows']): ?><table class="visually-hidden"><caption><?= h((string)$_rp['name']) ?></caption>
+        <?php foreach (array_slice($_rres['rows'], 0, 8) as $_rr): ?><tr><th scope="row"><?= h($_rr['label'] . ($_rr['label2'] !== '' ? ' · ' . $_rr['label2'] : '')) ?></th><td><?= h(crm_report_fmt($_rr['value'], $_rres['metric_label'])) ?></td></tr><?php endforeach; ?>
+      </table><?php endif; ?>
+    </div></section>
+  </div>
+  <?php endforeach; ?>
+</div>
+<?php endif; ?>
+
 <div class="row g-3">
 
   <!-- ── Lewa kolumna ──────────────────────────────────────────────────── -->
