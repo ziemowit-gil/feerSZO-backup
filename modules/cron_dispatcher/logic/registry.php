@@ -521,6 +521,10 @@ function cron_dispatcher_registry(): array
             'file'     => $cronDir . '/crm_cases_contract_close.php',
             'interval' => 3600,         // co godzinę — zamyka sprawy umów zakończonych (zmiana statusu mogła nastąpić z różnych miejsc)
         ],
+        'crm_flows' => [
+            'file'     => $cronDir . '/crm_flows.php',
+            'interval' => 300,          // co 5 minut — przepływy CRM (kreator Flow) wznawiane po kroku „Odczekaj”
+        ],
         'crm_cases_due' => [
             'file'     => $cronDir . '/crm_cases_due.php',
             'interval' => 86400,        // raz dziennie — terminy spraw i naruszenia SLA

@@ -85,6 +85,13 @@ function crm_automation_fire(string $event, int $contact_id, array $context = []
 
         $in_flight[$key] = true;
         try {
+            if ($rule['action_type'] === 'flow') {
+                // Przepływ (kreator Flow, includes/crm_flows.php) — wiele kroków, własny wpis w dzienniku
+                require_once __DIR__ . '/crm_flows.php';
+                crm_flow_log($rule, $contact_id, $event, crm_flow_run($rule, $contact_id, $context));
+                db()->prepare("UPDATE crm_automations SET run_count=run_count+1, last_run_at=datetime('now') WHERE id=?")->execute([$rule['id']]);
+                continue;
+            }
             crm_automation_run_action($rule, $contact_id, $context);
             db()->prepare("UPDATE crm_automations SET run_count=run_count+1, last_run_at=datetime('now') WHERE id=?")
                 ->execute([$rule['id']]);

@@ -105,7 +105,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     exit;
 }
 
-$rules    = db_all("SELECT * FROM crm_automations ORDER BY created_at DESC");
+// Przepływy (action_type='flow') mają własny kreator: crm/settings/flows.php
+$rules    = db_all("SELECT * FROM crm_automations WHERE action_type<>'flow' ORDER BY created_at DESC");
 $edit_id  = (int)($_GET['edit'] ?? 0);
 $edit_row = $edit_id ? db_one("SELECT * FROM crm_automations WHERE id=?", [$edit_id]) : null;
 $edit_trigger = $edit_row ? (json_decode($edit_row['trigger_config'] ?: '{}', true) ?: []) : [];
@@ -136,7 +137,7 @@ require_once __DIR__ . '/_nav.php';
   <div class="crm-object-icon"><i class="bi bi-lightning-charge-fill"></i></div>
   <div>
     <h1 class="crm-object-title">Automatyzacje</h1>
-    <div class="crm-object-count">Reguły „jeśli zdarzenie → wykonaj akcję" — <?= count($rules) ?> reguł</div>
+    <div class="crm-object-count">Reguły „jeśli zdarzenie → wykonaj akcję" — <?= count($rules) ?> reguł · kilka kroków, warunki i odczekanie: <a href="flows.php">Automatyzacje (Flow)</a></div>
   </div>
   <div class="crm-object-actions">
     <button class="btn btn-crm-primary btn-sm" onclick="document.getElementById('add-form').classList.toggle('d-none')">

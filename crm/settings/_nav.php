@@ -38,6 +38,7 @@ $_sn_groups = [
     ['Oferty i automatyzacje', 'bi-lightning-charge-fill', [
         ['Reguły ofert',         '/crm/settings/offers.php',        'bi-file-earmark-ruled-fill', 'settings/offers'],
         ['Katalog usług',        '/crm/offers/catalog.php',         'bi-list-columns',       'offers/catalog'],
+        ['Automatyzacje (Flow)', '/crm/settings/flows.php',         'bi-diagram-3-fill',     'settings/flows'],
         ['Reguły automatyzacji', '/crm/settings/automations.php',   'bi-lightning-charge-fill', 'settings/automations'],
     ]],
 ];
