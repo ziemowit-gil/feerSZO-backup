@@ -83,6 +83,8 @@ function ti_notices_migrate(): void {
             PRIMARY KEY (notice_id, user_id)
         )");
     } catch (\Throwable $e) {}
+    // Odbiorcy z zakresu (audience='course' → id kursu). Bez tej kolumny lista kursanta wracała pusta (błąd SQL w try).
+    try { db()->exec("ALTER TABLE k30_ti_notices ADD COLUMN audience_ref INTEGER"); } catch (\Throwable $e) {}
 
     // Seed jednorazowy — komunikat o przejściu na Zoom od 1 września 2026
     try {
