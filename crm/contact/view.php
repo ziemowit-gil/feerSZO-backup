@@ -230,69 +230,6 @@ function _cv_relations_html(array $contact, int $id, bool $can_w, bool $can_d, a
           <?php endif; ?>
         <?php endif; ?>
       </div>
-      <?php if ($contact['relations']): ?>
-        <?php foreach ($contact['relations'] as $rel):
-          $rt_label = CRM_RELATION_TYPES[$rel['relation_type']] ?? $rel['relation_type'];
-        ?>
-        <div class="crm-relation-item">
-          <div class="crm-avatar sm" aria-hidden="true"
-               style="background:<?= $rel['other_type']==='organizacja' ? 'var(--crm-navy)' : 'var(--crm-primary)' ?>">
-            <?= h($rel['other_initials'] ?: '?') ?>
-          </div>
-          <div class="flex-grow-1 overflow-hidden">
-            <a href="<?= APP_URL ?>/crm/contact/view.php?id=<?= (int)$rel['contact_b_id'] ?>"
-               class="crm-name-link" style="font-size:.83rem">
-              <?= h($rel['other_name']) ?>
-            </a>
-            <?php if ($rel['other_org']): ?>
-            <div class="crm-name-sub"><?= h($rel['other_org']) ?></div>
-            <?php endif; ?>
-          </div>
-          <span class="crm-relation-type-badge"><?= h($rt_label) ?></span>
-          <?php if ($can_d): ?>
-          <form method="post" class="d-inline" data-ajax-section="relations">
-            <input type="hidden" name="_csrf"       value="<?= csrf_token() ?>">
-            <input type="hidden" name="_action"     value="remove_relation">
-            <input type="hidden" name="relation_id" value="<?= (int)$rel['id'] ?>">
-            <button type="submit"
-                    class="border-0 p-0 bg-transparent text-danger"
-                    style="background:none;font-size:.85rem;cursor:pointer"
-                    aria-label="Usuń relację z <?= h($rel['other_name']) ?>">
-              <i class="bi bi-x-lg" aria-hidden="true"></i>
-            </button>
-          </form>
-          <?php endif; ?>
-        </div>
-        <?php endforeach; ?>
-      <?php else: ?>
-      <p class="text-muted small mb-2">Brak powiązanych kont.</p>
-      <?php endif; ?>
-      <?php if ($can_w && $all_contacts): ?>
-      <form method="post" class="mt-2 border-top pt-2" data-ajax-section="relations">
-        <input type="hidden" name="_csrf"   value="<?= csrf_token() ?>">
-        <input type="hidden" name="_action" value="add_relation">
-        <label class="visually-hidden" for="cv_rel_target">Powiązany kontakt</label>
-        <select name="relation_target" id="cv_rel_target"
-                class="form-select form-select-sm mb-2" required aria-label="Wybierz kontakt">
-          <option value="">— Wybierz kontakt —</option>
-          <?php foreach ($all_contacts as $rc): ?>
-          <option value="<?= (int)$rc['id'] ?>">
-            <?= h($rc['imie_nazwisko']) ?><?= $rc['organizacja'] ? ' (' . h($rc['organizacja']) . ')' : '' ?>
-          </option>
-          <?php endforeach; ?>
-        </select>
-        <label class="visually-hidden" for="cv_rel_type">Typ relacji</label>
-        <select name="relation_type" id="cv_rel_type"
-                class="form-select form-select-sm mb-2" aria-label="Typ relacji">
-          <?php foreach (CRM_RELATION_TYPES as $rtk => $rtv): ?>
-          <option value="<?= h($rtk) ?>"><?= h($rtv) ?></option>
-          <?php endforeach; ?>
-        </select>
-        <button class="btn btn-sm btn-crm-outline w-100" type="submit">
-          <i class="bi bi-link-45deg me-1" aria-hidden="true"></i>Dodaj relację
-        </button>
-      </form>
-      <?php endif; ?>
     </div>
     <?php return ob_get_clean();
 }
@@ -1499,7 +1436,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $crm_can_write) {
     if ($action === 'add_relation') {
         $target = (int)($_POST['relation_target'] ?? 0);
         $type   = trim($_POST['relation_type'] ?? 'powiązany');
-        if ($target > 0 && $target !== $id) CrmManager::addRelation($id, $target, $type, null);
+        // Stary formularz „Powiązane konta” scalony z „Powiązanymi kartotekami” — zapis już tylko przez crm_relation_add
+        require_once dirname(dirname(__DIR__)) . '/includes/crm_relations.php';
+        if ($target > 0 && $target !== $id) crm_relation_add($id, $target, ['powiązany' => 'powiazany', 'przełożony' => 'przelozony', 'współpracuje' => 'wspolpraca'][$type] ?? $type);
         $affected_section = 'relations';
     }
     if ($action === 'remove_relation' && $crm_can_delete) {

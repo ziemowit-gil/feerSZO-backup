@@ -18,6 +18,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/crm.php';
 require_once __DIR__ . '/crm_beneficiary.php';
+require_once __DIR__ . '/crm_relations.php';   // etykiety relacji w zakładce 360
 if (is_file(__DIR__ . '/donors.php')) require_once __DIR__ . '/donors.php';
 
 const CRM_360_KINDS = [
@@ -343,8 +344,8 @@ function crm_360_for_contact(array $contact): array
         'categories'=> array_column(_c360_all("SELECT c.label FROM crm_contact_categories cc JOIN crm_categories c ON c.id=cc.category_id WHERE cc.contact_id=? ORDER BY c.sort_order", [$cid], true), 'label'),
         'services'  => array_column(_c360_all("SELECT t.nazwa FROM crm_contact_services s JOIN crm_service_types t ON t.id=s.service_type_id WHERE s.contact_id=? ORDER BY t.sort_order", [$cid], true), 'nazwa'),
         'household' => null,
-        'relations' => _c360_all("SELECT r.relation_type, c.id, c.imie_nazwisko FROM crm_relations r JOIN crm_contacts c ON c.id = CASE WHEN r.contact_a_id=? THEN r.contact_b_id ELSE r.contact_a_id END
-                                   WHERE (r.contact_a_id=? OR r.contact_b_id=?) AND c.crm_active=1 ORDER BY c.imie_nazwisko LIMIT 12", [$cid, $cid, $cid], true),
+        'relations' => _c360_all("SELECT r.relation_type, CASE WHEN r.contact_a_id=? THEN 'a' ELSE 'b' END AS side, c.id, c.imie_nazwisko FROM crm_relations r JOIN crm_contacts c ON c.id = CASE WHEN r.contact_a_id=? THEN r.contact_b_id ELSE r.contact_a_id END
+                                   WHERE (r.contact_a_id=? OR r.contact_b_id=?) AND c.crm_active=1 ORDER BY c.imie_nazwisko LIMIT 12", [$cid, $cid, $cid, $cid], true),
         'consents'  => array_map(fn($c) => ['name' => $c['nazwa'], 'granted' => (bool)(int)$c['granted'], 'at' => $c['event_at']], array_values($consents)),
     ];
     if (!empty($contact['household_id'])) {

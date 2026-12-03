@@ -765,7 +765,7 @@ function crm_migrate(): void {
         id            INTEGER PRIMARY KEY AUTOINCREMENT,
         contact_a_id  INTEGER NOT NULL REFERENCES crm_contacts(id) ON DELETE CASCADE,
         contact_b_id  INTEGER NOT NULL REFERENCES crm_contacts(id) ON DELETE CASCADE,
-        relation_type TEXT    NOT NULL DEFAULT 'powiązany',
+        relation_type TEXT    NOT NULL DEFAULT 'powiazany',
         notes         TEXT,
         created_by    INTEGER REFERENCES users(id) ON DELETE SET NULL,
         created_at    DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -1228,6 +1228,15 @@ function crm_migrate(): void {
             ] as $i => $nazwa) {
                 $ins->execute([$nazwa, $i]);
             }
+        }
+    } catch (\Throwable $e) {}
+
+    // Jednorazowe ujednolicenie relacji: stary panel „Powiązane konta” scalony z „Powiązanymi kartotekami” (2026-12-03)
+    try {
+        if (!db_one("SELECT value FROM settings WHERE key_='crm_relations_unified'")) {
+            require_once __DIR__ . '/crm_relations.php';
+            crm_relations_unify($pdo);
+            $pdo->prepare("INSERT INTO settings (key_, value) VALUES ('crm_relations_unified', ?)")->execute([date('Y-m-d H:i:s')]);
         }
     } catch (\Throwable $e) {}
 

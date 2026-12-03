@@ -207,15 +207,6 @@ if (!isset($contact)) { http_response_code(400); exit; }
     </div></div>
     <?php endif; ?>
 
-    <!-- Powiązane konta -->
-    <div class="cv-panel"><div class="cv-panel__body">
-      <div class="cv-shead">
-        <i class="bi bi-link-45deg cv-shead__icon" aria-hidden="true"></i>
-        <h2 class="cv-shead__title">Powiązane konta</h2>
-      </div>
-      <?= _cv_relations_html($contact, $id, $crm_can_write, $crm_can_delete, $all_contacts_for_relation) ?>
-    </div></div>
-
     <!-- Grupy -->
     <div class="cv-panel"><div class="cv-panel__body">
       <div class="cv-shead">
@@ -410,6 +401,8 @@ if (!isset($contact)) { http_response_code(400); exit; }
         </div>
       </div>
 
+      <?php /* Gospodarstwo domowe (dawniej w osobnym panelu „Powiązane konta”, scalonym tutaj 2026-12-03) */ ?>
+      <?= _cv_relations_html($contact, $id, $crm_can_write, $crm_can_delete, $all_contacts_for_relation) ?>
       <?php if (!$cv_rels): ?>
       <p class="cv-meta mb-2">
         Brak powiązań. Tu zapisuje się, kto z kim i jak jest związany: członek zarządu,

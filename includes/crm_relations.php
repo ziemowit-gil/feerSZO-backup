@@ -39,6 +39,9 @@ function crm_relation_types(): array
         'podwykonawca'=> ['a' => 'podwykonawca',         'b' => 'zleca podwykonawstwo',  'icon' => 'bi-tools',          'sym' => false],
         'oddzial'     => ['a' => 'oddział / filia',      'b' => 'jednostka nadrzędna',   'icon' => 'bi-diagram-3',      'sym' => false],
         'polecil'     => ['a' => 'polecił',              'b' => 'polecony przez',        'icon' => 'bi-megaphone',      'sym' => false],
+        'przelozony'  => ['a' => 'przełożony',           'b' => 'podwładny',             'icon' => 'bi-diagram-2',      'sym' => false],
+        'sponsor'     => ['a' => 'sponsor / darczyńca',  'b' => 'wspierany przez',       'icon' => 'bi-gift',           'sym' => false],
+        'wspolpraca'  => ['a' => 'współpracuje',         'b' => 'współpracuje',          'icon' => 'bi-people',         'sym' => true],
         'powiazany'   => ['a' => 'powiązany',            'b' => 'powiązany',             'icon' => 'bi-link-45deg',     'sym' => true],
     ];
 }
@@ -162,4 +165,35 @@ function crm_relations_count(int $contact_id): int
             [$contact_id, $contact_id, $contact_id]
         )['n'] ?? 0);
     } catch (\Throwable $e) { return 0; }
+}
+
+/**
+ * Jednorazowe ujednolicenie starych relacji (2026-12-03). Dawny panel „Powiązane konta” zapisywał do tej samej
+ * tabeli inne nazwy typów (z polskimi znakami) i dla par przełożony/podwładny, sponsor/beneficjent drugi wiersz
+ * w odwrotną stronę. Teraz jedna sekcja „Powiązane kartoteki”: jeden wiersz na parę, etykieta zależy od strony.
+ */
+function crm_relations_unify(PDO $pdo): void
+{
+    // Pary kierunkowe: wiersz „B jest podwładnym A” to to samo co „A jest przełożonym B”
+    foreach (['podwładny' => 'przełożony', 'beneficjent' => 'sponsor'] as $rev => $fwd) {
+        $pdo->prepare("DELETE FROM crm_relations WHERE relation_type=? AND EXISTS (SELECT 1 FROM crm_relations x
+                        WHERE x.contact_a_id=crm_relations.contact_b_id AND x.contact_b_id=crm_relations.contact_a_id AND x.relation_type=?)")->execute([$rev, $fwd]);
+        $pdo->prepare("UPDATE OR IGNORE crm_relations SET contact_a_id=contact_b_id, contact_b_id=contact_a_id, relation_type=? WHERE relation_type=?")->execute([$fwd, $rev]);
+        $pdo->prepare("DELETE FROM crm_relations WHERE relation_type=?")->execute([$rev]);
+    }
+    foreach (['powiązany' => 'powiazany', 'przełożony' => 'przelozony', 'współpracuje' => 'wspolpraca'] as $old => $new) {
+        $pdo->prepare("UPDATE OR IGNORE crm_relations SET relation_type=? WHERE relation_type=?")->execute([$new, $old]);
+        $pdo->prepare("DELETE FROM crm_relations WHERE relation_type=?")->execute([$old]);
+    }
+    // Nieznane typy → „powiązany”, żeby każde powiązanie miało czytelną etykietę
+    $known = array_keys(crm_relation_types());
+    $in = implode(',', array_fill(0, count($known), '?'));
+    $pdo->prepare("UPDATE OR IGNORE crm_relations SET relation_type='powiazany' WHERE relation_type NOT IN ($in)")->execute($known);
+    $pdo->prepare("DELETE FROM crm_relations WHERE relation_type NOT IN ($in)")->execute($known);
+    // Typy symetryczne zapisane w obie strony → zostaje starszy wiersz
+    $sym = array_keys(array_filter(crm_relation_types(), fn($t) => $t['sym']));
+    $in = implode(',', array_fill(0, count($sym), '?'));
+    $pdo->prepare("DELETE FROM crm_relations WHERE relation_type IN ($in) AND EXISTS (SELECT 1 FROM crm_relations x
+                    WHERE x.contact_a_id=crm_relations.contact_b_id AND x.contact_b_id=crm_relations.contact_a_id
+                      AND x.relation_type=crm_relations.relation_type AND x.id<crm_relations.id)")->execute($sym);
 }

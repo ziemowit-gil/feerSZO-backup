@@ -105,7 +105,7 @@ $_chips = function (array $items) { return implode(' ', array_map(fn($x) => '<sp
             <?php endif; ?>
             <?php if ($_p['relations']): ?>
             <dt class="col-sm-3 fw-normal text-body-secondary">Relacje</dt>
-            <dd class="col-sm-9"><?php foreach ($_p['relations'] as $_i => $_r): ?><?= $_i ? ', ' : '' ?><a href="<?= APP_URL ?>/crm/contact/view.php?id=<?= (int)$_r['id'] ?>"><?= h((string)$_r['imie_nazwisko']) ?></a> <span class="text-body-secondary">(<?= h((string)$_r['relation_type']) ?>)</span><?php endforeach; ?></dd>
+            <dd class="col-sm-9"><?php foreach ($_p['relations'] as $_i => $_r): ?><?= $_i ? ', ' : '' ?><a href="<?= APP_URL ?>/crm/contact/view.php?id=<?= (int)$_r['id'] ?>"><?= h((string)$_r['imie_nazwisko']) ?></a> <span class="text-body-secondary">(<?= h(crm_relation_label((string)$_r['relation_type'], ($_r['side'] ?? 'a') === 'a')) ?>)</span><?php endforeach; ?></dd>
             <?php endif; ?>
             <?php if ($_p['consents']): ?>
             <dt class="col-sm-3 fw-normal text-body-secondary">Zgody</dt>
