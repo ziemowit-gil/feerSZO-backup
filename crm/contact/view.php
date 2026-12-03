@@ -2243,6 +2243,9 @@ $case_status_cfg = crm_case_statuses();
 <?php /* Umowy dostają własną zakładkę — dotąd były schowane w „Dane i powiązania”,
          a przy kliencie to jedna z pierwszych rzeczy, o które ktoś pyta. */
   $_contracts = crm_contact_contracts($contact);
+  require_once dirname(__DIR__, 2) . '/includes/crm_360.php';
+  $c360 = ['participant' => false, 'timeline' => []];
+  if (!$_is_tech) { try { $c360 = crm_360_for_contact($contact); } catch (\Throwable $e) { error_log('[crm_360] ' . $e->getMessage()); } }
   $_can_link  = !empty($contact['pesel']) || !empty($contact['nip']) || !empty($contact['person_id']);
 ?>
 <div class="cv-single">
@@ -2320,6 +2323,15 @@ $case_status_cfg = crm_case_statuses();
                 data-bs-target="#cv-tab-tasks" type="button" role="tab"
                 aria-controls="cv-tab-tasks" aria-selected="false">
           <i class="bi bi-kanban" aria-hidden="true"></i>Zadania
+        </button>
+      </li>
+      <?php endif; ?>
+      <?php if ($c360['participant'] || $c360['timeline']): ?>
+      <li class="nav-item" role="presentation">
+        <button class="nav-link" id="cv-tab-360-btn" data-bs-toggle="tab"
+                data-bs-target="#cv-tab-360" type="button" role="tab"
+                aria-controls="cv-tab-360" aria-selected="false">
+          <i class="bi bi-bullseye" aria-hidden="true"></i>360°
         </button>
       </li>
       <?php endif; ?>
@@ -2500,6 +2512,7 @@ $case_status_cfg = crm_case_statuses();
       <?php include dirname(__DIR__) . '/includes/cv/tab_data.php'; ?>
 
       <?php include dirname(__DIR__) . '/includes/cv/tab_engage.php'; ?>
+      <?php if ($c360['participant'] || $c360['timeline']) include dirname(__DIR__) . '/includes/cv/tab_360.php'; ?>
       <?php endif; ?>
     </div><!-- /tab-content -->
 </div><!-- /cv-single -->
