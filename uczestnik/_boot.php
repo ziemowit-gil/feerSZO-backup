@@ -250,6 +250,12 @@ html.pu-hc .pu-side ul.pu-subnav, html.pu-hc .pu-side ul.pu-subnav a[aria-curren
 .pu-bar { height:.6rem; background:#E5E7EB; border-radius:99px; overflow:hidden; }
 .pu-bar span { display:block; height:100%; border-radius:99px; }
 html.pu-hc .pu-stats li { background:#000 !important; color:#FFD400 !important; border-color:#FFD400 !important; }
+.pu-tacts .btn[data-tip] { position:relative; }
+.pu-tacts .btn[data-tip]::after { content:attr(data-tip); position:absolute; bottom:calc(100% + 8px); left:50%; transform:translateX(-50%); background:var(--pu-ink); color:#fff; font-size:.8rem; font-weight:600; line-height:1.3; padding:.35rem .6rem; border-radius:6px; white-space:nowrap; pointer-events:none; opacity:0; visibility:hidden; z-index:20; }
+.pu-tacts .btn[data-tip]::before { content:''; position:absolute; bottom:calc(100% + 2px); left:50%; transform:translateX(-50%); border:6px solid transparent; border-top-color:var(--pu-ink); border-bottom:0; opacity:0; visibility:hidden; z-index:20; }
+.pu-tacts .btn[data-tip]:hover::after, .pu-tacts .btn[data-tip]:focus-visible::after, .pu-tacts .btn[data-tip]:hover::before, .pu-tacts .btn[data-tip]:focus-visible::before { opacity:1; visibility:visible; }
+.pu-tacts .btn.pu-tip-off::after, .pu-tacts .btn.pu-tip-off::before { opacity:0 !important; visibility:hidden !important; }
+html.pu-hc .pu-tacts .btn[data-tip]::after { background:#FFD400; color:#000; }
 .btn { min-height:2.75rem; }
 .btn-primary { background:var(--pu-blue-d); border-color:var(--pu-blue-d); } .btn-primary:hover, .btn-primary:focus { background:#08307E; border-color:#08307E; }
 .btn-outline-primary { color:var(--pu-blue-d); border-color:var(--pu-blue-d); } .btn-outline-primary:hover, .btn-outline-primary:focus { background:var(--pu-blue-d); border-color:var(--pu-blue-d); color:#fff; }
@@ -380,7 +386,16 @@ function portal_page_end(): void {
   <p class="mb-0">Po 2 godzinach bez aktywności wylogujemy Cię dla bezpieczeństwa. To, co zapisane, zostaje.</p>
 </div></footer>
 <script>document.querySelectorAll('.pu-sub-btn').forEach(function (b) { b.addEventListener('click', function () { var o = b.getAttribute('aria-expanded') !== 'true', l = document.getElementById(b.getAttribute('aria-controls')); b.setAttribute('aria-expanded', o ? 'true' : 'false'); if (l) l.hidden = !o; }); });
-document.querySelectorAll('.pu-tacts .btn').forEach(function (b) { var t = b.querySelector('.pu-bt'); if (t && !b.title) b.title = t.textContent.trim(); });</script>
+/* Przyciski-ikony w tabelach: aria-label z pełną nazwą (czynność + lekcja/zadanie) i własna podpowiedź nad ikoną (najechanie i fokus, Esc zamyka — WCAG 1.4.13) */
+document.querySelectorAll('.pu-tacts .btn').forEach(function (b) {
+  var t = b.querySelector('.pu-bt'); if (!t) return;
+  b.setAttribute('aria-label', b.textContent.replace(/\s+/g, ' ').trim());
+  b.setAttribute('data-tip', t.textContent.trim()); b.removeAttribute('title');
+  b.addEventListener('keydown', function (e) { if (e.key === 'Escape') b.classList.add('pu-tip-off'); });
+  b.addEventListener('mouseleave', function () { b.classList.remove('pu-tip-off'); });
+  b.addEventListener('blur', function () { b.classList.remove('pu-tip-off'); });
+});
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') document.querySelectorAll('.pu-tacts .btn:hover').forEach(function (b) { b.classList.add('pu-tip-off'); }); });</script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
 (function(){
