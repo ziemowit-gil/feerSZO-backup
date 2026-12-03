@@ -73,6 +73,13 @@ include __DIR__ . '/includes/header_crm.php';
   <p class="text-body-secondary small mb-3">Serie wiadomości i reakcje na zachowanie odbiorców działają w Mauticu
     (<a href="<?= h($cfg['url']) ?>/s/campaigns" target="_blank" rel="noopener">kampanie Mautica<span class="visually-hidden"> (otwiera się w nowej karcie)</span></a>).
     Tu zapisujesz do nich ludzi z kartoteki, a otwarcia, kliknięcia i tagi wracają na kartę kontaktu.</p>
+  <?php if (is_admin()): $_camp_off = crm_campaigns_off(); ?>
+  <form method="post" action="<?= APP_URL ?>/crm/campaign/toggle.php" class="d-flex flex-wrap align-items-center gap-2 small mb-3 p-2 border rounded">
+    <?= csrf_field() ?><input type="hidden" name="off" value="<?= $_camp_off ? '0' : '1' ?>">
+    <span class="me-auto"><?= $_camp_off ? '<i class="bi bi-check-circle me-1" aria-hidden="true"></i>Kampanie mailowe w CRM są wyłączone — realizuje je Mautic.' : 'Kampanie mailowe w CRM są nadal włączone (osobna wysyłka newsletterów z SZO).' ?></span>
+    <button class="btn btn-sm <?= $_camp_off ? 'btn-outline-secondary' : 'btn-outline-danger' ?>"><?= $_camp_off ? 'Włącz kampanie mailowe w CRM' : 'Wyłącz kampanie mailowe — realizuje je Mautic' ?></button>
+  </form>
+  <?php endif; ?>
   <?= flash_get() ?>
 
   <?php if (!$configured): ?>

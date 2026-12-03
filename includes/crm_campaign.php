@@ -394,6 +394,9 @@ function crm_campaign_recipient_by_token(string $token): ?array {
  * które już mają wiersz odbiorcy.
  */
 function crm_campaign_queue_send(int $campaign_id): array {
+    if (function_exists('crm_campaigns_off') && crm_campaigns_off()) {
+        return ['queued' => 0, 'error' => 'Kampanie mailowe są wyłączone — wysyłkę realizuje Mautic.'];
+    }
     $campaign = db_one("SELECT * FROM crm_campaigns WHERE id=?", [$campaign_id]);
     if (!$campaign) return ['queued' => 0, 'error' => 'Nie znaleziono kampanii.'];
     if (!in_array($campaign['status'], ['draft', 'scheduled'], true)) {

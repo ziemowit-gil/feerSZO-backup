@@ -14,6 +14,7 @@ require_login();
 require_module_enabled('crm_enabled', 'Moduł CRM');
 crm_migrate();
 crm_require('campaigns', 'read');
+require __DIR__ . '/_off_gate.php';
 
 $id = (int)($_GET['id'] ?? 0);
 $campaign = $id ? db_one("SELECT * FROM crm_campaigns WHERE id=?", [$id]) : null;

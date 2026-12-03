@@ -26,6 +26,12 @@ require_once dirname(dirname(__DIR__)) . '/includes/crm_campaign.php';
 require_login();
 require_module_enabled('crm_enabled', 'Moduł CRM');
 crm_migrate();
+if (crm_campaigns_off()) {
+    http_response_code(410);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(['error' => 'Kampanie mailowe są wyłączone — realizuje je Mautic.'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
 
 $can_write = can_write('crm') || is_admin();
 

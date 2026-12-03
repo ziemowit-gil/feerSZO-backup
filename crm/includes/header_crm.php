@@ -794,7 +794,9 @@ if ($_crm_can_write) $_kom_prep = [
 $_kom_send = [
     ['label'=>'Wyślij wiadomość', 'path'=>'/crm/communicate.php', 'icon'=>'bi-send-fill'],
     ['label'=>'Wysyłka masowa', 'path'=>'/crm/mass_send.php', 'icon'=>'bi-megaphone-fill'],
-    ['label'=>'Kampanie mailowe', 'path'=>'/crm/campaign/index.php', 'icon'=>'bi-graph-up-arrow'],
+];
+if (!crm_campaigns_off()) $_kom_send[] = ['label'=>'Kampanie mailowe', 'path'=>'/crm/campaign/index.php', 'icon'=>'bi-graph-up-arrow'];
+$_kom_send = [...$_kom_send,
     ['label'=>'Ścieżki komunikacji (Mautic)', 'path'=>'/crm/paths.php', 'icon'=>'bi-signpost-split'],
 ];
 if (crm_setting('roundcube_url')) $_kom_send[] = ['label'=>'Webmail (Roundcube)', 'path'=>'/crm/webmail.php', 'icon'=>'bi-envelope-at-fill'];

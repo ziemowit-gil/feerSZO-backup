@@ -13,6 +13,7 @@ require_once dirname(dirname(__DIR__)) . '/includes/crm_perms.php';
 require_login();
 require_module_enabled('crm_enabled', 'Moduł CRM');
 crm_require('campaigns', 'read');
+require __DIR__ . '/_off_gate.php';
 crm_migrate();
 
 $can_write = can_write('crm') || is_admin();
@@ -67,6 +68,12 @@ include dirname(__DIR__) . '/includes/header_crm.php';
     <div class="crm-page-subtitle"><?= count($campaigns) ?> kampanii</div>
   </div>
   <div class="crm-page-actions">
+    <?php if (is_admin()): ?>
+    <form method="post" action="toggle.php" class="d-inline" onsubmit="return confirm('Wyłączyć kampanie mailowe w CRM? Zaplanowane kampanie nie zostaną wysłane, a menu „Kampanie mailowe” zniknie. Wysyłki masowe i serie prowadzisz w Mauticu (Ścieżki komunikacji). Można włączyć z powrotem.')">
+      <?= csrf_field() ?><input type="hidden" name="off" value="1">
+      <button class="btn btn-outline-danger btn-sm"><i class="bi bi-toggle-off me-1" aria-hidden="true"></i>Wyłącz kampanie mailowe — realizuje je Mautic</button>
+    </form>
+    <?php endif; ?>
     <?php if ($can_write): ?>
     <a href="editor.php" class="btn btn-crm-primary btn-sm"><i class="bi bi-grid-1x2-fill me-1"></i>Nowy newsletter</a>
     <a href="add.php" class="btn btn-light border btn-sm" title="Kampania na bazie gotowego szablonu tekstowego">

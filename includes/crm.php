@@ -203,6 +203,9 @@ function crm_setting(string $key): string {
     return $cache[$key];
 }
 
+/** Kampanie mailowe CRM wyłączone, bo realizuje je Mautic (2026-12-03). Przełącznik: crm/campaign/toggle.php. */
+function crm_campaigns_off(): bool { return crm_setting('crm_campaigns_off') === '1'; }
+
 /** Zapisz ustawienie CRM w GŁÓWNEJ bazie. */
 function crm_setting_save(string $key, string $value): void {
     if (DB_TYPE === 'sqlite') {
