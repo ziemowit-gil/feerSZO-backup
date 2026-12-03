@@ -125,6 +125,13 @@ if ($smsOn && $_SERVER['REQUEST_METHOD'] === 'POST' && (isset($_POST['kod']) || 
 
     if ($login === '' || mb_strlen($login) > 190) {
         $error = 'Wpisz login lub adres e-mail.';
+    } elseif ($pass === '' && !TiLogin::isOfficeLogin($login) && filter_var($login, FILTER_VALIDATE_EMAIL)
+              && ($pu = (function (string $e) {   // jeden punkt logowania: e-mail beneficjenta z portalem → kod na e-mail
+                    require_once dirname(dirname(__DIR__)) . '/includes/crm.php';
+                    require_once dirname(dirname(__DIR__)) . '/includes/crm_portal.php';
+                    try { return crm_portal_email_login_handoff($e); } catch (\Throwable $x) { return null; }
+                 })($login))) {
+        $go($pu);
     } elseif (TiLogin::isOfficeLogin($login) && (TiLoginSms::isOfficeAdmin($login) || (!$smsOn && $pass === ''))) {
         // Administratorzy (konta „tylko Microsoft 365”) — zawsze logowanie Microsoft. Pozostali z adresem @feer.org.pl:
         // hasło do SZO (niżej, completeStaff), a bez hasła kod SMS (prowadzący z umową) albo Microsoft 365, gdy SMS wyłączone.

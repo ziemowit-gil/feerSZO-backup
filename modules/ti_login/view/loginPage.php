@@ -17,11 +17,16 @@ $_lpOrg = (string)(org_setting('org_name') ?: (defined('ORG_NAME') ? ORG_NAME : 
 $_lpBase = rtrim((string)(parse_url(APP_URL, PHP_URL_PATH) ?? ''), '/');
 $_lpTiles = [TiLogin::STUDENT => '#0f6fa8', TiLogin::PARENT => '#00a300', TiLogin::AUTHP => '#7e3878', TiLogin::STAFF => '#1d1d1d'];
 ?><!DOCTYPE html>
+<?php
+// Portal beneficjenta (CRM) — ta strona jest wspólnym logowaniem dla uczestników wszystkich działań, nie tylko TI
+$_lpPortal = (string)(db_one("SELECT value FROM settings WHERE key_='crm_portal_enabled'")['value'] ?? '') === '1';
+$_lpPortalMail = rtrim(APP_URL, '/') . '/uczestnik/login.php?email=1';
+?>
 <html lang="pl">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title><?= h(($view === 'choice' ? 'Wybierz panel' : ($view === 'code' ? 'Kod z SMS-a' : 'Logowanie')) . ': panel kursanta i dydaktyka, ' . $_lpOrg) ?></title>
+<title><?= h(($view === 'choice' ? 'Wybierz panel' : ($view === 'code' ? 'Kod z SMS-a' : 'Logowanie')) . ($_lpPortal ? ': portal beneficjenta, panel kursanta i dydaktyka, ' : ': panel kursanta i dydaktyka, ') . $_lpOrg) ?></title>
 <meta name="robots" content="noindex,nofollow">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
@@ -91,6 +96,7 @@ $_lpTiles = [TiLogin::STUDENT => '#0f6fa8', TiLogin::PARENT => '#00a300', TiLogi
             background: #1e6dff; border: 2px solid #1e6dff; color: #fff !important; font-size: 1.2rem; font-weight: 700; text-decoration: none; }
   .lp-sso:hover { background: #1559e0; border-color: #1559e0; }
   .lp-sso-h { text-align: center; }
+  .lp-benef { background: #EEF3FF; border-radius: 8px; padding: 1rem 1.1rem; margin-bottom: .4rem; color: #1D1D1A; }
   /* 2026-11-30 („logowanie i TI w stylu jak biurko”): zdjęcie biurka z ciemną nakładką, białe logo i pasek na zdjęciu,
      treść na białej karcie z zaokrągleniem i cieniem — jak biurko.feer.org.pl. Fokus na ciemnym tle żółty (#ffd400). */
   body.pp { background: linear-gradient(rgba(8,12,30,.55), rgba(8,12,30,.72)), #0b1026 url("<?= h($_lpBase) ?>/assets/img/desk-bg.jpg") center / cover fixed; }
@@ -117,7 +123,7 @@ $_lpTiles = [TiLogin::STUDENT => '#0f6fa8', TiLogin::PARENT => '#00a300', TiLogi
 </head>
 <body class="pp">
 <?php
-$ppTitle = 'Panel kursanta / dydaktyka';   // nazwa wg polecenia 2026-11-14 „Panel TI = Panel kursanta / dydaktyka”
+$ppTitle = $_lpPortal ? 'Portal beneficjenta' : 'Panel kursanta / dydaktyka';   // nazwa wg polecenia 2026-11-14 „Panel TI = Panel kursanta / dydaktyka”
  $ppOrg = $_lpOrg; $ppCrumb = 'Logowanie'; $ppLogo = $_lpBase . '/assets/img/feer-logo-white.png'; $ppLoginUrl = $formAction; $ppAccount = null;
 include dirname(__DIR__, 2) . '/ti/view/portal/_header.php';
 ?>
@@ -167,10 +173,16 @@ include dirname(__DIR__, 2) . '/ti/view/portal/_header.php';
 <?php else: ?>
   <div class="lp-one">
   <h1 class="pp-h1">Zaloguj się</h1>
-  <p class="lp-lead"><?= $ssoOn ? 'Kadra wchodzi przez logowanie jednokrotne. Uczestnik, rodzic i osoba upoważniona wpisują swój login.'
+  <p class="lp-lead"><?= $_lpPortal ? 'Jedno logowanie dla uczestników wszystkich działań fundacji, kursantów i kadry.' : '' ?> <?= $ssoOn ? 'Kadra wchodzi przez logowanie jednokrotne. Uczestnik, rodzic i osoba upoważniona wpisują swój login.'
                                  : 'Wpisz login, a rozpoznamy, do którego panelu należy.' ?></p>
   <?php if ($error): ?><div class="pp-error" role="alert" id="lp-err"><?= h($error) ?></div><?php endif; ?>
   <?php if (!$error && $notice): ?><div class="pp-ok" role="status"><?= h($notice) ?></div><?php endif; ?>
+  <?php if ($_lpPortal): ?>
+  <div class="lp-benef">
+    <p class="mb-0"><strong>Uczestnik naszych działań?</strong> Wpisz niżej swój adres e-mail i zostaw hasło puste, a wyślemy kod do portalu beneficjenta.
+      Kursant wpisuje swój login. <a href="<?= h($_lpPortalMail) ?>">Inny sposób: logowanie kodem z e-maila</a></p>
+  </div>
+  <?php endif; ?>
   <?php if ($ssoOn): ?>
   <a class="lp-sso" href="<?= h($ssoUrl) ?>" aria-describedby="lp-sso-h"><i class="bi bi-key" aria-hidden="true"></i> Zaloguj przez logowanie jednokrotne</a>
   <p class="lp-help lp-sso-h" id="lp-sso-h">Prowadzący, konsultant i kierownik. Na następnej stronie wpisz adres e-mail albo login z kreską dolną, np. jan_kowalski.</p>
@@ -183,7 +195,7 @@ include dirname(__DIR__, 2) . '/ti/view/portal/_header.php';
   <?php endif; ?>
   <form method="post" action="<?= h($formAction) ?>" autocomplete="on" id="lp-form">
     <div class="pp-field">
-      <label for="lp-login"><?= $ssoOn ? 'Login' : 'Login lub e-mail' ?></label>
+      <label for="lp-login"><?= ($ssoOn && !$_lpPortal) ? 'Login' : 'Login lub e-mail' ?></label>
       <div class="lp-row">
         <div>
           <input type="text" class="pp-input" id="lp-login" name="login" value="<?= h($login) ?>" required autocomplete="username"
@@ -223,13 +235,6 @@ include dirname(__DIR__, 2) . '/ti/view/portal/_header.php';
     </div>
   </form>
 
-  <?php
-  // Portal beneficjenta (CRM): osoby bez loginu do panelu kursanta logują się kodem z e-maila
-  $_lpPortal = (string)(db_one("SELECT value FROM settings WHERE key_='crm_portal_enabled'")['value'] ?? '') === '1';
-  if ($_lpPortal): ?>
-  <p class="lp-help mt-3 mb-0"><strong>Portal beneficjenta:</strong> uczestnik z kontem wchodzi powyżej. Nie masz loginu?
-    <a href="<?= h(rtrim(APP_URL, '/') . '/uczestnik/login.php?email=1') ?>">Zaloguj się kodem wysłanym na e-mail</a>.</p>
-  <?php endif; ?>
   <?php if (!$ssoOn): ?>
   <div class="lp-or">albo</div>
   <a class="lp-ms" href="<?= h($officeUrl) ?>"><i class="bi bi-microsoft" aria-hidden="true"></i> <?= $smsOn ? 'Administratorzy: Microsoft 365' : 'Kadra ' . h(TiLogin::OFFICE_DOMAIN) . ': Microsoft 365' ?></a>

@@ -314,3 +314,34 @@ function crm_portal_set_active(int $contact_id, bool $on): void {
     db_exec("UPDATE crm_contacts SET portal_active=?, portal_active_at=? WHERE id=?", [$on ? 1 : 0, $on ? date('Y-m-d H:i:s') : null, $contact_id]);
     crm_portal_log($contact_id, $on ? 'activated' : 'deactivated');
 }
+
+/**
+ * Logowanie kodem z e-maila (jeden punkt logowania, 2026-12-03). Wysyła link i kod do aktywnych kontaktów z tym adresem
+ * (limit 5 próśb na adres lub IP w 15 min). Zwraca listę id kontaktów, do których poszedł kod.
+ */
+function crm_portal_email_login_send(string $email): array {
+    crm_portal_migrate();
+    $email = mb_strtolower(trim($email));
+    $since = date('Y-m-d H:i:s', time() - 900);
+    $n = (int)(db_one("SELECT COUNT(*) n FROM crm_portal_log WHERE event='login_request' AND created_at>=? AND (detail=? OR ip=?)",
+        [$since, $email, $_SERVER['REMOTE_ADDR'] ?? ''])['n'] ?? 0);
+    crm_portal_log(null, 'login_request', $email);
+    $ids = [];
+    if ($n < 5) foreach (crm_portal_contacts_by_email($email) as $c) { if (crm_portal_send_link($c)) $ids[] = (int)$c['id']; }
+    return $ids;
+}
+
+/**
+ * Wspólna strona logowania (karty30/ti/login.php): adres e-mail beneficjenta z aktywnym portalem → kod na e-mail.
+ * Zwraca adres strony „wpisz kod” (przekazanie przez jednorazowy token 5 min) albo null, gdy adres nie należy
+ * do beneficjenta z aktywnym portalem (wtedy strona TI robi swoje: kod SMS kadry itd.).
+ */
+function crm_portal_email_login_handoff(string $email): ?string {
+    if (!crm_portal_enabled() || !filter_var(trim($email), FILTER_VALIDATE_EMAIL) || !crm_portal_contacts_by_email($email)) return null;
+    $ids = crm_portal_email_login_send($email);
+    $first = $ids[0] ?? (int)crm_portal_contacts_by_email($email)[0]['id'];
+    $token = bin2hex(random_bytes(24));
+    db_insert('crm_portal_tokens', ['contact_id' => $first, 'token_hash' => hash('sha256', $token), 'purpose' => 'handoff',
+        'expires_at' => date('Y-m-d H:i:s', time() + 300), 'created_at' => date('Y-m-d H:i:s')]);
+    return crm_portal_url('login.php?email=1&h=' . $token);
+}

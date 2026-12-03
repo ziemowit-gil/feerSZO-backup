@@ -25,6 +25,15 @@ if (empty($_SESSION['portal_login_csrf'])) $_SESSION['portal_login_csrf'] = bin2
 $csrf = $_SESSION['portal_login_csrf'];
 $err = ''; $step = !empty($_SESSION['portal_pending']) ? 'code' : 'email';
 $go = static function (string $url): void { header('Location: ' . $url, true, 303); exit; };
+// Przekazanie ze wspólnej strony logowania (TI): kod już wysłany, pokaż pole na kod
+if (!empty($_GET['h'])) {
+    $row = crm_portal_token_consume((string)$_GET['h']);
+    if ($row && $row['purpose'] === 'handoff') {
+        $em = (string)(db_one("SELECT email FROM crm_contacts WHERE id=?", [(int)$row['contact_id']])['email'] ?? '');
+        $_SESSION['portal_pending'] = ['email' => mb_strtolower(trim($em)), 'ids' => array_map(fn($c) => (int)$c['id'], crm_portal_contacts_by_email($em)), 'ts' => time()];
+    }
+    $go(crm_portal_url('login.php?email=1'));
+}
 // Jedna wspólna strona logowania (2026-12-03): login i hasło/SMS — strona TI; tu tylko logowanie kodem z e-maila.
 if ($_SERVER['REQUEST_METHOD'] === 'GET' && $step === 'email' && empty($_GET['email'])) $go(TiLogin::url(['tab' => 'kursant']));
 
@@ -78,12 +87,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif (filter_var($login, FILTER_VALIDATE_EMAIL)) {
             // ── Sam e-mail: link i kod ──
             $email = mb_strtolower($login);
-            $since = date('Y-m-d H:i:s', time() - 900);
-            $n = (int)(db_one("SELECT COUNT(*) n FROM crm_portal_log WHERE event='login_request' AND created_at>=? AND (detail=? OR ip=?)",
-                [$since, $email, $_SERVER['REMOTE_ADDR'] ?? ''])['n'] ?? 0);
-            crm_portal_log(null, 'login_request', $email);
-            $ids = [];
-            if ($n < 5) foreach (crm_portal_contacts_by_email($email) as $c) { if (crm_portal_send_link($c)) $ids[] = (int)$c['id']; }
+            $ids = crm_portal_email_login_send($email);
             $_SESSION['portal_pending'] = ['email' => $email, 'ids' => $ids, 'ts' => time()];
             $go(crm_portal_url('login.php?email=1'));
         } else {
@@ -109,7 +113,7 @@ $welcome = trim(crm_setting('crm_portal_welcome'));
 <div class="pu-card">
 <?php if ($step === 'email'): ?>
   <?php if ($welcome !== ''): ?><p><?= nl2br(h($welcome)) ?></p><?php endif; ?>
-  <p>Nie masz loginu do panelu kursanta? Wpisz adres e-mail, który podałeś(-aś) w fundacji — wyślemy link i kod do logowania.</p>
+  <p>Portal beneficjenta jest dla uczestników wszystkich naszych działań. Wpisz adres e-mail, który podajesz w fundacji, a wyślemy link i kod do logowania.</p>
   <form method="post" novalidate>
     <input type="hidden" name="_csrf" value="<?= h($csrf) ?>"><input type="hidden" name="op" value="login">
     <label class="form-label fw-semibold" for="login">Adres e-mail</label>
