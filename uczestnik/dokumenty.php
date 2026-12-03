@@ -61,6 +61,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             header('Location: ' . $link); exit;
         } catch (\Throwable $e) { portal_flash('err', $e->getMessage()); header('Location: dokumenty.php'); exit; }
     }
+    if ($op === 'upload') {
+        $aid = (int)($_POST['account'] ?? 0);
+        $acc = $accById[$aid] ?? null;
+        if (!$acc) { portal_flash('err', 'Nie znaleziono konta kursanta.'); header('Location: dokumenty.php?karta=teczka'); exit; }
+        [, $err] = TiStudentFolder::upload($aid, $_FILES['file'] ?? [], ['category' => $_POST['category'] ?? 'inne', 'title' => $_POST['title'] ?? '',
+            'note' => $_POST['note'] ?? '', 'valid_until' => $_POST['valid_until'] ?? ''], 'student', null, (string)$c['imie_nazwisko'] . ' (portal)');
+        if ($err !== '') portal_flash('err', $err);
+        else { crm_portal_log((int)$c['id'], 'ti_doc_upload', (string)($_POST['title'] ?? '')); portal_flash('ok', 'Dokument wysłany. Organizator go sprawdzi i zatwierdzi.'); }
+        header('Location: dokumenty.php?karta=teczka'); exit;
+    }
+    if ($op === 'delete') {
+        $aid = (int)($_POST['account'] ?? 0);
+        $err = isset($accById[$aid]) ? TiStudentFolder::delete((int)($_POST['file_id'] ?? 0), null, (string)$c['imie_nazwisko'] . ' (portal)', $aid) : 'Brak dostępu.';
+        portal_flash($err === '' ? 'ok' : 'err', $err === '' ? 'Usunięto dokument.' : $err);
+        header('Location: dokumenty.php?karta=teczka'); exit;
+    }
     if ($op === 'accept' || $op === 'decline') {
         $aid = (int)($_POST['account'] ?? 0);
         $acc = $accById[$aid] ?? null;
@@ -102,8 +118,13 @@ foreach ($reqs as $r) {
 uasort($items, fn($a, $b) => [$b['open'], $b['date']] <=> [$a['open'], $a['date']]);
 $cur = $items[(string)($_GET['d'] ?? '')] ?? null;
 $nOpen = count(array_filter($items, fn($i) => $i['open']));
+// Karty: „Dokumenty” (teczka z kartoteki instytucji szkoleniowej) i „Do podpisu”
+$files = [];
+foreach ($accounts as $a) { try { foreach (TiStudentFolder::files((int)$a['id'], true) as $f) { $f['_acc'] = $a; $files[] = $f; } } catch (\Throwable $e) {} }
+$karta = (string)($_GET['karta'] ?? ($nOpen || !$accounts ? 'podpis' : 'teczka'));
+if (!$accounts || !in_array($karta, ['teczka', 'podpis'], true)) $karta = 'podpis';
 
-portal_page_start($cur ? $cur['title'] : 'Dokumenty do podpisu', $c);
+portal_page_start($cur ? $cur['title'] : 'Dokumenty', $c);
 ?>
 <style>
 .pu-doc { background:#fff; border:1px solid var(--pu-line); border-radius:12px; padding:1.1rem 1.3rem; }
@@ -112,9 +133,67 @@ portal_page_start($cur ? $cur['title'] : 'Dokumenty do podpisu', $c);
 .pu-st-wait { background:#FFF1D6; color:#5C3A00; } .pu-st-off { background:#FDE2E2; color:#7A1111; } .pu-st-done { background:#DDF3E4; color:#0F4D25; }
 .pu-dl { display:grid; grid-template-columns:max-content 1fr; gap:.35rem 1.25rem; margin:0 0 1rem; } .pu-dl dt { font-weight:600; } .pu-dl dd { margin:0; }
 .pu-table td, .pu-table th { vertical-align:middle; padding:.7rem .8rem; }
+.pu-tabs { display:flex; flex-wrap:wrap; gap:.25rem; list-style:none; padding:0; margin:0 0 1.5rem; border-bottom:1px solid var(--pu-line); }
+.pu-tabs a { display:inline-flex; align-items:center; gap:.45rem; min-height:2.75rem; padding:.5rem 1rem; color:var(--pu-ink); text-decoration:none; font-weight:500; border-bottom:3px solid transparent; margin-bottom:-1px; }
+.pu-tabs a:hover { color:var(--pu-blue-d); }
+.pu-tabs a[aria-current="page"] { color:var(--pu-blue-d); font-weight:700; border-bottom-color:var(--pu-blue); }
 html.pu-hc .pu-doc, html.pu-hc .pu-doc-body, html.pu-hc .pu-st { background:#000 !important; color:#FFD400 !important; border-color:#FFD400 !important; }
 </style>
 <?php if (!$cur): ?>
+<?php if ($accounts): ?>
+<nav aria-label="Rodzaje dokumentów"><ul class="pu-tabs">
+  <li><a href="dokumenty.php?karta=teczka"<?= $karta === 'teczka' ? ' aria-current="page"' : '' ?>><i class="bi bi-folder2-open" aria-hidden="true"></i>Dokumenty</a></li>
+  <li><a href="dokumenty.php?karta=podpis"<?= $karta === 'podpis' ? ' aria-current="page"' : '' ?>><i class="bi bi-pen" aria-hidden="true"></i>Do podpisu<?= $nOpen ? '<span class="visually-hidden"> (czekają dokumenty)</span>' : '' ?></a></li>
+</ul></nav>
+<?php endif; ?>
+<?php if ($karta === 'teczka'): ?>
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+  <p class="mb-0">Twoje dokumenty z kartoteki instytucji szkoleniowej: umowy, zaświadczenia, orzeczenia i potwierdzenia.</p>
+  <button type="button" class="btn btn-primary" data-pu-dialog="dUp" aria-haspopup="dialog"<?= $preview ? ' disabled' : '' ?>><i class="bi bi-upload me-1" aria-hidden="true"></i>Wyślij dokument</button>
+</div>
+<?php if (!$files): ?><p class="pu-muted">Teczka jest pusta.</p>
+<?php else: ?>
+<div class="table-responsive pu-card p-0"><table class="table pu-table mb-0">
+  <caption class="visually-hidden">Dokumenty w teczce</caption>
+  <thead><tr><th scope="col">Dokument</th><th scope="col">Rodzaj</th><th scope="col">Ważny do</th><th scope="col">Stan</th><th scope="col"><span class="visually-hidden">Akcje</span></th></tr></thead>
+  <tbody>
+  <?php foreach ($files as $f): $vs = TiStudentFolder::validity($f['valid_until']); $mine = in_array($f['source'], ['student', 'parent'], true); ?>
+    <tr>
+      <th scope="row" class="fw-semibold"><a href="dokumenty.php?file=<?= (int)$f['id'] ?>&amp;a=<?= (int)$f['_acc']['id'] ?>" target="_blank" rel="noopener"><?= h($f['title']) ?><span class="visually-hidden"> (otwiera się w nowej karcie)</span></a>
+        <span class="d-block small pu-muted fw-normal"><?= h($d($f['created_at'])) ?> · dodał(a): <?= h(TiStudentFolder::SOURCES[$f['source']] ?? '') ?><?= count($accounts) > 1 ? ' · ' . h($f['_acc']['client_name']) : '' ?></span></th>
+      <td><?= h(TiStudentFolder::CATEGORIES[$f['category']] ?? '') ?></td>
+      <td><?php if (!$f['valid_until']): ?><span class="pu-muted">—</span><?php else: ?><span class="<?= $vs === 'expired' ? 'pu-st pu-st-off' : ($vs === 'soon' ? 'pu-st pu-st-wait' : '') ?>"><?= $vs === 'expired' ? 'Wygasł ' : '' ?><?= h($d($f['valid_until'])) ?></span><?php endif; ?></td>
+      <td><?php if ($f['status'] === 'pending'): ?><span class="pu-st pu-st-wait">Czeka na sprawdzenie</span><?php elseif ($f['status'] === 'rejected'): ?><span class="pu-st pu-st-off">Odrzucony</span><?php if ((string)$f['reject_reason'] !== ''): ?><span class="d-block small"><?= h($f['reject_reason']) ?></span><?php endif; ?><?php else: ?><span class="pu-st pu-st-done">Przyjęty</span><?php endif; ?></td>
+      <td class="text-end"><?php if ($mine && $f['status'] !== 'approved' && !$preview): ?>
+        <form method="post" class="m-0" onsubmit="return confirm('Usunąć ten dokument?')"><?= portal_csrf_field() ?><input type="hidden" name="op" value="delete"><input type="hidden" name="account" value="<?= (int)$f['_acc']['id'] ?>"><input type="hidden" name="file_id" value="<?= (int)$f['id'] ?>">
+          <button class="btn btn-sm btn-outline-dark"><i class="bi bi-trash me-1" aria-hidden="true"></i>Usuń<span class="visually-hidden">: <?= h($f['title']) ?></span></button></form>
+      <?php endif; ?></td>
+    </tr>
+  <?php endforeach; ?>
+  </tbody></table></div>
+<?php endif; ?>
+<dialog class="pu-dialog" id="dUp" aria-labelledby="dUpH" aria-describedby="dUpD">
+  <form method="post" enctype="multipart/form-data"><?= portal_csrf_field() ?><input type="hidden" name="op" value="upload">
+    <h2 class="h4" id="dUpH">Wyślij dokument</h2>
+    <p id="dUpD">Na przykład nowe orzeczenie, zaświadczenie albo podpisaną zgodę. Organizator sprawdzi plik i go zatwierdzi.</p>
+    <?php if (count($accounts) > 1): ?><label class="form-label" for="upA">Czyj to dokument?</label>
+      <select class="form-select mb-2" id="upA" name="account"><?php foreach ($accounts as $a): ?><option value="<?= (int)$a['id'] ?>"><?= h($a['client_name']) ?></option><?php endforeach; ?></select>
+    <?php else: ?><input type="hidden" name="account" value="<?= (int)($accounts[0]['id'] ?? 0) ?>"><?php endif; ?>
+    <label class="form-label" for="upF">Plik: PDF, JPG, PNG, DOCX albo ODT, do 15 MB <span class="pu-muted">(wymagane)</span></label>
+    <input class="form-control mb-2" type="file" id="upF" name="file" required accept="<?= TiStudentFolder::ACCEPT_ATTR ?>">
+    <label class="form-label" for="upT">Nazwa dokumentu</label>
+    <input class="form-control mb-2" id="upT" name="title" maxlength="200" placeholder="np. Orzeczenie o niepełnosprawności">
+    <div class="row g-2">
+      <div class="col-sm-6"><label class="form-label" for="upC">Rodzaj</label>
+        <select class="form-select" id="upC" name="category"><?php foreach (TiStudentFolder::CATEGORIES as $k => $l): if ($k === 'potwierdzenie') continue; ?><option value="<?= h($k) ?>"<?= $k === 'inne' ? ' selected' : '' ?>><?= h($l) ?></option><?php endforeach; ?></select></div>
+      <div class="col-sm-6"><label class="form-label" for="upV">Ważny do (jeśli dotyczy)</label><input class="form-control" type="date" id="upV" name="valid_until"></div>
+    </div>
+    <label class="form-label mt-2" for="upN">Uwagi (nieobowiązkowe)</label>
+    <input class="form-control" id="upN" name="note" maxlength="1000">
+    <div class="d-flex flex-wrap gap-2 mt-3"><button class="btn btn-primary">Wyślij</button><button type="button" class="btn btn-outline-dark" data-pu-close>Anuluj</button></div>
+  </form>
+</dialog>
+<?php else: ?>
 <p>Tu znajdziesz dokumenty, które czekają na Twój podpis albo akceptację, i te już załatwione. Podpisujesz kodem, który wyślemy SMS-em lub e-mailem.</p>
 <?php if (!$items): ?><p class="pu-muted">Nie masz jeszcze żadnych dokumentów.</p>
 <?php else: ?>
@@ -134,8 +213,9 @@ html.pu-hc .pu-doc, html.pu-hc .pu-doc-body, html.pu-hc .pu-st { background:#000
   <?php endforeach; ?>
   </tbody></table></div>
 <?php endif; ?>
+<?php endif; /* karta */ ?>
 <?php else: $i = $cur; $row = $i['row']; ?>
-<p><a href="dokumenty.php"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Wszystkie dokumenty</a></p>
+<p><a href="dokumenty.php?karta=podpis"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Wszystkie dokumenty do podpisu</a></p>
 <div class="pu-doc">
   <dl class="pu-dl">
     <dt>Rodzaj</dt><dd><?= h($i['type']) ?></dd>
