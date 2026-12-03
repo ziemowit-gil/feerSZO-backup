@@ -14,6 +14,21 @@ try { foreach (db_all("SELECT session_id, proposed_date, proposed_from FROM k30_
 $hwBy = []; foreach ($homeworks_student as $h) if (!empty($h['session_id'])) $hwBy[(int)$h['session_id']][] = $h;
 $matBy = []; foreach ($materials_student as $m) if (!empty($m['session_id']) && k30_ti_is_available($m['open_at'] ?? null, $m['close_at'] ?? null)) $matBy[(int)$m['session_id']][] = $m;
 
+$dayLabel = function (string $d): string {
+    $diff = (int)round((strtotime($d) - strtotime(date('Y-m-d'))) / 86400);
+    $dn = ['niedziela', 'poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota'];
+    $base = $dn[(int)date('w', strtotime($d))] . ', ' . date('j', strtotime($d)) . ' ' . ['', 'stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca', 'lipca', 'sierpnia', 'września', 'października', 'listopada', 'grudnia'][(int)date('n', strtotime($d))];
+    return ($diff === 0 ? 'Dziś, ' : ($diff === 1 ? 'Jutro, ' : ($diff === -1 ? 'Wczoraj, ' : ''))) . $base;
+};
+// Prowadzący (lekcji albo kursu) i miejsce kursu — do okna „Szczegóły lekcji”
+$crsInfo = []; $who = [];
+$cids = array_values(array_unique(array_map(fn($l) => (int)$l['course_id'], $lessons)));
+if ($cids) {
+    try { foreach (db_all("SELECT id, location, instructor_id FROM k30_ti_courses WHERE id IN (" . implode(',', $cids) . ")") as $r) $crsInfo[(int)$r['id']] = $r; }
+    catch (\Throwable $e) { try { foreach (db_all("SELECT id, '' AS location, instructor_id FROM k30_ti_courses WHERE id IN (" . implode(',', $cids) . ")") as $r) $crsInfo[(int)$r['id']] = $r; } catch (\Throwable $e2) {} }
+    $uids = array_filter(array_unique(array_merge(array_map(fn($l) => (int)($l['instructor_id'] ?? 0), $lessons), array_map(fn($r) => (int)$r['instructor_id'], $crsInfo))));
+    if ($uids) { try { foreach (db_all("SELECT * FROM users WHERE id IN (" . implode(',', $uids) . ")") as $u) $who[(int)$u['id']] = trim((string)($u['ti_placeholder_instructor'] ?? '')) !== '' ? 'do ustalenia' : (string)$u['name']; } catch (\Throwable $e) {} }
+}
 $rows = [];
 foreach ($lessons as $l) {
     $id = (int)$l['id']; $st = (string)$l['status'];
@@ -37,24 +52,48 @@ foreach ($lessons as $l) {
         '_canExcuse' => in_array($st, ['held', 'individual_change'], true) && !$l['attended'] && !$canc && !$pend && empty($l['self_prep_remote']),
         '_canRate' => $st === 'held' && $l['attended'] && !$canc && empty($l['my_rating']), '_rating' => (int)($l['my_rating'] ?? 0),
         '_hw' => $hwBy[$id] ?? [], '_mat' => $matBy[$id] ?? []];
+    // Dane do okna „Szczegóły lekcji” (JSON w atrybucie przycisku; Alpine wstawia je jako tekst)
+    $ci = $crsInfo[(int)$l['course_id']] ?? [];
+    $iid = (int)($l['instructor_id'] ?? 0) ?: (int)($ci['instructor_id'] ?? 0);
+    $res = [];
+    foreach ($hwBy[$id] ?? [] as $h) $res[] = ['t' => 'Zadanie: ' . $h['title'] . (!empty($h['sub_id']) ? ' (oddane)' : (!empty($h['due_at']) ? ', oddaj do ' . date('d.m, H:i', strtotime((string)$h['due_at'])) : '')), 'u' => 'kursant.php?w=zadania#z' . (int)$h['id']];
+    foreach ($matBy[$id] ?? [] as $m) { $u = trim((string)$m['url']); $res[] = ['t' => 'Materiał: ' . ($m['title'] ?: ($m['attach_name'] ?: $u)), 'u' => (string)$m['attach_path'] !== '' ? 'plik.php?t=material&id=' . (int)$m['id'] . '&k=' . $kid : (preg_match('~^https?://~i', $u) ? $u : ''), 'x' => (string)$m['attach_path'] === '' && $u !== ''];
+    }
+    $rows[count($rows) - 1]['_det'] = [
+        'title' => trim((string)$l['topic']) !== '' ? (string)$l['topic'] : (string)$l['course_name'],
+        'rows' => array_values(array_filter([
+            ['Dzień', $dayLabel($l['lesson_date']) . ', ' . date('Y', strtotime((string)$l['lesson_date']))],
+            ['Godziny', $from !== '' ? $from . ($to !== '' ? '–' . $to : '') : ''],
+            ['Kurs', (string)$l['course_name']],
+            ['Temat', trim((string)$l['topic'])],
+            ['Forma', $method],
+            ['Miejsce', ($l['lesson_method'] ?? '') === 'stacjonarna' ? (trim((string)($ci['location'] ?? '')) ?: 'do ustalenia z prowadzącym') : ''],
+            ['Prowadzący', $who[$iid] ?? ''],
+            ['Stan', $state[0]],
+            ['Powód', ($canc || $pend) ? trim((string)($l['att_cancel_reason'] ?? '')) : ''],
+            ['Uwagi prowadzącego', trim((string)($l['ind_notes'] ?? ''))],
+            ['Twoja ocena', (int)($l['my_rating'] ?? 0) ? (int)$l['my_rating'] . ' na 5' . (trim((string)($l['my_comment'] ?? '')) !== '' ? ': ' . trim((string)$l['my_comment']) : '') : ''],
+        ], fn($r) => $r[1] !== '')),
+        'link' => $rows[count($rows) - 1]['_link'] && $up && $state[1] === 'plan' ? $rows[count($rows) - 1]['_link'] : '',
+        'res' => $res,
+    ];
 }
 // Nadchodzące rosnąco, minione malejąco
 $upRows = array_values(array_filter($rows, fn($r) => $r['_up'])); usort($upRows, fn($a, $b) => strcmp($a['lesson_date'] . $a['_from'], $b['lesson_date'] . $b['_from']));
 $pastRows = array_values(array_filter($rows, fn($r) => !$r['_up'])); usort($pastRows, fn($a, $b) => strcmp($b['lesson_date'] . $b['_from'], $a['lesson_date'] . $a['_from']));
-$dayLabel = function (string $d): string {
-    $diff = (int)round((strtotime($d) - strtotime(date('Y-m-d'))) / 86400);
-    $dn = ['niedziela', 'poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota'];
-    $base = $dn[(int)date('w', strtotime($d))] . ', ' . date('j', strtotime($d)) . ' ' . ['', 'stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca', 'lipca', 'sierpnia', 'września', 'października', 'listopada', 'grudnia'][(int)date('n', strtotime($d))];
-    return ($diff === 0 ? 'Dziś, ' : ($diff === 1 ? 'Jutro, ' : ($diff === -1 ? 'Wczoraj, ' : ''))) . $base;
-};
+
 $hasPast = (bool)$pastRows;
 ?>
 <?php
 /** Przyciski akcji lekcji — te same w kartach i w tabeli. */
 $acts = function (array $l, int $id, string $lbl) use ($today, $kid, $preview) { ?>
+          <?php if ($l['_link'] && $l['_up'] && $l['_state'][1] === 'plan' && $l['lesson_date'] !== $today): ?>
+            <a class="btn btn-outline-primary" href="<?= h($l['_link']) ?>" target="_blank" rel="noopener"><i class="bi bi-camera-video me-1" aria-hidden="true"></i>Link do zajęć<span class="visually-hidden"> <?= h($lbl) ?> (nowa karta)</span></a>
+          <?php endif; ?>
           <?php if ($l['_link'] && $l['_up'] && $l['lesson_date'] === $today && $l['_state'][1] === 'plan'): ?>
             <a class="btn btn-primary" href="<?= h($l['_link']) ?>" target="_blank" rel="noopener"><i class="bi bi-camera-video me-1" aria-hidden="true"></i>Dołącz do zajęć<span class="visually-hidden"> <?= h($lbl) ?> (nowa karta)</span></a>
           <?php endif; ?>
+          <button type="button" class="btn btn-outline-dark" data-det="<?= h(json_encode($l['_det'], JSON_UNESCAPED_UNICODE)) ?>" @click="details($el)" aria-haspopup="dialog"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>Szczegóły<span class="visually-hidden"> lekcji <?= h($lbl) ?></span></button>
           <?php if ($l['_canCancel']): ?><button type="button" class="btn btn-outline-dark" @click="open('dCancel', <?= $id ?>, <?= h(json_encode($lbl, JSON_UNESCAPED_UNICODE)) ?>, $el)" aria-haspopup="dialog"><i class="bi bi-x-circle me-1" aria-hidden="true"></i>Odwołaj<span class="visually-hidden"> <?= h($lbl) ?></span></button><?php endif; ?>
           <?php if ($l['_canMove']): ?><button type="button" class="btn btn-outline-dark" @click="open('dMove', <?= $id ?>, <?= h(json_encode($lbl, JSON_UNESCAPED_UNICODE)) ?>, $el, '<?= h($l['lesson_date']) ?>', '<?= h($l['_from']) ?>', '<?= h($l['_to']) ?>')" aria-haspopup="dialog"><i class="bi bi-calendar2-range me-1" aria-hidden="true"></i>Przesuń<span class="visually-hidden"> <?= h($lbl) ?></span></button><?php endif; ?>
           <?php if ($l['_canUncancel']): ?>
@@ -177,6 +216,21 @@ $view0 = 'cards';
       '<fieldset><legend class="fs-6 fw-semibold">Ocena <span class="pu-muted fw-normal">(wymagane)</span></legend><div class="d-flex flex-wrap gap-2">' . $stars . '</div></fieldset>'
       . '<label class="form-label mt-2" for="dRateC">Komentarz (nieobowiązkowy)</label><textarea class="form-control" id="dRateC" name="comment" rows="2"></textarea>', 'Zapisz ocenę');
   ?>
+  <dialog class="pu-dialog" id="dDet" aria-labelledby="dDetH" @close="back()">
+    <p class="small text-uppercase fw-bold pu-muted mb-1">Szczegóły lekcji</p>
+    <h2 class="h4" id="dDetH" x-text="det.title"></h2>
+    <dl class="pu-dl">
+      <template x-for="r in det.rows" :key="r[0]"><div class="pu-dl-row"><dt x-text="r[0]"></dt><dd x-text="r[1]"></dd></div></template>
+    </dl>
+    <template x-if="det.res && det.res.length"><div>
+      <h3 class="h6 fw-bold">Do tej lekcji</h3>
+      <ul class="pu-lcard-res"><template x-for="r in det.res" :key="r.t"><li><i class="bi bi-dot" aria-hidden="true"></i><template x-if="r.u"><a :href="r.u" :target="r.x ? '_blank' : null" :rel="r.x ? 'noopener' : null" x-text="r.t"></a></template><template x-if="!r.u"><span x-text="r.t"></span></template></li></template></ul>
+    </div></template>
+    <div class="d-flex flex-wrap gap-2 mt-3">
+      <template x-if="det.link"><a class="btn btn-primary" :href="det.link" target="_blank" rel="noopener"><i class="bi bi-camera-video me-1" aria-hidden="true"></i>Dołącz do zajęć<span class="visually-hidden"> (nowa karta)</span></a></template>
+      <button type="button" class="btn btn-outline-dark" @click="$el.closest('dialog').close()">Zamknij</button>
+    </div>
+  </dialog>
   <dialog class="pu-dialog" id="dCal" aria-labelledby="dCalH" aria-describedby="dCalD">
     <h2 class="h4" id="dCalH">Dodaj lekcje do kalendarza</h2>
     <p id="dCalD">Twój kalendarz sam pobierze lekcje i zmiany terminów. Adres jest prywatny, nie przekazuj go innym.</p>
@@ -198,7 +252,7 @@ $view0 = 'cards';
 function puLessons() {
   var norm = function (t) { return (t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l'); };
   return {
-    tab: 'up', q: '', view: (function(){ try { return localStorage.getItem('pu_lview') || 'cards'; } catch (e) { return 'cards'; } })(), sid: 0, label: '', date: '', from: '', to: '', opener: null, copied: false,
+    tab: 'up', q: '', det: { title: '', rows: [], res: [], link: '' }, view: (function(){ try { return localStorage.getItem('pu_lview') || 'cards'; } catch (e) { return 'cards'; } })(), sid: 0, label: '', date: '', from: '', to: '', opener: null, copied: false,
     match: function (el) { var g = el.closest('[data-grp]').dataset.grp; if (!this.q && this.tab !== 'all' && g !== this.tab) return false; return !this.q || norm(el.dataset.s).indexOf(norm(this.q)) > -1; },
     info: function () {
       if (!this.q) return '';
@@ -211,6 +265,11 @@ function puLessons() {
       this.$nextTick(function () { var f = d.querySelector('textarea, input:not([type=hidden]):not([readonly])'); f && f.focus(); });
     },
     setView: function (v) { this.view = v; try { localStorage.setItem('pu_lview', v); } catch (e) {} },
+    details: function (el) {
+      try { this.det = JSON.parse(el.dataset.det); } catch (e) { return; }
+      this.opener = el; var d = document.getElementById('dDet'); d.showModal();
+      this.$nextTick(function () { d.querySelector('button').focus(); });
+    },
     back: function () { if (this.opener) this.opener.focus(); }
   };
 }
