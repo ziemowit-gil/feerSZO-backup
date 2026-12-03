@@ -104,9 +104,9 @@ include __DIR__ . '/includes/header_crm.php';
 <?php elseif ($view === 'new'):
   $selA = (int)($old['action_id'] ?? $aid); $roles = $selA ? action_comms_roles($selA) : []; ?>
   <p><a href="<?= h($self . ($selA ? '?action=' . $selA : '')) ?>"><i class="bi bi-arrow-left" aria-hidden="true"></i> Komunikaty</a></p>
-  <div class="ac-head"><h1>Nowy komunikat dla uczestników</h1></div>
+  <div class="ac-head"><h1>Nowy komunikat dla uczestników w Panelu beneficjenta</h1></div>
   <form method="post" class="ac-panel" style="max-width:52rem"><?= csrf_field() ?>
-    <p class="ac-muted">Komunikat zawsze trafia do Portalu beneficjenta (Sprawy i wiadomości → Komunikaty). E-mail i SMS wysyłasz dodatkowo. Każda wysyłka zapisze się w historii komunikacji kontaktu.</p>
+    <p class="ac-muted">Komunikat zobaczą uczestnicy w Panelu beneficjenta (Portal beneficjenta → Sprawy i wiadomości → Komunikaty z działań). E-mail i SMS wysyłasz dodatkowo. Każda wysyłka zapisze się w historii komunikacji kontaktu.</p>
     <div class="row g-3">
       <div class="col-md-8">
         <label class="form-label fw-semibold" for="acA">Działanie</label>
