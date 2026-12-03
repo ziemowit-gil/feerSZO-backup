@@ -30,7 +30,7 @@ $emails = array_keys($emails);
 $signers = [];
 try {
     ESign::migrate();
-    if ($emails) $signers = db_all("SELECT s.*, e.title, e.message, e.status AS env_status, e.expires_at, e.completed_at, e.created_by_name, e.final_path, e.public_code
+    if ($emails) $signers = db_all("SELECT s.*, e.title, e.message, e.status AS env_status, e.expires_at, e.completed_at, e.created_by_name, e.final_path, e.original_path, e.public_code
         FROM esign_signers s JOIN esign_envelopes e ON e.id=s.envelope_id
         WHERE LOWER(TRIM(s.email)) IN (" . implode(',', array_fill(0, count($emails), '?')) . ") AND e.status IN ('w_toku','podpisana','odrzucona','wygasla')
         ORDER BY (s.status IN ('zaproszony','otwarty','czeka')) DESC, e.created_at DESC LIMIT 100", $emails);
@@ -58,6 +58,20 @@ if ($emails) {
 }
 $certById = [];
 foreach ($certs as $r) $certById[(int)$r['id']] = $r;
+// Podgląd w przeglądarce: podpisany PDF, a przed zakończeniem podpisów dokument do podpisu (oryginał)
+if (isset($_GET['view'])) {
+    foreach ($signers as $s) if ((int)$s['id'] === (int)$_GET['view']) {
+        $fin = $s['env_status'] === 'podpisana' && (string)$s['final_path'] !== '' && is_file(ESign::path((string)$s['final_path']));
+        $path = $fin ? ESign::path((string)$s['final_path']) : ((string)($s['original_path'] ?? '') !== '' ? ESign::path((string)$s['original_path']) : '');
+        if ($path === '' || !is_file($path)) break;
+        crm_portal_log((int)$c['id'], 'esign_view', (string)$s['title']);
+        header('Content-Type: ' . ((new finfo(FILEINFO_MIME_TYPE))->file($path) ?: 'application/pdf'));
+        header('Content-Disposition: inline; filename="' . rawurlencode(ESign::fileName((string)$s['title'])) . '"');
+        header('X-Content-Type-Options: nosniff');
+        readfile($path); exit;
+    }
+    http_response_code(404); exit('Nie znaleziono dokumentu.');
+}
 // Podpisany dokument (PDF końcowy z e-podpisu)
 if (isset($_GET['final'])) {
     foreach ($signers as $s) if ((int)$s['id'] === (int)$_GET['final'] && $s['env_status'] === 'podpisana' && (string)$s['final_path'] !== '' && is_file(ESign::path((string)$s['final_path']))) {
@@ -77,7 +91,7 @@ if (isset($_GET['cert'])) {
     crm_portal_log((int)$c['id'], 'cert_download', (string)$r['cert_number']);
     $mime = (new finfo(FILEINFO_MIME_TYPE))->file($path) ?: 'application/octet-stream';
     header('Content-Type: ' . $mime);
-    header('Content-Disposition: attachment; filename="zaswiadczenie-' . preg_replace('/[^A-Za-z0-9_-]+/', '-', (string)($r['cert_number'] ?: $r['id'])) . '.' . pathinfo($path, PATHINFO_EXTENSION) . '"');
+    header('Content-Disposition: ' . (isset($_GET['inline']) ? 'inline' : 'attachment') . '; filename="zaswiadczenie-' . preg_replace('/[^A-Za-z0-9_-]+/', '-', (string)($r['cert_number'] ?: $r['id'])) . '.' . pathinfo($path, PATHINFO_EXTENSION) . '"');
     header('X-Content-Type-Options: nosniff');
     readfile($path); exit;
 }
@@ -201,9 +215,11 @@ $itemsTable = function (array $list, string $caption) use ($d) { ?>
       <td data-l="Od kogo"><?= h($i['from']) ?></td>
       <td data-l="Termin"><?= $i['due'] ? h($d($i['due'])) : '<span class="pu-muted">—</span>' ?></td>
       <td data-l="Stan"><span class="pu-st <?= $i['st'][1] ?>"><?= h($i['st'][0]) ?></span></td>
-      <td data-l="Akcje" class="text-md-end"><div class="d-flex flex-wrap gap-2 justify-content-md-end">
-        <?php if ($fin): ?><a class="btn btn-outline-dark btn-sm" href="dokumenty.php?final=<?= (int)$i['row']['id'] ?>"><i class="bi bi-download me-1" aria-hidden="true"></i>Pobierz PDF<span class="visually-hidden">: <?= h($i['title']) ?></span></a><?php endif; ?>
-        <a class="btn <?= $i['open'] && $i['turn'] ? 'btn-primary' : 'btn-outline-dark' ?> btn-sm" href="dokumenty.php?d=<?= h($k) ?>"><?= $i['open'] && $i['turn'] ? ($i['kind'] === 's' ? 'Podpisz' : 'Przeczytaj') : 'Szczegóły' ?><span class="visually-hidden">: <?= h($i['title']) ?></span></a>
+      <td data-l="Akcje"><div class="pu-lcard-actions pu-tacts">
+        <?php if ($i['kind'] === 's' && ($fin || (string)($i['row']['original_path'] ?? '') !== '')): ?><a class="btn btn-outline-dark" href="dokumenty.php?view=<?= (int)$i['row']['id'] ?>" target="_blank" rel="noopener"><i class="bi bi-eye" aria-hidden="true"></i><span class="pu-bt">Podgląd</span><span class="visually-hidden">: <?= h($i['title']) ?> (otwiera się w nowej karcie)</span></a><?php endif; ?>
+        <?php if ($fin): ?><a class="btn btn-outline-dark" href="dokumenty.php?final=<?= (int)$i['row']['id'] ?>"><i class="bi bi-download" aria-hidden="true"></i><span class="pu-bt">Pobierz PDF</span><span class="visually-hidden">: <?= h($i['title']) ?></span></a><?php endif; ?>
+        <?php if ($i['open'] && $i['turn']): ?><a class="btn btn-primary" href="dokumenty.php?d=<?= h($k) ?>"><i class="bi <?= $i['kind'] === 's' ? 'bi-pen' : 'bi-book' ?>" aria-hidden="true"></i><span class="pu-bt"><?= $i['kind'] === 's' ? 'Podpisz' : 'Przeczytaj' ?></span><span class="visually-hidden">: <?= h($i['title']) ?></span></a>
+        <?php else: ?><a class="btn btn-outline-dark" href="dokumenty.php?d=<?= h($k) ?>"><i class="bi bi-info-circle" aria-hidden="true"></i><span class="pu-bt">Szczegóły</span><span class="visually-hidden">: <?= h($i['title']) ?></span></a><?php endif; ?>
       </div></td>
     </tr>
   <?php endforeach; ?>
@@ -227,10 +243,11 @@ $itemsTable = function (array $list, string $caption) use ($d) { ?>
       <td><?= h(TiStudentFolder::CATEGORIES[$f['category']] ?? '') ?></td>
       <td><?php if (!$f['valid_until']): ?><span class="pu-muted">—</span><?php else: ?><span class="<?= $vs === 'expired' ? 'pu-st pu-st-off' : ($vs === 'soon' ? 'pu-st pu-st-wait' : '') ?>"><?= $vs === 'expired' ? 'Wygasł ' : '' ?><?= h($d($f['valid_until'])) ?></span><?php endif; ?></td>
       <td><?php if ($f['status'] === 'pending'): ?><span class="pu-st pu-st-wait">Czeka na sprawdzenie</span><?php elseif ($f['status'] === 'rejected'): ?><span class="pu-st pu-st-off">Odrzucony</span><?php if ((string)$f['reject_reason'] !== ''): ?><span class="d-block small"><?= h($f['reject_reason']) ?></span><?php endif; ?><?php else: ?><span class="pu-st pu-st-done">Przyjęty</span><?php endif; ?></td>
-      <td class="text-end"><?php if ($mine && $f['status'] !== 'approved' && !$preview): ?>
+      <td data-l="Akcje"><div class="pu-lcard-actions pu-tacts"><a class="btn btn-outline-dark" href="dokumenty.php?file=<?= (int)$f['id'] ?>&amp;a=<?= (int)$f['_acc']['id'] ?>" target="_blank" rel="noopener"><i class="bi bi-eye" aria-hidden="true"></i><span class="pu-bt">Podgląd</span><span class="visually-hidden">: <?= h($f['title']) ?> (otwiera się w nowej karcie)</span></a>
+        <?php if ($mine && $f['status'] !== 'approved' && !$preview): ?>
         <form method="post" class="m-0" onsubmit="return confirm('Usunąć ten dokument?')"><?= portal_csrf_field() ?><input type="hidden" name="op" value="delete"><input type="hidden" name="account" value="<?= (int)$f['_acc']['id'] ?>"><input type="hidden" name="file_id" value="<?= (int)$f['id'] ?>">
-          <button class="btn btn-sm btn-outline-dark"><i class="bi bi-trash me-1" aria-hidden="true"></i>Usuń<span class="visually-hidden">: <?= h($f['title']) ?></span></button></form>
-      <?php endif; ?></td>
+          <button class="btn btn-outline-dark"><i class="bi bi-trash" aria-hidden="true"></i><span class="pu-bt">Usuń</span><span class="visually-hidden">: <?= h($f['title']) ?></span></button></form>
+      <?php endif; ?></div></td>
     </tr>
   <?php endforeach; ?>
   </tbody></table></div>
@@ -275,9 +292,10 @@ $itemsTable = function (array $list, string $caption) use ($d) { ?>
       <th scope="row" class="fw-semibold"><a href="dokumenty.php?d=c<?= (int)$r['id'] ?>"><?= h($lbl) ?></a><?php if (trim((string)$r['cel']) !== ''): ?><span class="d-block small pu-muted fw-normal">Cel: <?= h($r['cel']) ?></span><?php endif; ?></th>
       <td data-l="Numer"><?= h($r['cert_number'] ?: '—') ?></td>
       <td data-l="Wydane"><?= h($d($r['issued_at'])) ?></td>
-      <td data-l="Akcje" class="text-md-end"><div class="d-flex flex-wrap gap-2 justify-content-md-end">
-        <?php if ((string)$r['certificate_file'] !== ''): ?><a class="btn btn-outline-dark btn-sm" href="dokumenty.php?cert=<?= (int)$r['id'] ?>"><i class="bi bi-download me-1" aria-hidden="true"></i>Pobierz<span class="visually-hidden">: <?= h($lbl) ?></span></a><?php endif; ?>
-        <a class="btn btn-outline-dark btn-sm" href="dokumenty.php?d=c<?= (int)$r['id'] ?>">Szczegóły<span class="visually-hidden">: <?= h($lbl) ?></span></a></div></td>
+      <td data-l="Akcje"><div class="pu-lcard-actions pu-tacts">
+        <?php if ((string)$r['certificate_file'] !== ''): ?><a class="btn btn-outline-dark" href="dokumenty.php?cert=<?= (int)$r['id'] ?>&amp;inline=1" target="_blank" rel="noopener"><i class="bi bi-eye" aria-hidden="true"></i><span class="pu-bt">Podgląd</span><span class="visually-hidden">: <?= h($lbl) ?> (otwiera się w nowej karcie)</span></a>
+        <a class="btn btn-outline-dark" href="dokumenty.php?cert=<?= (int)$r['id'] ?>"><i class="bi bi-download" aria-hidden="true"></i><span class="pu-bt">Pobierz</span><span class="visually-hidden">: <?= h($lbl) ?></span></a><?php endif; ?>
+        <a class="btn btn-outline-dark" href="dokumenty.php?d=c<?= (int)$r['id'] ?>"><i class="bi bi-info-circle" aria-hidden="true"></i><span class="pu-bt">Szczegóły</span><span class="visually-hidden">: <?= h($lbl) ?></span></a></div></td>
     </tr>
   <?php endforeach; ?>
   <?php foreach ($certFiles as $f): ?>
@@ -285,7 +303,7 @@ $itemsTable = function (array $list, string $caption) use ($d) { ?>
       <th scope="row" class="fw-semibold"><a href="dokumenty.php?file=<?= (int)$f['id'] ?>&amp;a=<?= (int)$f['_acc']['id'] ?>" target="_blank" rel="noopener"><?= h($f['title']) ?><span class="visually-hidden"> (otwiera się w nowej karcie)</span></a><span class="d-block small pu-muted fw-normal"><?= h(TiStudentFolder::CATEGORIES[$f['category']] ?? '') ?> · instytucja szkoleniowa<?= $f['valid_until'] ? ' · ważny do ' . h($d($f['valid_until'])) : '' ?></span></th>
       <td data-l="Numer"><span class="pu-muted">—</span></td>
       <td data-l="Wydane"><?= h($d($f['created_at'])) ?></td>
-      <td data-l="Akcje" class="text-md-end"><a class="btn btn-outline-dark btn-sm" href="dokumenty.php?file=<?= (int)$f['id'] ?>&amp;a=<?= (int)$f['_acc']['id'] ?>" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>Otwórz<span class="visually-hidden">: <?= h($f['title']) ?> (nowa karta)</span></a></td>
+      <td data-l="Akcje"><div class="pu-lcard-actions pu-tacts"><a class="btn btn-outline-dark" href="dokumenty.php?file=<?= (int)$f['id'] ?>&amp;a=<?= (int)$f['_acc']['id'] ?>" target="_blank" rel="noopener"><i class="bi bi-eye" aria-hidden="true"></i><span class="pu-bt">Podgląd</span><span class="visually-hidden">: <?= h($f['title']) ?> (otwiera się w nowej karcie)</span></a></div></td>
     </tr>
   <?php endforeach; ?>
   </tbody></table></div>
@@ -326,6 +344,7 @@ $itemsTable = function (array $list, string $caption) use ($d) { ?>
   <a class="btn btn-primary" href="dokumenty.php?final=<?= (int)$s['id'] ?>"><i class="bi bi-download me-1" aria-hidden="true"></i>Pobierz podpisany dokument (PDF)</a>
   <?php elseif ($s['status'] === 'podpisal'): ?><p class="mb-0">Podpisałeś(-aś) ten dokument. Gdy podpiszą go wszystkie osoby, pobierzesz go tutaj i dostaniesz e-mailem.</p>
   <?php elseif ($s['status'] === 'odrzucil' && trim((string)$s['decline_reason']) !== ''): ?><p class="mb-0"><strong>Twój powód:</strong> <?= h($s['decline_reason']) ?></p><?php endif; ?>
+  <?php if ((string)($s['original_path'] ?? '') !== '' || (string)$s['final_path'] !== ''): ?><p class="mt-3 mb-0"><a class="btn btn-outline-dark" href="dokumenty.php?view=<?= (int)$s['id'] ?>" target="_blank" rel="noopener"><i class="bi bi-eye me-1" aria-hidden="true"></i>Podgląd dokumentu<span class="visually-hidden"> (otwiera się w nowej karcie)</span></a></p><?php endif; ?>
 <?php else: $r = $row; $rid = (int)$r['id']; $acc = $r['_acc']; $can = TiStudentFolder::canDecide($acc, 'student'); ?>
   <?php if ((string)$r['body'] !== ''): ?><h2 class="h6 fw-bold">Treść</h2><div class="pu-doc-body" tabindex="0" role="region" aria-label="Treść dokumentu"><?= h($r['body']) ?></div><?php endif; ?>
   <?php if ($r['file_id']): ?><p><a href="dokumenty.php?file=<?= (int)$r['file_id'] ?>&amp;a=<?= (int)$acc['id'] ?>" target="_blank" rel="noopener"><i class="bi bi-paperclip me-1" aria-hidden="true"></i>Otwórz załącznik<span class="visually-hidden"> (nowa karta)</span></a></p><?php endif; ?>
