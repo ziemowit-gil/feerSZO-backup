@@ -4,6 +4,7 @@ require_once dirname(dirname(__DIR__)) . '/includes/db.php';
 require_once dirname(dirname(__DIR__)) . '/includes/auth.php';
 require_once dirname(dirname(__DIR__)) . '/includes/functions.php';
 require_once dirname(dirname(__DIR__)) . '/includes/crm.php';
+require_once dirname(dirname(__DIR__)) . '/includes/crm_computed_fields.php';
 
 require_login();
 require_module_enabled('crm_enabled', 'Moduł CRM');
@@ -26,7 +27,10 @@ $FIELD_TYPES = [
     'url'      => 'URL / Link',
     'email'    => 'Adres e-mail',
     'checkbox' => 'Checkbox (tak/nie)',
+    'rollup'   => 'Podsumowanie (z powiązanych rekordów)',
+    'formula'  => 'Wyliczane (formuła)',
 ];
+$COMPUTED_FORMATS = ['' => 'Liczba', 'int' => 'Liczba całkowita', 'money' => 'Kwota (zł)', 'percent' => 'Procent', 'days' => 'Liczba dni', 'bool' => 'Tak / nie'];
 
 $APPLIES_TO = [
     'both'        => 'Wszystkie kontakty',
@@ -51,6 +55,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (($_POST['field_type'] ?? '') === 'select' && $raw_opts !== '') {
             $opts = array_values(array_filter(array_map('trim', preg_split('/[\r\n,]+/', $raw_opts))));
             $options_json = json_encode($opts, JSON_UNESCAPED_UNICODE);
+        }
+        // Pola wyliczane: konfiguracja podsumowania / formuły w options (JSON)
+        if (($_POST['field_type'] ?? '') === 'rollup') {
+            $options_json = json_encode([
+                'source' => array_key_exists($_POST['r_source'] ?? '', CRM_ROLLUP_SOURCES) ? $_POST['r_source'] : 'donations',
+                'agg'    => array_key_exists($_POST['r_agg'] ?? '', CRM_ROLLUP_AGGS) ? $_POST['r_agg'] : 'count',
+                'field'  => preg_replace('/[^a-z_]/', '', (string)($_POST['r_field'] ?? '')),
+                'status' => mb_substr(trim((string)($_POST['r_status'] ?? '')), 0, 200),
+                'days'   => max(0, (int)($_POST['r_days'] ?? 0)),
+                'format' => array_key_exists($_POST['c_format'] ?? '', $COMPUTED_FORMATS) ? $_POST['c_format'] : '',
+            ], JSON_UNESCAPED_UNICODE);
+        } elseif (($_POST['field_type'] ?? '') === 'formula') {
+            $expr = trim((string)($_POST['f_expr'] ?? ''));
+            try { crm_formula_tokens($expr); } catch (\Throwable $e) {
+                flash_set('danger', 'Formuła ma błąd: ' . $e->getMessage());
+                header('Location: ' . APP_URL . '/crm/settings/fields.php' . ($id ? "?edit=$id" : '?new=1')); exit;
+            }
+            $options_json = json_encode(['expr' => mb_substr($expr, 0, 1000),
+                'format' => array_key_exists($_POST['c_format'] ?? '', $COMPUTED_FORMATS) ? $_POST['c_format'] : ''], JSON_UNESCAPED_UNICODE);
         }
         CrmManager::saveFieldDef([
             'label'         => $label,
@@ -158,7 +181,8 @@ require_once __DIR__ . '/_nav.php';
 <?php if ($show_new || $edit_def):
   $f = $edit_def ?? ['label'=>'','field_type'=>'text','options'=>'','applies_to'=>'both','sort_order'=>0,'is_active'=>1,'visible_roles'=>'','edit_roles'=>''];
   $raw_opts_val = '';
-  if ($f['options']) {
+  $cc = in_array($f['field_type'], CRM_FIELD_COMPUTED, true) ? crm_field_cfg($f) : [];
+  if ($f['options'] && !$cc) {
       $decoded = json_decode($f['options'], true);
       if (is_array($decoded)) $raw_opts_val = implode("\n", $decoded);
   }
@@ -217,6 +241,48 @@ require_once __DIR__ . '/_nav.php';
         <label class="form-label fw-semibold" for="f_options">Opcje listy (jedna na linię lub po przecinku)</label>
         <textarea class="form-control font-monospace" id="f_options" name="options_raw"
                   rows="4" placeholder="Opcja 1&#10;Opcja 2&#10;Opcja 3"><?= h($raw_opts_val) ?></textarea>
+      </div>
+
+      <fieldset class="mb-3 border rounded p-3" id="rollup_wrap" <?= $f['field_type'] !== 'rollup' ? 'hidden' : '' ?>>
+        <legend class="fs-6 fw-semibold float-none w-auto px-1 mb-1">Podsumowanie</legend>
+        <p class="small text-body-secondary">Liczone na bieżąco z rekordów powiązanych z kontaktem, np. suma darowizn z ostatniego roku albo liczba otwartych spraw.</p>
+        <div class="row g-2">
+          <div class="col-sm-4"><label class="form-label small" for="r_source">Z czego</label>
+            <select class="form-select form-select-sm" id="r_source" name="r_source">
+              <?php foreach (CRM_ROLLUP_SOURCES as $k => $src): ?><option value="<?= h($k) ?>" data-nums='<?= h(json_encode($src[4], JSON_UNESCAPED_UNICODE)) ?>' data-status="<?= $src[3] ? '1' : '' ?>"<?= ($cc['source'] ?? '') === $k ? ' selected' : '' ?>><?= h($src[0]) ?></option><?php endforeach; ?>
+            </select></div>
+          <div class="col-sm-4"><label class="form-label small" for="r_agg">Co policzyć</label>
+            <select class="form-select form-select-sm" id="r_agg" name="r_agg">
+              <?php foreach (CRM_ROLLUP_AGGS as $k => $l): ?><option value="<?= h($k) ?>"<?= ($cc['agg'] ?? 'count') === $k ? ' selected' : '' ?>><?= h($l) ?></option><?php endforeach; ?>
+            </select></div>
+          <div class="col-sm-4"><label class="form-label small" for="r_field">Z pola (dla sumy, średniej…)</label>
+            <select class="form-select form-select-sm" id="r_field" name="r_field" data-cur="<?= h($cc['field'] ?? '') ?>"></select></div>
+          <div class="col-sm-8" id="r_status_wrap"><label class="form-label small" for="r_status">Tylko ze statusem / rodzajem</label>
+            <input class="form-control form-control-sm" id="r_status" name="r_status" value="<?= h($cc['status'] ?? '') ?>" placeholder="np. open, w_toku — albo !zamknieta, żeby wykluczyć">
+            <div class="form-text">Kody oddzielone przecinkami; „!” na początku wyklucza. Puste = wszystkie.</div></div>
+          <div class="col-sm-4"><label class="form-label small" for="r_days">Z ostatnich dni</label>
+            <input type="number" min="0" class="form-control form-control-sm" id="r_days" name="r_days" value="<?= (int)($cc['days'] ?? 0) ?>">
+            <div class="form-text">0 = cała historia.</div></div>
+        </div>
+      </fieldset>
+
+      <fieldset class="mb-3 border rounded p-3" id="formula_wrap" <?= $f['field_type'] !== 'formula' ? 'hidden' : '' ?>>
+        <legend class="fs-6 fw-semibold float-none w-auto px-1 mb-1">Formuła</legend>
+        <label class="form-label small" for="f_expr">Wyrażenie</label>
+        <textarea class="form-control font-monospace" id="f_expr" name="f_expr" rows="2" placeholder="np. ROUND([Suma darowizn] / 12; 2)"><?= h($cc['expr'] ?? '') ?></textarea>
+        <div class="form-text">
+          Pola w nawiasach kwadratowych: dowolne pole dodatkowe (też podsumowania i inne formuły) oraz [status], [typ], [data_dodania], [dni_od_dodania].
+          Działania + − * / i nawiasy, porównania &gt; &lt; = != (wynik 1 albo 0). Funkcje: ROUND(x; miejsca), MIN, MAX, ABS, JEZELI(warunek; tak; nie), DNI_OD(data), DNI_DO(data), PUSTE(x), DZIS.
+          Dostępne pola: <?= h(implode(', ', array_map(fn($d) => '[' . $d['label'] . ']', CrmManager::getFieldDefs('', false)))) ?: '—' ?>
+        </div>
+      </fieldset>
+
+      <div class="mb-3" id="cformat_wrap" <?= !in_array($f['field_type'], CRM_FIELD_COMPUTED, true) ? 'hidden' : '' ?>>
+        <label class="form-label small fw-semibold" for="c_format">Jak pokazać wynik</label>
+        <select class="form-select form-select-sm" id="c_format" name="c_format" style="max-width:220px">
+          <?php foreach ($COMPUTED_FORMATS as $k => $l): ?><option value="<?= h($k) ?>"<?= ($cc['format'] ?? '') === $k ? ' selected' : '' ?>><?= h($l) ?></option><?php endforeach; ?>
+        </select>
+        <div class="form-text">Daty (np. „Data ostatniego”) zawsze pokazują się jako data.</div>
       </div>
 
       <div class="row g-3 mb-3">
@@ -295,9 +361,24 @@ require_once __DIR__ . '/_nav.php';
   </div>
 </div>
 <script>
-document.getElementById('f_type').addEventListener('change', function() {
-  document.getElementById('opts_wrap').style.display = this.value === 'select' ? '' : 'none';
-});
+(function () {
+  const t = document.getElementById('f_type');
+  const src = document.getElementById('r_source'), fld = document.getElementById('r_field');
+  function fillFields() {
+    const o = src.options[src.selectedIndex], nums = JSON.parse(o.dataset.nums || '{}');
+    const cur = fld.dataset.cur; fld.innerHTML = '<option value="">—</option>';
+    Object.entries(nums).forEach(([k, l]) => fld.add(new Option(l, k, false, k === cur)));
+    if (!fld.value && Object.keys(nums).length) fld.value = Object.keys(nums)[0];
+    document.getElementById('r_status_wrap').hidden = !o.dataset.status;
+  }
+  function sync() {
+    document.getElementById('opts_wrap').style.display = t.value === 'select' ? '' : 'none';
+    document.getElementById('rollup_wrap').hidden = t.value !== 'rollup';
+    document.getElementById('formula_wrap').hidden = t.value !== 'formula';
+    document.getElementById('cformat_wrap').hidden = !['rollup', 'formula'].includes(t.value);
+  }
+  t.addEventListener('change', sync); src.addEventListener('change', fillFields); fillFields(); sync();
+})();
 </script>
 <?php endif; ?>
 

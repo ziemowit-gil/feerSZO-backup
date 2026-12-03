@@ -1871,6 +1871,11 @@ $_custom_field_defs   = array_filter(
     'crm_field_visible'
 );
 $_custom_field_values = CrmManager::getFieldValues($id);
+// Pola podsumowujące i wyliczane (includes/crm_computed_fields.php) — liczone przy każdym otwarciu karty
+require_once dirname(__DIR__, 2) . '/includes/crm_computed_fields.php';
+$_custom_computed = array_filter($_custom_field_defs, 'crm_field_is_computed')
+    ? crm_computed_values($contact, CrmManager::getFieldDefs(), $_custom_field_values) : [];
+foreach ($_custom_computed as $_cfid => $_cv) $_custom_field_values[$_cfid] = $_cv['text'];
 
 // Widoczność pól systemowych dla bieżącego użytkownika
 $_sfv = [

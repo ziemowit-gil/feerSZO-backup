@@ -63,6 +63,9 @@ if (!isset($contact)) { http_response_code(400); exit; }
               <?= $val ? '<i class="bi bi-check-circle-fill text-success" aria-hidden="true"></i> Tak' : '<i class="bi bi-x-circle cv-muted" aria-hidden="true"></i> Nie' ?>
             <?php elseif ($fd['field_type'] === 'textarea'): ?>
               <span style="white-space:pre-line"><?= h($val) ?></span>
+            <?php elseif (isset($_custom_computed[(int)$fd['id']])): $_cv = $_custom_computed[(int)$fd['id']]; ?>
+              <?= h($val) ?> <i class="bi bi-calculator cv-muted" aria-hidden="true" title="<?= $fd['field_type'] === 'rollup' ? 'Podsumowanie liczone automatycznie' : 'Wyliczane z formuły' ?>"></i>
+              <?php if ($_cv['error']): ?><span class="cv-meta d-block">Błąd formuły: <?= h($_cv['error']) ?></span><?php endif; ?>
             <?php else: ?><?= h($val) ?><?php endif; ?>
           </dd>
         </div>

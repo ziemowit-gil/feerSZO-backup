@@ -348,7 +348,7 @@ include __DIR__ . '/../includes/header_crm.php';
   // Renderujemy definicje OBU typów. Te nietrafione w bieżący typ idą z atrybutem
   // hidden i wyłączonymi polami — przełącznik typu odsłania je bez przeładowania,
   // a zapis i tak filtruje po stronie serwera (crm_post_custom_fields).
-  $visible_defs = $_field_defs;
+  $visible_defs = array_filter($_field_defs, fn($fd) => !in_array($fd['field_type'] ?? '', ['rollup', 'formula'], true));
   if ($visible_defs):
   ?>
   <!-- Dodatkowe pola -->

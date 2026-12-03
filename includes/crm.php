@@ -1612,6 +1612,7 @@ function crm_post_custom_fields(string $contact_type): array {
         if (!array_key_exists($fid, $posted))                 continue;
         if (!crm_field_applies_to_type($fd, $contact_type))   continue;
         if (!crm_field_editable($fd))                         continue;
+        if (in_array($fd['field_type'] ?? '', ['rollup', 'formula'], true)) continue; // wyliczane — nie z formularza
         $out[$fid] = (string)$posted[$fid];
     }
     return $out;
@@ -3577,7 +3578,7 @@ class CrmManager
         };
         $fields = [
             'label'        => trim($data['label'] ?? ''),
-            'field_type'   => in_array($data['field_type'] ?? '', ['text','number','date','select','url','email','textarea','checkbox'], true)
+            'field_type'   => in_array($data['field_type'] ?? '', ['text','number','date','select','url','email','textarea','checkbox','rollup','formula'], true)
                                 ? $data['field_type'] : 'text',
             'options'      => trim($data['options'] ?? ''),
             'applies_to'   => in_array($data['applies_to'] ?? '', ['osoba','organizacja','both'], true)

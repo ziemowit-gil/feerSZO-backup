@@ -205,7 +205,7 @@ $consent_purposes = crm_consent_purposes(true);
 $edit_style       = $edit ? (json_decode($edit['style_json'],       true) ?: []) : [];
 $edit_automations = $edit ? (json_decode($edit['automations_json'] ?? '[]', true) ?: []) : [];
 // Pola niestandardowe dostępne do dodania
-$all_custom_fields = CrmManager::getFieldDefs('', true);
+$all_custom_fields = array_values(array_filter(CrmManager::getFieldDefs('', true), fn($fd) => !in_array($fd['field_type'] ?? '', ['rollup', 'formula'], true)));
 $all_groups    = CrmManager::getGroups();
 
 /** Pobiera listę projektów Nozbe RAZ na całe żądanie (nie osobno dla każdej automatyzacji). */
