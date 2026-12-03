@@ -9,7 +9,15 @@ $cases = crm_portal_section_on('sprawy') ? db_all("SELECT id FROM crm_cases WHER
 $replies = crm_portal_section_on('sprawy') ? (int)(db_one("SELECT COUNT(*) n FROM crm_case_notes n JOIN crm_cases k ON k.id=n.case_id WHERE k.contact_id=? AND n.portal=2 AND n.created_at >= ?", [$cid, date('Y-m-d', strtotime('-14 days'))])['n'] ?? 0) : 0;
 portal_page_start('Dzień dobry' . (trim((string)$c['imie']) !== '' ? ', ' . trim((string)$c['imie']) : ''), $c);
 ?>
-<p class="pu-muted">Tu sam(a) decydujesz, jak możemy się z Tobą kontaktować, sprawdzasz i poprawiasz swoje dane, a także widzisz swoje działania i sprawy.</p>
+<?php $intro = trim(crm_setting('crm_portal_intro')); ?>
+<section class="pu-intro mb-4" aria-label="Wstęp">
+<?php if ($intro !== ''): ?>
+  <?= nl2br(h($intro)) ?>
+<?php else: ?>
+  <p class="pu-intro-lead">Dobrze, że jesteś. Każda osoba, z którą działamy, ma prawo wiedzieć, co o niej zapisaliśmy, i decydować, jak się z nią kontaktujemy. Ten portal jest po to, żebyś mógł(-a) to zrobić sam(a), bez pisania próśb i czekania.</p>
+  <p class="mb-0">Sprawdź swoje zgody i dane, popraw to, co się zmieniło, zobacz działania, w których bierzesz udział. Zgodę możesz zmienić w każdej chwili, a my się do tego zastosujemy. Jeśli coś jest niejasne, napisz do nas, odpowie człowiek.</p>
+<?php endif; ?>
+</section>
 
 <?php if ($ti['upcoming']): ?>
 <section class="pu-card mb-4" aria-labelledby="hUp"><h2 class="h5" id="hUp"><i class="bi bi-calendar-check me-2" aria-hidden="true"></i>Najbliższe zajęcia</h2>

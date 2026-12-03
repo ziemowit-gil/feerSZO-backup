@@ -23,6 +23,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     crm_setting_save('crm_portal_sections', json_encode($sec));
     crm_setting_save('crm_portal_auto', json_encode(['groups' => array_values(array_map('intval', (array)($_POST['auto_groups'] ?? []))),
         'ti' => !empty($_POST['auto_ti']), 'actions' => !empty($_POST['auto_actions'])]));
+    crm_setting_save('crm_portal_intro', mb_substr(trim((string)($_POST['intro'] ?? '')), 0, 2000));
     crm_setting_save('crm_portal_forms', json_encode(array_values(array_map('intval', (array)($_POST['forms'] ?? [])))));
     flash_set('success', 'Zapisano ustawienia portalu beneficjenta.');
     header('Location: ' . APP_URL . '/crm/settings/portal.php'); exit;
@@ -63,6 +64,9 @@ require __DIR__ . '/_nav.php';
       <label class="form-check-label" for="ps_<?= h($k) ?>"><i class="bi <?= h($i) ?> me-1" aria-hidden="true"></i><?= h($l) ?></label></div>
   <?php endforeach; ?>
   </fieldset>
+  <div class="mb-3"><label class="form-label h6" for="pIntro">Wstęp na stronie startowej portalu</label>
+    <textarea class="form-control" id="pIntro" name="intro" rows="4" maxlength="2000" aria-describedby="pIntroH"><?= h(crm_setting('crm_portal_intro')) ?></textarea>
+    <div class="form-text" id="pIntroH">Zostaw puste, żeby był wstęp domyślny: o tym, że każdy uczestnik ma prawo wiedzieć, co o nim zapisaliśmy, i sam decydować o kontakcie.</div></div>
   <fieldset class="mb-3" aria-describedby="pAutoH"><legend class="h6">Komu portal włącza się obowiązkowo</legend>
     <p class="small text-body-secondary" id="pAutoH">Portal jest po to, żeby każdy beneficjent sam zarządzał zgodami i danymi, więc domyślnie mają go wszyscy uczestnicy działań i kursanci. Osoby z zaznaczonych grup mają portal bez przycisku „Aktywuj portal” i nie da się go im wyłączyć ręcznie.
       Pozostałym włączasz go w kartotece, w działaniu albo w grupie. Teraz portal ma <?= $activeN ?> os.</p>

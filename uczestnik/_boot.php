@@ -111,6 +111,9 @@ main:focus { outline:none; }
 .pu-h1:focus { outline:none; }
 .pu-card { background:#fff; border:1px solid var(--pu-line); border-radius:12px; padding:1.25rem 1.35rem; }
 .pu-muted { color:var(--pu-muted); }
+.pu-intro { background:#fff; border-left:4px solid var(--pu-focus); border-radius:0 12px 12px 0; padding:1.1rem 1.35rem; max-width:46rem; }
+.pu-intro-lead { font-size:1.1rem; }
+html.pu-hc .pu-intro { background:#000 !important; color:#FFD400 !important; border-color:#FFD400 !important; }
 .pu-msg { background:#F3F4F6; border-left:4px solid #6B7280; } .pu-msg-me { background:#EEF3FF; border-left-color:var(--pu-blue); }
 html.pu-hc .pu-msg { background:#000 !important; color:#FFD400 !important; border-color:#FFD400 !important; }
 ul.pu-tiles, .pu-nav ul { list-style:none; }

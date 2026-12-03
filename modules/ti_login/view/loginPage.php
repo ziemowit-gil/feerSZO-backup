@@ -166,7 +166,7 @@ include dirname(__DIR__, 2) . '/ti/view/portal/_header.php';
 <?php else: ?>
   <div class="lp-one">
   <h1 class="pp-h1">Zaloguj się</h1>
-  <p class="lp-lead"><?= $_lpPortal ? 'Portal beneficjenta, panel kursanta i panel kadry: jedno logowanie.' : 'Panel kursanta i dydaktyka: jedno logowanie.' ?></p>
+  <p class="lp-lead"><?= $_lpPortal ? 'Dobrze Cię widzieć. Jeśli bierzesz udział w naszych działaniach, tu sam(a) zdecydujesz o swoich zgodach i sprawdzisz swoje dane. Tu logują się też kursanci i kadra.' : 'Panel kursanta i dydaktyka: jedno logowanie.' ?></p>
   <?php if ($error): ?><div class="pp-error" role="alert" id="lp-err"><?= h($error) ?></div><?php endif; ?>
   <?php if (!$error && $notice): ?><div class="pp-ok" role="status"><?= h($notice) ?></div><?php endif; ?>
   <form method="post" action="<?= h($formAction) ?>" autocomplete="on" id="lp-form" novalidate>
