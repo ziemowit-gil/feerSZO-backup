@@ -74,6 +74,7 @@ final class SmsSenders
         'payment_notice'         => [self::G_TI_PAY, 'Komunikat portalu płatności', 'Zbiorcze komunikaty do płacących.'],
 
         'tasks_notify'           => [self::G_MODULES, 'Zadania — powiadomienia', 'Przypisanie, termin, zmiany w zadaniach; test powiadomień.'],
+        'action_message'         => [self::G_MODULES, 'Komunikat dla uczestników działania', 'CRM → Komunikacja → Komunikaty dla uczestników działań: treść komunikatu albo krótka informacja z linkiem do Portalu beneficjenta.'],
         'helpdesk'               => [self::G_MODULES, 'Helpdesk — zgłoszenia', 'Zmiana statusu i nowa odpowiedź operatora dla zgłaszającego.'],
         'crm_message'            => [self::G_MODULES, 'CRM — SMS do kontaktu', 'Wiadomość wysłana z karty kontaktu CRM (z podpisem).'],
         'assistance'             => [self::G_MODULES, 'Asysta — zgłoszenia i przydziały', 'Status zgłoszenia i przydział asysty.'],
