@@ -320,13 +320,6 @@ html.pu-hc :focus-visible { outline-color:#fff !important; }
           <button type="button" id="pu-hc-btn" aria-pressed="false">Wysoki kontrast</button></div></fieldset>
       </div>
     </div>
-    <?php
-    // Kursant TI: skrót do panelu kursanta z każdej strony portalu (bez ponownego logowania, gdy to możliwe)
-    $tiAccs = ($contact && crm_portal_section_on('kursant') && crm_portal_client_ids($contact)) ? crm_portal_student_accounts((int)$contact['id']) : [];
-    if ($tiAccs && !crm_portal_is_preview()): ?>
-    <form method="post" action="<?= h(crm_portal_url('kursant.php')) ?>" class="m-0"><?= portal_csrf_field() ?><input type="hidden" name="op" value="go"><input type="hidden" name="account" value="<?= (int)$tiAccs[0]['id'] ?>">
-      <button class="pu-btn-plain pu-btn-ti"><i class="bi bi-mortarboard" aria-hidden="true"></i>Panel kursanta<span class="visually-hidden"> (instytucja szkoleniowa)</span></button></form>
-    <?php endif; ?>
     <?php if ($contact): ?><a class="pu-btn-plain" href="<?= h(crm_portal_url('wyloguj.php')) ?>"><i class="bi bi-box-arrow-right" aria-hidden="true"></i>Wyloguj</a><?php endif; ?>
   </div>
 </div></header>
@@ -405,8 +398,31 @@ function portal_today_banner(array $contact): void {
 <?php
 }
 function portal_page_end(): void {
+    // „Witamy w nowym panelu” — raz na osobę, po pierwszym przejściu ze starego panelu kursanta (uczestnik/wejdz.php)
+    $welcome = false;
+    if (!empty($_SESSION['portal']['welcome_new'])) {
+        unset($_SESSION['portal']['welcome_new']);
+        $wcid = (int)($_SESSION['portal']['cid'] ?? 0);
+        try {
+            if ($wcid && !db_one("SELECT 1 FROM crm_portal_log WHERE contact_id=? AND event='welcome_new_panel' LIMIT 1", [$wcid])) {
+                $welcome = true; crm_portal_log($wcid, 'welcome_new_panel');
+            }
+        } catch (\Throwable $e) {}
+    }
     ?>
 </main></div></div>
+<?php if ($welcome): ?>
+<dialog class="pu-dialog" id="puWelcome" aria-labelledby="puWelcomeH" aria-describedby="puWelcomeD">
+  <h2 class="h4" id="puWelcomeH"><i class="bi bi-stars me-2" aria-hidden="true"></i>Witamy w nowym panelu</h2>
+  <p id="puWelcomeD">Panel kursanta jest teraz tutaj, w Portalu beneficjenta. Lekcje, zadania, materiały, oceny i rozliczenia znajdziesz w menu „Mój kurs”, a obok nich swoje sprawy, dokumenty i wiadomości od Fundacji. Logujesz się raz i masz dostęp do wszystkiego.</p>
+  <p>Jeśli czegoś tu brakuje albo coś działa inaczej niż wcześniej, napisz do nas w „Sprawach i wiadomościach”.</p>
+  <div class="d-flex flex-wrap gap-2">
+    <form method="dialog" class="m-0"><button class="btn btn-primary" autofocus>Rozumiem, zaczynam</button></form>
+    <a class="btn btn-outline-dark" href="<?= h(crm_portal_url('sprawy.php?karta=sprawy')) ?>">Napisz do nas</a>
+  </div>
+</dialog>
+<script>(function(){ var d=document.getElementById('puWelcome'); if (d && d.showModal) d.showModal(); })();</script>
+<?php endif; ?>
 <footer class="pu-foot"><div class="pu-wrap">
   <p class="mb-1">Masz problem z logowaniem albo portalem? Zadzwoń lub napisz do nas, pomożemy.</p>
   <p class="mb-0">Po 2 godzinach bez aktywności wylogujemy Cię dla bezpieczeństwa. To, co zapisane, zostaje.</p>
