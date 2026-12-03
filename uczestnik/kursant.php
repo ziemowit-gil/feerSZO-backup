@@ -27,7 +27,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['op'] ?? '') === 'go') {
     if (!$trusted || TiLogin::needsReauth($acc)) { header('Location: ' . TiLogin::url(['tab' => 'kursant'])); exit; }
     crm_portal_log((int)$c['id'], 'to_kursant', (string)$acc['login']);
     session_write_close();
-    student_login_user($acc, 'portal', 'wejście z Portalu uczestnika');
+    student_login_user($acc, 'portal', 'wejście z Portalu beneficjenta');
     header('Location: ' . tiPanelUrl('kursant', 'index.php')); exit;
 }
 portal_page_start('Moje kursy', $c);

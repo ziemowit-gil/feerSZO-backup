@@ -1,6 +1,6 @@
 <?php
 /**
- * uczestnik/login.php — wspólne logowanie: Portal uczestnika (CRM) + panel kursanta (TI).
+ * uczestnik/login.php — wspólne logowanie: Portal beneficjenta (CRM) + panel kursanta (TI).
  *
  * Jeden formularz „login albo e-mail” + „hasło”:
  *  - login i hasło panelu kursanta → sprawdzane przez TiLogin (te same zabezpieczenia, pierwsze logowanie kodem SMS
@@ -25,6 +25,8 @@ if (empty($_SESSION['portal_login_csrf'])) $_SESSION['portal_login_csrf'] = bin2
 $csrf = $_SESSION['portal_login_csrf'];
 $err = ''; $step = !empty($_SESSION['portal_pending']) ? 'code' : 'email';
 $go = static function (string $url): void { header('Location: ' . $url, true, 303); exit; };
+// Jedna wspólna strona logowania (2026-12-03): login i hasło/SMS — strona TI; tu tylko logowanie kodem z e-maila.
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && $step === 'email' && empty($_GET['email'])) $go(TiLogin::url(['tab' => 'kursant']));
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $op = (string)($_POST['op'] ?? '');
@@ -83,7 +85,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $ids = [];
             if ($n < 5) foreach (crm_portal_contacts_by_email($email) as $c) { if (crm_portal_send_link($c)) $ids[] = (int)$c['id']; }
             $_SESSION['portal_pending'] = ['email' => $email, 'ids' => $ids, 'ts' => time()];
-            $go(crm_portal_url('login.php'));
+            $go(crm_portal_url('login.php?email=1'));
         } else {
             $err = 'Do loginu panelu kursanta wpisz hasło. Bez hasła wpisz adres e-mail — wyślemy na niego kod.';
         }
@@ -96,7 +98,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $err = 'Kod jest nieprawidłowy albo wygasł. Sprawdź wiadomość albo poproś o nowy kod.';
         $step = 'code';
     } elseif ($op === 'again') {
-        unset($_SESSION['portal_pending']); $go(crm_portal_url('login.php'));
+        unset($_SESSION['portal_pending']); $go(crm_portal_url('login.php?email=1'));
     }
 }
 header('Cache-Control: no-store');
@@ -107,17 +109,15 @@ $welcome = trim(crm_setting('crm_portal_welcome'));
 <div class="pu-card">
 <?php if ($step === 'email'): ?>
   <?php if ($welcome !== ''): ?><p><?= nl2br(h($welcome)) ?></p><?php endif; ?>
-  <p>Jedno logowanie do portalu uczestnika i panelu kursanta.</p>
+  <p>Nie masz loginu do panelu kursanta? Wpisz adres e-mail, który podałeś(-aś) w fundacji — wyślemy link i kod do logowania.</p>
   <form method="post" novalidate>
     <input type="hidden" name="_csrf" value="<?= h($csrf) ?>"><input type="hidden" name="op" value="login">
-    <label class="form-label fw-semibold" for="login">Login do panelu kursanta albo adres e-mail</label>
-    <input class="form-control form-control-lg mb-3" id="login" name="login" autocomplete="username" autocapitalize="none" spellcheck="false" required
+    <label class="form-label fw-semibold" for="login">Adres e-mail</label>
+    <input class="form-control form-control-lg mb-3" type="email" id="login" name="login" autocomplete="email" autocapitalize="none" spellcheck="false" required
       value="<?= h((string)($_POST['login'] ?? '')) ?>"<?= $err ? ' aria-invalid="true" aria-describedby="pu-err"' : '' ?>>
-    <label class="form-label fw-semibold" for="password">Hasło <span class="fw-normal pu-muted">(jeśli masz konto w panelu kursanta)</span></label>
-    <input class="form-control form-control-lg mb-1" type="password" id="password" name="password" autocomplete="current-password" aria-describedby="pwHelp">
-    <div class="form-text mb-3" id="pwHelp">Nie masz hasła albo go nie pamiętasz? Zostaw to pole puste i wpisz adres e-mail — wyślemy link i kod do logowania.</div>
-    <button class="btn btn-primary btn-lg">Zaloguj</button>
+    <button class="btn btn-primary btn-lg">Wyślij link i kod</button>
   </form>
+  <p class="mt-3 mb-0"><a href="<?= h(TiLogin::url(['tab' => 'kursant'])) ?>">Mam login do panelu kursanta — zaloguj się nim</a></p>
 <?php else: $p = $_SESSION['portal_pending']; ?>
   <p role="status">Jeśli adres <strong><?= h($p['email']) ?></strong> jest w naszej bazie, właśnie wysłaliśmy na niego wiadomość.
     Kliknij w niej przycisk <strong>„Wejdź do portalu”</strong> albo wpisz kod poniżej. Sprawdź też folder „Spam”.</p>

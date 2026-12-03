@@ -1,6 +1,6 @@
 <?php
 /**
- * uczestnik/_boot.php — wspólny start stron Portalu uczestnika (includes/crm_portal.php).
+ * uczestnik/_boot.php — wspólny start stron Portalu beneficjenta (includes/crm_portal.php).
  * portal_page_start($tytuł) / portal_page_end() — prosty, czytelny układ (WCAG: duży tekst, kontrast, skip-link).
  * portal_require() — zalogowany kontakt albo przekierowanie na logowanie.
  */
@@ -15,7 +15,7 @@ header('Referrer-Policy: same-origin');
 
 if (!crm_portal_enabled()) {
     http_response_code(404);
-    echo '<!doctype html><html lang="pl"><meta charset="utf-8"><title>Portal uczestnika</title><body style="font-family:system-ui;padding:2rem"><h1>Portal uczestnika jest wyłączony</h1><p>Skontaktuj się z nami telefonicznie albo e-mailem.</p></body></html>';
+    echo '<!doctype html><html lang="pl"><meta charset="utf-8"><title>Portal beneficjenta</title><body style="font-family:system-ui;padding:2rem"><h1>Portal beneficjenta jest wyłączony</h1><p>Skontaktuj się z nami telefonicznie albo e-mailem.</p></body></html>';
     exit;
 }
 
@@ -50,7 +50,7 @@ function portal_page_start(string $title, ?array $contact = null): void {
     $cur = basename($_SERVER['SCRIPT_NAME'] ?? '');
     ?><!doctype html>
 <html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title><?= h($title) ?> — Portal uczestnika · <?= h($org) ?></title>
+<title><?= h($title) ?> — Portal beneficjenta · <?= h($org) ?></title>
 <meta name="robots" content="noindex">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
@@ -76,10 +76,10 @@ a { color:#0B4FCC; } a:hover { color:#08307E; }
 .pu-muted { color:#4B5563; }
 </style></head><body>
 <a class="pu-skip" href="#tresc">Przejdź do treści</a>
-<?php if ($contact && crm_portal_is_preview()): ?><div class="pu-preview py-2 text-center small" role="note"><strong>Podgląd pracownika</strong> — widzisz portal tak jak uczestnik. Zmiany są wyłączone.</div><?php endif; ?>
+<?php if ($contact && crm_portal_is_preview()): ?><div class="pu-preview py-2 text-center small" role="note"><strong>Podgląd pracownika</strong> — widzisz portal tak jak beneficjent. Zmiany są wyłączone.</div><?php endif; ?>
 <header class="pu-top"><div class="container py-3 d-flex flex-wrap align-items-center gap-3">
   <a class="pu-brand d-flex align-items-center gap-2" href="<?= h(crm_portal_url($contact ? 'index.php' : 'login.php')) ?>">
-    <?php if ($logo): ?><img src="<?= h($logo) ?>" alt="" height="36"><?php endif; ?><span><?= h($org) ?><span class="d-block small fw-normal pu-muted">Portal uczestnika</span></span></a>
+    <?php if ($logo): ?><img src="<?= h($logo) ?>" alt="" height="36"><?php endif; ?><span><?= h($org) ?><span class="d-block small fw-normal pu-muted">Portal beneficjenta</span></span></a>
   <?php if ($contact): ?>
   <div class="ms-auto d-flex align-items-center gap-3"><span class="pu-muted"><?= h($contact['imie_nazwisko']) ?></span>
     <a class="btn btn-outline-secondary btn-sm" href="<?= h(crm_portal_url('wyloguj.php')) ?>">Wyloguj</a></div>
@@ -87,7 +87,7 @@ a { color:#0B4FCC; } a:hover { color:#08307E; }
 </div></header>
 <div class="container py-4"><div class="row g-4">
 <?php if ($nav): ?>
-  <nav class="col-lg-3" aria-label="Portal uczestnika"><ul class="list-unstyled pu-nav mb-0">
+  <nav class="col-lg-3" aria-label="Portal beneficjenta"><ul class="list-unstyled pu-nav mb-0">
     <?php foreach ($nav as [$href, $l, $i]): ?><li><a href="<?= h(crm_portal_url($href)) ?>"<?= $cur === $href ? ' aria-current="page"' : '' ?>><i class="bi <?= $i ?>" aria-hidden="true"></i><?= h($l) ?></a></li><?php endforeach; ?>
   </ul></nav>
   <main class="col-lg-9" id="tresc" tabindex="-1">

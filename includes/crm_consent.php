@@ -48,7 +48,7 @@ const CRM_CONSENT_SOURCES = [
     'wydarzenie'=> 'Zapis na wydarzeniu',
     'import'    => 'Import danych',
     'link'      => 'Link w wiadomości',
-    'portal'    => 'Portal uczestnika',
+    'portal'    => 'Portal beneficjenta',
 ];
 
 /** Katalog startowy — cele typowe dla organizacji pozarządowej. */

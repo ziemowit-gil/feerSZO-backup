@@ -1,5 +1,5 @@
 <?php
-/** uczestnik/index.php — start Portalu uczestnika: najważniejsze informacje z CRM i TI w jednym miejscu. */
+/** uczestnik/index.php — start Portalu beneficjenta: najważniejsze informacje z CRM i TI w jednym miejscu. */
 require __DIR__ . '/_boot.php';
 $c = portal_require();
 $cid = (int)$c['id'];

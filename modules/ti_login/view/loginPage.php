@@ -166,7 +166,7 @@ include dirname(__DIR__, 2) . '/ti/view/portal/_header.php';
   </div>
 <?php else: ?>
   <div class="lp-one">
-  <h1 class="pp-h1">Zaloguj się do panelu kursanta albo dydaktyka</h1>
+  <h1 class="pp-h1">Zaloguj się</h1>
   <p class="lp-lead"><?= $ssoOn ? 'Kadra wchodzi przez logowanie jednokrotne. Uczestnik, rodzic i osoba upoważniona wpisują swój login.'
                                  : 'Wpisz login, a rozpoznamy, do którego panelu należy.' ?></p>
   <?php if ($error): ?><div class="pp-error" role="alert" id="lp-err"><?= h($error) ?></div><?php endif; ?>
@@ -223,6 +223,13 @@ include dirname(__DIR__, 2) . '/ti/view/portal/_header.php';
     </div>
   </form>
 
+  <?php
+  // Portal beneficjenta (CRM): osoby bez loginu do panelu kursanta logują się kodem z e-maila
+  $_lpPortal = (string)(db_one("SELECT value FROM settings WHERE key_='crm_portal_enabled'")['value'] ?? '') === '1';
+  if ($_lpPortal): ?>
+  <p class="lp-help mt-3 mb-0"><strong>Portal beneficjenta:</strong> uczestnik z kontem wchodzi powyżej. Nie masz loginu?
+    <a href="<?= h(rtrim(APP_URL, '/') . '/uczestnik/login.php?email=1') ?>">Zaloguj się kodem wysłanym na e-mail</a>.</p>
+  <?php endif; ?>
   <?php if (!$ssoOn): ?>
   <div class="lp-or">albo</div>
   <a class="lp-ms" href="<?= h($officeUrl) ?>"><i class="bi bi-microsoft" aria-hidden="true"></i> <?= $smsOn ? 'Administratorzy: Microsoft 365' : 'Kadra ' . h(TiLogin::OFFICE_DOMAIN) . ': Microsoft 365' ?></a>

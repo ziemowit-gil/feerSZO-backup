@@ -182,7 +182,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $can_write) {
             ] + ($_portal ? ['portal' => 2] : []));
             db()->prepare("UPDATE crm_cases SET updated_at=? WHERE id=?")->execute([date('Y-m-d H:i:s'), $id]);
             if ($_portal) crm_portal_notify_participant((int)$case['contact_id'], (string)$case['title']);
-            flash_set('success', $_portal ? 'Odpowiedź dodana — uczestnik zobaczy ją w portalu.' : 'Notatka dodana.');
+            flash_set('success', $_portal ? 'Odpowiedź dodana — beneficjent zobaczy ją w portalu.' : 'Notatka dodana.');
         }
         header('Location: view.php?id=' . $id . '#notes'); exit;
     }

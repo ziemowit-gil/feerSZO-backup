@@ -2019,8 +2019,8 @@ require_once dirname(__DIR__, 2) . '/includes/dynRecord.php';
     <?php endif; ?>
     <?php if (!$_is_tech && crm_setting('crm_portal_enabled') === '1'): $_pu_mail = trim((string)($contact['email'] ?? '')); ?>
     <div class="dropdown d-inline-block">
-      <button type="button" class="btn btn-sm btn-crm-outline dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" title="Portal uczestnika: zaproszenie i podgląd">
-        <i class="bi bi-person-badge me-1" aria-hidden="true"></i>Portal uczestnika
+      <button type="button" class="btn btn-sm btn-crm-outline dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" title="Portal beneficjenta: zaproszenie i podgląd">
+        <i class="bi bi-person-badge me-1" aria-hidden="true"></i>Portal beneficjenta
       </button>
       <div class="dropdown-menu p-2" style="min-width:16rem">
         <?php if ($crm_can_write): ?>
@@ -2031,7 +2031,7 @@ require_once dirname(__DIR__, 2) . '/includes/dynRecord.php';
         <?php endif; ?>
         <form method="post" action="<?= APP_URL ?>/crm/api/portal.php" target="_blank">
           <?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>"><input type="hidden" name="op" value="preview">
-          <button class="dropdown-item"><i class="bi bi-eye me-2" aria-hidden="true"></i>Podgląd oczami uczestnika</button>
+          <button class="dropdown-item"><i class="bi bi-eye me-2" aria-hidden="true"></i>Podgląd oczami beneficjenta</button>
         </form>
       </div>
     </div>

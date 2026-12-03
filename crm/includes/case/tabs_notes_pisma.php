@@ -23,14 +23,14 @@ if (!isset($case)) { http_response_code(400); exit; }
       <?php foreach ($notes as $n):
         $un = trim(($n['first_name']??'').' '.($n['last_name']??'')) ?: ($n['user_name']??'?');
         $_np = (int)($n['portal'] ?? 0);
-        if ($_np === 1) $un = 'Uczestnik (portal)';
+        if ($_np === 1) $un = 'Beneficjent (portal)';
       ?>
       <div class="case-note">
         <div class="case-note-body"><?= h($n['body']) ?></div>
         <div class="case-note-meta d-flex justify-content-between">
           <span><i class="bi bi-person me-1"></i><?= h($un) ?> · <?= date('d.m.Y H:i', strtotime($n['created_at'])) ?>
-            <?php if ($_np === 1): ?><span class="ms-1 text-primary-emphasis"><i class="bi bi-person-badge" aria-hidden="true"></i> od uczestnika z portalu</span>
-            <?php elseif ($_np === 2): ?><span class="ms-1 text-success-emphasis"><i class="bi bi-eye" aria-hidden="true"></i> widoczna w portalu uczestnika</span><?php endif; ?></span>
+            <?php if ($_np === 1): ?><span class="ms-1 text-primary-emphasis"><i class="bi bi-person-badge" aria-hidden="true"></i> od beneficjenta z portalu</span>
+            <?php elseif ($_np === 2): ?><span class="ms-1 text-success-emphasis"><i class="bi bi-eye" aria-hidden="true"></i> widoczna w portalu beneficjenta</span><?php endif; ?></span>
           <?php if ($can_write && ($n['created_by']==(current_user()['id']??0) || is_admin())): ?>
           <form method="post" class="d-inline" onsubmit="return confirm('Usunąć notatkę?')">
             <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
@@ -62,7 +62,7 @@ if (!isset($case)) { http_response_code(400); exit; }
         <?php if (function_exists('crm_setting') && crm_setting('crm_portal_enabled') === '1' && !empty($case['contact_id'])): ?>
         <div class="form-check small mb-2">
           <input class="form-check-input" type="checkbox" name="note_portal" value="1" id="notePortal">
-          <label class="form-check-label" for="notePortal">Odpowiedź dla uczestnika — widoczna w portalu (dostanie e-mail o nowej wiadomości)</label>
+          <label class="form-check-label" for="notePortal">Odpowiedź dla beneficjenta — widoczna w portalu (dostanie e-mail o nowej wiadomości)</label>
         </div>
         <?php endif; ?>
         <button type="submit" class="btn btn-warning btn-sm">

@@ -1299,13 +1299,13 @@ ob_start(); if (!STUDENT_UI_FORCE_ALT): ?>
   <?= $KUR_UI === 'alt' ? 'Widok klasyczny' : 'Widok alternatywny' ?>
 </a>
 <?php endif; $kur_ui_switch = ob_get_clean();
-// Portal uczestnika (CRM): wspólne logowanie — przejście bez ponownego podawania hasła
+// Portal beneficjenta (CRM): wspólne logowanie — przejście bez ponownego podawania hasła
 if ((function_exists('crm_setting') ? crm_setting('crm_portal_enabled') : (string)(db_one("SELECT value FROM settings WHERE key_='crm_portal_enabled'")['value'] ?? '')) === '1') {
     $kur_ui_switch .= '<a href="portal.php" class="btn btn-outline-primary btn-sm" title="Twoje sprawy, dane, zgody na kontakt i kursy w jednym miejscu">'
-        . '<i class="bi bi-person-badge me-1" aria-hidden="true"></i>Portal uczestnika</a>';
+        . '<i class="bi bi-person-badge me-1" aria-hidden="true"></i>Portal beneficjenta</a>';
 }
 if (($_GET['portal'] ?? '') === 'brak') {
-    $kur_ui_switch .= '<span class="small text-warning-emphasis ms-2" role="status">Portal uczestnika nie jest jeszcze dla Ciebie dostępny — poproś prowadzącego o połączenie konta.</span>';
+    $kur_ui_switch .= '<span class="small text-warning-emphasis ms-2" role="status">Portal beneficjenta nie jest jeszcze dla Ciebie dostępny — poproś prowadzącego o połączenie konta.</span>';
 }
 
 $KP_TOPBAR = [

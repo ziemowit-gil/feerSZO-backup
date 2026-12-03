@@ -36,7 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $has = $st && (int)$st['granted'] === 1 && !crm_consent_is_expired($st, $p);
         $w = in_array($pid, $want, true);
         if ($w === $has) continue;
-        crm_consent_record($cid, $pid, $w, ['source' => 'portal', 'source_detail' => 'Portal uczestnika', 'ip' => $_SERVER['REMOTE_ADDR'] ?? null]);
+        crm_consent_record($cid, $pid, $w, ['source' => 'portal', 'source_detail' => 'Portal beneficjenta', 'ip' => $_SERVER['REMOTE_ADDR'] ?? null]);
         $changed++;
     }
     $opt = !empty($_POST['opt_out']) ? 1 : 0;
@@ -52,7 +52,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         if (!$upd) continue;
         db_update('k30_ti_student_accounts', $upd, (int)$a['id']);
-        if (function_exists('ti_account_log')) ti_account_log((int)$a['id'], 'prefs_portal', 'Portal uczestnika: ' . implode(', ', array_map(fn($f, $v) => $f . '=' . $v, array_keys($upd), $upd)), null, 'Portal uczestnika', (string)($_SERVER['REMOTE_ADDR'] ?? ''));
+        if (function_exists('ti_account_log')) ti_account_log((int)$a['id'], 'prefs_portal', 'Portal beneficjenta: ' . implode(', ', array_map(fn($f, $v) => $f . '=' . $v, array_keys($upd), $upd)), null, 'Portal beneficjenta', (string)($_SERVER['REMOTE_ADDR'] ?? ''));
         $changed += count($upd);
     }
     if ($changed) crm_portal_log($cid, 'consents', $changed . ' zmian');

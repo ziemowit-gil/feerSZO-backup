@@ -1,6 +1,6 @@
 <?php
 /**
- * crm/settings/portal.php — Portal uczestnika: włączenie, sekcje, formularze do zapisów, statystyka logowań.
+ * crm/settings/portal.php — Portal beneficjenta: włączenie, sekcje, formularze do zapisów, statystyka logowań.
  * Portal: /uczestnik/ (includes/crm_portal.php). Wspólne logowanie z panelem kursanta TI.
  */
 require_once dirname(dirname(__DIR__)) . '/config.php';
@@ -22,7 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $sec = array_values(array_intersect(array_keys(CRM_PORTAL_SECTIONS), (array)($_POST['sections'] ?? [])));
     crm_setting_save('crm_portal_sections', json_encode($sec));
     crm_setting_save('crm_portal_forms', json_encode(array_values(array_map('intval', (array)($_POST['forms'] ?? [])))));
-    flash_set('success', 'Zapisano ustawienia portalu uczestnika.');
+    flash_set('success', 'Zapisano ustawienia portalu beneficjenta.');
     header('Location: ' . APP_URL . '/crm/settings/portal.php'); exit;
 }
 $on = crm_portal_enabled();
@@ -37,19 +37,19 @@ $last = db_all("SELECT l.created_at, l.event, l.detail, c.id AS cid, c.imie_nazw
 $EV = ['login' => 'Logowanie', 'invite_sent' => 'Zaproszenie', 'link_sent' => 'Link logowania', 'consents' => 'Zmiana zgód', 'data_changed' => 'Zmiana danych',
        'from_ti' => 'Z panelu kursanta', 'case_new' => 'Nowa sprawa', 'case_reply' => 'Odpowiedź w sprawie', 'reply_notified' => 'Powiadomienie o odpowiedzi', 'to_ti' => 'Do panelu kursanta'];
 
-$PAGE_TITLE = 'CRM — Portal uczestnika';
+$PAGE_TITLE = 'CRM — Portal beneficjenta';
 include dirname(__DIR__) . '/includes/header_crm.php';
 require __DIR__ . '/_nav.php';
 ?>
-<h1 class="h5 mb-1"><i class="bi bi-person-badge me-2" aria-hidden="true"></i>Portal uczestnika</h1>
-<p class="small text-body-secondary mb-3">Jedno miejsce dla uczestnika: działania i kursy instytucji szkoleniowej, sprawy i wiadomości, dane, zgody na kontakt (CRM i TI), darowizny i zapisy.
+<h1 class="h5 mb-1"><i class="bi bi-person-badge me-2" aria-hidden="true"></i>Portal beneficjenta</h1>
+<p class="small text-body-secondary mb-3">Jedno miejsce dla beneficjenta: działania i kursy instytucji szkoleniowej, sprawy i wiadomości, dane, zgody na kontakt (CRM i TI), darowizny i zapisy.
   Logowanie wspólne z panelem kursanta: login i hasło z panelu kursanta albo link z kodem wysłany na e-mail z kartoteki.
   Adres: <a href="<?= h(crm_portal_url()) ?>" target="_blank" rel="noopener"><?= h(crm_portal_url()) ?></a></p>
 <form method="post" class="card mb-3"><div class="card-body"><?= csrf_field() ?>
   <div class="form-check form-switch mb-3">
     <input class="form-check-input" type="checkbox" role="switch" name="enabled" value="1" id="pEn"<?= $on ? ' checked' : '' ?>>
     <label class="form-check-label fw-semibold" for="pEn">Portal włączony</label>
-    <div class="small text-body-secondary">Gdy wyłączony, adres portalu pokazuje komunikat, a w panelu kursanta nie ma przycisku „Portal uczestnika”.</div>
+    <div class="small text-body-secondary">Gdy wyłączony, adres portalu pokazuje komunikat, a w panelu kursanta nie ma przycisku „Portal beneficjenta”.</div>
   </div>
   <fieldset class="mb-3"><legend class="h6">Sekcje widoczne w portalu</legend>
   <?php foreach (CRM_PORTAL_SECTIONS as $k => [$l, $i]): ?>

@@ -1,7 +1,7 @@
 <?php
 /**
  * uczestnik/dane.php — moje dane: podgląd i samodzielna zmiana telefonu i adresu (historia zmian kartoteki
- * crm_contact_audit z autorem „Portal uczestnika”, powiadomienie opiekuna). Zmiana e-maila (to także login)
+ * crm_contact_audit z autorem „Portal beneficjenta”, powiadomienie opiekuna). Zmiana e-maila (to także login)
  * i nazwiska — prośba do zespołu (sprawa w CRM).
  */
 require __DIR__ . '/_boot.php';
@@ -20,7 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $diff = array_filter($new, fn($v, $f) => (string)$c[$f] !== $v, ARRAY_FILTER_USE_BOTH);
         if ($diff) {
             foreach ($diff as $f => $v) {
-                db_insert('crm_contact_audit', ['contact_id' => $cid, 'field' => $f, 'old_value' => $c[$f], 'new_value' => $v, 'user_id' => null, 'user_name' => 'Portal uczestnika', 'created_at' => date('Y-m-d H:i:s')]);
+                db_insert('crm_contact_audit', ['contact_id' => $cid, 'field' => $f, 'old_value' => $c[$f], 'new_value' => $v, 'user_id' => null, 'user_name' => 'Portal beneficjenta', 'created_at' => date('Y-m-d H:i:s')]);
             }
             $sets = implode(', ', array_map(fn($f) => "$f=?", array_keys($diff)));
             db_exec("UPDATE crm_contacts SET $sets, updated_at=? WHERE id=?", [...array_values($diff), date('Y-m-d H:i:s'), $cid]);

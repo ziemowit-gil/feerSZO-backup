@@ -254,7 +254,8 @@ final class TiLogin
                 if (!$acc || !empty($acc['child_access_blocked'])) return null;
                 student_login_user($acc, $method, 'login: ' . $login . ($method === 'sms' ? ', kod SMS' : '') . ' (wspólne logowanie TI)');
                 $sec = function_exists('ti_sec_image_required') ? db_one("SELECT sec_chosen FROM k30_ti_student_accounts WHERE id = ?", [$id]) : null;
-                return tiPanelUrl('kursant', ($sec !== null && empty($sec['sec_chosen']) && ti_sec_image_required($id)) ? 'sec_choose.php' : 'index.php');
+                if ($sec !== null && empty($sec['sec_chosen']) && ti_sec_image_required($id)) return tiPanelUrl('kursant', 'sec_choose.php');
+                return self::beneficiaryPortalUrl($acc) ?? tiPanelUrl('kursant', 'index.php');
 
             case self::PARENT:
                 $acc = db_one("SELECT id, parent_must_change FROM k30_ti_student_accounts WHERE id = ? AND is_active = 1", [$id]);
@@ -272,6 +273,27 @@ final class TiLogin
                 return tiPanelUrl('kursant', 'authorized_person.php');
         }
         return null;
+    }
+
+    /**
+     * Wspólne logowanie (2026-12-03): kursant z kartoteką w CRM trafia po zalogowaniu do Portalu beneficjenta
+     * (CRM + TI + zgody), skąd „Otwórz panel kursanta” wraca bez ponownego logowania. Jednorazowy token 2 min
+     * (działa też między hostami ti.* → SZO). Portal wyłączony albo brak kartoteki → null (zwykły panel).
+     */
+    public static function beneficiaryPortalUrl(array $acc): ?string
+    {
+        try {
+            $root = dirname(__DIR__, 3);
+            require_once $root . '/includes/crm.php';
+            require_once $root . '/includes/crm_portal.php';
+            if (!crm_portal_enabled() || !crm_portal_section_on('kursant')) return null;
+            $cid = crm_portal_contact_for_account($acc);
+            if (!$cid) return null;
+            $t = crm_portal_token_create($cid, 'kursant', null, (int)$acc['id']);
+            return crm_portal_url('wejdz.php?t=' . $t['token']);
+        } catch (\Throwable $e) {
+            return null;
+        }
     }
 
     /**

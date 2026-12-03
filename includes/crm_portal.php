@@ -1,6 +1,6 @@
 <?php
 /**
- * includes/crm_portal.php — Portal uczestnika (2026-12-03): samoobsługa dla kontaktów CRM pod /uczestnik/.
+ * includes/crm_portal.php — Portal beneficjenta (2026-12-03): samoobsługa dla kontaktów CRM pod /uczestnik/.
  *
  * Logowanie bez hasła: link albo 6-cyfrowy kod wysyłany na e-mail z kartoteki (ważne 20 min, jednorazowe).
  * Zaproszenie z karty kontaktu: link ważny 7 dni. Podgląd pracownika: link ważny 2 min, tryb tylko do odczytu.
@@ -130,12 +130,12 @@ function crm_portal_send_link(array $contact, string $purpose = 'login', ?int $b
     $org = org_setting('org_name') ?: (defined('ORG_NAME') ? ORG_NAME : 'Fundacja');
     $name = trim((string)($contact['imie'] ?? '')) ?: (string)$contact['imie_nazwisko'];
     if ($purpose === 'invite') {
-        $subject = 'Zaproszenie do portalu uczestnika — ' . $org;
-        $lead = 'zapraszamy do portalu uczestnika. Znajdziesz w nim swoje zajęcia i sprawy, możesz napisać do nas i sprawdzić swoje dane oraz zgody.';
+        $subject = 'Zaproszenie do portalu beneficjenta — ' . $org;
+        $lead = 'zapraszamy do portalu beneficjenta. Znajdziesz w nim swoje zajęcia i sprawy, możesz napisać do nas i sprawdzić swoje dane oraz zgody.';
         $valid = 'Link działa przez 7 dni. Później zalogujesz się, wpisując swój adres e-mail na stronie portalu.';
     } else {
-        $subject = 'Logowanie do portalu uczestnika — ' . $org;
-        $lead = 'ktoś (prawdopodobnie Ty) poprosił o zalogowanie do portalu uczestnika.';
+        $subject = 'Logowanie do portalu beneficjenta — ' . $org;
+        $lead = 'ktoś (prawdopodobnie Ty) poprosił o zalogowanie do portalu beneficjenta.';
         $valid = 'Link i kod działają przez 20 minut i tylko raz. Jeśli to nie Ty — zignoruj tę wiadomość.';
     }
     $html = '<p>Dzień dobry' . ($name ? ', ' . h($name) : '') . ',</p><p>' . h($lead) . '</p>'
@@ -278,7 +278,7 @@ function crm_portal_notify_owner(array $contact, string $title, string $url): vo
     require_once __DIR__ . '/notifications.php';
     $uid = (int)($contact['owner_id'] ?? 0);
     $uids = $uid ? [$uid] : array_column(db_all("SELECT id FROM users WHERE role='admin' AND COALESCE(is_active,1)=1 LIMIT 3"), 'id');
-    foreach ($uids as $u) { try { notif_create((int)$u, 'crm_portal', $title, 'Portal uczestnika: ' . $contact['imie_nazwisko'], $url); } catch (\Throwable $e) {} }
+    foreach ($uids as $u) { try { notif_create((int)$u, 'crm_portal', $title, 'Portal beneficjenta: ' . $contact['imie_nazwisko'], $url); } catch (\Throwable $e) {} }
 }
 
 /** E-mail do uczestnika: nowa odpowiedź w sprawie (bez treści — treść tylko po zalogowaniu). */
@@ -289,10 +289,10 @@ function crm_portal_notify_participant(int $contact_id, string $case_title): voi
     $org = org_setting('org_name') ?: (defined('ORG_NAME') ? ORG_NAME : 'Fundacja');
     $name = trim((string)($c['imie'] ?? '')) ?: (string)$c['imie_nazwisko'];
     $url = crm_portal_url('sprawy.php');
-    $html = '<p>Dzień dobry' . ($name ? ', ' . h($name) : '') . ',</p><p>w portalu uczestnika czeka nowa odpowiedź w sprawie „'
+    $html = '<p>Dzień dobry' . ($name ? ', ' . h($name) : '') . ',</p><p>w portalu beneficjenta czeka nowa odpowiedź w sprawie „'
         . h(preg_replace('/^Portal:\s*/u', '', $case_title)) . '”.</p>'
         . '<p><a href="' . h($url) . '" style="display:inline-block;background:#1E6DFF;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:600">Przeczytaj w portalu</a></p>'
         . '<p>' . h($org) . '</p>';
-    mail_queue_add(trim((string)$c['email']), (string)$c['imie_nazwisko'], 'Nowa odpowiedź w portalu uczestnika — ' . $org, $html, '', 'crm_portal', $contact_id, '', true);
+    mail_queue_add(trim((string)$c['email']), (string)$c['imie_nazwisko'], 'Nowa odpowiedź w portalu beneficjenta — ' . $org, $html, '', 'crm_portal', $contact_id, '', true);
     crm_portal_log($contact_id, 'reply_notified', $case_title);
 }

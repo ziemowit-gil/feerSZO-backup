@@ -1,6 +1,6 @@
 <?php
 /**
- * karty30/ti/kursant/portal.php — przejście z panelu kursanta do Portalu uczestnika (wspólne logowanie CRM + TI).
+ * karty30/ti/kursant/portal.php — przejście z panelu kursanta do Portalu beneficjenta (wspólne logowanie CRM + TI).
  * Zalogowany kursant dostaje jednorazowy token (2 min) i trafia na uczestnik/wejdz.php. Bez kartoteki w CRM — komunikat.
  */
 require_once dirname(__DIR__, 3) . '/config.php';
