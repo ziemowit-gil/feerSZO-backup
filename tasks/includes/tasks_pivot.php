@@ -15,7 +15,7 @@ $_tsk_all_active = str_contains($_uri, '/tasks/index')
     || (str_contains($_uri, '/tasks/') && !_tsk_active('/tasks/dashboard') && !_tsk_active('/tasks/inbox')
         && !_tsk_active('/tasks/archive') && !_tsk_active('/tasks/notification') && !_tsk_active('/tasks/settings')
         && !_tsk_active('/tasks/problems') && !_tsk_active('/tasks/files') && !_tsk_active('/tasks/moje')
-        && !_tsk_active('/tasks/charts') && !_tsk_active('/tasks/nozbe') && !_tsk_active('/tasks/router.php'));
+        && !_tsk_active('/tasks/charts') && !_tsk_active('/tasks/nozbe') && !_tsk_active('/tasks/todoist') && !_tsk_active('/tasks/router.php'));
 
 // [ścieżka do _tsk_active, etykieta, ikona, href, licznik, klasa licznika]
 $_tsk_pivot = [
@@ -36,7 +36,9 @@ if ($_tsk_is_leader) {
 
 require_once dirname(dirname(__DIR__)) . '/includes/task_nozbe.php';
 $_tsk_nozbe_connected = task_nozbe_configured((int)$_tu['id']);
-$_tsk_set_active = _tsk_active('/tasks/settings') || _tsk_active('/tasks/notification') || _tsk_active('/tasks/nozbe')
+require_once dirname(dirname(__DIR__)) . '/includes/task_todoist.php';
+$_tsk_todoist_connected = task_todoist_configured((int)$_tu['id']);
+$_tsk_set_active = _tsk_active('/tasks/settings') || _tsk_active('/tasks/notification') || _tsk_active('/tasks/nozbe') || _tsk_active('/tasks/todoist')
     || _tsk_active('_route=/reguly') || _tsk_active('_route=/skrzynka-obszaru') || _tsk_active('_route=/uprawnienia-plikow');
 ?>
 <nav class="tsk-pivot" aria-label="Sekcje modułu Zadania">
@@ -73,6 +75,9 @@ $_tsk_set_active = _tsk_active('/tasks/settings') || _tsk_active('/tasks/notific
         <li><a class="dropdown-item" href="<?= APP_URL ?>/tasks/nozbe_settings.php">
           <i class="bi bi-check2-square" aria-hidden="true"></i>Połączenie z Nozbe
           <?php if (!$_tsk_nozbe_connected): ?><span class="tsk-pivot-cnt is-off">niepołączone</span><?php endif; ?></a></li>
+        <li><a class="dropdown-item" href="<?= APP_URL ?>/tasks/todoist_settings.php">
+          <i class="bi bi-check2-circle" aria-hidden="true"></i>Połączenie z Todoist
+          <?php if (!$_tsk_todoist_connected): ?><span class="tsk-pivot-cnt is-off">niepołączone</span><?php endif; ?></a></li>
         <?php if ($_tsk_is_any_leader): ?>
         <li><hr class="dropdown-divider"></li>
         <li><h6 class="dropdown-header">Lider</h6></li>

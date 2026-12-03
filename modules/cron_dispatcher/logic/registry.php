@@ -151,6 +151,10 @@ function cron_dispatcher_registry(): array
             'file'     => $cronDir . '/tasks_nozbe_sync.php',
             'interval' => 900,          // co 15 min — per-user push do Nozbe, patrz includes/task_nozbe.php
         ],
+        'tasks_todoist_sync' => [
+            'file'     => $cronDir . '/tasks_todoist_sync.php',
+            'interval' => 900,          // co 15 min — Zadania ↔ Todoist per użytkownik, patrz includes/task_todoist.php
+        ],
         'tasks_notification_worker' => [
             'file'     => $cronDir . '/tasks_notification_worker.php',
             'interval' => 120,          // co 2 minuty — przetwarza kolejkę powiadomień
