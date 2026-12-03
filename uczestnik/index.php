@@ -140,11 +140,8 @@ if ($askTi): ?>
       <?php foreach (array_slice($coursesOn, 0, 3) as $co): ?>
         <p class="mb-1 small"><strong><?= h($co['name']) ?></strong><?= $co['pct'] !== null ? '<span class="d-block pu-muted">frekwencja ' . (int)$co['pct'] . '%</span>' : '' ?></p>
       <?php endforeach; ?>
-      <p class="small pu-muted mb-2">Lekcje, zadania i materiały są w menu „Mój kurs”. Do 1 stycznia przeniesiemy tu cały panel kursanta.</p>
-      <?php if ($ti['accounts'] && !crm_portal_is_preview()): ?>
-      <form method="post" action="kursant.php" class="m-0"><?= portal_csrf_field() ?><input type="hidden" name="op" value="go"><input type="hidden" name="account" value="<?= (int)$ti['accounts'][0]['id'] ?>">
-        <button class="btn btn-primary btn-sm w-100"><i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i>Panel kursanta</button></form>
-      <?php endif; ?>
+      <p class="small pu-muted mb-2">Panel kursanta jest teraz tutaj: lekcje, zadania, materiały, oceny i rozliczenia znajdziesz w menu „Mój kurs”.</p>
+      <a class="btn btn-primary btn-sm w-100" href="kursant.php"><i class="bi bi-mortarboard me-1" aria-hidden="true"></i>Przejdź do kursu</a>
     </section>
   <?php endif; ?>
     <nav class="pu-card pu-short" aria-labelledby="hShort">

@@ -221,8 +221,7 @@ portal_page_start(['start' => 'Mój kurs', 'lekcje' => 'Lekcje i terminy', 'zada
 html.pu-hc .pu-note, html.pu-hc .pu-lesson, html.pu-hc .pu-lesson details form, html.pu-hc .pu-lesson summary, html.pu-hc .pu-st, html.pu-hc .pu-tabs a { background:#000 !important; color:#FFD400 !important; border-color:#FFD400 !important; }
 </style>
 
-<?php if ($w === 'start'): ?><p class="pu-note mb-4"><strong>Panel kursanta przenosimy do portalu.</strong> Do 1 stycznia cały panel kursanta znajdzie się tutaj.
-Już teraz sprawdzisz tu lekcje, odwołasz lub przesuniesz zajęcia, oddasz zadanie domowe i pobierzesz materiały. Oceny, rozliczenia i wiadomości są na razie w panelu kursanta.</p><?php endif; ?>
+<?php if ($w === 'start'): ?><p class="pu-note mb-4"><strong>Panel kursanta jest teraz tutaj.</strong> Sprawdzisz lekcje, odwołasz lub przesuniesz zajęcia, oddasz zadanie domowe, pobierzesz materiały i zobaczysz oceny oraz rozliczenia.</p><?php endif; ?>
 
 <?php if (!$clients): ?>
   <p>Nie widzimy jeszcze aktywnego konta kursanta połączonego z Twoimi danymi. Jeśli uczysz się u nas, napisz do nas, a połączymy konta.</p>
@@ -359,10 +358,6 @@ if ($w === 'start'): ?>
     <li><a class="pu-tile" href="<?= h($self('lekcje')) ?>"><i class="bi bi-calendar2-x" aria-hidden="true"></i><span><strong>Odwołaj lub przesuń zajęcia</strong><small>Prośba trafi do prowadzącego.</small></span></a></li>
     <li><a class="pu-tile" href="<?= h($self('materialy')) ?>"><i class="bi bi-folder2-open" aria-hidden="true"></i><span><strong>Materiały</strong><small>Pliki i linki od prowadzących.</small></span></a></li>
   </ul>
-  <?php if ($accounts && !$preview): ?>
-  <form method="post" class="mt-3"><?= portal_csrf_field() ?><input type="hidden" name="op" value="go"><input type="hidden" name="account" value="<?= (int)$accounts[0]['id'] ?>">
-    <button class="btn btn-outline-dark"><i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>Oceny, rozliczenia i wiadomości: otwórz panel kursanta</button></form>
-  <?php endif; ?>
   </section>
 
 <?php elseif ($w === 'lekcje' || $w === 'zadania'):

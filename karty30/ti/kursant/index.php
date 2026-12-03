@@ -60,6 +60,9 @@ if (isset($_GET['logout'])) {
 }
 
 $student    = student_require();
+// Stary panel wyłączony dla kursantów: przejście do Portalu beneficjenta (podgląd „zaloguj jako” zostaje tutaj)
+require_once __DIR__ . '/_to_portal.php';
+kursant_to_portal($student);
 
 // Oznaczenie powiadomień jako przejrzanych
 if (isset($_GET['notif_mark'])) {
