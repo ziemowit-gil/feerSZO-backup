@@ -34,8 +34,8 @@ function portal_flash(?string $type = null, ?string $msg = null): string {
 function portal_csrf_field(): string { return '<input type="hidden" name="_csrf" value="' . h(crm_portal_csrf()) . '">'; }
 
 /**
- * Układ portalu (2026-12-03, WCAG 2.2 AA): pasek z marką i kontem, poziome menu sekcji (na telefonie zwijane),
- * jedna kolumna treści do 60rem, „Ułatwienia dostępu” (rozmiar tekstu, wysoki kontrast — localStorage, bez mignięcia),
+ * Układ portalu (2026-12-03, WCAG 2.2 AA): pasek z marką i kontem, menu boczne w grupach (Ty / Twój udział / Więcej; na telefonie zwijane),
+ * treść obok menu (do 72rem), „Ułatwienia dostępu” (rozmiar tekstu, wysoki kontrast — localStorage, bez mignięcia),
  * skip-link, punkty orientacyjne (banner/nav/main/contentinfo), aria-current, komunikaty w aria-live,
  * fokus na nagłówku/komunikacie błędu po przeładowaniu, cele dotyku ≥ 44 px, prefers-reduced-motion.
  */
@@ -43,14 +43,18 @@ function portal_page_start(string $title, ?array $contact = null): void {
     $org = org_setting('org_name') ?: (defined('ORG_NAME') ? ORG_NAME : 'Fundacja');
     $lf = basename((string)org_setting('org_logo'));
     $logo = $lf !== '' && is_file(dirname(__DIR__) . '/assets/logo/' . $lf) ? APP_URL . '/assets/logo/' . rawurlencode($lf) : '';
+    // Menu boczne w grupach, krótkie nazwy (2026-12-03, „przebuduj nawigację”)
+    $short = ['zgody' => 'Zgody na kontakt', 'dane' => 'Moje dane', 'dzialania' => 'Działania i zajęcia', 'sprawy' => 'Sprawy i wiadomości',
+              'kursant' => 'Kursy', 'darowizny' => 'Darowizny', 'formularze' => 'Zapisy'];
+    $groups = ['Ty' => ['zgody', 'dane'], 'Twój udział' => ['dzialania', 'kursant', 'sprawy'], 'Więcej' => ['formularze', 'darowizny']];
     $nav = [];
     if ($contact) {
-        $nav[] = ['index.php', 'Start', 'bi-house'];
-        foreach (CRM_PORTAL_SECTIONS as $k => [$l, $i]) {
-            if (!crm_portal_section_on($k)) continue;
+        $nav[''][] = ['index.php', 'Start', 'bi-house'];
+        foreach ($groups as $g => $keys) foreach ($keys as $k) {
+            if (!isset(CRM_PORTAL_SECTIONS[$k]) || !crm_portal_section_on($k)) continue;
             if ($k === 'kursant' && !crm_portal_client_ids($contact)) continue;
             if ($k === 'darowizny' && !db_one("SELECT 1 FROM donations WHERE contact_id=? AND deleted_at IS NULL LIMIT 1", [(int)$contact['id']])) continue;
-            $nav[] = [$k . '.php', $k === 'kursant' ? 'Moje kursy' : $l, $i];
+            $nav[$g][] = [$k . '.php', $short[$k], CRM_PORTAL_SECTIONS[$k][1]];
         }
     }
     $cur = basename($_SERVER['SCRIPT_NAME'] ?? '');
@@ -63,9 +67,11 @@ function portal_page_start(string $title, ?array $contact = null): void {
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
 <style>
+@font-face { font-family:"Montserrat"; font-style:normal; font-weight:400 500; font-display:swap; src:url("<?= h(APP_URL) ?>/assets/fonts/Montserrat-Regular.ttf") format("truetype"); }
+@font-face { font-family:"Montserrat"; font-style:normal; font-weight:600 800; font-display:swap; src:url("<?= h(APP_URL) ?>/assets/fonts/Montserrat-Bold.ttf") format("truetype"); }
 :root { --pu-blue:#1E6DFF; --pu-blue-d:#0B4FCC; --pu-ink:#1D1D1A; --pu-muted:#4B5563; --pu-line:#D9DDE3; --pu-bg:#F6F7F9; --pu-focus:#EA8F00; }
 html { font-size:106.25%; } html[data-size="2"] { font-size:118.75%; } html[data-size="3"] { font-size:131.25%; }
-body { font-family:Montserrat, system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--pu-ink); background:var(--pu-bg); line-height:1.6; }
+body { font-style:normal; font-family:Montserrat, system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--pu-ink); background:var(--pu-bg); line-height:1.6; }
 a { color:var(--pu-blue-d); text-underline-offset:.18em; } a:hover { color:#08307E; }
 :focus-visible { outline:3px solid var(--pu-focus) !important; outline-offset:2px; box-shadow:none !important; }
 .pu-skip { position:absolute; left:.5rem; top:-4rem; background:#fff; color:var(--pu-ink); padding:.7rem 1rem; z-index:2000; font-weight:600; border:2px solid var(--pu-ink); }
@@ -89,30 +95,35 @@ a { color:var(--pu-blue-d); text-underline-offset:.18em; } a:hover { color:#0830
 .pu-seg { display:flex; gap:.35rem; }
 .pu-seg button { flex:1; min-height:2.75rem; border:1px solid var(--pu-line); background:#fff; border-radius:8px; color:var(--pu-ink); font-weight:600; }
 .pu-seg button[aria-pressed="true"] { background:var(--pu-ink); color:#fff; border-color:var(--pu-ink); }
-/* Menu sekcji */
-.pu-nav { background:#fff; border-bottom:1px solid var(--pu-line); }
-.pu-nav ul { list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; gap:.15rem; }
-.pu-nav a { display:flex; align-items:center; gap:.45rem; min-height:3rem; padding:.5rem .85rem; color:var(--pu-ink); text-decoration:none; border-bottom:3px solid transparent; font-weight:500; }
-.pu-nav a:hover { background:#F1F4FA; }
-.pu-nav a[aria-current="page"] { border-bottom-color:var(--pu-blue); color:var(--pu-blue-d); font-weight:700; }
+/* Menu boczne */
+.pu-wrap { max-width:72rem; }
+.pu-layout { display:grid; grid-template-columns:15.5rem minmax(0,1fr); gap:2.25rem; align-items:start; padding:2rem 0 3rem; }
+.pu-side { position:sticky; top:1rem; }
+.pu-side ul { list-style:none; margin:0; padding:0; }
+.pu-side-g { font-size:.75rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--pu-muted); margin:1.1rem 0 .3rem .85rem; }
+.pu-side a { display:flex; align-items:center; gap:.6rem; min-height:2.75rem; padding:.45rem .85rem; border-radius:8px; color:var(--pu-ink); text-decoration:none; font-weight:500; }
+.pu-side a .bi { font-size:1.1rem; color:var(--pu-muted); }
+.pu-side a:hover { background:#E9EEF8; }
+.pu-side a[aria-current="page"] { background:#fff; color:var(--pu-blue-d); font-weight:700; box-shadow:inset 4px 0 0 var(--pu-blue); }
+.pu-side a[aria-current="page"] .bi { color:var(--pu-blue-d); }
 .pu-nav-toggle { display:none; }
-@media (max-width: 767.98px) {
+@media (max-width: 991.98px) {
+  .pu-layout { grid-template-columns:1fr; gap:0; padding-top:0; }
+  .pu-side { position:static; background:#fff; border-bottom:1px solid var(--pu-line); margin:0 -1rem; padding:.5rem 1rem; }
   .pu-nav-toggle { display:flex; width:100%; justify-content:space-between; }
-  .pu-nav ul { flex-direction:column; padding-bottom:.5rem; }
-  .pu-nav ul[hidden] { display:none; }
-  .pu-nav a { border-bottom:0; border-left:4px solid transparent; }
-  .pu-nav a[aria-current="page"] { border-left-color:var(--pu-blue); }
+  .pu-side #pu-nav-list[hidden] { display:none; }
   .pu-user { display:none; }
+  main.pu-main { padding-top:1.5rem; }
 }
-@media (min-width: 768px) { .pu-nav ul[hidden] { display:flex !important; } }
+@media (min-width: 992px) { .pu-side #pu-nav-list[hidden] { display:block !important; } }
 /* Treść */
-main { padding:2rem 0 3rem; }
-main:focus { outline:none; }
+main:focus, main:focus-visible { outline:none !important; }
 .pu-h1 { font-size:1.75rem; font-weight:700; margin:0 0 1rem; }
-.pu-h1:focus { outline:none; }
+.pu-h1:focus, .pu-h1:focus-visible { outline:none !important; }
 .pu-card { background:#fff; border:1px solid var(--pu-line); border-radius:12px; padding:1.25rem 1.35rem; }
 .pu-muted { color:var(--pu-muted); }
-.pu-intro { background:#fff; border-left:4px solid var(--pu-focus); border-radius:0 12px 12px 0; padding:1.1rem 1.35rem; max-width:46rem; }
+.pu-intro { background:#fff; border-left:4px solid var(--pu-focus); border-radius:0 12px 12px 0; padding:1.1rem 1.35rem; }
+.pu-intro p { max-width:46rem; }
 .pu-intro-lead { font-size:1.1rem; }
 html.pu-hc .pu-intro { background:#000 !important; color:#FFD400 !important; border-color:#FFD400 !important; }
 .pu-msg { background:#F3F4F6; border-left:4px solid #6B7280; } .pu-msg-me { background:#EEF3FF; border-left-color:var(--pu-blue); }
@@ -133,12 +144,12 @@ ul.pu-tiles, .pu-nav ul { list-style:none; }
 .pu-preview { background:#FFF4DB; border-bottom:1px solid #EA8F00; color:#5C3A00; }
 footer.pu-foot { border-top:1px solid var(--pu-line); background:#fff; padding:1.25rem 0; color:var(--pu-muted); font-size:.9rem; }
 /* Wysoki kontrast */
-html.pu-hc body, html.pu-hc .pu-top, html.pu-hc .pu-nav, html.pu-hc .pu-card, html.pu-hc .pu-tile, html.pu-hc footer.pu-foot, html.pu-hc .pu-a11y-pop, html.pu-hc .pu-btn-plain, html.pu-hc .table, html.pu-hc .table * { background:#000 !important; color:#FFD400 !important; border-color:#FFD400 !important; }
+html.pu-hc body, html.pu-hc .pu-top, html.pu-hc .pu-side, html.pu-hc .pu-side a, html.pu-hc .pu-card, html.pu-hc .pu-tile, html.pu-hc footer.pu-foot, html.pu-hc .pu-a11y-pop, html.pu-hc .pu-btn-plain, html.pu-hc .table, html.pu-hc .table * { background:#000 !important; color:#FFD400 !important; border-color:#FFD400 !important; }
 html.pu-hc a, html.pu-hc .pu-muted, html.pu-hc .pu-tile small, html.pu-hc .pu-tile i, html.pu-hc .pu-brand small, html.pu-hc .pu-user, html.pu-hc .form-text, html.pu-hc .small { color:#FFD400 !important; }
 html.pu-hc a { text-decoration:underline; }
 html.pu-hc .btn-primary, html.pu-hc .pu-seg button[aria-pressed="true"] { background:#FFD400 !important; color:#000 !important; border-color:#FFD400 !important; }
 html.pu-hc .form-control, html.pu-hc .form-select { background:#000; color:#fff; border-color:#FFD400; }
-html.pu-hc .pu-nav a[aria-current="page"] { border-color:#FFD400; }
+html.pu-hc .pu-side a[aria-current="page"] { box-shadow:inset 4px 0 0 #FFD400; text-decoration:underline; }
 html.pu-hc :focus-visible { outline-color:#fff !important; }
 @media (prefers-reduced-motion: reduce) { * { transition:none !important; animation:none !important; scroll-behavior:auto !important; } }
 </style></head><body>
@@ -171,22 +182,28 @@ html.pu-hc :focus-visible { outline-color:#fff !important; }
     <?php if ($contact): ?><a class="pu-btn-plain" href="<?= h(crm_portal_url('wyloguj.php')) ?>"><i class="bi bi-box-arrow-right" aria-hidden="true"></i>Wyloguj</a><?php endif; ?>
   </div>
 </div></header>
+<div class="pu-wrap"><div class="<?= $nav ? 'pu-layout' : '' ?>">
 <?php if ($nav): ?>
-<nav class="pu-nav" aria-label="Sekcje portalu" id="pu-menu"><div class="pu-wrap">
-  <button type="button" class="pu-btn-plain pu-nav-toggle my-2" aria-expanded="false" aria-controls="pu-nav-list"><span>Menu portalu</span><i class="bi bi-list" aria-hidden="true"></i></button>
-  <ul id="pu-nav-list">
-    <?php foreach ($nav as [$href, $l, $i]): ?><li><a href="<?= h(crm_portal_url($href)) ?>"<?= $cur === $href ? ' aria-current="page"' : '' ?>><i class="bi <?= $i ?>" aria-hidden="true"></i><?= h($l) ?></a></li><?php endforeach; ?>
-  </ul>
-</div></nav>
+<nav class="pu-side" aria-label="Portal beneficjenta" id="pu-menu">
+  <button type="button" class="pu-btn-plain pu-nav-toggle" aria-expanded="false" aria-controls="pu-nav-list"><span>Menu portalu</span><i class="bi bi-list" aria-hidden="true"></i></button>
+  <div id="pu-nav-list">
+  <?php foreach ($nav as $g => $items): ?>
+    <?php if ($g !== ''): ?><p class="pu-side-g" id="pu-g-<?= md5($g) ?>"><?= h($g) ?></p><?php endif; ?>
+    <ul<?= $g !== '' ? ' aria-labelledby="pu-g-' . md5($g) . '"' : '' ?>>
+      <?php foreach ($items as [$href, $l, $i]): ?><li><a href="<?= h(crm_portal_url($href)) ?>"<?= $cur === $href ? ' aria-current="page"' : '' ?>><i class="bi <?= $i ?>" aria-hidden="true"></i><?= h($l) ?></a></li><?php endforeach; ?>
+    </ul>
+  <?php endforeach; ?>
+  </div>
+</nav>
 <?php endif; ?>
-<main id="tresc" tabindex="-1"><div class="pu-wrap<?= $nav ? '' : ' pu-narrow' ?>" style="<?= $nav ? '' : 'max-width:34rem' ?>">
+<main id="tresc" class="pu-main" tabindex="-1"<?= $nav ? '' : ' style="max-width:34rem;margin:0 auto;padding:2rem 0 3rem;width:100%"' ?>>
   <h1 class="pu-h1" id="pu-h1" tabindex="-1"><?= h($title) ?></h1>
   <div id="pu-live" aria-live="polite"><?= $flash ?></div>
 <?php
 }
 function portal_page_end(): void {
     ?>
-</div></main>
+</main></div></div>
 <footer class="pu-foot"><div class="pu-wrap">
   <p class="mb-1">Masz problem z logowaniem albo portalem? Zadzwoń lub napisz do nas, pomożemy.</p>
   <p class="mb-0">Po 2 godzinach bez aktywności wylogujemy Cię dla bezpieczeństwa. To, co zapisane, zostaje.</p>
@@ -210,7 +227,7 @@ function portal_page_end(): void {
   setHc(d.classList.contains('pu-hc'));
   // Menu na telefonie
   var nt=document.querySelector('.pu-nav-toggle'), nl=document.getElementById('pu-nav-list');
-  if(nt&&nl){ var mq=window.matchMedia?window.matchMedia('(max-width: 767.98px)'):{matches:false,addListener:function(){}};
+  if(nt&&nl){ var mq=window.matchMedia?window.matchMedia('(max-width: 991.98px)'):{matches:false,addListener:function(){}};
     function sync(){ if(mq.matches){ nl.hidden=nt.getAttribute('aria-expanded')!=='true'; } else { nl.hidden=false; } }
     nt.addEventListener('click',function(){ nt.setAttribute('aria-expanded', nt.getAttribute('aria-expanded')==='true'?'false':'true'); sync(); });
     (mq.addEventListener?mq.addEventListener('change',sync):mq.addListener(sync)); sync(); }
