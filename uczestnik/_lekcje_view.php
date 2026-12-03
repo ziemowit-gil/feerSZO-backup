@@ -88,20 +88,20 @@ $hasPast = (bool)$pastRows;
 /** Przyciski akcji lekcji — te same w kartach i w tabeli. */
 $acts = function (array $l, int $id, string $lbl) use ($today, $kid, $preview) { ?>
           <?php if ($l['_link'] && $l['_up'] && $l['_state'][1] === 'plan' && $l['lesson_date'] !== $today): ?>
-            <a class="btn btn-outline-primary" href="<?= h($l['_link']) ?>" target="_blank" rel="noopener"><i class="bi bi-camera-video me-1" aria-hidden="true"></i>Link do zajęć<span class="visually-hidden"> <?= h($lbl) ?> (nowa karta)</span></a>
+            <a class="btn btn-outline-primary" href="<?= h($l['_link']) ?>" target="_blank" rel="noopener"><i class="bi bi-camera-video me-1" aria-hidden="true"></i><span class="pu-bt">Link do zajęć</span><span class="visually-hidden"> <?= h($lbl) ?> (nowa karta)</span></a>
           <?php endif; ?>
           <?php if ($l['_link'] && $l['_up'] && $l['lesson_date'] === $today && $l['_state'][1] === 'plan'): ?>
-            <a class="btn btn-primary" href="<?= h($l['_link']) ?>" target="_blank" rel="noopener"><i class="bi bi-camera-video me-1" aria-hidden="true"></i>Dołącz do zajęć<span class="visually-hidden"> <?= h($lbl) ?> (nowa karta)</span></a>
+            <a class="btn btn-primary" href="<?= h($l['_link']) ?>" target="_blank" rel="noopener"><i class="bi bi-camera-video me-1" aria-hidden="true"></i><span class="pu-bt">Dołącz do zajęć</span><span class="visually-hidden"> <?= h($lbl) ?> (nowa karta)</span></a>
           <?php endif; ?>
-          <button type="button" class="btn btn-outline-dark" data-det="<?= h(json_encode($l['_det'], JSON_UNESCAPED_UNICODE)) ?>" @click="details($el)" aria-haspopup="dialog"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>Szczegóły<span class="visually-hidden"> lekcji <?= h($lbl) ?></span></button>
-          <?php if ($l['_canCancel']): ?><button type="button" class="btn btn-outline-dark" @click="open('dCancel', <?= $id ?>, <?= h(json_encode($lbl, JSON_UNESCAPED_UNICODE)) ?>, $el)" aria-haspopup="dialog"><i class="bi bi-x-circle me-1" aria-hidden="true"></i>Odwołaj<span class="visually-hidden"> <?= h($lbl) ?></span></button><?php endif; ?>
-          <?php if ($l['_canMove']): ?><button type="button" class="btn btn-outline-dark" @click="open('dMove', <?= $id ?>, <?= h(json_encode($lbl, JSON_UNESCAPED_UNICODE)) ?>, $el, '<?= h($l['lesson_date']) ?>', '<?= h($l['_from']) ?>', '<?= h($l['_to']) ?>')" aria-haspopup="dialog"><i class="bi bi-calendar2-range me-1" aria-hidden="true"></i>Przesuń<span class="visually-hidden"> <?= h($lbl) ?></span></button><?php endif; ?>
+          <button type="button" class="btn btn-outline-dark" data-det="<?= h(json_encode($l['_det'], JSON_UNESCAPED_UNICODE)) ?>" @click="details($el)" aria-haspopup="dialog"><i class="bi bi-info-circle me-1" aria-hidden="true"></i><span class="pu-bt">Szczegóły</span><span class="visually-hidden"> lekcji <?= h($lbl) ?></span></button>
+          <?php if ($l['_canCancel']): ?><button type="button" class="btn btn-outline-dark" @click="open('dCancel', <?= $id ?>, <?= h(json_encode($lbl, JSON_UNESCAPED_UNICODE)) ?>, $el)" aria-haspopup="dialog"><i class="bi bi-x-circle me-1" aria-hidden="true"></i><span class="pu-bt">Odwołaj</span><span class="visually-hidden"> <?= h($lbl) ?></span></button><?php endif; ?>
+          <?php if ($l['_canMove']): ?><button type="button" class="btn btn-outline-dark" @click="open('dMove', <?= $id ?>, <?= h(json_encode($lbl, JSON_UNESCAPED_UNICODE)) ?>, $el, '<?= h($l['lesson_date']) ?>', '<?= h($l['_from']) ?>', '<?= h($l['_to']) ?>')" aria-haspopup="dialog"><i class="bi bi-calendar2-range me-1" aria-hidden="true"></i><span class="pu-bt">Przesuń</span><span class="visually-hidden"> <?= h($lbl) ?></span></button><?php endif; ?>
           <?php if ($l['_canUncancel']): ?>
             <form method="post" action="kursant.php?w=lekcje" class="d-inline m-0"><?= portal_csrf_field() ?><input type="hidden" name="op" value="uncancel"><input type="hidden" name="k" value="<?= $kid ?>"><input type="hidden" name="session_id" value="<?= $id ?>">
-              <button class="btn btn-outline-dark"<?= $preview ? ' disabled' : '' ?>><i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Cofnij prośbę o odwołanie<span class="visually-hidden"> <?= h($lbl) ?></span></button></form>
+              <button class="btn btn-outline-dark"<?= $preview ? ' disabled' : '' ?>><i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i><span class="pu-bt">Cofnij prośbę o odwołanie</span><span class="visually-hidden"> <?= h($lbl) ?></span></button></form>
           <?php endif; ?>
-          <?php if ($l['_canExcuse']): ?><button type="button" class="btn btn-outline-dark" @click="open('dExcuse', <?= $id ?>, <?= h(json_encode($lbl, JSON_UNESCAPED_UNICODE)) ?>, $el)" aria-haspopup="dialog"><i class="bi bi-file-earmark-medical me-1" aria-hidden="true"></i>Usprawiedliw nieobecność<span class="visually-hidden"> <?= h($lbl) ?></span></button><?php endif; ?>
-          <?php if ($l['_canRate']): ?><button type="button" class="btn btn-outline-dark" @click="open('dRate', <?= $id ?>, <?= h(json_encode($lbl, JSON_UNESCAPED_UNICODE)) ?>, $el)" aria-haspopup="dialog"><i class="bi bi-star me-1" aria-hidden="true"></i>Oceń zajęcia<span class="visually-hidden"> <?= h($lbl) ?></span></button>
+          <?php if ($l['_canExcuse']): ?><button type="button" class="btn btn-outline-dark" @click="open('dExcuse', <?= $id ?>, <?= h(json_encode($lbl, JSON_UNESCAPED_UNICODE)) ?>, $el)" aria-haspopup="dialog"><i class="bi bi-file-earmark-medical me-1" aria-hidden="true"></i><span class="pu-bt">Usprawiedliw nieobecność</span><span class="visually-hidden"> <?= h($lbl) ?></span></button><?php endif; ?>
+          <?php if ($l['_canRate']): ?><button type="button" class="btn btn-outline-dark" @click="open('dRate', <?= $id ?>, <?= h(json_encode($lbl, JSON_UNESCAPED_UNICODE)) ?>, $el)" aria-haspopup="dialog"><i class="bi bi-star me-1" aria-hidden="true"></i><span class="pu-bt">Oceń zajęcia</span><span class="visually-hidden"> <?= h($lbl) ?></span></button>
           <?php elseif ($l['_rating']): ?><span class="pu-muted small align-self-center">Twoja ocena: <?= (int)$l['_rating'] ?>/5</span><?php endif; ?>
 <?php };
 $view0 = 'cards';
@@ -124,7 +124,8 @@ $view0 = 'cards';
     </div>
     <button type="button" class="btn btn-outline-dark" data-pu-dialog="dCal" aria-haspopup="dialog"><i class="bi bi-calendar-plus me-1" aria-hidden="true"></i>Dodaj do kalendarza</button>
   </div>
-  <p class="small pu-muted mb-3" id="puLn" aria-live="polite" x-text="info()"><?= $fr_lessons ? 'Obecność: ' . (int)$pct . '% (' . (int)$attended_count . ' z ' . (int)$fr_lessons . ' zajęć).' : '' ?></p>
+  <p class="small pu-muted mb-1"><?= $fr_lessons ? 'Obecność: ' . (int)$pct . '% (' . (int)$attended_count . ' z ' . (int)$fr_lessons . ' zajęć).' : '' ?></p>
+  <p class="small pu-muted mb-3" id="puLn" aria-live="polite" x-text="info()"></p>
 
   <?php foreach (['up' => $upRows, 'past' => $pastRows] as $grp => $list): ?>
   <section class="pu-lgroup" data-grp="<?= $grp ?>" x-show="q || tab==='all' || tab==='<?= $grp ?>'" aria-labelledby="lg-<?= $grp ?>">
@@ -133,11 +134,11 @@ $view0 = 'cards';
     <div x-show="view==='cards'">
     <?php $prevM = ''; foreach ($list as $l): $id = (int)$l['id']; $mKey = substr((string)$l['lesson_date'], 0, 7);
       if ($mKey !== $prevM): $prevM = $mKey; ?>
-      <h3 class="pu-month" x-show="!q"><?= h(ucfirst($months[(int)substr($mKey, 5, 2)]) . ' ' . substr($mKey, 0, 4)) ?></h3>
+      <h3 class="pu-month"><?= h(ucfirst($months[(int)substr($mKey, 5, 2)]) . ' ' . substr($mKey, 0, 4)) ?></h3>
     <?php endif;
       $search = mb_strtolower($l['course_name'] . ' ' . $l['topic'] . ' ' . date('d.m.Y', strtotime((string)$l['lesson_date'])) . ' ' . $dayLabel($l['lesson_date']) . ' ' . $l['_state'][0]);
       $lbl = $l['course_name'] . ', ' . date('d.m.Y', strtotime((string)$l['lesson_date'])) . ($l['_from'] ? ', ' . $l['_from'] : ''); ?>
-    <article class="pu-lcard pu-l-<?= $l['_state'][1] ?>" id="l<?= $id ?>" data-s="<?= h($search) ?>" x-show="match($el)" aria-labelledby="lt<?= $id ?>">
+    <article class="pu-lcard pu-l-<?= $l['_state'][1] ?>" id="l<?= $id ?>" data-s="<?= h($search) ?>" aria-labelledby="lt<?= $id ?>">
       <div class="pu-lcard-when">
         <span class="pu-lcard-day"><?= (int)date('j', strtotime((string)$l['lesson_date'])) ?></span>
         <span class="pu-lcard-mon"><?= h(mb_substr($months[(int)date('n', strtotime((string)$l['lesson_date']))], 0, 3)) ?></span>
@@ -172,7 +173,7 @@ $view0 = 'cards';
       <?php foreach ($list as $l): $id = (int)$l['id'];
         $search = mb_strtolower($l['course_name'] . ' ' . $l['topic'] . ' ' . date('d.m.Y', strtotime((string)$l['lesson_date'])) . ' ' . $dayLabel($l['lesson_date']) . ' ' . $l['_state'][0]);
         $lbl = $l['course_name'] . ', ' . date('d.m.Y', strtotime((string)$l['lesson_date'])) . ($l['_from'] ? ', ' . $l['_from'] : ''); ?>
-        <tr id="t<?= $id ?>" data-s="<?= h($search) ?>" x-show="match($el)">
+        <tr id="t<?= $id ?>" data-s="<?= h($search) ?>">
           <td data-l="Termin" class="text-nowrap"><strong><?= h(date('d.m.Y', strtotime((string)$l['lesson_date']))) ?></strong><span class="d-block small"><?= h($l['_from'] . ($l['_to'] ? '–' . $l['_to'] : '')) ?></span></td>
           <th scope="row" data-l="Lekcja" class="fw-normal"><span class="fw-semibold"><?= h(trim((string)$l['topic']) !== '' ? $l['topic'] : 'Lekcja') ?></span><span class="d-block small pu-muted"><?= h($l['course_name']) ?></span></th>
           <td data-l="Forma"><?= h($l['_method'] ?: '—') ?></td>
@@ -187,6 +188,7 @@ $view0 = 'cards';
     <?php endif; ?>
   </section>
   <?php endforeach; ?>
+  <div x-ref="more" class="text-center my-3" x-show="more" style="display:none"><button type="button" class="btn btn-outline-dark" @click="limit += 15">Pokaż więcej lekcji</button></div>
 
   <?php /* Okna dialogowe: jedno na akcję, Alpine podstawia lekcję. Natywny <dialog>: fokus w oknie, Esc zamyka, fokus wraca. */ ?>
   <?php $dlg = function (string $id, string $title, string $op, string $desc, string $body, string $submit) use ($kid, $preview) { ?>
@@ -253,11 +255,35 @@ function puLessons() {
   var norm = function (t) { return (t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l'); };
   return {
     tab: 'up', q: '', det: { title: '', rows: [], res: [], link: '' }, view: (function(){ try { return localStorage.getItem('pu_lview') || 'cards'; } catch (e) { return 'cards'; } })(), sid: 0, label: '', date: '', from: '', to: '', opener: null, copied: false,
-    match: function (el) { var g = el.closest('[data-grp]').dataset.grp; if (!this.q && this.tab !== 'all' && g !== this.tab) return false; return !this.q || norm(el.dataset.s).indexOf(norm(this.q)) > -1; },
+    limit: 15, more: false, found: 0,
+    init: function () {
+      var self = this, reset = function () { self.limit = 15; self.apply(); };
+      this.$watch('tab', reset); this.$watch('q', reset); this.$watch('view', reset); this.$watch('limit', function () { self.apply(); });
+      this.apply();
+      if ('IntersectionObserver' in window) new IntersectionObserver(function (es) { if (es[0].isIntersecting && self.more) self.limit += 15; }, { rootMargin: '300px' }).observe(this.$refs.more);
+    },
+    match: function (el) { return !this.q || norm(el.dataset.s).indexOf(norm(this.q)) > -1; },
+    /* Filtr, wyszukiwarka i stopniowe doładowanie (po 15 na grupę) bez przewijaka w liście */
+    apply: function () {
+      var self = this, sel = this.view === 'table' ? 'tr[data-s]' : '.pu-lcard', found = 0, more = false;
+      this.$root.querySelectorAll('section[data-grp]').forEach(function (sec) {
+        var on = self.q || self.tab === 'all' || self.tab === sec.dataset.grp, n = 0;
+        sec.querySelectorAll(sel).forEach(function (el) {
+          var m = on && self.match(el), show = m && n < self.limit;
+          if (m) { n++; found++; } if (m && !show) more = true;
+          el.style.display = show ? '' : 'none';
+        });
+        sec.querySelectorAll('.pu-month').forEach(function (h) {
+          var x = h.nextElementSibling, any = false;
+          while (x && !x.classList.contains('pu-month')) { if (x.matches('.pu-lcard') && x.style.display !== 'none') any = true; x = x.nextElementSibling; }
+          h.style.display = any ? '' : 'none';
+        });
+      });
+      this.found = found; this.more = more;
+    },
     info: function () {
       if (!this.q) return '';
-      var self = this, n = Array.prototype.filter.call(document.querySelectorAll(self.view === 'table' ? '.pu-ltable tr[data-s]' : '.pu-lcard'), function (el) { return self.match(el); }).length;
-      return n ? 'Znaleziono lekcji: ' + n : 'Nic nie pasuje. Spróbuj innego słowa albo pokaż wszystkie lekcje.';
+      return this.found ? 'Znaleziono lekcji: ' + this.found : 'Nic nie pasuje. Spróbuj innego słowa albo pokaż wszystkie lekcje.';
     },
     open: function (id, sid, label, el, date, from, to) {
       this.sid = sid; this.label = label; this.opener = el; this.date = date || ''; this.from = from || ''; this.to = to || '';

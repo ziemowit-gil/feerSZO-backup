@@ -203,8 +203,17 @@ html.pu-hc .pu-clip-on { -webkit-mask-image:none; mask-image:none; }
 @media (max-width: 575.98px) { .pu-dl { grid-template-columns:1fr; gap:0; } .pu-dl dd { margin-bottom:.5rem; } }
 .pu-ltable th, .pu-ltable td { padding:.7rem .8rem; vertical-align:top; }
 .pu-ltable thead th { font-size:.85rem; color:var(--pu-ink); background:#F6F7F9; border-bottom:1px solid var(--pu-line); }
-.pu-tacts { margin-top:0; flex-direction:column; align-items:stretch; min-width:10rem; }
-.pu-tacts .btn { min-height:2.5rem; padding:.3rem .7rem; font-size:.9rem; }
+.pu-tacts { margin-top:0; gap:.35rem; justify-content:flex-end; flex-wrap:nowrap; }
+/* W tabeli przyciski jako ikony (nazwa dalej czytana przez czytnik ekranu, podpowiedź w dymku) */
+.pu-tacts .btn { width:2.5rem; height:2.5rem; min-height:2.5rem; padding:0; display:inline-flex; align-items:center; justify-content:center; border-radius:8px; }
+.pu-tacts .btn .bi { margin:0 !important; font-size:1.05rem; }
+.pu-tacts .pu-bt { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+.pu-tacts form { display:inline-flex; }
+/* Spokojniejsze przyciski w kartach i tabelach */
+.pu-lv .btn-outline-dark { border-color:#8A93A0; color:var(--pu-ink); background:#fff; }
+.pu-lv .btn-outline-dark:hover, .pu-lv .btn-outline-dark:focus-visible { background:#EEF3FF; border-color:var(--pu-blue-d); color:var(--pu-blue-d); }
+.pu-lcard-actions .btn { min-height:2.5rem; padding:.3rem .8rem; font-size:.92rem; border-radius:8px; }
+@media (min-width: 768px) { .pu-ltable.table-responsive { overflow:visible; } }
 @media (max-width: 767.98px) {
   .pu-ltable table, .pu-ltable tbody, .pu-ltable tr, .pu-ltable th, .pu-ltable td { display:block; width:100%; }
   .pu-ltable thead { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
@@ -333,6 +342,7 @@ function portal_page_end(): void {
   <p class="mb-1">Masz problem z logowaniem albo portalem? Zadzwoń lub napisz do nas, pomożemy.</p>
   <p class="mb-0">Po 2 godzinach bez aktywności wylogujemy Cię dla bezpieczeństwa. To, co zapisane, zostaje.</p>
 </div></footer>
+<script>document.querySelectorAll('.pu-tacts .btn').forEach(function (b) { var t = b.querySelector('.pu-bt'); if (t && !b.title) b.title = t.textContent.trim(); });</script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
 (function(){

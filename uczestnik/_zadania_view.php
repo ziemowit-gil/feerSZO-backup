@@ -24,7 +24,7 @@ $dt = fn(?string $t) => trim((string)$t) === '' ? '' : date('d.m.Y, H:i', strtot
 ?>
 <?php
 $hwBtn = function (array $h) { $hid = (int)$h['id']; ?>
-<button type="button" class="btn <?= empty($h['sub_id']) ? 'btn-primary' : 'btn-outline-dark' ?>" @click="$dispatch('pu-hw', { id: <?= $hid ?>, title: <?= h(json_encode($h['title'] ?: 'Zadanie', JSON_UNESCAPED_UNICODE)) ?>, fix: <?= empty($h['sub_id']) ? 'false' : 'true' ?>, body: <?= h(json_encode((string)($h['sub_body'] ?? ''), JSON_UNESCAPED_UNICODE)) ?>, el: $el })" aria-haspopup="dialog"><i class="bi bi-<?= empty($h['sub_id']) ? 'upload' : 'pencil' ?> me-1" aria-hidden="true"></i><?= empty($h['sub_id']) ? 'Oddaj zadanie' : 'Popraw odpowiedź' ?><span class="visually-hidden">: <?= h($h['title']) ?></span></button>
+<button type="button" class="btn <?= empty($h['sub_id']) ? 'btn-primary' : 'btn-outline-dark' ?>" @click="$dispatch('pu-hw', { id: <?= $hid ?>, title: <?= h(json_encode($h['title'] ?: 'Zadanie', JSON_UNESCAPED_UNICODE)) ?>, fix: <?= empty($h['sub_id']) ? 'false' : 'true' ?>, body: <?= h(json_encode((string)($h['sub_body'] ?? ''), JSON_UNESCAPED_UNICODE)) ?>, el: $el })" aria-haspopup="dialog"><i class="bi bi-<?= empty($h['sub_id']) ? 'upload' : 'pencil' ?> me-1" aria-hidden="true"></i><span class="pu-bt"><?= empty($h['sub_id']) ? 'Oddaj zadanie' : 'Popraw odpowiedź' ?></span><span class="visually-hidden">: <?= h($h['title']) ?></span></button>
 <?php }; ?>
 <div class="pu-lv" x-data="puHomework(<?= $cnt['todo'] ? "'todo'" : "'all'" ?>)">
   <div class="pu-toolbar">
@@ -53,15 +53,15 @@ $hwBtn = function (array $h) { $hid = (int)$h['id']; ?>
     $grp = in_array($key, ['todo', 'overdue'], true) ? 'todo' : (in_array($key, ['done', 'graded'], true) ? 'done' : 'other');
     $search = mb_strtolower($h['title'] . ' ' . $h['course_name'] . ' ' . $h['session_topic'] . ' ' . $label . ' ' . $dt($h['due_at']));
     $desc = trim((string)$h['description']); ?>
-  <article class="pu-lcard pu-l-<?= $cls ?>" id="z<?= $hid ?>" data-grp="<?= $grp ?>" data-s="<?= h($search) ?>" x-show="match($el)" aria-labelledby="zt<?= $hid ?>" x-data="{ more:false }">
+  <article class="pu-lcard pu-l-<?= $cls ?>" id="z<?= $hid ?>" data-grp="<?= $grp ?>" data-s="<?= h($search) ?>" aria-labelledby="zt<?= $hid ?>" x-data="{ exp:false }">
     <div class="pu-lcard-main">
       <p class="mb-1"><span class="pu-st pu-st-<?= $cls ?>"><?= h($label) ?></span></p>
       <h3 class="pu-lcard-title" id="zt<?= $hid ?>"><?= h($h['title'] ?: 'Zadanie') ?></h3>
       <p class="pu-lcard-meta mb-1"><?= h($h['course_name']) ?><?= !empty($h['session_date']) ? ' · lekcja ' . h(date('d.m.Y', strtotime((string)$h['session_date']))) . (trim((string)$h['session_topic']) !== '' ? ': ' . h($h['session_topic']) : '') : '' ?></p>
       <?php if (!empty($h['due_at'])): ?><p class="mb-1"><strong>Termin:</strong> <time datetime="<?= h(str_replace(' ', 'T', substr((string)$h['due_at'], 0, 16))) ?>"><?= h($dt($h['due_at'])) ?></time></p><?php endif; ?>
       <?php if ($desc !== ''): ?>
-        <div class="pu-pre pu-clip" :class="more ? '' : 'pu-clip-on'" id="zd<?= $hid ?>"><?= h($desc) ?></div>
-        <?php if (mb_strlen($desc) > 220 || substr_count($desc, "\n") > 3): ?><button type="button" class="pu-linkbtn" @click="more=!more" :aria-expanded="more.toString()" aria-expanded="false" aria-controls="zd<?= $hid ?>" x-text="more ? 'Zwiń opis' : 'Pokaż cały opis'">Pokaż cały opis</button><?php endif; ?>
+        <div class="pu-pre pu-clip" :class="exp ? '' : 'pu-clip-on'" id="zd<?= $hid ?>"><?= h($desc) ?></div>
+        <?php if (mb_strlen($desc) > 220 || substr_count($desc, "\n") > 3): ?><button type="button" class="pu-linkbtn" @click="exp=!exp" :aria-expanded="exp.toString()" aria-expanded="false" aria-controls="zd<?= $hid ?>" x-text="exp ? 'Zwiń opis' : 'Pokaż cały opis'">Pokaż cały opis</button><?php endif; ?>
       <?php endif; ?>
       <?php if ((string)($h['attach_path'] ?? '') !== ''): ?><p class="mt-2 mb-0"><a href="<?= h($fileUrl('zadanie', $hid)) ?>"><i class="bi bi-download me-1" aria-hidden="true"></i>Plik od prowadzącego: <?= h($h['attach_name']) ?></a></p><?php endif; ?>
 
@@ -95,7 +95,7 @@ $hwBtn = function (array $h) { $hid = (int)$h['id']; ?>
     <?php foreach ($rows as $r): $h = $r['h']; $hid = (int)$h['id']; [$key, $label, $cls] = $r['s'];
       $grp = in_array($key, ['todo', 'overdue'], true) ? 'todo' : (in_array($key, ['done', 'graded'], true) ? 'done' : 'other');
       $search = mb_strtolower($h['title'] . ' ' . $h['course_name'] . ' ' . $h['session_topic'] . ' ' . $label . ' ' . $dt($h['due_at'])); ?>
-      <tr data-grp="<?= $grp ?>" data-s="<?= h($search) ?>" x-show="match($el)">
+      <tr data-grp="<?= $grp ?>" data-s="<?= h($search) ?>">
         <th scope="row" data-l="Zadanie" class="fw-normal"><a class="fw-semibold" href="#z<?= $hid ?>" @click.prevent="setView('cards'); $nextTick(() => document.getElementById('z<?= $hid ?>').scrollIntoView())"><?= h($h['title'] ?: 'Zadanie') ?></a><span class="d-block small pu-muted"><?= h($h['course_name']) ?><?= !empty($h['session_date']) ? ' · lekcja ' . h(date('d.m', strtotime((string)$h['session_date']))) : '' ?></span></th>
         <td data-l="Termin" class="text-nowrap"><?= !empty($h['due_at']) ? h($dt($h['due_at'])) : '<span class="pu-muted">—</span>' ?></td>
         <td data-l="Stan"><span class="pu-st pu-st-<?= $cls ?>"><?= h($label) ?></span></td>
@@ -105,6 +105,8 @@ $hwBtn = function (array $h) { $hid = (int)$h['id']; ?>
     <?php endforeach; ?>
     </tbody></table></div>
   <?php endif; ?>
+
+  <div x-ref="more" class="text-center my-3" x-show="more" style="display:none"><button type="button" class="btn btn-outline-dark" @click="limit += 15">Pokaż więcej zadań</button></div>
 
   <dialog class="pu-dialog" id="dHw" aria-labelledby="dHwH" aria-describedby="dHwD" @pu-hw.window="open($event.detail)" @close="back()">
     <form method="post" action="kursant.php?w=zadania" enctype="multipart/form-data"><?= portal_csrf_field() ?><input type="hidden" name="op" value="homework"><input type="hidden" name="k" value="<?= (int)$kid ?>"><input type="hidden" name="homework_id" :value="id">
@@ -127,11 +129,26 @@ function puHomework(start) {
   var norm = function (t) { return (t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l'); };
   return {
     tab: start, q: '', view: (function(){ try { return localStorage.getItem('pu_hview') || 'cards'; } catch (e) { return 'cards'; } })(), id: 0, title: '', fix: false, body: '', opener: null,
+    limit: 15, more: false, found: 0,
+    init: function () {
+      var self = this, reset = function () { self.limit = 15; self.apply(); };
+      this.$watch('tab', reset); this.$watch('q', reset); this.$watch('view', reset); this.$watch('limit', function () { self.apply(); });
+      this.apply();
+      if ('IntersectionObserver' in window) new IntersectionObserver(function (es) { if (es[0].isIntersecting && self.more) self.limit += 15; }, { rootMargin: '300px' }).observe(this.$refs.more);
+    },
     match: function (el) { var g = el.dataset.grp; if (!this.q && this.tab !== 'all' && g !== this.tab) return false; return !this.q || norm(el.dataset.s).indexOf(norm(this.q)) > -1; },
+    apply: function () {
+      var self = this, n = 0, more = false;
+      this.$root.querySelectorAll(this.view === 'table' ? '.pu-ltable tr[data-grp]' : '.pu-lcard[data-grp]').forEach(function (el) {
+        var m = self.match(el), show = m && n < self.limit;
+        if (m) n++; if (m && !show) more = true;
+        el.style.display = show ? '' : 'none';
+      });
+      this.found = n; this.more = more;
+    },
     info: function () {
       if (!this.q) return '';
-      var self = this, n = Array.prototype.filter.call(document.querySelectorAll(self.view === 'table' ? '.pu-ltable tr[data-grp]' : '.pu-lcard[data-grp]'), function (el) { return self.match(el); }).length;
-      return n ? 'Znaleziono zadań: ' + n + ' (szukam we wszystkich).' : 'Nic nie pasuje. Spróbuj innego słowa.';
+      return this.found ? 'Znaleziono zadań: ' + this.found + ' (szukam we wszystkich).' : 'Nic nie pasuje. Spróbuj innego słowa.';
     },
     open: function (d) {
       this.id = d.id; this.title = d.title; this.fix = d.fix; this.body = d.fix ? d.body : ''; this.opener = d.el;
