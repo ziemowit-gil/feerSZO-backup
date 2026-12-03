@@ -206,6 +206,21 @@ function pp_vnrb_for_ti(int $client_id): ?string {
     return $n ? pp_nrb_format($n) : null;
 }
 /** Rachunek wirtualny kontrahenta CRM: z NIP-em (10 cyfr) grupa nip, inaczej ID kontaktu. */
+/**
+ * Rachunek kursanta powiązanego z kontaktem CRM (TI → payment_portal_users.individual_nrb),
+ * gdy kontakt sam nie ma numeru z serii „inni”. Kursant ma już swój rachunek — drugiego nie nadajemy.
+ */
+function pp_vnrb_for_crm_participant(int $contact_id): ?string {
+    try {
+        $ids = array_map(fn($r) => (int)$r['client_id'], crm_all("SELECT client_id FROM crm_beneficiary_links WHERE contact_id=? AND status='confirmed'", [$contact_id]));
+        foreach ($ids as $cid) {
+            $r = db_one("SELECT individual_nrb FROM payment_portal_users WHERE participant_id=? AND COALESCE(individual_nrb,'')<>''", [$cid]);
+            if ($r) return pp_nrb_format((string)$r['individual_nrb']);
+        }
+    } catch (\Throwable $e) {}
+    return null;
+}
+
 function pp_vnrb_for_crm(int $contact_id, ?string $nip = null): ?string {
     // Numery pochodzą z puli banku — pokazujemy tylko faktycznie przypisany (bez dawnego wyliczenia z NIP/ID)
     try { $a = db_one("SELECT nrb FROM pp_vnrb_crm WHERE contact_id=?", [$contact_id]); } catch (\Throwable $e) { $a = null; }

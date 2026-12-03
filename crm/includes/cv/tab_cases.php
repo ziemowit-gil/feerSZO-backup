@@ -59,4 +59,5 @@ if (!isset($contact)) { http_response_code(400); exit; }
           </div>
           <?php endif; ?>
         </div></div>
+      <?php if (!empty($CV_MERGE_OFFERS)) include __DIR__ . '/tab_offers.php'; ?>
       </div>

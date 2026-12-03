@@ -36,7 +36,7 @@ $_scol  = $_score >= 70 ? '#2E844A' : ($_score >= 40 ? '#B45309' : '#5E6470');
 $_years = array_values(array_unique(array_map(fn($t) => substr($t['date'], 0, 4), $c360['timeline'])));
 $_chips = function (array $items) { return implode(' ', array_map(fn($x) => '<span class="d-inline-block px-2 rounded small" style="background:var(--bs-tertiary-bg)">' . h((string)$x) . '</span>', $items)); };
 ?>
-      <div class="tab-pane fade" id="cv-tab-360" role="tabpanel" aria-labelledby="cv-tab-360-btn" tabindex="0">
+      <div class="tab-pane fade cv-2col" id="cv-tab-360" role="tabpanel" aria-labelledby="cv-tab-360-btn" tabindex="0">
 
         <!-- Podsumowanie: zaangażowanie, alerty, liczniki -->
         <div class="cv-panel"><div class="cv-panel__body">
@@ -118,42 +118,13 @@ $_chips = function (array $items) { return implode(' ', array_map(fn($x) => '<sp
         </div></div>
         <?php endif; ?>
 
-        <?php if ($c360['courses'] || $c360['account']): ?>
-        <div class="cv-panel"><div class="cv-panel__body">
-          <div class="cv-shead">
-            <i class="bi bi-mortarboard cv-shead__icon" aria-hidden="true"></i>
-            <h2 class="cv-shead__title">Kursy i panel kursanta</h2>
-          </div>
-          <?php if ($c360['account']): $_a = $c360['account']; ?>
-          <p class="small mb-2">
-            Konto w panelu kursanta: <strong><?= h((string)$_a['login']) ?></strong>
-            — <?= (int)$_a['is_active'] ? 'aktywne' : 'wyłączone' ?>,
-            ostatnie logowanie: <?= h($_fmt($_a['last_login'] ?? null)) ?>.
-            <a href="<?= APP_URL ?>/karty30/clients/view.php?id=<?= (int)$_a['client_id'] ?>">Kartoteka uczestnika</a>
-          </p>
-          <?php endif; ?>
-          <?php if ($c360['courses']): ?>
-          <div class="table-responsive"><table class="table table-sm small mb-0">
-            <caption class="visually-hidden">Kursy uczestnika</caption>
-            <thead><tr><th scope="col">Kurs</th><th scope="col">Status</th><th scope="col">Frekwencja</th><th scope="col">Ostatnie</th><th scope="col">Najbliższe</th></tr></thead>
-            <tbody><?php foreach ($c360['courses'] as $_c): $_pc = $_c['pct']; $_bc = $_pc === null ? '' : ($_pc >= 80 ? '#2E844A' : ($_pc >= 60 ? '#B45309' : '#B42318')); ?>
-              <tr>
-                <td><a href="<?= h($_c['url']) ?>"><?= h($_c['name']) ?></a></td>
-                <td><?= h($_c['status'] ?: ($_c['active'] ? 'w toku' : 'zakończony')) ?></td>
-                <td style="min-width:9rem"><?php if ($_pc === null): ?>—<?php else: ?>
-                  <div class="d-flex align-items-center gap-2"><span class="flex-grow-1 rounded" style="height:.5rem;background:var(--bs-tertiary-bg)"><span class="d-block rounded" style="height:.5rem;width:<?= $_pc ?>%;background:<?= $_bc ?>"></span></span>
-                  <span><?= $_pc ?>% <span class="text-body-secondary">(<?= $_c['present'] ?>/<?= $_c['lessons'] ?>)</span></span></div><?php endif; ?></td>
-                <td><?= h($_fmt($_c['last'])) ?></td>
-                <td><?= h($_fmt($_c['next'])) ?></td>
-              </tr>
-            <?php endforeach; ?></tbody>
-          </table></div>
-          <?php endif; ?>
-        </div></div>
+        <?php if (!empty($c360['clients'])): ?>
+        <p class="small mb-3"><i class="bi bi-mortarboard me-1" aria-hidden="true"></i>Kursy, konta w panelu kursanta i powiązani kursanci są w zakładce
+          <a href="#cv-tab-ti" onclick="bootstrap.Tab.getOrCreateInstance(document.getElementById('cv-tab-ti-btn')).show();return false;">Instytucja szkoleniowa</a>.</p>
         <?php endif; ?>
 
         <!-- Oś czasu -->
-        <div class="cv-panel"><div class="cv-panel__body">
+        <div class="cv-panel cv-col-right"><div class="cv-panel__body">
           <div class="cv-shead">
             <i class="bi bi-clock-history cv-shead__icon" aria-hidden="true"></i>
             <h2 class="cv-shead__title">Oś czasu</h2>

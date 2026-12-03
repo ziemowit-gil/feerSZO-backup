@@ -97,12 +97,13 @@ function crm_360_for_contact(array $contact): array
     $client_ids = array_values(array_filter(array_map(fn($c) => (int)($c['id'] ?? 0), $clients)));
     $courses = [];
     $account = null;
+    $accounts = [];
 
     if ($client_ids) {
         $in = implode(',', array_fill(0, count($client_ids), '?'));
 
         // Kursy z frekwencją
-        foreach (_c360_all("SELECT e.id, e.course_id, e.status, e.start_date, e.end_date, e.created_at, k.name, k.group_code, k.status AS course_status
+        foreach (_c360_all("SELECT e.id, e.client_id, e.course_id, e.status, e.start_date, e.end_date, e.created_at, k.name, k.group_code, k.status AS course_status
                               FROM k30_ti_enrollments e LEFT JOIN k30_ti_courses k ON k.id=e.course_id
                              WHERE e.client_id IN ($in) ORDER BY COALESCE(e.start_date, e.created_at) DESC", $client_ids) as $e) {
             $att = _c360_one("SELECT COUNT(*) total, SUM(CASE WHEN a.attended=1 THEN 1 ELSE 0 END) present, MAX(s.lesson_date) last
@@ -119,6 +120,7 @@ function crm_360_for_contact(array $contact): array
                 'lessons' => $total, 'present' => $present, 'pct' => $total ? (int)round($present * 100 / $total) : null,
                 'last'    => $att['last'] ?? null, 'next' => trim((string)($next['d'] ?? '')) ?: null,
                 'url'     => APP_URL . '/karty30/ti/course.php?id=' . (int)$e['course_id'],
+                'client_id' => (int)($e['client_id'] ?? 0),
             ];
             $stats['courses']++; if ($active) $stats['courses_active']++;
             $stats['lessons'] += $total; $stats['present'] += $present;
@@ -192,9 +194,12 @@ function crm_360_for_contact(array $contact): array
             }
         }
 
-        // Konto w panelu kursanta
-        $account = _c360_one("SELECT client_id, login, is_active, last_login, created_at FROM k30_ti_student_accounts
-                               WHERE client_id IN ($in) ORDER BY is_active DESC, last_login DESC LIMIT 1", $client_ids);
+        // Konta w panelu kursanta (każdy powiązany kursant może mieć własny login)
+        $accounts = _c360_all("SELECT a.id, a.client_id, a.login, a.login_alias, a.is_active, a.last_login, a.created_at, a.simple_mode,
+                                      a.student_no, a.must_change_password, a.child_access_blocked, c.name AS client_name
+                                 FROM k30_ti_student_accounts a JOIN k30_clients c ON c.id=a.client_id
+                                WHERE a.client_id IN ($in) ORDER BY a.is_active DESC, a.last_login DESC", $client_ids);
+        $account = $accounts[0] ?? null;
     }
 
     // Wydarzenia (rejestracje po kontakcie, a bez powiązania — po e-mailu)
@@ -359,6 +364,7 @@ function crm_360_for_contact(array $contact): array
         'stats'       => $stats,
         'courses'     => $courses,
         'account'     => $account,
+        'accounts'    => $accounts,
         'timeline'    => $tl,
     ];
 }

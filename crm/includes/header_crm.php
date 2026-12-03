@@ -390,6 +390,40 @@ body.crm-fullscreen .crm-content { max-width: 100%; }
 <?php /* Tabele nie ucinają kolumn */ require_once dirname(dirname(__DIR__)) . '/includes/table_overflow.php'; table_overflow_assets(); ?>
 </head>
 <body>
+<?php /* Komunikat „Ładuję system…” — widoczny dopiero po 300 ms wczytywania (szybkie strony go nie pokazują),
+         także po kliknięciu linku i wysłaniu formularza; znika po załadowaniu i przy powrocie „wstecz”. */ ?>
+<div id="szoLoading" role="status" aria-live="polite" hidden
+     style="position:fixed;top:0;left:0;right:0;z-index:2000;pointer-events:none">
+  <div style="height:3px;background:linear-gradient(90deg,#1E6DFF 0,#1E6DFF 40%,transparent 40%);background-size:200% 100%;animation:szoLoadBar 1.1s linear infinite"></div>
+  <div style="position:absolute;top:10px;left:50%;transform:translateX(-50%);background:#1D1D1A;color:#fff;font-size:.82rem;padding:.35rem .8rem;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.2)">
+    <span class="spinner-border spinner-border-sm me-2" aria-hidden="true" style="width:.8rem;height:.8rem;border-width:.15em"></span>Ładuję system…
+  </div>
+</div>
+<style>@keyframes szoLoadBar{from{background-position:100% 0}to{background-position:-100% 0}}@media (prefers-reduced-motion:reduce){#szoLoading div{animation:none!important}}</style>
+<script>
+(function () {
+  var el = document.getElementById('szoLoading'), t = null;
+  var t2 = null;
+  function on() { clearTimeout(t); clearTimeout(t2); t = setTimeout(function () { el.hidden = false; }, 300); t2 = setTimeout(off, 12000); }
+  function off() { clearTimeout(t); clearTimeout(t2); el.hidden = true; }
+  if (document.readyState !== 'complete') { on(); window.addEventListener('load', off); }
+  window.addEventListener('pageshow', off);
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest('a[href]');
+    if (!a || e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || a.target === '_blank' || a.hasAttribute('download')) return;
+    var href = a.getAttribute('href') || '';
+    if (href.charAt(0) === '#' || /^(javascript|mailto|tel|sms):/i.test(href) || a.dataset.bsToggle) return;
+    if (a.host && a.host !== location.host) return;
+    on();
+  });
+  document.addEventListener('submit', function (e) {
+    var f = e.target;
+    setTimeout(function () { if (!e.defaultPrevented && !f.hasAttribute('data-ajax-section') && f.target !== '_blank') on(); }, 0);
+  });
+  // Pobieranie plików (CSV) nie przeładowuje strony — chowamy komunikat po chwili
+  window.addEventListener('blur', function () { setTimeout(off, 1500); });
+})();
+</script>
 
 <!-- Skip link — ułatwia pominięcie nawigacji dla czytników ekranu i klawiatury -->
 <a href="#crmMain" class="skip-link">Przejdź do treści</a>

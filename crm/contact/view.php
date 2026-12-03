@@ -2200,6 +2200,11 @@ require_once dirname(__DIR__, 2) . '/includes/dynRecord.php';
     <span class="cv-chip" title="Indywidualny rachunek do wpłat od tego kontrahenta (nadany z puli banku)">
       <i class="bi bi-bank" aria-hidden="true"></i><span class="font-monospace user-select-all"><?= h($_vnrb) ?></span>
     </span>
+    <?php elseif ($_vnrb_k = pp_vnrb_for_crm_participant((int)$id)): ?>
+    <span class="cv-chip" title="Indywidualny rachunek do wpłat nadany temu kursantowi w Instytucji Szkoleniowej (TI)">
+      <i class="bi bi-bank" aria-hidden="true"></i><span class="visually-hidden">Rachunek kursanta: </span><span class="font-monospace user-select-all"><?= h($_vnrb_k) ?></span>
+      <span class="small text-body-secondary">kursant</span>
+    </span>
     <?php elseif ($crm_can_write && mb_strtolower(trim((string)($contact['status'] ?? ''))) === 'klient'): ?>
     <form method="post" class="d-inline" onsubmit="return confirm('Wygenerować rachunek do wpłat — nadać temu klientowi kolejny wolny numer z puli banku?')">
       <?= csrf_field() ?>
@@ -2261,6 +2266,9 @@ $case_status_cfg = crm_case_statuses();
   require_once dirname(__DIR__, 2) . '/includes/crm_360.php';
   $c360 = ['participant' => false, 'timeline' => []];
   if (!$_is_tech) { try { $c360 = crm_360_for_contact($contact); } catch (\Throwable $e) { error_log('[crm_360] ' . $e->getMessage()); } }
+  // Kursant (powiązany z kartoteką TI) → karta otwiera się na zakładce „Instytucja szkoleniowa”
+  $_cv_is_kursant  = !$_is_tech && !empty($c360['clients']);
+  $_cv_default_ti  = $_cv_is_kursant;
   $_can_link  = !empty($contact['pesel']) || !empty($contact['nip']) || !empty($contact['person_id']);
 ?>
 <div class="cv-single">
@@ -2275,102 +2283,33 @@ $case_status_cfg = crm_case_statuses();
         </button>
       </li>
     </ul>
-    <?php else: ?>
+    <?php else:
+      $_tab = function (string $key, string $icon, string $label, bool $active = false, $count = null) {
+          $c = $count !== null && $count !== '' ? ' <span class="cv-count">' . (int)$count . '</span>' : '';
+          return '<li class="nav-item" role="presentation"><button class="nav-link' . ($active ? ' active' : '') . '" id="cv-tab-' . $key . '-btn" data-bs-toggle="tab"'
+               . ' data-bs-target="#cv-tab-' . $key . '" type="button" role="tab" aria-controls="cv-tab-' . $key . '" aria-selected="' . ($active ? 'true' : 'false') . '">'
+               . '<i class="bi ' . $icon . '" aria-hidden="true"></i>' . $label . $c . '</button></li>';
+      };
+      $_n_cases_offers = count($contact_cases) + count($contact_offers);
+    ?>
+    <?php /* Podział zakładek (2026-12): Przegląd · Instytucja szkoleniowa (kursant) · Aktywność (z notatkami
+             i zadaniami) · Sprawy i oferty · Umowy · Osoby kontaktowe (firmy) · Zaangażowanie · Dane. */ ?>
     <ul class="nav cv-tabs cv-tabs--sticky mb-3" id="cvTabs" role="tablist">
-      <li class="nav-item" role="presentation">
-        <button class="nav-link active" id="cv-tab-activity-btn" data-bs-toggle="tab"
-                data-bs-target="#cv-tab-activity" type="button" role="tab"
-                aria-controls="cv-tab-activity" aria-selected="true">
-          <i class="bi bi-activity" aria-hidden="true"></i>Aktywność
-        </button>
-      </li>
-      <li class="nav-item" role="presentation">
-        <button class="nav-link" id="cv-tab-cases-btn" data-bs-toggle="tab"
-                data-bs-target="#cv-tab-cases" type="button" role="tab"
-                aria-controls="cv-tab-cases" aria-selected="false">
-          <i class="bi bi-briefcase" aria-hidden="true"></i>Sprawy
-          <span class="cv-count"><?= count($contact_cases) ?></span>
-        </button>
-      </li>
-      <li class="nav-item" role="presentation">
-        <button class="nav-link" id="cv-tab-offers-btn" data-bs-toggle="tab"
-                data-bs-target="#cv-tab-offers" type="button" role="tab"
-                aria-controls="cv-tab-offers" aria-selected="false">
-          <i class="bi bi-file-earmark-ruled" aria-hidden="true"></i>Oferty
-          <span class="cv-count"><?= count($contact_offers) ?></span>
-        </button>
-      </li>
-      <?php /* Osoby kontaktowe to przy firmie druga najczęściej otwierana rzecz po
-               aktywności — schowane w „Dane i powiązania" wymagały dwóch kliknięć. */ ?>
-      <?php if (!empty(CRM_CONTACT_TYPES[$contact['type']]['org_like'])): ?>
-      <li class="nav-item" role="presentation">
-        <button class="nav-link" id="cv-tab-persons-btn" data-bs-toggle="tab"
-                data-bs-target="#cv-tab-persons" type="button" role="tab"
-                aria-controls="cv-tab-persons" aria-selected="false">
-          <i class="bi bi-people-fill" aria-hidden="true"></i>Osoby kontaktowe
-          <?php if (!empty($contact['persons'])): ?>
-          <span class="cv-count"><?= count($contact['persons']) ?></span>
-          <?php endif; ?>
-        </button>
-      </li>
-      <?php endif; ?>
-      <?php if ($_contracts || $_can_link): ?>
-      <li class="nav-item" role="presentation">
-        <button class="nav-link" id="cv-tab-contracts-btn" data-bs-toggle="tab"
-                data-bs-target="#cv-tab-contracts" type="button" role="tab"
-                aria-controls="cv-tab-contracts" aria-selected="false">
-          <i class="bi bi-file-earmark-text" aria-hidden="true"></i>Umowy
-          <?php if ($_contracts): ?><span class="cv-count"><?= count($_contracts) ?></span><?php endif; ?>
-        </button>
-      </li>
-      <?php endif; ?>
-      <li class="nav-item" role="presentation">
-        <button class="nav-link" id="cv-tab-notes-btn" data-bs-toggle="tab"
-                data-bs-target="#cv-tab-notes" type="button" role="tab"
-                aria-controls="cv-tab-notes" aria-selected="false">
-          <i class="bi bi-sticky" aria-hidden="true"></i>Notatki
-          <span class="cv-count"><?= count($contact['notes']) ?></span>
-        </button>
-      </li>
-      <?php if (module_enabled('tasks_enabled')): ?>
-      <li class="nav-item" role="presentation">
-        <button class="nav-link" id="cv-tab-tasks-btn" data-bs-toggle="tab"
-                data-bs-target="#cv-tab-tasks" type="button" role="tab"
-                aria-controls="cv-tab-tasks" aria-selected="false">
-          <i class="bi bi-kanban" aria-hidden="true"></i>Zadania
-        </button>
-      </li>
-      <?php endif; ?>
-      <?php if ($c360['participant'] || $c360['timeline']): ?>
-      <li class="nav-item" role="presentation">
-        <button class="nav-link" id="cv-tab-360-btn" data-bs-toggle="tab"
-                data-bs-target="#cv-tab-360" type="button" role="tab"
-                aria-controls="cv-tab-360" aria-selected="false">
-          <i class="bi bi-bullseye" aria-hidden="true"></i>360°
-        </button>
-      </li>
-      <?php endif; ?>
-      <li class="nav-item" role="presentation">
-        <button class="nav-link" id="cv-tab-engage-btn" data-bs-toggle="tab"
-                data-bs-target="#cv-tab-engage" type="button" role="tab"
-                aria-controls="cv-tab-engage" aria-selected="false">
-          <i class="bi bi-people-fill" aria-hidden="true"></i>Zaangażowanie
-        </button>
-      </li>
-      <li class="nav-item" role="presentation">
-        <button class="nav-link" id="cv-tab-data-btn" data-bs-toggle="tab"
-                data-bs-target="#cv-tab-data" type="button" role="tab"
-                aria-controls="cv-tab-data" aria-selected="false">
-          <i class="bi bi-card-list" aria-hidden="true"></i>Dane i powiązania
-        </button>
-      </li>
+      <?= $_tab('360', 'bi-bullseye', 'Przegląd') ?>
+      <?php if ($_cv_is_kursant): ?><?= $_tab('ti', 'bi-mortarboard', 'Instytucja szkoleniowa', true, count($c360['clients']) > 1 ? count($c360['clients']) : null) ?><?php endif; ?>
+      <?= $_tab('activity', 'bi-activity', 'Aktywność', !$_cv_default_ti, count($contact['notes']) ?: null) ?>
+      <?= $_tab('cases', 'bi-briefcase', 'Sprawy i oferty', false, $_n_cases_offers) ?>
+      <?php if ($_contracts || $_can_link): ?><?= $_tab('contracts', 'bi-file-earmark-text', 'Umowy', false, $_contracts ? count($_contracts) : null) ?><?php endif; ?>
+      <?php if (!empty(CRM_CONTACT_TYPES[$contact['type']]['org_like'])): ?><?= $_tab('persons', 'bi-people-fill', 'Osoby kontaktowe', false, !empty($contact['persons']) ? count($contact['persons']) : null) ?><?php endif; ?>
+      <?= $_tab('engage', 'bi-people', 'Zaangażowanie') ?>
+      <?= $_tab('data', 'bi-card-list', 'Dane i powiązania') ?>
     </ul>
     <?php endif; ?>
 
     <div class="tab-content">
 
       <!-- ZAKŁADKA: Aktywność -->
-      <div class="tab-pane fade show active" id="cv-tab-activity" role="tabpanel"
+      <div class="tab-pane fade<?= empty($_cv_default_ti) ? ' show active' : '' ?> cv-2col" id="cv-tab-activity" role="tabpanel"
            aria-labelledby="cv-tab-activity-btn" tabindex="0">
 
         <?php /* Zadania CRM przy kartotece — przypomnienia „oddzwonić", „wysłać
@@ -2454,7 +2393,7 @@ $case_status_cfg = crm_case_statuses();
         </div></div>
         <?php endif; ?>
 
-        <div class="cv-panel"><div class="cv-panel__body">
+        <div class="cv-panel cv-col-right"><div class="cv-panel__body">
           <div class="cv-shead">
             <i class="bi bi-chat-left-text cv-shead__icon" aria-hidden="true"></i>
             <h2 class="cv-shead__title">Historia komunikacji</h2>
@@ -2466,6 +2405,28 @@ $case_status_cfg = crm_case_statuses();
           </div>
           <?= _cv_communications_html($contact, $id) ?>
         </div></div>
+
+        <?php if (!$_is_tech): ?>
+        <div class="cv-panel" id="cv-tab-notes"><div class="cv-panel__body">
+          <div class="cv-shead">
+            <i class="bi bi-sticky cv-shead__icon" aria-hidden="true"></i>
+            <h2 class="cv-shead__title">Notatki</h2>
+            <div class="cv-shead__aside"><span class="cv-count"><?= count($contact['notes']) ?></span></div>
+          </div>
+          <?= _cv_notes_html($contact, $id, $crm_can_write, $crm_can_delete) ?>
+        </div></div>
+
+        <?php if (module_enabled('tasks_enabled')): ?>
+        <div class="cv-panel" id="cv-tab-tasks"><div class="cv-panel__body">
+          <div class="cv-shead">
+            <i class="bi bi-kanban cv-shead__icon" aria-hidden="true"></i>
+            <h2 class="cv-shead__title">Zadania (moduł Zadań)</h2>
+          </div>
+          <?php require_once dirname(dirname(__DIR__)) . '/tasks/includes/linked_tasks_box.php';
+                echo tasksLinksBox('crm_contact', (string)$id, (int)current_user()['id'], 'bs', APP_URL . '/crm/contact/view.php?id=' . (int)$id); ?>
+        </div></div>
+        <?php endif; ?>
+        <?php endif; ?>
 
       </div>
 
@@ -2503,31 +2464,12 @@ $case_status_cfg = crm_case_statuses();
       </div>
       <?php endif; ?>
 
-      <div class="tab-pane fade" id="cv-tab-notes" role="tabpanel"
-           aria-labelledby="cv-tab-notes-btn" tabindex="0">
-        <div class="cv-panel"><div class="cv-panel__body">
-          <div class="cv-shead">
-            <i class="bi bi-sticky cv-shead__icon" aria-hidden="true"></i>
-            <h2 class="cv-shead__title">Notatki</h2>
-            <div class="cv-shead__aside"><span class="cv-count"><?= count($contact['notes']) ?></span></div>
-          </div>
-          <?= _cv_notes_html($contact, $id, $crm_can_write, $crm_can_delete) ?>
-        </div></div>
-      </div>
-
-      <?php if (module_enabled('tasks_enabled')): ?>
-      <div class="tab-pane fade" id="cv-tab-tasks" role="tabpanel" aria-labelledby="cv-tab-tasks-btn" tabindex="0">
-        <?php require_once dirname(dirname(__DIR__)) . '/tasks/includes/linked_tasks_box.php';
-              echo tasksLinksBox('crm_contact', (string)$id, (int)current_user()['id'], 'bs', APP_URL . '/crm/contact/view.php?id=' . (int)$id); ?>
-      </div>
-      <?php endif; ?>
-
-      <?php include dirname(__DIR__) . '/includes/cv/tab_cases.php'; ?>
-      <?php include dirname(__DIR__) . '/includes/cv/tab_offers.php'; ?>
+      <?php $CV_MERGE_OFFERS = true; include dirname(__DIR__) . '/includes/cv/tab_cases.php'; ?>
       <?php include dirname(__DIR__) . '/includes/cv/tab_data.php'; ?>
 
       <?php include dirname(__DIR__) . '/includes/cv/tab_engage.php'; ?>
-      <?php if ($c360['participant'] || $c360['timeline']) include dirname(__DIR__) . '/includes/cv/tab_360.php'; ?>
+      <?php include dirname(__DIR__) . '/includes/cv/tab_360.php'; ?>
+      <?php if ($_cv_is_kursant) include dirname(__DIR__) . '/includes/cv/tab_ti.php'; ?>
       <?php endif; ?>
     </div><!-- /tab-content -->
 </div><!-- /cv-single -->
@@ -3372,6 +3314,27 @@ const ActivityUI = (function () {
 })();
 </script>
 
+<style>
+/* Układ dwukolumnowy na szerokim ekranie: lewa kolumna — praca (do zrobienia, notatki, zadania / podsumowanie),
+   prawa — przebieg (historia komunikacji / oś czasu). Węższe ekrany: jedna kolumna jak dotąd. */
+@media (min-width: 1200px) {
+  .tab-content > .cv-2col.active { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 1rem; row-gap: 0; align-items: start; grid-auto-flow: row dense; }
+  .tab-content > .cv-2col.active > * { grid-column: 1; min-width: 0; }
+  .tab-content > .cv-2col.active > .cv-hidden-bar { grid-column: 1 / -1; }
+  .tab-content > .cv-2col.active > .cv-col-right { grid-column: 2; grid-row: 1 / span 30; }
+  .tab-content > .cv-2col.active > .cv-hidden-bar ~ .cv-col-right { grid-row: 2 / span 30; }
+}
+</style>
+<script>
+/* Zakładka z adresu (#cv-tab-ti, #cv-tab-data…) — także stare adresy #cv-tab-notes / #cv-tab-tasks / #cv-tab-offers. */
+(function () {
+  var h = (location.hash || '').replace('#', ''); if (!h) return;
+  var map = {'cv-tab-notes': 'cv-tab-activity', 'cv-tab-tasks': 'cv-tab-activity', 'cv-tab-offers': 'cv-tab-cases'};
+  var btn = document.getElementById((map[h] || h) + '-btn');
+  if (btn && window.bootstrap) bootstrap.Tab.getOrCreateInstance(btn).show();
+  if (map[h]) { var el = document.getElementById(h); if (el) setTimeout(function () { el.scrollIntoView({block: 'start'}); }, 150); }
+})();
+</script>
 <?php /* Zwijanie i ukrywanie paneli karty — stan per użytkownik (crm/api/cv_panels.php) */
   require_once dirname(__DIR__, 2) . '/includes/crm_sender.php'; ?>
 <script>window.CV_PANELS_CFG = <?= json_encode(['state' => json_decode(user_pref('cv_panels', '{}'), true) ?: new stdClass(), 'csrf' => csrf_token(), 'url' => APP_URL . '/crm/api/cv_panels.php'], JSON_HEX_TAG | JSON_HEX_AMP) ?>;</script>

@@ -33,6 +33,9 @@
 
 require_once __DIR__ . '/crm.php';
 
+/** Tryby panelu kursanta (k30_ti_student_accounts.simple_mode) — jak KK_SIMPLE_MODES w karty30/ti/dydaktyk/konta.php. */
+const CRM_STUDENT_MODES = [0 => 'pełny panel', 1 => 'uproszczony — tylko terminy', 2 => 'uproszczony — terminy i płatności', 3 => 'uproszczony — terminy i opłaty uproszczone', 4 => 'beneficjent konsultacji'];
+
 function crm_beneficiary_migrate(): void
 {
     static $done = false;
@@ -229,6 +232,14 @@ function crm_contact_beneficiaries(array $contact): array
 
             $sum = crm_beneficiary_summary($cid);
             if (!$sum) continue;
+            // E-mail ORAZ imię i nazwisko naraz — to ta sama osoba (rodzeństwo ma wspólny
+            // e-mail rodzica, ale inne imię). Łączymy od razu i zapisujemy powiązanie.
+            if ($why === 'e-mail i nazwa') {
+                crm_beneficiary_autolink($contact_id, $cid, 'auto_email_name');
+                $sum['match'] = 'auto';
+                $out['linked'][] = $sum;
+                continue;
+            }
             $sum['match'] = $why;
             $out['suggested'][] = $sum;
         }
@@ -268,6 +279,56 @@ function crm_beneficiary_decide(int $contact_id, int $client_id, string $status,
         'created_at'   => date('Y-m-d H:i:s'),
     ]);
     return true;
+}
+
+/**
+ * Automatyczne powiązanie (synchronizacja TI → CRM, zgodny e-mail i nazwa). Nie nadpisuje decyzji
+ * operatora — odrzucone powiązanie zostaje odrzucone.
+ */
+function crm_beneficiary_autolink(int $contact_id, int $client_id, string $source = 'auto'): bool
+{
+    crm_beneficiary_migrate();
+    if ($contact_id <= 0 || $client_id <= 0) return false;
+    if (crm_one("SELECT id FROM crm_beneficiary_links WHERE contact_id=? AND client_id=?", [$contact_id, $client_id])) return false;
+    crm_insert('crm_beneficiary_links', [
+        'contact_id' => $contact_id, 'client_id' => $client_id, 'status' => 'confirmed',
+        'match_source' => mb_substr($source, 0, 40), 'created_by' => null, 'created_at' => date('Y-m-d H:i:s'),
+    ]);
+    return true;
+}
+
+/**
+ * Uzupełnienie powiązań dla wszystkich kursantów TI: kontakt z tym samym e-mailem i nazwą,
+ * albo kontakt założony przez synchronizację TI (source k30_auto) z tym samym e-mailem lub nazwą.
+ * @return int liczba nowych powiązań
+ */
+function crm_beneficiary_autolink_all(): int
+{
+    crm_beneficiary_migrate();
+    $n = 0;
+    $contacts = crm_all("SELECT id, imie_nazwisko, email, source FROM crm_contacts WHERE crm_active=1 AND type='osoba'");
+    $byEmail = $byName = [];
+    foreach ($contacts as $c) {
+        $e = mb_strtolower(trim((string)$c['email']), 'UTF-8');
+        if ($e !== '') $byEmail[$e][] = $c;
+        $k = _crm_benef_name_key($c['imie_nazwisko']);
+        if ($k !== '') $byName[$k][] = $c;
+    }
+    foreach (db_all("SELECT id, name, email FROM k30_clients") as $cl) {
+        $e = mb_strtolower(trim((string)$cl['email']), 'UTF-8');
+        $k = _crm_benef_name_key($cl['name']);
+        $hit = null;
+        foreach ($e !== '' ? ($byEmail[$e] ?? []) : [] as $c) {
+            if ($k !== '' && _crm_benef_name_key($c['imie_nazwisko']) === $k) { $hit = [$c, 'auto_email_name']; break; }
+        }
+        if (!$hit) {
+            $cands = array_filter(array_merge($e !== '' ? ($byEmail[$e] ?? []) : [], $k !== '' ? ($byName[$k] ?? []) : []), fn($c) => $c['source'] === 'k30_auto');
+            $ids = array_unique(array_map(fn($c) => (int)$c['id'], $cands));
+            if (count($ids) === 1) $hit = [array_values($cands)[0], 'k30_auto'];
+        }
+        if ($hit && crm_beneficiary_autolink((int)$hit[0]['id'], (int)$cl['id'], $hit[1])) $n++;
+    }
+    return $n;
 }
 
 /** Usuwa decyzję — propozycja wróci przy następnym wejściu na kartotekę. */

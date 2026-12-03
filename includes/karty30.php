@@ -1972,6 +1972,14 @@ function k30_sync_to_crm(array $client, ?int $created_by = null): int {
             ]);
         }
 
+        // Trwałe powiązanie kontaktu z kursantem (karta CRM → zakładka Instytucja szkoleniowa)
+        if (!empty($client['id'])) {
+            try {
+                require_once __DIR__ . '/crm_beneficiary.php';
+                crm_beneficiary_autolink((int)$contact_id, (int)$client['id'], 'k30_sync');
+            } catch (\Throwable $e) {}
+        }
+
         // Tag beneficjent-tyflo
         try {
             db()->prepare("INSERT OR IGNORE INTO crm_tags (contact_id, tag) VALUES (?,?)")

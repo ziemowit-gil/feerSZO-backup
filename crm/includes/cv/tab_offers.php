@@ -11,8 +11,12 @@
 if (!isset($contact)) { http_response_code(400); exit; }
 ?>
       <!-- ZAKŁADKA: Oferty (działalność odpłatna) -->
+<?php if (empty($CV_MERGE_OFFERS)): ?>
       <div class="tab-pane fade" id="cv-tab-offers" role="tabpanel"
            aria-labelledby="cv-tab-offers-btn" tabindex="0">
+<?php else: ?>
+      <div id="cv-tab-offers">
+<?php endif; ?>
         <div class="cv-panel"><div class="cv-panel__body">
           <div class="cv-shead">
             <i class="bi bi-file-earmark-ruled cv-shead__icon" style="color:#0176D3" aria-hidden="true"></i>
