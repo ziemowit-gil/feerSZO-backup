@@ -74,7 +74,7 @@ $plain = fn($t) => trim(html_entity_decode(strip_tags(preg_replace('#<br\s*/?>|<
 $m = (string)($_GET['m'] ?? ''); $cur = null;
 if ($m !== '' && preg_match('/\A([atc])(\d+)\z/', $m, $mm)) {
     $mid = (int)$mm[2];
-    if ($mm[1] === 'a') { foreach ($acMsgs as $x) if ((int)$x['id'] === $mid) $cur = ['k' => 'a', 'title' => $x['title'], 'body' => $x['body'], 'date' => $x['created_at'], 'from' => 'Działanie: ' . $x['action_name'], 'back' => 'komunikaty'];
+    if ($mm[1] === 'a') { foreach ($acMsgs as $x) if ((int)$x['id'] === $mid) $cur = ['k' => 'a', 'title' => $x['title'], 'body' => '', 'html' => action_comms_body_html((string)$x['body']), 'date' => $x['created_at'], 'from' => 'Działanie: ' . $x['action_name'], 'back' => 'komunikaty'];
         if ($cur && !crm_portal_is_preview()) action_comms_mark_read($mid, $cid); }
     if ($mm[1] === 't' && isset($tiNotes[$mid])) { $x = $tiNotes[$mid]; $cur = ['k' => 't', 'title' => $x['title'], 'body' => $plain($x['body']), 'date' => $x['created_at'], 'from' => 'Instytucja szkoleniowa' . ($x['author_name'] ? ' · ' . $x['author_name'] : ''), 'back' => 'panel'];
         if (!crm_portal_is_preview()) foreach ($tiAcc as $a) ti_notices_mark_read($mid, (int)$a['id']); }
@@ -98,8 +98,9 @@ if ($cur): ?>
   <article class="pu-card" aria-labelledby="hMsg">
     <h2 class="h4 mb-1" id="hMsg"><?= h($cur['title']) ?></h2>
     <p class="pu-muted mb-3"><?= h($cur['from']) ?> · <?= h(date('d.m.Y H:i', strtotime((string)$cur['date']))) ?></p>
-    <div class="pu-pre"><?= h($cur['body']) ?></div>
+    <?php if (isset($cur['html'])): ?><div class="pu-rich"><?= $cur['html'] ?></div><?php else: ?><div class="pu-pre"><?= h($cur['body']) ?></div><?php endif; ?>
   </article>
+  <style>.pu-rich p { margin:0 0 1em; } .pu-rich table { border-collapse:collapse; } .pu-rich th, .pu-rich td { border:1px solid var(--pu-line); padding:.35rem .6rem; }</style>
 <?php elseif ($open && isset($by_id[$open])):
     $k = $by_id[$open];
     $msgs = db_all("SELECT n.body, n.created_at, n.portal, u.first_name, u.name FROM crm_case_notes n LEFT JOIN users u ON u.id=n.created_by
@@ -187,7 +188,7 @@ if ($cur): ?>
   <tbody>
   <?php foreach ($list as $x): ?>
     <tr>
-      <th scope="row" class="fw-semibold"><a href="sprawy.php?m=a<?= (int)$x['id'] ?>"><?= h($x['title']) ?></a><span class="d-block small pu-muted fw-normal"><?= h(mb_strimwidth(preg_replace('/\s+/', ' ', (string)$x['body']), 0, 110, '…')) ?></span></th>
+      <th scope="row" class="fw-semibold"><a href="sprawy.php?m=a<?= (int)$x['id'] ?>"><?= h($x['title']) ?></a><span class="d-block small pu-muted fw-normal"><?= h(mb_strimwidth(preg_replace('/\s+/', ' ', action_comms_body_text((string)$x['body'])), 0, 110, '…')) ?></span></th>
       <td data-l="Działanie"><?= h((string)$x['action_name']) ?></td>
       <td data-l="Data"><?= h($d($x['created_at'])) ?></td>
       <td data-l="Stan"><span class="pu-st <?= $x['read_at'] ? 'pu-st-done' : 'pu-st-wait' ?>"><?= $x['read_at'] ? 'Przeczytany' : 'Nowy' ?></span></td>

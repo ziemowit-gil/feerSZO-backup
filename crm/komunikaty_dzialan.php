@@ -64,6 +64,7 @@ include __DIR__ . '/includes/header_crm.php';
 .ac-muted { color:#555; }
 .ac-st { display:inline-block; font-size:.8rem; font-weight:600; text-transform:uppercase; padding:.1rem .45rem; border:1px solid currentColor; }
 .ac-ok { color:#0F5132; } .ac-bad { color:#9B1C1C; } .ac-wait { color:#6B4B00; }
+.ac-rich { white-space:normal !important; } .ac-rich p { margin:0 0 1em; }
 .ac-body { white-space:pre-wrap; background:#F6F7F9; padding:.85rem 1rem; border:1px solid var(--crm-border, #e1e1e1); }
 .ac-filter { display:flex; flex-wrap:wrap; gap:.5rem; align-items:flex-end; }
 </style>
@@ -78,7 +79,7 @@ include __DIR__ . '/includes/header_crm.php';
       <dt class="col-sm-3">Wysłał(a)</dt><dd class="col-sm-9"><?= h($msg['author_name']) ?> · <?= h(date('d.m.Y H:i', strtotime($msg['created_at']))) ?></dd>
       <dt class="col-sm-3">Kanały</dt><dd class="col-sm-9">Portal beneficjenta<?= $msg['ch_email'] ? ', e-mail' : '' ?><?= $msg['ch_sms'] ? ', SMS' : '' ?></dd>
     </dl>
-    <div class="ac-body"><?= h($msg['body']) ?></div>
+    <div class="ac-body ac-rich"><?= action_comms_body_html((string)$msg['body']) ?></div>
     <?php if ($msg['ch_sms']): ?><p class="mt-3 mb-1 fw-semibold">Treść SMS-a</p><div class="ac-body"><?= h($msg['sms_text']) ?></div><?php endif; ?>
   </div>
   <div class="ac-panel">
@@ -126,8 +127,9 @@ include __DIR__ . '/includes/header_crm.php';
         <input class="form-control" id="acT" name="title" maxlength="200" required value="<?= h((string)($old['title'] ?? '')) ?>">
       </div>
       <div class="col-12">
-        <label class="form-label fw-semibold" for="acB">Treść</label>
-        <textarea class="form-control" id="acB" name="body" rows="8" maxlength="10000" required><?= h((string)($old['body'] ?? '')) ?></textarea>
+        <label class="form-label fw-semibold" id="acBL" for="acB">Treść</label>
+        <div id="acEd"></div>
+        <textarea class="form-control" id="acB" name="body" rows="8" aria-labelledby="acBL"><?= h((string)($old['body'] ?? '')) ?></textarea>
       </div>
       <div class="col-12">
         <fieldset><legend class="form-label fw-semibold fs-6">Dodatkowo wyślij</legend>
@@ -141,8 +143,24 @@ include __DIR__ . '/includes/header_crm.php';
         <p class="form-text" id="acSmsH">Do 480 znaków (3 części SMS). SMS wychodzi między 7:00 a 22:00, później czeka do rana.</p>
       </div>
     </div>
-    <button class="btn btn-primary mt-2" onclick="return confirm('Wysłać komunikat do uczestników wybranego działania?')"><i class="bi bi-send me-1" aria-hidden="true"></i>Wyślij komunikat</button>
+    <button class="btn btn-primary mt-2" id="acSend"><i class="bi bi-send me-1" aria-hidden="true"></i>Wyślij komunikat</button>
   </form>
+  <script>
+  (function () {
+    // Edytor WYSIWYG (CKEditor 5, modules/rich_editor — ładuje go nagłówek CRM); bez niego zostaje zwykłe pole tekstowe
+    var ta = document.getElementById('acB'), form = ta.form, ed = null;
+    if (window.RichEditor) {
+      ed = RichEditor.attach('#acEd', { label: 'Treść komunikatu', minHeight: '240px', placeholder: 'Treść komunikatu dla uczestników…', initial: ta.value });
+      ta.hidden = true;
+    }
+    form.addEventListener('submit', function (e) {
+      if (ed) ta.value = ed.getEmailHtml();
+      var text = ed ? ed.getText() : ta.value.trim();
+      if (!text) { e.preventDefault(); alert('Wpisz treść komunikatu.'); return; }
+      if (!confirm('Wysłać komunikat do uczestników wybranego działania?')) e.preventDefault();
+    });
+  })();
+  </script>
 
 <?php else:
   $list = action_comms_list($aid); ?>

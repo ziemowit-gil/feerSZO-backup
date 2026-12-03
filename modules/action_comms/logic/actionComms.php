@@ -11,6 +11,40 @@
  */
 
 
+/** Treść z edytora WYSIWYG: tylko formatowanie (bez atrybutów poza bezpiecznym href w linkach). */
+function action_comms_clean_html(string $html): string {
+    $html = preg_replace('#<(script|style|iframe|object|embed|form)\b[^>]*>.*?</\1>#is', '', $html);
+    $clean = strip_tags($html, '<p><br><strong><b><em><i><u><s><ul><ol><li><blockquote><a><h2><h3><h4><table><thead><tbody><tr><th><td>');
+    $clean = preg_replace_callback('#<([a-z0-9]+)\b([^>]*)>#i', function ($m) {
+        $tag = strtolower($m[1]);
+        if ($tag !== 'a') return '<' . $tag . '>';
+        if (preg_match('#href\s*=\s*("([^"]*)"|\'([^\']*)\')#i', $m[2], $hm)) {
+            $href = html_entity_decode($hm[2] !== '' ? $hm[2] : ($hm[3] ?? ''), ENT_QUOTES);
+            if (preg_match('#\A(https?://|mailto:|tel:)#i', trim($href))) return '<a href="' . htmlspecialchars(trim($href), ENT_QUOTES) . '" rel="noopener">';
+        }
+        return '<a>';
+    }, $clean);
+    return trim((string)$clean);
+}
+
+/** Czy treść komunikatu to HTML z edytora (starsze komunikaty były zwykłym tekstem). */
+function action_comms_is_html(string $body): bool {
+    return (bool)preg_match('#<\s*(p|br|ul|ol|li|h[2-4]|strong|em|a|table|blockquote)\b#i', $body);
+}
+
+/** Treść do wyświetlenia (portal, CRM, e-mail): HTML po oczyszczeniu albo tekst z podziałem linii. */
+function action_comms_body_html(string $body): string {
+    return action_comms_is_html($body) ? action_comms_clean_html($body) : nl2br(h($body));
+}
+
+/** Treść jako zwykły tekst (wersja tekstowa e-maila, zajawka). */
+function action_comms_body_text(string $body): string {
+    if (!action_comms_is_html($body)) return $body;
+    $body = action_comms_clean_html($body);
+    $t = preg_replace(['#<br\s*/?>#i', '#</(p|li|h[2-4]|tr|blockquote)>#i', '#<li>#i'], ["\n", "\n", '• '], $body);
+    return trim(preg_replace("/\n{3,}/", "\n\n", html_entity_decode(strip_tags($t), ENT_QUOTES, 'UTF-8')));
+}
+
 function action_comms_migrate(): void {
     static $done = false; if ($done) return; $done = true;
     if (function_exists('szo_schema_current') && szo_schema_current('action_comms_migrate', __FILE__)) return;
@@ -70,7 +104,7 @@ function action_comms_email_html(array $action, string $title, string $body, str
         . '<p>Dzień dobry' . ($name !== '' ? ' ' . h($name) : '') . ',</p>'
         . '<p>to komunikat dla uczestników działania <strong>' . h((string)$action['nazwa']) . '</strong>.</p>'
         . '<h2 style="font-size:20px;margin:16px 0 8px">' . h($title) . '</h2>'
-        . '<div>' . nl2br(h($body)) . '</div>'
+        . '<div>' . action_comms_body_html($body) . '</div>'
         . '<p style="margin-top:20px">Ten komunikat jest też w Portalu beneficjenta, w zakładce Sprawy i wiadomości: '
         . '<a href="' . h($link) . '" style="color:#0B4FCC">' . h($link) . '</a></p>'
         . '<p>Pozdrawiamy,<br>' . $org . '</p></div>';
@@ -87,8 +121,9 @@ function action_comms_send(array $in, array $user): array {
     if (!$action) return [0, 'Wybierz działanie.'];
     $title = trim((string)($in['title'] ?? ''));
     $body = trim(str_replace("\r\n", "\n", (string)($in['body'] ?? '')));
+    if (action_comms_is_html($body)) $body = action_comms_clean_html($body);
     if ($title === '' || mb_strlen($title) > 200) return [0, 'Wpisz tytuł komunikatu (do 200 znaków).'];
-    if ($body === '' || mb_strlen($body) > 10000) return [0, 'Wpisz treść komunikatu (do 10 000 znaków).'];
+    if (trim(action_comms_body_text($body)) === '' || mb_strlen($body) > 40000) return [0, 'Wpisz treść komunikatu.'];
     $rola = trim((string)($in['rola'] ?? ''));
     $chEmail = !empty($in['ch_email']); $chSms = !empty($in['ch_sms']);
     $sms = trim((string)($in['sms_text'] ?? ''));
@@ -120,10 +155,10 @@ function action_comms_send(array $in, array $user): array {
                 try {
                     $name = trim((string)$r['imie_nazwisko']);
                     $row['mail_queue_id'] = (int)mail_queue_add($em, $name, $title, action_comms_email_html($action, $title, $body, $name),
-                        "Komunikat dla uczestników działania „{$action['nazwa']}”\n\n{$title}\n\n{$body}\n\nPortal beneficjenta: " . crm_portal_url('sprawy.php?karta=komunikaty'),
+                        "Komunikat dla uczestników działania „{$action['nazwa']}”\n\n{$title}\n\n" . action_comms_body_text($body) . "\n\nPortal beneficjenta: " . crm_portal_url('sprawy.php?karta=komunikaty'),
                         'action_msg', $mid);
                     $row['email'] = $em; $row['email_status'] = 'wysłany'; $st['email_ok']++;
-                    $log((int)$r['id'], 'email', $title, $body, 'wysłana');
+                    $log((int)$r['id'], 'email', $title, action_comms_body_html($body), 'wysłana');
                 } catch (\Throwable $e) { $row['email_status'] = 'błąd'; $st['email_fail']++; }
             }
         }
