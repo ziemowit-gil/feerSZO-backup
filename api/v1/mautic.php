@@ -5,6 +5,7 @@
  *   POST /api/mautic/certificates/generate   (?op=certificates/generate)
  *   POST /api/mautic/tasks/create            (?op=tasks/create)
  *   GET  /api/mautic/certificate/<token>     (?op=certificate&token=…) — pobranie PDF
+ *   POST /api/mautic/webhook                 (?op=webhook) — webhook Mautica, includes/mautic_paths.php
  *
  * Logika i opis kontraktu: includes/mautic_api.php.
  */
@@ -44,6 +45,31 @@ if ($op === 'certificate') {
 }
 
 header('Content-Type: application/json; charset=utf-8');
+
+// Webhook Mautica (Ustawienia → Webhooki): otwarcia, kliknięcia, formularze, tagi → karta kontaktu w SZO.
+// Mautic podpisuje treść nagłówkiem Webhook-Signature = base64(HMAC-SHA256(treść, sekret webhooka)).
+if ($op === 'webhook') {
+    require_once dirname(__DIR__, 2) . '/includes/mautic_paths.php';
+    if ($method !== 'POST') { http_response_code(405); echo '{"message":"Użyj POST."}'; exit; }
+    $raw = (string)file_get_contents('php://input');
+    if (!mautic_webhook_verify($raw, (string)($_SERVER['HTTP_WEBHOOK_SIGNATURE'] ?? ''))) {
+        http_response_code(401);
+        echo json_encode(['message' => 'Niepoprawny podpis Webhook-Signature albo brak sekretu webhooka w SZO.'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    $payload = json_decode($raw, true);
+    if (!is_array($payload)) { http_response_code(400); echo '{"message":"Zły JSON."}'; exit; }
+    try {
+        $n = mautic_webhook_handle($payload);
+        echo json_encode(['ok' => true, 'saved' => $n]);
+    } catch (\Throwable $e) {
+        error_log('[mautic webhook] ' . $e->getMessage());
+        http_response_code(500);
+        echo '{"message":"Błąd zapisu."}';
+    }
+    exit;
+}
+
 if ($method !== 'POST') {
     http_response_code(405);
     echo json_encode(['message' => 'Użyj POST.'], JSON_UNESCAPED_UNICODE);

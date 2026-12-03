@@ -90,4 +90,36 @@ if (!isset($contact)) { http_response_code(400); exit; }
           <?php endif; ?>
         </div></div>
 
-      </div>
+              <!-- Ścieżki komunikacji (Mautic): otwarcia, kliknięcia, formularze, tagi -->
+        <?php
+          require_once dirname(__DIR__, 3) . '/includes/mautic_paths.php';
+          $_mtc_events = [];
+          try { $_mtc_events = mautic_events_for_contact((int)$id, 15); } catch (\Throwable $e) {}
+        ?>
+        <div class="cv-panel"><div class="cv-panel__body">
+          <div class="cv-shead">
+            <i class="bi bi-signpost-split cv-shead__icon" aria-hidden="true"></i>
+            <h2 class="cv-shead__title">Ścieżki komunikacji (Mautic)</h2>
+            <div class="cv-shead__aside">
+              <a href="<?= APP_URL ?>/crm/paths.php" class="cv-meta" style="text-decoration:none">Ścieżki</a>
+            </div>
+          </div>
+          <?php if (!$_mtc_events): ?>
+          <p class="cv-meta mb-0">Brak zdarzeń z Mautica dla tej osoby.</p>
+          <?php else: ?>
+          <ul class="list-unstyled mb-0" style="font-size:.86rem">
+            <?php foreach ($_mtc_events as $_ev): ?>
+            <li class="d-flex gap-2 py-1 border-bottom">
+              <i class="bi <?= h(MAUTIC_EVENT_ICONS[$_ev['kind']] ?? 'bi-dot') ?> mt-1" aria-hidden="true"></i>
+              <div class="flex-grow-1 overflow-hidden">
+                <div class="text-truncate"><?= h((string)$_ev['title']) ?></div>
+                <div class="cv-meta"><?= h(date('d.m.Y H:i', strtotime((string)$_ev['occurred_at']))) ?>
+                  <?php if (!empty($_ev['url'])): ?> · <span class="text-break"><?= h(mb_strimwidth((string)$_ev['url'], 0, 70, '…')) ?></span><?php endif; ?></div>
+              </div>
+            </li>
+            <?php endforeach; ?>
+          </ul>
+          <?php endif; ?>
+        </div></div>
+
+</div>

@@ -4,7 +4,7 @@ DirectoryIndex index.php
 RewriteEngine On
 
 # ── API dla wtyczki Mautica FeerCampaignBundle (includes/mautic_api.php) ─────
-RewriteRule ^api/mautic/(certificates/generate|tasks/create)/?$ /api/v1/mautic.php?op=$1 [QSA,L]
+RewriteRule ^api/mautic/(certificates/generate|tasks/create|webhook)/?$ /api/v1/mautic.php?op=$1 [QSA,L]
 RewriteRule ^api/mautic/certificate/([a-f0-9]{48})/?$ /api/v1/mautic.php?op=certificate&token=$1 [QSA,L]
 
 # ── Krótki adres mobilnego dialera: /mobilna → moduł crm/mobile ─────────────
