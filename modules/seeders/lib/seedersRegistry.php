@@ -98,6 +98,19 @@ function seedersRegistry(): array
                 ['id' => 'delete', 'label' => 'Usuń',   'kind' => 'danger',  'args' => ['delete'], 'use' => ['email']],
             ],
         ],
+        'portal_test' => [
+            'group' => 'Konta testowe', 'title' => 'Portal beneficjenta: uczestnik IS i uczestnik zwykłego działania', 'script' => 'seedPortalTest.php',
+            'desc'  => 'Dwa konta do testów Portalu beneficjenta. „Ola Kursantka (TEST)”: uczestniczka działania w ramach Instytucji Szkoleniowej z kontem panelu kursanta (login i hasło wypisane po założeniu; pierwsze logowanie kodem SMS na telefon testowy z ustawienia ti_test_phone) i krótkim szkoleniem testowym. „Adam Uczestnik (TEST)”: uczestnik zwykłego działania, loguje się adresem e-mail (link i kod przychodzą na podany adres). W obu działaniach jest komunikat testowy. „Załóż” nadaje kursantce nowe hasło; „Wyłącz” zostawia dane.',
+            'fields'  => [
+                'email_is' => ['label' => 'E-mail uczestniczki IS', 'type' => 'text', 'opt' => '--email-is', 'help' => 'puste = test.kursantka@example.org'],
+                'email_dz' => ['label' => 'E-mail uczestnika zwykłego działania', 'type' => 'text', 'opt' => '--email-dz', 'help' => 'na ten adres przyjdzie link i kod logowania; puste = adres przykładowy (wtedy tylko podgląd pracownika)'],
+            ],
+            'actions' => [
+                ['id' => 'status', 'label' => 'Stan',               'kind' => 'preview', 'args' => ['status']],
+                ['id' => 'create', 'label' => 'Załóż / odśwież',    'kind' => 'apply',   'args' => ['create'], 'use' => ['email_is', 'email_dz']],
+                ['id' => 'delete', 'label' => 'Wyłącz',             'kind' => 'danger',  'args' => ['delete']],
+            ],
+        ],
         'licencje_test' => [
             'group' => 'Konta testowe', 'title' => 'Uczestnik z licencjami (Claude, NordVPN, Office, usługi)', 'script' => 'seedLicencjeTest.php',
             'desc'  => '„Uczestnik Licencje (TEST)” z kontem w panelu (kursant wirtualny — bez e-maili i SMS-ów) do testów kursant.feer.org.pl/licencje: licencje Claude Team, NordVPN i program z kluczem, licencja na Office (AM7, przyznana), login do panelu licencji „l” + 8 cyfr (to samo hasło), przykładowe konto @edu.feer.org.pl (wpis w SZO), domena i hosting refakturowane przez FEER. Abonamentu nie włącza — robi się to w panelu. „Konto rzeczywiste” przełącza je na prawdziwe: SMS-y i e-maile wychodzą, przy pierwszym logowaniu podajesz własny e-mail i telefon, dokumenty idą do Fakturowni (faktura VAT z Helpdesku to prawdziwy dokument księgowy); abonamenty z symulacji są czyszczone. „Konto testowe (symulacja)” wraca. Hasło serwisowe: puste pole = stałe hasło zapisane w ustawieniach (losowane przy pierwszym „Załóż”, widoczne w „Stan”); wpisane = nowe hasło serwisowe.',

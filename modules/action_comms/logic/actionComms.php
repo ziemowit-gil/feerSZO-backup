@@ -73,7 +73,7 @@ function action_comms_actions(): array {
     try {
         return db_all("SELECT a.id, a.nazwa, a.status, a.data_od, a.data_do,
                               (SELECT COUNT(*) FROM crm_action_links l JOIN crm_contacts c ON c.id=l.contact_id WHERE l.action_id=a.id AND c.crm_active=1) AS n
-                       FROM actions a ORDER BY (a.status='zakonczone'), a.nazwa");
+                       FROM actions a ORDER BY (a.status IN ('zakończone','anulowane')), a.nazwa");
     } catch (\Throwable $e) { return []; }
 }
 
