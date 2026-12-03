@@ -2012,6 +2012,11 @@ require_once dirname(__DIR__, 2) . '/includes/dynRecord.php';
       <i class="bi bi-pencil-fill me-1" aria-hidden="true"></i>Edytuj dane
     </a>
     <?php endif; ?>
+    <?php if (!$_is_tech && (is_admin() || crm_can('settings', 'write'))): ?>
+    <button type="button" class="btn btn-sm btn-crm-outline" id="cvLayoutBtn" aria-expanded="false" title="Kolejność i widoczność zakładek i paneli dla wszystkich użytkowników">
+      <i class="bi bi-layout-text-window-reverse me-1" aria-hidden="true"></i>Układ karty
+    </button>
+    <?php endif; ?>
     <button type="button" class="btn btn-sm btn-crm-outline" onclick="openCommModal(<?= $id ?>,'email')">
       <i class="bi bi-envelope-fill me-1" aria-hidden="true"></i>Wyślij e-mail
     </button>
@@ -3344,4 +3349,12 @@ const ActivityUI = (function () {
   require_once dirname(__DIR__, 2) . '/includes/crm_sender.php'; ?>
 <script>window.CV_PANELS_CFG = <?= json_encode(['state' => json_decode(user_pref('cv_panels', '{}'), true) ?: new stdClass(), 'csrf' => csrf_token(), 'url' => APP_URL . '/crm/api/cv_panels.php'], JSON_HEX_TAG | JSON_HEX_AMP) ?>;</script>
 <script src="<?= APP_URL ?>/assets/js/crm-panels.js?v=1" defer></script>
+<?php if (!$_is_tech):
+  require_once dirname(__DIR__, 2) . '/includes/crm_card_layout.php';
+  $_cv_variant = crm_card_layout_variant($contact); ?>
+<script>window.CV_LAYOUT_CFG = <?= json_encode(['variant' => $_cv_variant, 'variantLabel' => CRM_CARD_VARIANTS[$_cv_variant],
+  'layout' => crm_card_layout_get($_cv_variant), 'canEdit' => crm_card_layout_can_edit(), 'csrf' => csrf_token(),
+  'url' => APP_URL . '/crm/api/card_layout.php'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?>;</script>
+<script src="<?= APP_URL ?>/assets/js/crm-card-layout.js?v=1" defer></script>
+<?php endif; ?>
 <?php include __DIR__ . '/../includes/footer_crm.php'; ?>

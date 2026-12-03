@@ -24,6 +24,7 @@ $_sn_groups = [
         ['Grupy pól',            '/crm/settings/field_groups.php',  'bi-layers',             'settings/field_groups'],
         ['Pola niestandardowe',  '/crm/settings/fields.php',        'bi-layout-text-sidebar-reverse', 'settings/fields.php'],
         ['Pola systemowe',       '/crm/settings/fields_system.php', 'bi-database-lock',      'settings/fields_system'],
+        ['Układ karty kontaktu', '/crm/settings/card_layout.php',   'bi-layout-text-window-reverse', 'settings/card_layout'],
     ]],
     ['Dostęp',               'bi-shield-lock', [
         ['Role CRM',             '/crm/settings/roles.php',         'bi-people-fill',        'settings/roles'],

@@ -868,3 +868,30 @@ a.cv-chip:hover i { color: var(--crm-primary-dark); }
 .cv-rel-hit:hover, .cv-rel-hit.is-on { background: var(--crm-primary-bg); color: var(--crm-primary); }
 .cv-rel-hit small { display: block; font-size: .72rem; color: var(--crm-text-light); }
 .cv-rel-none { padding: .4rem .6rem; font-size: .78rem; color: var(--crm-text-light); }
+
+/* ── Układ karty kontaktu (assets/js/crm-card-layout.js, 2026-12-03) ─────────────────────────── */
+@media (min-width: 992px) {
+  .cv-lay-2 { display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 1rem; align-items: start; columns: auto !important; }
+  .cv-lay-2 > :not(.cv-lay-col) { grid-column: 1 / -1; }
+}
+.tab-content > .cv-lay-2:not(.active) { display: none !important; }
+.cv-lay-col { min-width: 0; }
+.cv-lay-1 { columns: 1 !important; display: block; }
+.cv-lay-off { opacity: .5; outline: 2px dashed #9CA3AF; outline-offset: 2px; }
+.cvl-box { position: fixed; top: 0; right: 0; bottom: 0; width: min(430px, 100vw); z-index: 1060; background: #fff;
+  border-left: 1px solid #D1D5DB; box-shadow: -10px 0 30px rgba(0,0,0,.12); display: flex; flex-direction: column; }
+.cvl-body { overflow-y: auto; padding: 1rem; flex: 1; }
+.cvl-foot { display: flex; gap: .5rem; padding: .75rem 1rem; border-top: 1px solid #E5E7EB; background: #F9FAFB; }
+.cvl-head p { color: #374151; }
+.cvl-tab { border: 1px solid #E5E7EB; border-radius: 8px; padding: .4rem .5rem; margin-bottom: .45rem; background: #fff; }
+.cvl-row, .cvl-panel { display: flex; align-items: center; gap: .3rem; }
+.cvl-row .btn, .cvl-panel .btn { padding: .05rem .35rem; font-size: .75rem; }
+.cvl-mode { margin: .35rem 0 .25rem 1.4rem; }
+.cvl-panels { margin: 0 0 0 1.4rem; }
+.cvl-panel { padding: .2rem .3rem; border-bottom: 1px solid #F3F4F6; }
+.cvl-panel:last-child { border-bottom: 0; }
+.cvl-grip { cursor: grab; color: #4B5563; }
+.cvl-box .is-drag { opacity: .4; }
+.cvl-box .cvl-col { font-size: .75rem; padding-top: 0; padding-bottom: 0; }
+body.cvl-editing .content-wrapper, body.cvl-editing main { margin-right: min(430px, 100vw); }
+#cvTabs .cv-lay-off { opacity: .5; }
