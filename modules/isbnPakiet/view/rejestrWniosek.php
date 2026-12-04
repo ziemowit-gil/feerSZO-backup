@@ -1,7 +1,7 @@
 <?php
 /**
  * modules/isbnPakiet/view/rejestrWniosek.php — karta wniosku w Rejestrze (Fundacja): numery, zmiana statusu, historia, wiadomości.
- * Zmienne: $w, $history, $messages, $flash.
+ * Zmienne: $w, $history, $messages, $flash, $justClosed (sprawa właśnie zakończona → przypomnienie o wydruku notatki).
  */
 $PAGE_TITLE = 'Wniosek ' . $w['nr'];
 include dirname(__DIR__, 3) . '/includes/header.php';
@@ -15,6 +15,14 @@ $next = IsbnCase::FLOW[$st] ?? [];
   <h1 class="h3 mb-1">Wniosek <span class="font-monospace"><?= h($w['nr']) ?></span> <?= IsbnCase::badge($st) ?></h1>
   <p class="text-secondary mb-3"><?= h($w['autor']) ?><?= $w['tytul'] !== '' ? ' · „' . h($w['tytul']) . '”' : '' ?></p>
   <?php if ($flash): ?><div class="alert alert-<?= h($flash[0]) ?>" role="<?= $flash[0] === 'danger' ? 'alert' : 'status' ?>"><?= h($flash[1]) ?></div><?php endif; ?>
+  <?php $noteUrl = route('isbn.case.note', ['id' => (int)$w['id']]); ?>
+  <?php if (IsbnNotatka::available($w)): ?>
+    <div class="alert alert-<?= !empty($justClosed) ? 'warning' : 'light border' ?> d-flex flex-wrap align-items-center gap-2" role="<?= !empty($justClosed) ? 'status' : 'note' ?>">
+      <i class="bi bi-printer fs-5" aria-hidden="true"></i>
+      <span class="me-auto"><?= !empty($justClosed) ? '<b>Sprawa zakończona.</b> Wydrukuj notatkę do akt i dołącz ją do wersji papierowej.' : 'Notatka do akt (do wersji papierowej)' ?></span>
+      <a class="btn btn-<?= !empty($justClosed) ? 'primary' : 'outline-primary' ?> btn-sm" href="<?= h($noteUrl) ?>" target="_blank" rel="noopener" id="isbnNoteBtn">Drukuj notatkę<span class="visually-hidden"> (PDF, nowa karta)</span></a>
+    </div>
+  <?php endif; ?>
 
   <div class="row g-3">
     <div class="col-lg-5">

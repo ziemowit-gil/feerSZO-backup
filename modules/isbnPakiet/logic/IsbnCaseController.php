@@ -9,6 +9,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__) . '/lib/IsbnCase.php';
 require_once __DIR__ . '/IsbnController.php';
 require_once dirname(__DIR__) . '/lib/IsbnUpz.php';
+require_once dirname(__DIR__) . '/lib/IsbnNotatka.php';
 
 final class IsbnCaseController
 {
@@ -29,7 +30,8 @@ final class IsbnCaseController
         if (!$w) { http_response_code(404); return Router::view(self::VIEW . 'rejestr.php', ['rows' => [], 'counts' => IsbnCase::counts(), 'status' => '', 'q' => '', 'flash' => ['danger', 'Nie ma takiego wniosku.']]); }
         IsbnCase::markRead($id);
         $flash = $_SESSION['isbn_flash'] ?? null; unset($_SESSION['isbn_flash']);
-        return Router::view(self::VIEW . 'rejestrWniosek.php', ['w' => $w, 'history' => IsbnCase::history($id), 'messages' => IsbnCase::messages($id), 'flash' => $flash]);
+        $justClosed = (int)($_SESSION['isbn_note'] ?? 0) === $id; unset($_SESSION['isbn_note']);
+        return Router::view(self::VIEW . 'rejestrWniosek.php', ['justClosed' => $justClosed, 'w' => $w, 'history' => IsbnCase::history($id), 'messages' => IsbnCase::messages($id), 'flash' => $flash]);
     }
 
     public function upz(int $id): ?string
@@ -39,11 +41,21 @@ final class IsbnCaseController
         return IsbnUpz::send($w);
     }
 
+    /** Notatka do akt po zakończeniu sprawy (PDF do druku). */
+    public function notatka(int $id): ?string
+    {
+        $w = IsbnCase::get($id);
+        if (!$w) { http_response_code(404); return 'Nie ma takiego wniosku.'; }
+        return IsbnNotatka::send($w);
+    }
+
     public function status(int $id): ?string
     {
         try {
-            IsbnCase::setStatus($id, (string)($_POST['status'] ?? ''), (string)($_POST['uwaga'] ?? ''), (string)($_POST['isbn'] ?? ''), (int)(current_user()['id'] ?? 0));
+            $to = (string)($_POST['status'] ?? '');
+            IsbnCase::setStatus($id, $to, (string)($_POST['uwaga'] ?? ''), (string)($_POST['isbn'] ?? ''), (int)(current_user()['id'] ?? 0));
             $_SESSION['isbn_flash'] = ['success', 'Zmieniono status. Wnioskodawca dostał powiadomienie e-mailem.'];
+            if (in_array($to, IsbnNotatka::FINAL, true)) $_SESSION['isbn_note'] = $id;   // po zakończeniu: przypomnienie o wydruku notatki
         } catch (\Throwable $e) { $_SESSION['isbn_flash'] = ['danger', $e->getMessage()]; }
         header('Location: ' . route('isbn.case', ['id' => $id]) . '#status', true, 303);
         return null;

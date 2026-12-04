@@ -10,6 +10,7 @@
  *   GET  /isbn/wniosek/{token}/upz      — UPZ (potwierdzenie złożenia) wnioskodawcy; /isbn/rejestr/{id}/upz — to samo dla Fundacji;
  *   GET  /isbn/moje                     — „Moje wnioski” (zalogowani);
  *   GET  /isbn/rejestr[/{id}]           — Rejestr wniosków o wsparcie działalności wydawniczej (Fundacja, rola admin),
+ *   GET  /isbn/rejestr/{id}/notatka     — notatka do akt po zakończeniu sprawy (PDF do druku, do wersji papierowej);
  *   POST /isbn/rejestr/{id}/status|wiadomosc — zmiana statusu i wiadomość do wnioskodawcy.
  * CSRF dla POST sprawdza Router (także sesja anonimowa).
  */
@@ -35,6 +36,7 @@ $r->group(['auth', 'role:admin'], function (Router $r) {
     $r->get('/isbn/rejestr',                 [IsbnCaseController::class, 'index'])->name('isbn.reg');
     $r->get('/isbn/rejestr/{id}',            [IsbnCaseController::class, 'show'])->name('isbn.case');
     $r->get('/isbn/rejestr/{id}/upz',        [IsbnCaseController::class, 'upz'])->name('isbn.case.upz');
+    $r->get('/isbn/rejestr/{id}/notatka',    [IsbnCaseController::class, 'notatka'])->name('isbn.case.note');
     $r->post('/isbn/rejestr/{id}/status',    [IsbnCaseController::class, 'status'])->name('isbn.case.status');
     $r->post('/isbn/rejestr/{id}/wiadomosc', [IsbnCaseController::class, 'message'])->name('isbn.case.msg');
 });
