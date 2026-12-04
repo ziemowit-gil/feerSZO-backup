@@ -35,7 +35,7 @@ $flash = $flash ?? null;
     <div class="table-responsive">
       <table class="table table-hover align-middle">
         <caption class="visually-hidden">Wnioski o ISBN</caption>
-        <thead><tr><th scope="col">Nr w rejestrze</th><th scope="col">KRO</th><th scope="col">EZD</th><th scope="col">Autor</th><th scope="col">Tytuł</th><th scope="col">Złożono</th><th scope="col">Status</th></tr></thead>
+        <thead><tr><th scope="col">Nr w rejestrze</th><th scope="col">KRO</th><th scope="col">EZD</th><th scope="col">Autor</th><th scope="col">Tytuł</th><th scope="col">Złożono</th><th scope="col">Status</th><th scope="col"><span class="visually-hidden">Notatka do akt</span></th></tr></thead>
         <tbody>
           <?php foreach ($rows as $w): ?>
             <tr>
@@ -47,6 +47,7 @@ $flash = $flash ?? null;
               <td><?= h($w['tytul']) ?></td>
               <td><?= h($fmt($w['created_at'])) ?></td>
               <td><?= IsbnCase::badge((string)$w['status']) ?></td>
+              <td class="text-end"><?php if (IsbnNotatka::available($w)): ?><a class="btn btn-outline-primary btn-sm text-nowrap" href="<?= h(route('isbn.case.note', ['id' => (int)$w['id']])) ?>" target="_blank" rel="noopener"><i class="bi bi-printer" aria-hidden="true"></i> Notatka<span class="visually-hidden"> do akt wniosku <?= h($w['nr']) ?> (PDF, nowa karta)</span></a><?php endif; ?></td>
             </tr>
           <?php endforeach; ?>
         </tbody>
