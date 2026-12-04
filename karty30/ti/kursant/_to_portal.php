@@ -5,7 +5,7 @@
  * swoje odpowiedniki. Zostają w starym panelu:
  *   - podgląd „zaloguj jako” (kierownik, prowadzący, administrator: $student['imp']),
  *   - kursant bez kartoteki w CRM albo bez dostępu do portalu (inaczej nie miałby gdzie wejść),
- *   - testy i egzaminy, ustawienia konta, regulaminy i zgłoszenie problemu otwierają się w ramce portalu
+ *   - testy i egzaminy, ustawienia konta, regulaminy, zgłoszenie problemu i Mój dysk otwierają się w ramce portalu
  *     (uczestnik/panel.php?tab=…, tryb KUR_EMBED); pozostałe zakładki bez odpowiednika (zapisy, vLab, PFRON…) działają po staremu.
  */
 function kursant_portal_target(string $tab): ?string {
@@ -18,7 +18,7 @@ function kursant_portal_target(string $tab): ?string {
         'poczta' => 'claude.php', 'dokumenty' => 'dokumenty.php?karta=teczka',
     ];
     // Zakładki bez własnej wersji w portalu: osadzone w ramce portalu (uczestnik/panel.php)
-    foreach (['egzaminy', 'testy', 'ustawienia', 'regulaminy', 'problem'] as $t) $map[$t] ??= 'panel.php?tab=' . $t;
+    foreach (['egzaminy', 'testy', 'ustawienia', 'regulaminy', 'problem', 'dysk'] as $t) $map[$t] ??= 'panel.php?tab=' . $t;
     return $map[$tab] ?? null;
 }
 

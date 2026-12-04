@@ -4757,18 +4757,10 @@ document.addEventListener('DOMContentLoaded', function() {
 
   <h1 class="h5 fw-bold mb-1"><i class="bi bi-hdd-network text-primary me-1" aria-hidden="true"></i>Mój dysk</h1>
   <p class="text-body-secondary small mb-3">
-    Własne miejsce na pliki w chmurze ownCloud — materiały, kopie notatek, projekty.
-    To nie jest to samo co zakładka „Dydaktyka / eLearning" — tam oddajesz zadania domowe prowadzącemu.
+    Twoje miejsce na pliki w chmurze FEER dla kursantów (ownCloud): materiały, notatki, projekty.
+    Zadania domowe oddajesz osobno, w zakładce z zadaniami.
   </p>
 
-  <div class="alert alert-info alert-dismissible fade show" role="alert" style="max-width:720px">
-    <i class="bi bi-megaphone me-1" aria-hidden="true"></i>
-    <strong>Nowość:</strong> jeśli zapomniałeś/-aś hasła albo chcesz zacząć od zera, możesz
-    teraz samodzielnie odtworzyć swoje konto przyciskiem „Utwórz konto od nowa” poniżej
-    (usuwa stare pliki i zakłada nowe, puste konto). Zobacz też instrukcję obsługi w
-    sekcji pomocy niżej.
-    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Zamknij"></button>
-  </div>
 
   <?php if ($oc_msg): ?>
   <div class="alert alert-<?= $oc_msg[0]==='ok'?'success':'danger' ?> alert-dismissible fade show" role="alert">
@@ -4798,15 +4790,15 @@ document.addEventListener('DOMContentLoaded', function() {
   <?php elseif (!$oc_has_account): ?>
   <div class="card" style="max-width:460px">
     <div class="card-body">
-      <h2 class="h6 fw-bold mb-2">Nie masz jeszcze konta</h2>
-      <p class="small text-body-secondary">
-        Utworzymy konto ownCloud z limitem <?= (int)owncloud_setting('student_quota_mb', '2048') ?> MB.
-        Login i hasło zobaczysz od razu po utworzeniu — zapisz je w bezpiecznym miejscu.
+      <h2 class="h6 fw-bold mb-2">Aktywuj swoje konto w chmurze</h2>
+      <p class="small">
+        Założymy Ci konto z miejscem na <?= (int)owncloud_setting('student_quota_mb', '2048') ?> MB.
+        Login i hasło zobaczysz od razu, dostaniesz je też e-mailem. Zapisz je w bezpiecznym miejscu.
       </p>
       <form method="post">
         <input type="hidden" name="_token" value="<?= h($vlab_token) ?>">
         <input type="hidden" name="_op"    value="owncloud_create">
-        <button type="submit" class="btn btn-primary"><i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Utwórz konto</button>
+        <button type="submit" class="btn btn-primary"><i class="bi bi-cloud-plus me-1" aria-hidden="true"></i>Aktywuj konto w chmurze</button>
       </form>
     </div>
   </div>
@@ -4822,7 +4814,7 @@ document.addEventListener('DOMContentLoaded', function() {
       </dl>
       <div class="d-flex flex-wrap gap-2">
         <a href="<?= h(rtrim(owncloud_setting('url'), '/')) ?>" target="_blank" rel="noopener" class="btn btn-outline-primary">
-          <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>Otwórz ownCloud
+          <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>Otwórz chmurę<span class="visually-hidden"> (otwiera się w nowej karcie)</span>
         </a>
         <form method="post" onsubmit="return confirm('Zresetować hasło? Stare hasło stanie się nieprawidłowe.');">
           <input type="hidden" name="_token" value="<?= h($vlab_token) ?>">

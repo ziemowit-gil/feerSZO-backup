@@ -88,6 +88,11 @@ function portal_page_start(string $title, ?array $contact = null): void {
             }
             // Zakładki starego panelu kursanta bez własnej wersji w portalu, osadzone w ramce portalu (uczestnik/panel.php)
             $nav['Mój kurs'][] = ['panel.php?tab=egzaminy', 'Testy i egzaminy', 'bi-card-checklist'];
+            // Mój dysk: chmura ownCloud dla kursantów (aktywacja konta w zakładce) — tylko gdy administrator ją skonfigurował
+            try {
+                require_once dirname(__DIR__) . '/includes/owncloud.php';
+                if (owncloud_enabled() && owncloud_admin_configured()) $nav['Mój kurs'][] = ['panel.php?tab=dysk', 'Mój dysk w chmurze', 'bi-cloud'];
+            } catch (\Throwable $e) {}
             $_panelMore = [['panel.php?tab=ustawienia', 'Ustawienia konta kursanta', 'bi-gear'],
                 ['panel.php?tab=regulaminy', 'Regulaminy', 'bi-file-earmark-text'], ['panel.php?tab=problem', 'Zgłoś problem', 'bi-life-preserver']];
         }

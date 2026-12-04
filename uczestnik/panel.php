@@ -1,7 +1,8 @@
 <?php
 /**
  * uczestnik/panel.php?tab=… — zakładki panelu kursanta, których portal nie ma we własnej wersji (2026-12-04):
- * testy i egzaminy, ustawienia konta kursanta, regulaminy, zgłoszenie problemu. Kolejne zakładki: dopisz do PORTAL_PANEL_TABS,
+ * testy i egzaminy, ustawienia konta kursanta, regulaminy, zgłoszenie problemu, Mój dysk (chmura ownCloud dla kursantów:
+ * aktywacja konta, reset hasła). Kolejne zakładki: dopisz do PORTAL_PANEL_TABS,
  * do kursant_portal_target (karty30/ti/kursant/_to_portal.php) i do menu w uczestnik/_boot.php.
  *
  * Działa tak: portal rysuje swoją ramkę (menu, nagłówek), loguje osobę w sesji panelu kursanta (k30_student, to samo
@@ -19,6 +20,7 @@ require_once $root . '/karty30/ti/kursant/_to_portal.php';
 const PORTAL_PANEL_TABS = [
     'egzaminy' => 'Testy i egzaminy', 'testy' => 'Testy (starsze)',
     'ustawienia' => 'Ustawienia konta kursanta', 'regulaminy' => 'Regulaminy', 'problem' => 'Zgłoś problem',
+    'dysk' => 'Mój dysk w chmurze',
 ];
 
 $tab = (string)($_GET['tab'] ?? '');

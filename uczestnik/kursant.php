@@ -357,6 +357,15 @@ if ($w === 'start'): ?>
   <ul class="pu-tiles">
     <li><a class="pu-tile" href="<?= h($self('lekcje')) ?>"><i class="bi bi-calendar2-x" aria-hidden="true"></i><span><strong>Odwołaj lub przesuń zajęcia</strong><small>Prośba trafi do prowadzącego.</small></span></a></li>
     <li><a class="pu-tile" href="<?= h($self('materialy')) ?>"><i class="bi bi-folder2-open" aria-hidden="true"></i><span><strong>Materiały</strong><small>Pliki i linki od prowadzących.</small></span></a></li>
+    <?php // Dysk w chmurze dla kursantów (ownCloud): aktywacja i dostęp w zakładce panel.php?tab=dysk
+    $_ocAcc = null; foreach ($accounts as $_a) if ((int)$_a['client_id'] === $kid) { $_ocAcc = $_a; break; }
+    try { require_once dirname(__DIR__) . '/includes/owncloud.php'; $_ocOn = $_ocAcc && owncloud_enabled() && owncloud_admin_configured(); } catch (\Throwable $e) { $_ocOn = false; }
+    if ($_ocOn): $_ocUser = (string)(db_one("SELECT owncloud_username FROM k30_ti_student_accounts WHERE id=?", [(int)$_ocAcc['id']])['owncloud_username'] ?? ''); ?>
+    <li><a class="pu-tile" href="<?= h(crm_portal_url('panel.php?tab=dysk&a=' . (int)$_ocAcc['id'])) ?>"><i class="bi bi-cloud<?= $_ocUser === '' ? '-plus' : '' ?>" aria-hidden="true"></i><span>
+      <?php if ($_ocUser === ''): ?><strong>Aktywuj dysk w chmurze</strong><small>Miejsce na Twoje pliki. Konto założysz jednym przyciskiem.</small>
+      <?php else: ?><strong>Mój dysk w chmurze</strong><small>Login: <?= h($_ocUser) ?>. Tu zresetujesz też hasło.</small><?php endif; ?>
+    </span></a></li>
+    <?php endif; ?>
   </ul>
   </section>
 
