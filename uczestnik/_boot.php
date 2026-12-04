@@ -93,6 +93,8 @@ function portal_page_start(string $title, ?array $contact = null): void {
                 require_once dirname(__DIR__) . '/includes/owncloud.php';
                 if (owncloud_enabled() && owncloud_admin_configured()) $nav['Mój kurs'][] = ['panel.php?tab=dysk', 'Mój dysk w chmurze', 'bi-cloud'];
             } catch (\Throwable $e) {}
+            // Konto kursanta: sprawy instytucji szkoleniowej zebrane pod kursem, zamiast rozrzucenia po „Ty” i „Więcej” (2026-12-04, „uporządkuj menu”)
+            $nav['Konto kursanta'] = [['upowaznieni.php', 'Upoważnione osoby', 'bi-person-check']];
             $_panelMore = [['panel.php?tab=ustawienia', 'Ustawienia konta kursanta', 'bi-gear'],
                 ['panel.php?tab=regulaminy', 'Regulaminy', 'bi-file-earmark-text'], ['panel.php?tab=problem', 'Zgłoś problem', 'bi-life-preserver']];
         }
@@ -101,14 +103,16 @@ function portal_page_start(string $title, ?array $contact = null): void {
             if ($k === 'darowizny' && !db_one("SELECT 1 FROM donations WHERE contact_id=? AND deleted_at IS NULL LIMIT 1", [(int)$contact['id']])) continue;
             $nav[$g][] = [$k . '.php', $short[$k], CRM_PORTAL_SECTIONS[$k][1]];
         }
-        // Upoważnione osoby z Ewidencji TI (uczestnik/upowaznieni.php): gdy osoba ma konto kursanta
-        if (crm_portal_section_on('kursant') && crm_portal_client_ids($contact) && crm_portal_student_accounts((int)$contact['id'])) $nav['Ty'][] = ['upowaznieni.php', 'Upoważnione osoby', 'bi-person-check'];
-        // Poczta kursanta i Claude (stud-cloude, uczestnik/_stud.php): tylko gdy osoba ma konto @stud
+        // Poczta kursanta i Claude (stud-cloude, uczestnik/_stud.php): tylko gdy osoba ma konto @stud — w grupie Konto kursanta
         try {
             require_once __DIR__ . '/_stud.php';
-            if (portal_stud_account($contact)) $nav['Ty'][] = ['claude.php', 'Poczta kursanta i Claude', 'bi-envelope-at'];
+            if (portal_stud_account($contact)) $nav['Konto kursanta'][] = ['claude.php', 'Poczta kursanta i Claude', 'bi-envelope-at'];
         } catch (\Throwable $e) {}
-        if (!empty($_panelMore)) foreach ($_panelMore as $_pm) $nav['Więcej'][] = $_pm;
+        // Ustawienia konta kursanta, Regulaminy, Zgłoś problem (zakładki starego panelu) też w Koncie kursanta
+        if (!empty($_panelMore)) foreach ($_panelMore as $_pm) $nav['Konto kursanta'][] = $_pm;
+        // Kolejność: Start, Mój kurs, Konto kursanta, potem sprawy z Fundacją (Ty, Twój udział, Więcej)
+        $order = ['', 'Mój kurs', 'Konto kursanta'];
+        $nav = array_merge(array_intersect_key(array_fill_keys($order, null), $nav), $nav);
     }
     $cur = basename($_SERVER['SCRIPT_NAME'] ?? '');
     // Pozycja z parametrem (kursant.php?w=lekcje) jest bieżąca, gdy zgadza się też ?w=; bez ?w= — strona startowa skryptu
