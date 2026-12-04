@@ -28,7 +28,8 @@ $disp = $file['display_name'] ?: $file['original_name'];
 $mime = $file['mime_type'] ?: 'application/octet-stream';
 
 header('Content-Type: ' . $mime);
-header('Content-Disposition: inline; filename="' . rawurlencode($disp) . '"');
+// ?dl=1 — pobranie zamiast podglądu (zakładka „Dokumenty” w kartotece, 2026-12-04)
+header('Content-Disposition: ' . (!empty($_GET['dl']) ? 'attachment' : 'inline') . "; filename*=UTF-8''" . rawurlencode($disp));
 header('Content-Length: ' . filesize($path));
 header('Cache-Control: private, max-age=3600');
 readfile($path);

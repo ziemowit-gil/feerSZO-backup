@@ -2310,6 +2310,7 @@ $case_status_cfg = crm_case_statuses();
       <?php if ($_cv_ewid_accs): ?><?= $_tab('ewidencja', 'bi-person-vcard', 'Ewidencja IS') ?><?php endif; ?>
       <?= $_tab('activity', 'bi-activity', 'Aktywność', !$_cv_default_ti, count($contact['notes']) ?: null) ?>
       <?= $_tab('cases', 'bi-briefcase', 'Sprawy i oferty', false, $_n_cases_offers) ?>
+      <?= $_tab('docs', 'bi-folder2-open', 'Dokumenty') ?>
       <?php if ($_contracts || $_can_link): ?><?= $_tab('contracts', 'bi-file-earmark-text', 'Umowy', false, $_contracts ? count($_contracts) : null) ?><?php endif; ?>
       <?php if (!empty(CRM_CONTACT_TYPES[$contact['type']]['org_like'])): ?><?= $_tab('persons', 'bi-people-fill', 'Osoby kontaktowe', false, !empty($contact['persons']) ? count($contact['persons']) : null) ?><?php endif; ?>
       <?= $_tab('engage', 'bi-people', 'Zaangażowanie') ?>
@@ -2476,6 +2477,7 @@ $case_status_cfg = crm_case_statuses();
       <?php endif; ?>
 
       <?php $CV_MERGE_OFFERS = true; include dirname(__DIR__) . '/includes/cv/tab_cases.php'; ?>
+      <?php include dirname(__DIR__) . '/includes/cv/tab_docs.php'; ?>
       <?php include dirname(__DIR__) . '/includes/cv/tab_data.php'; ?>
 
       <?php include dirname(__DIR__) . '/includes/cv/tab_engage.php'; ?>
