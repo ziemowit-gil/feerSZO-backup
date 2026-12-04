@@ -909,6 +909,12 @@ if ($_crm_can_write)
             ]],
         ]];
 
+// Na samym końcu menu: odpinanie połączeń poczty i kalendarza CalDAV (crm/settings/connections.php, polecenie 2026-12-04)
+if ($_crm_can_write && crm_can('settings', 'write'))
+    $_crm_nav[array_key_last($_crm_nav)]['groups'][] = ['label'=>'Połączenia', 'items'=>[
+        ['label'=>'Połączenia poczty i kalendarza', 'path'=>'/crm/settings/connections.php', 'icon'=>'bi-plug-fill'],
+    ]];
+
 /** Jedna pozycja rozwijanego menu. */
 $_crm_item = function (array $it) {
     $cls = 'dropdown-item' . (!empty($it['cls']) ? ' ' . $it['cls'] : '') . (str_contains($_SERVER['REQUEST_URI'] ?? '', preg_replace('/\?.*/', '', $it['path'])) ? ' active' : '');
