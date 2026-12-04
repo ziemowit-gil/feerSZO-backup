@@ -30,6 +30,7 @@ $_sn_groups = [
         ['Role CRM',             '/crm/settings/roles.php',         'bi-people-fill',        'settings/roles'],
         ['Uprawnienia (role, pola)', '/crm/settings/permissions.php', 'bi-shield-lock',      'settings/permissions'],
         ['Opiekunowie (automat)', '/crm/settings/owner_rules.php',  'bi-person-gear',        'settings/owner_rules'],
+        ['Uzasadnienia wejść',   '/crm/settings/access_reasons.php', 'bi-shield-exclamation', 'settings/access_reasons'],
     ]],
     ['Zgody i wysyłki',      'bi-shield-check', [
         ['Cele zgód',            '/crm/settings/consents.php',      'bi-shield-check',       'settings/consents'],

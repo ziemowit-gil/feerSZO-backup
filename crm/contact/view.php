@@ -42,6 +42,25 @@ if (!$contact) {
 
 $PAGE_TITLE = 'CRM — ' . $contact['imie_nazwisko'];
 
+// ── Uzasadnienie wejścia (modules/crmAccessLog): bez ważnego celu kartoteka się nie otwiera ──
+// Sekcje AJAX (?_section=, POST XHR) wołane są z już otwartej karty — nie pytają drugi raz.
+require_once dirname(dirname(__DIR__)) . '/modules/crmAccessLog/logic/crmAccessLog.php';
+crmAccessMigrate();
+$gateError = null; $gateOld = [];
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['_action'] ?? '') === 'access_reason') {
+    csrf_check();
+    $gateOld = ['reason_id' => (int)($_POST['reason_id'] ?? 0), 'reason_text' => (string)($_POST['reason_text'] ?? '')];
+    $r = crmAccessRecord($id, $gateOld['reason_id'], $gateOld['reason_text']);
+    if ($r['ok']) { header('Location: ' . APP_URL . '/crm/contact/view.php?id=' . $id); exit; }
+    $gateError = $r['error'];
+}
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && !isset($_GET['_section']) && !crmAccessValid($id, true)) $gateError ??= '';
+if ($gateError !== null) {
+    $gateError = $gateError !== '' ? $gateError : null;
+    include dirname(dirname(__DIR__)) . '/modules/crmAccessLog/view/gate.php';
+    exit;
+}
+
 // ── Funkcje ładowania danych pomocniczych ─────────────────────────────────────
 function _cv_load_activities(int $id): array {
     return db_all(
