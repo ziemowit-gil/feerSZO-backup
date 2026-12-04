@@ -7,7 +7,8 @@ declare(strict_types=1);
  * LogtoOidc::redirectUri() składa adres z hosta żądania (APP_URL), więc logowanie z aliasu (np. ezd.feer.org.pl)
  * wymaga, żeby Logto znało także https://{alias}/sso/powrot. Bez tego Logto zwraca „invalid_redirect_uri”.
  * Ten plik porównuje adresy z Management API (GET /api/applications/{id}) i dopisuje brakujące (PATCH).
- * Nigdy niczego nie usuwa. Lista hostów: host_aliases() w includes/hostAliases.php + host z APP_URL.
+ * Nigdy niczego nie usuwa. Lista hostów: host z APP_URL, host_aliases() w includes/hostAliases.php i hosty paneli TI
+ * (tiHosts(): ti./kursant. domeny albo ustawienie sso_ti_hosts).
  */
 require_once __DIR__ . '/SsoConfig.php';
 require_once __DIR__ . '/LogtoApi.php';
@@ -24,7 +25,26 @@ final class LogtoRedirects
         // Bez localhost: z CLI APP_URL to http://localhost, a takiego adresu powrotu nie chcemy w Logto (2026-11-15).
         if ($main !== '' && !in_array($main, ['localhost', '127.0.0.1'], true)) $hosts[] = $main;
         foreach (host_alias_serving_hosts() as $h) $hosts[] = $h;
+        // Hosty paneli TI (ti*. i kurs*., .htaccess): przycisk logowania jednokrotnego jest też na ich stronie logowania
+        // (dydaktyk/sso_enter.php), a adres powrotu idzie z ich hosta, np. https://kursant.feer.org.pl/sso/powrot (2026-12-04).
+        foreach (self::tiHosts($main) as $h) $hosts[] = $h;
         return array_values(array_unique($hosts));
+    }
+
+    /**
+     * Hosty paneli TI: ustawienie sso_ti_hosts (lista po przecinku), domyślnie ti.{domena} i kursant.{domena},
+     * gdzie domena to host z APP_URL bez pierwszego członu (szo.feer.org.pl → feer.org.pl).
+     * @return list<string>
+     */
+    public static function tiHosts(string $main): array
+    {
+        $set = trim(SsoConfig::get('sso_ti_hosts'));
+        if ($set !== '') return array_values(array_filter(array_map(fn($h) => strtolower(trim($h)), explode(',', $set)),
+            fn($h) => preg_match('/\A[a-z0-9.-]+\.[a-z]{2,}\z/', $h) === 1));
+        $parts = explode('.', $main);
+        if (count($parts) < 3) return [];
+        $domain = implode('.', array_slice($parts, 1));
+        return ['ti.' . $domain, 'kursant.' . $domain];
     }
 
     /** @return array{redirect:string, logout:string} */
