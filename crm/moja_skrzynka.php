@@ -149,8 +149,9 @@ include __DIR__ . '/includes/header_crm.php';
 <h2 class="h6 fw-semibold mt-4 mb-2"><i class="bi bi-arrow-repeat me-2" aria-hidden="true"></i>Kontakty i wydarzenia CRM w chmurze</h2>
 <div class="card shadow-sm" style="max-width:640px"><div class="card-body">
   <p class="small mb-2">CRM zapisuje w Twojej chmurze <?= h($cloudHost) ?> książkę adresową <strong>„<?= h(CrmCloudSync::AB_NAME) ?>”</strong> (aktywne kontakty CRM)
-    i kalendarz <strong>„<?= h(CrmCloudSync::CAL_NAME) ?>”</strong> (Twoje wydarzenia z CRM). Zobaczysz je w poczcie poczta.feer.org.pl, w telefonie
-    i w programach połączonych z chmurą. Zmieniaj je w CRM: ręczne zmiany w chmurze nadpisze następna synchronizacja.</p>
+    oraz Twoje wydarzenia z CRM w kalendarzu <strong>„<?= h(CrmCloudSync::CALENDARS[CrmCloudSync::calendarUri()][0]) ?>”</strong>.
+    Kalendarz zobaczysz w poczcie dPoczta (gdy kalendarz z chmury jest tam podpięty na stronie „Kalendarz i kontakty z chmury”), w telefonie i w programach połączonych z chmurą.
+    Książkę adresową zobaczysz w telefonie, w Thunderbirdzie i w poczcie poczta.feer.org.pl, ale nie w dPoczcie, bo dPoczta nie pobiera kontaktów z chmury. Zmieniaj je w CRM: ręczne zmiany w chmurze nadpisze następna synchronizacja.</p>
   <p class="small mb-2" role="status"><strong>Stan:</strong>
   <?php if (!$syncOn): ?>synchronizacja jest wyłączona przez administratora CRM.
   <?php elseif (!empty($sync['last_error'])): ?><?= h(mb_strimwidth((string)$sync['last_error'], 0, 220, '…')) ?>

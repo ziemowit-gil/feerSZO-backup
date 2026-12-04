@@ -16,6 +16,7 @@
  *   {"prefix":"crm-","addressbook":{"uri","name","items":{UID:vCard}},"calendar":{"uri","name","color","items":{UID:VCALENDAR}}}
  * zakłada książkę i kalendarz, gdy ich nie ma, dodaje i nadpisuje obiekty o innej treści (porównanie md5 = ETag Nextclouda),
  * usuwa obiekty z przedrostkiem, których nie ma w pliku (skasowane w CRM); obiekty dodane ręcznie (bez przedrostka) zostają.
+ * "prune_calendars":[uri,…] — z tych kalendarzy (gdy istnieją) usuwa obiekty z przedrostkiem (zmiana kalendarza docelowego).
  * Wynik per kolekcja: id, created, synctoken (sync-token kolekcji po zmianach), added, updated, deleted, unchanged, failed, errors.
  * Subskrypcja = kalendarz z odnośnika (np. prywatny kanał iCal Zadań SZO); adres w pliku, nie w argumentach (token nie trafia
  * na listę procesów). Istniejąca subskrypcja z innym adresem jest zakładana od nowa (nowy link po „Wygeneruj nowy link”).
@@ -165,6 +166,20 @@ try {
             $r['synctoken'] = (string)($cal->getCalendarById($calId)['{http://sabredav.org/ns}sync-token'] ?? '');
             $res['calendar'] = $r;
         }
+
+        // Poprzednie kalendarze docelowe: usuń z nich obiekty CRM
+        $pruned = 0;
+        foreach ((array)($p['prune_calendars'] ?? []) as $pu) {
+            if (!$okUri($pu) || $pu === ($p['calendar']['uri'] ?? null)) continue;
+            $cal = \OCP\Server::get(\OCA\DAV\CalDAV\CalDavBackend::class);
+            $pc = $cal->getCalendarByUri($principal, $pu);
+            if (!$pc) continue;
+            foreach ($cal->getCalendarObjects((int)$pc['id']) as $o) {
+                if (!str_starts_with((string)$o['uri'], $prefix)) continue;
+                try { $cal->deleteCalendarObject((int)$pc['id'], (string)$o['uri'], 0, true); $pruned++; } catch (\Throwable $e) {}
+            }
+        }
+        if ($pruned) $res['pruned'] = $pruned;
         $say($res);
     }
 

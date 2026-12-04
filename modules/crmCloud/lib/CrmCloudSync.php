@@ -16,7 +16,11 @@ require_once dirname(__DIR__, 2) . '/sso_logto/logic/SsoAccounts.php';
  *    skasowane w CRM znikają z chmury; wpisy dodane ręcznie w tych kolekcjach (bez przedrostka crm-) zostają;
  *  - do książki „Kontakty CRM” (uri crm) trafiają wszystkie aktywne kontakty CRM bez ograniczonych (restricted)
  *    i zanonimizowanych, tylko: imię i nazwisko, e-mail, telefon, organizacja, stanowisko, adres, strona www (bez PESEL, notatek);
- *  - do kalendarza „CRM” (uri crm) wydarzenia CRM utworzone przez tę osobę (crm_events.created_by), od roku wstecz.
+ *  - wydarzenia CRM utworzone przez tę osobę (crm_events.created_by), od roku wstecz, domyślnie do jej kalendarza osobistego
+ *    w Nextcloudzie (uri personal): ten kalendarz dPoczta już pokazuje przez CalDAV (zaznaczony przy „Znajdź kalendarze”
+ *    na /kalendarz-kontakty), a nowo założonego kalendarza dPoczta sama nie dobierze. Ustawienie crm_cloud_sync_calendar = 'crm'
+ *    przełącza na osobny kalendarz „CRM”; przy zmianie obiekty crm-* są usuwane z poprzedniego kalendarza (prune_calendars).
+ *    Kontakty dPoczta z chmury nie pobiera: książka „Kontakty CRM” jest dla telefonu, Thunderbirda i poczta.feer.org.pl (CardDAV).
  *
  * Kto: osoby zapisane w crm_cloud_sync — zapis przy wejściu do CRM (crm_cred_gate → enroll) albo z CLI
  * (cli/crmCloudSync.php --user=ID). Potrzebne konto w chmurze (sso_accounts.cloud_uid).
@@ -32,8 +36,12 @@ final class CrmCloudSync
     public const PREFIX = 'crm-';
     public const AB_URI = 'crm';
     public const AB_NAME = 'Kontakty CRM';
-    public const CAL_URI = 'crm';
-    public const CAL_NAME = 'CRM';
+    public const CAL_SETTING = 'crm_cloud_sync_calendar';
+    /** Kalendarze docelowe: uri => [nazwa przy zakładaniu, opis dla administratora]. */
+    public const CALENDARS = [
+        'personal' => ['Osobisty', 'Kalendarz osobisty (widoczny w dPoczcie)'],
+        'crm'      => ['CRM', 'Osobny kalendarz „CRM” (w dPoczcie trzeba go dodać ręcznie)'],
+    ];
     public const CAL_COLOR = '#1E6DFF';
     public const PAST_DAYS = 365;
     public const RETRY_ERROR_MIN = 60;   // po błędzie ponowienie najwcześniej po godzinie
@@ -67,6 +75,18 @@ final class CrmCloudSync
     public static function enabled(): bool
     {
         return self::$force_enabled || (function_exists('org_setting') && org_setting(self::SETTING) === '1');
+    }
+
+    /** uri kalendarza docelowego (domyślnie personal). */
+    public static function calendarUri(): string
+    {
+        $v = (string)(db_one("SELECT value FROM settings WHERE key_ = ?", [self::CAL_SETTING])['value'] ?? '');   // bez pamięci org_setting()
+        return isset(self::CALENDARS[$v]) ? $v : 'personal';
+    }
+
+    public static function setCalendarUri(string $uri): void
+    {
+        if (isset(self::CALENDARS[$uri])) org_setting_set(self::CAL_SETTING, $uri);
     }
 
     public static function setEnabled(bool $on): void
@@ -251,7 +271,8 @@ final class CrmCloudSync
         $cards ??= self::contactCards();
         $events = self::eventObjects($userId);
         $ch = sha1(json_encode($cards, JSON_UNESCAPED_UNICODE) . '|' . self::AB_URI);
-        $eh = sha1(json_encode($events, JSON_UNESCAPED_UNICODE) . '|' . self::CAL_URI);
+        $calUri = self::calendarUri();
+        $eh = sha1(json_encode($events, JSON_UNESCAPED_UNICODE) . '|' . $calUri);
         $fresh = !empty($st['last_ok_at']) && strtotime((string)$st['last_ok_at'] . ' UTC') > time() - self::FULL_EVERY_H * 3600;
         if (!$force && $fresh && ($st['cloud_uid'] ?? '') === $uid && ($st['contacts_hash'] ?? '') === $ch && ($st['events_hash'] ?? '') === $eh) {
             return ['status' => 'skipped', 'message' => 'bez zmian'];
@@ -259,7 +280,8 @@ final class CrmCloudSync
 
         $payload = ['prefix' => self::PREFIX,
             'addressbook' => ['uri' => self::AB_URI, 'name' => self::AB_NAME, 'items' => (object)$cards],
-            'calendar' => ['uri' => self::CAL_URI, 'name' => self::CAL_NAME, 'color' => self::CAL_COLOR, 'items' => (object)$events]];
+            'calendar' => ['uri' => $calUri, 'name' => self::CALENDARS[$calUri][0], 'color' => $calUri === 'crm' ? self::CAL_COLOR : '', 'items' => (object)$events],
+            'prune_calendars' => array_values(array_diff(array_keys(self::CALENDARS), [$calUri]))];
         $tmp = tempnam(sys_get_temp_dir(), 'szo-crm');
         file_put_contents($tmp, json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
         chmod($tmp, 0600);

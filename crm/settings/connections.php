@@ -39,6 +39,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         flash_set('success', $on ? 'Synchronizacja CRM z chmurą włączona. Cron wyśle kontakty i wydarzenia w ciągu 15 minut.' : 'Synchronizacja CRM z chmurą wyłączona. Dane już zapisane w chmurze zostają.');
         header('Location: ' . $self); exit;
     }
+    if ($act === 'sync_calendar') {
+        $cu = (string)($_POST['calendar'] ?? '');
+        if (isset(CrmCloudSync::CALENDARS[$cu])) {
+            CrmCloudSync::setCalendarUri($cu);
+            audit_log('crm_cloud_sync_calendar', ['calendar' => $cu]);
+            flash_set('success', 'Wydarzenia CRM będą trafiać do: ' . CrmCloudSync::CALENDARS[$cu][1] . '. Przy najbliższym przebiegu znikną z poprzedniego kalendarza.');
+        }
+        header('Location: ' . $self); exit;
+    }
     if ($act === 'sync_now') {
         $id = (int)($_POST['user'] ?? 0);
         @set_time_limit(300);
@@ -150,11 +159,26 @@ include __DIR__ . '/../includes/header_crm.php';
     <p class="small mb-2">Co 15 minut CRM zapisuje w chmurze <?= h((string)(parse_url((string)(class_exists('SsoConfig') ? SsoConfig::cloudUrl() : ''), PHP_URL_HOST) ?: 'Nextcloud')) ?> każdej osoby pracującej w CRM:</p>
     <ul class="small mb-2">
       <li>książkę adresową <strong>„<?= h(CrmCloudSync::AB_NAME) ?>”</strong> ze wszystkimi aktywnymi kontaktami CRM (imię i nazwisko, e-mail, telefon, organizacja, stanowisko, adres; bez kontaktów ograniczonych i zanonimizowanych),</li>
-      <li>kalendarz <strong>„<?= h(CrmCloudSync::CAL_NAME) ?>”</strong> z wydarzeniami CRM, które ta osoba utworzyła (od roku wstecz).</li>
+      <li>wydarzenia CRM, które ta osoba utworzyła (od roku wstecz), w wybranym niżej kalendarzu.</li>
     </ul>
-    <p class="small mb-2">Książkę i kalendarz widać w poczcie poczta.feer.org.pl, w telefonie i w dPoczcie (kalendarz). Synchronizacja działa w jedną stronę:
+    <p class="small mb-2">dPoczta pokazuje kalendarze z chmury zaznaczone przy podpinaniu („Kalendarz i kontakty z chmury”), ale kontaktów z chmury nie pobiera.
+      Książka „<?= h(CrmCloudSync::AB_NAME) ?>” jest więc w telefonie, w Thunderbirdzie i w poczcie poczta.feer.org.pl (CardDAV), a kalendarz także w dPoczcie. Synchronizacja działa w jedną stronę:
       zmiany wprowadza się w CRM, a ręczne zmiany tych wpisów w chmurze nadpisze następny przebieg. Osoba trafia na listę przy pierwszym wejściu do CRM.</p>
     <p class="small mb-2" role="status"><strong>Stan:</strong> <?= $syncOn ? 'włączona' : 'wyłączona' ?>.</p>
+    <form method="post" class="mb-3">
+      <input type="hidden" name="_csrf" value="<?= h(csrf_token()) ?>">
+      <input type="hidden" name="action" value="sync_calendar">
+      <fieldset>
+        <legend class="small fw-semibold mb-1">Kalendarz na wydarzenia CRM</legend>
+        <?php foreach (CrmCloudSync::CALENDARS as $cu => [$cn, $cd]): ?>
+        <div class="form-check">
+          <input class="form-check-input" type="radio" name="calendar" id="cc-cal-<?= h($cu) ?>" value="<?= h($cu) ?>"<?= CrmCloudSync::calendarUri() === $cu ? ' checked' : '' ?>>
+          <label class="form-check-label small" for="cc-cal-<?= h($cu) ?>"><?= h($cd) ?></label>
+        </div>
+        <?php endforeach; ?>
+      </fieldset>
+      <button type="submit" class="btn btn-outline-primary btn-sm mt-1">Zapisz kalendarz</button>
+    </form>
     <form method="post" class="m-0">
       <input type="hidden" name="_csrf" value="<?= h(csrf_token()) ?>">
       <input type="hidden" name="action" value="sync_toggle">
