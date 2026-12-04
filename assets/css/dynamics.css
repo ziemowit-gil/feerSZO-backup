@@ -41,6 +41,11 @@
 .dyn-cmdbar .btn.btn-outline-danger .bi { color:#B91C1C; }
 .dyn-cmdbar form { margin:0; display:inline-flex; }
 .dyn-cmdbar .dropdown-menu .dropdown-item .bi { color:#2563EB; }
+/* Menu rozwijane w pasku: formularze jeden pod drugim (nie w rzędzie jak w pasku), przycisk główny z tłem */
+.dyn-cmdbar .dropdown-menu { max-width:min(22rem, calc(100vw - 2rem)); }
+.dyn-cmdbar .dropdown-menu form { display:block; }
+.dyn-cmdbar .dropdown-menu .btn.btn-crm-primary { background:#0F5BD8 !important; color:#fff !important; justify-content:center; border-radius:6px; }
+.dyn-cmdbar .dropdown-menu .btn.btn-crm-primary:hover, .dyn-cmdbar .dropdown-menu .btn.btn-crm-primary:focus-visible { background:#0B47A8 !important; color:#fff !important; box-shadow:0 0 0 3px #93B4F5 !important; }
 /* Nagłówek rekordu: pola po prawej, zawijają się pod tytuł na wąskim ekranie */
 .dyn-head { display:flex; align-items:flex-start; gap:1rem; flex-wrap:wrap; }
 .dyn-head__main { flex:1 1 18rem; min-width:0; }

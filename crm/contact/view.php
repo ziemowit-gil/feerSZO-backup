@@ -2034,7 +2034,8 @@ require_once dirname(__DIR__, 2) . '/includes/dynRecord.php';
           <p class="fw-semibold small mb-1"><i class="bi bi-person-workspace me-1" aria-hidden="true"></i>Wykonaj akcje w imieniu beneficjenta</p>
           <p class="small mb-2" style="color:#4A4A4A">Wejdziesz do portalu jako ta osoba, ze zmianami włączonymi. Każda zmiana zapisze się z Twoim nazwiskiem.</p>
           <label class="form-label small mb-1" for="cbActReason">Powód</label>
-          <input type="text" class="form-control form-control-sm mb-2" id="cbActReason" name="reason" required minlength="3" maxlength="200" placeholder="np. rozmowa telefoniczna, zmiana zgód">
+          <input type="text" class="form-control form-control-sm mb-2" id="cbActReason" name="reason" required minlength="3" maxlength="200" placeholder="np. rozmowa telefoniczna, zmiana zgód"
+                 autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore="true" data-protonpass-ignore="true" data-form-type="other">
           <button class="btn btn-sm btn-crm-primary w-100">Wejdź w imieniu beneficjenta <span class="visually-hidden">(otwiera się w nowej karcie)</span></button>
         </form>
         <?php endif; ?>
