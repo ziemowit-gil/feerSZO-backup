@@ -406,6 +406,8 @@ function ezd_is_manager(?int $user_id = null): bool {
         "ALTER TABLE ezd_external_shares ADD COLUMN grupa_ids TEXT NOT NULL DEFAULT '[]'",
         "ALTER TABLE ezd_external_shares ADD COLUMN access_mode TEXT NOT NULL DEFAULT 'download'",
         "ALTER TABLE ezd_external_shares ADD COLUMN otp_mode TEXT NOT NULL DEFAULT 'sms'",
+        "ALTER TABLE ezd_external_shares ADD COLUMN mail_subject TEXT NOT NULL DEFAULT ''",   // własny temat e-maila (np. wniosek ISBN); '' = domyślny
+        "ALTER TABLE ezd_external_shares ADD COLUMN mail_cc TEXT NOT NULL DEFAULT '[]'",      // DW e-maila z linkiem (JSON), także przy ponownej wysyłce
         "ALTER TABLE ezd_zalaczniki ADD COLUMN converted_from_id INTEGER REFERENCES ezd_zalaczniki(id) ON DELETE SET NULL",
         "ALTER TABLE ezd_teczki     ADD COLUMN arch_status    TEXT    NOT NULL DEFAULT ''",
         "ALTER TABLE ezd_teczki     ADD COLUMN arch_spis_id   INTEGER REFERENCES ezd_arch_spisy(id) ON DELETE SET NULL",
@@ -1433,7 +1435,8 @@ function ezd_ext_share_public_url(array $share): string {
  * e-mail z linkiem. Grupy są udostępniane "na żywo" — plik dodany do udostępnionej grupy
  * później też staje się widoczny dla odbiorcy, bez tworzenia nowego linku (zob. ezd_ext_share_files).
  */
-function ezd_ext_share_create(int $sprawa_id, int $user_id, string $email, string $phone, string $message_html, int $valid_hours, array $zal_ids, array $grupa_ids = [], string $access_mode = 'download', string $otp_mode = 'sms', string $manual_code = ''): array {
+function ezd_ext_share_create(int $sprawa_id, int $user_id, string $email, string $phone, string $message_html, int $valid_hours, array $zal_ids, array $grupa_ids = [], string $access_mode = 'download', string $otp_mode = 'sms', string $manual_code = '', array $mail = []): array {
+    // $mail (opcjonalnie): ['subject' => własny temat, 'cc' => [adresy DW]] — zapisywane w udostępnieniu, działają też przy ponownej wysyłce
     $email = trim($email);
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) return ['ok' => false, 'error' => 'Podaj poprawny adres e-mail odbiorcy.'];
     if (!array_key_exists($otp_mode, EZD_EXT_SHARE_OTP_MODES)) $otp_mode = 'sms';
@@ -1470,6 +1473,12 @@ function ezd_ext_share_create(int $sprawa_id, int $user_id, string $email, strin
          VALUES (?,?,?,?,?,?,?,?,?,?,?)"
     )->execute([$sprawa_id, $token, json_encode($zal_ids), json_encode($grupa_ids), $access_mode, $otp_mode, $email, $phone_norm, $message_html, $expires, $user_id]);
     $share_id = (int)db()->lastInsertId();
+    $mail_cc = array_values(array_filter(array_map('trim', (array)($mail['cc'] ?? [])), fn($a) => filter_var($a, FILTER_VALIDATE_EMAIL) && strcasecmp($a, $email) !== 0));
+    if (trim((string)($mail['subject'] ?? '')) !== '' || $mail_cc) {
+        try { db()->prepare("UPDATE ezd_external_shares SET mail_subject=?, mail_cc=? WHERE id=?")
+                  ->execute([mb_substr(trim((string)($mail['subject'] ?? '')), 0, 250), json_encode($mail_cc), $share_id]); }
+        catch (\Throwable $e) { error_log('[ezd] ext share mail opts: ' . $e->getMessage()); }
+    }
 
     if ($otp_mode === 'manual') {
         // Kod ustalony przez udostępniającego — ważny tak długo jak cały link (nie 10 min jak SMS),
@@ -1498,7 +1507,9 @@ function ezd_ext_share_send_email(array $share, array $sprawa): bool {
     $body .= '<p><a href="' . htmlspecialchars($url, ENT_QUOTES) . '">' . htmlspecialchars($url, ENT_QUOTES) . '</a></p>'
            . '<p>' . $access_note . ' Link jest ważny do ' . date('d.m.Y H:i', strtotime($share['expires_at'])) . '.</p>';
     try {
-        mail_queue_add($share['recipient_email'], '', 'Udostępnione dokumenty — ' . $sprawa['znak_sprawy'], $body, '', 'ezd_external_share', (int)$share['id'], '', true);
+        $subject = trim((string)($share['mail_subject'] ?? '')) ?: 'Udostępnione dokumenty — ' . $sprawa['znak_sprawy'];
+        $cc = json_decode((string)($share['mail_cc'] ?? '[]'), true) ?: [];
+        mail_queue_add($share['recipient_email'], '', $subject, $body, '', 'ezd_external_share', (int)$share['id'], '', true, [], '', $cc);
         return true;
     } catch (\Throwable $e) { return false; }
 }

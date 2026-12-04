@@ -5,7 +5,7 @@ declare(strict_types=1);
  * modules/isbnPakiet/lib/IsbnDokumentacja.php — status „Dokumentacja w systemie (zweryfikowana)” (po „Zakończone”).
  * Operator wgrywa do koszulki EZD skany dokumentów potwierdzone za zgodność z oryginałem, a wnioskodawca dostaje e-mail
  * z dostępem TYLKO do tych plików (udostępnienie zewnętrzne EZD: link + kod SMS, ezd_ext_share_create), nie do całej koszulki.
- * Ten e-mail zastępuje zwykłe powiadomienie o zmianie statusu (status jest w IsbnCase::QUIET).
+ * Ten e-mail zastępuje zwykłe powiadomienie o zmianie statusu (status jest w IsbnCase::QUIET). Temat z numerem wniosku, DW do IsbnController::TO.
  */
 require_once __DIR__ . '/IsbnCase.php';
 
@@ -70,9 +70,14 @@ final class IsbnDokumentacja
         $msg = '<p>Dzień dobry,</p><p>dokumentacja Twojego wniosku <b>' . h((string)$w['nr']) . '</b>'
              . ((string)$w['tytul'] !== '' ? ' („' . h((string)$w['tytul']) . '”)' : '')
              . ' jest kompletna i zweryfikowana. Udostępniamy Ci skany dokumentów potwierdzone za zgodność z oryginałem.</p>'
+             . '<p>To kończy proces nadania numeru ISBN dla publikacji, której wydawcą jest Fundacja FEER.</p>'
              . (trim($note) !== '' ? '<blockquote style="border-left:4px solid #0F4FD1;margin:0;padding:6px 12px;background:#f4f6f8">' . nl2br(h(trim($note))) . '</blockquote>' : '')
              . '<p>Wniosek i wiadomości od Fundacji: <a href="' . h(IsbnCase::applicantUrl($w)) . '">' . h(IsbnCase::applicantUrl($w)) . '</a></p>';
-        $r = ezd_ext_share_create($sid, $userId, (string)$w['email'], $phone, $msg, $hours, $ids, [], 'download', 'sms');
+        require_once dirname(__DIR__) . '/logic/IsbnController.php';
+        $r = ezd_ext_share_create($sid, $userId, (string)$w['email'], $phone, $msg, $hours, $ids, [], 'download', 'sms', '', [
+            'subject' => 'Udostępnione dokumenty — wniosek ' . $w['nr'] . ' (' . ($w['ezd_znak'] ?: 'EZD') . ')',
+            'cc'      => [IsbnController::TO],   // kopia DW do Fundacji
+        ]);
         if (empty($r['ok'])) throw new \RuntimeException('Pliki są w koszulce EZD, ale udostępnienie się nie udało: ' . ($r['error'] ?? 'nieznany błąd') . ' Udostępnij je ręcznie w EZD (zakładka Uczestnicy).');
         return ['files' => count($ids), 'share_id' => (int)$r['id'], 'mail' => !empty($r['mail_sent']), 'until' => date('d.m.Y', time() + $hours * 3600)];
     }
