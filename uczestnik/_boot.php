@@ -296,6 +296,11 @@ html.pu-hc .pu-ltable thead th { background:#000 !important; color:#FFD400 !impo
 .pu-sub-btn .bi { display:inline-block; transition:transform .15s; }
 .pu-sub-btn[aria-expanded="true"] .bi { transform:rotate(180deg); }
 @media (prefers-reduced-motion: reduce) { .pu-sub-btn .bi { transition:none; } }
+/* „Konto kursanta”: nagłówek bez własnej strony — cały wiersz to przycisk rozwijania (kolor tekstu jak linki menu, ≥ 4,5:1) */
+.pu-sub-btn.pu-sub-full { flex:1; display:flex; align-items:center; gap:.6rem; height:auto; min-height:2.75rem; padding:.45rem .8rem; text-align:left; font-weight:600; color:var(--pu-ink); }
+.pu-sub-btn.pu-sub-full .pu-sub-lbl { flex:1; }
+.pu-sub-btn.pu-sub-full .pu-sub-ic { transform:none !important; }
+.pu-sub-head.is-in .pu-sub-full { color:var(--pu-blue-d); }
 .pu-side ul.pu-subnav { margin:.2rem 0 .35rem 1.55rem; padding:0; border-left:2px solid var(--pu-line); }
 .pu-side ul.pu-subnav a { min-height:2.5rem; padding:.35rem .8rem; margin-left:-2px; border-left:2px solid transparent; border-radius:0 8px 8px 0; font-size:.95rem; color:var(--pu-ink); }
 .pu-side ul.pu-subnav a .bi { display:none; }
@@ -375,6 +380,20 @@ html.pu-hc :focus-visible { outline-color:#fff !important; }
     </div>
     <ul class="pu-subnav" id="pu-sub-kurs"<?= $subOpen ? '' : ' hidden' ?>>
       <?php foreach (array_slice($items, 1) as [$href, $l, $i]): ?><li><a href="<?= h(crm_portal_url($href)) ?>"<?= $isCur($href) ? ' aria-current="page"' : '' ?>><i class="bi <?= $i ?>" aria-hidden="true"></i><?= h($l) ?></a></li><?php endforeach; ?>
+    </ul>
+   </div>
+  <?php continue; endif; ?>
+  <?php if ($g === 'Konto kursanta'):
+        // Konto kursanta rozwijane jak „Mój kurs” (2026-12-04); bez własnej strony, więc cały nagłówek jest przyciskiem
+        $accOpen = (bool)array_filter($items, fn($it) => $isCur($it[0])); ?>
+   <div class="pu-side-sec">
+    <div class="pu-sub-head<?= $accOpen ? ' is-in' : '' ?>">
+      <button type="button" class="pu-sub-btn pu-sub-full" aria-expanded="<?= $accOpen ? 'true' : 'false' ?>" aria-controls="pu-sub-konto">
+        <i class="bi bi-person-badge pu-sub-ic" aria-hidden="true"></i><span class="pu-sub-lbl"><?= h($g) ?></span><i class="bi bi-chevron-down" aria-hidden="true"></i>
+      </button>
+    </div>
+    <ul class="pu-subnav" id="pu-sub-konto"<?= $accOpen ? '' : ' hidden' ?>>
+      <?php foreach ($items as [$href, $l, $i]): ?><li><a href="<?= h(crm_portal_url($href)) ?>"<?= $isCur($href) ? ' aria-current="page"' : '' ?>><i class="bi <?= $i ?>" aria-hidden="true"></i><?= h($l) ?></a></li><?php endforeach; ?>
     </ul>
    </div>
   <?php continue; endif; ?>
