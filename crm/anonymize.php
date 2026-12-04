@@ -282,7 +282,7 @@ include __DIR__ . '/includes/header_crm.php';
   <?php $askIds = array_map(fn($p) => (int)$p['contact']['id'], array_filter($plans, fn($p) => $p['mode'] !== 'blocked' && filter_var(trim((string)($p['contact']['email'] ?? '')), FILTER_VALIDATE_EMAIL))); ?>
   <section class="pv-panel" aria-labelledby="pvAskH">
     <h2 id="pvAskH" class="h6">Wyślij osobie prośbę o potwierdzenie</h2>
-    <p class="small mb-2">Każda osoba dostanie e-mail z jednorazowym linkiem ważnym <?= CRM_PRIVACY_LINK_DAYS ?> dni. Dane znikną dopiero wtedy, gdy sama potwierdzi usunięcie. Stan wniosku zobaczysz niżej, w części „Wnioski o usunięcie danych”.</p>
+    <p class="small mb-2">Każdy wniosek zakłada sprawę w EZD (JRWA 042) z pismem przychodzącym według wzoru żądania z art. 17 RODO. Każda osoba dostanie e-mail z numerem sprawy i jednorazowym linkiem ważnym <?= CRM_PRIVACY_LINK_DAYS ?> dni. Dane znikną dopiero wtedy, gdy sama potwierdzi usunięcie. Stan wniosku zobaczysz niżej, w części „Wnioski o usunięcie danych”.</p>
     <?php if (count($askIds) < count($runIds)): ?>
       <p class="small pv-bad mb-2">Kartotek bez poprawnego adresu e-mail: <?= count($runIds) - count($askIds) ?>. Do nich prośby nie wyślemy.</p>
     <?php endif; ?>
@@ -355,7 +355,8 @@ include __DIR__ . '/includes/header_crm.php';
           <td class="small<?= in_array($q['status'], ['blocked', 'failed'], true) ? ' pv-bad' : ($q['status'] === 'done' ? ' pv-ok' : '') ?>"><?= h($reqSt[$q['status']] ?? $q['status']) ?>
             <?php if ($q['status'] === 'pending'): ?><span class="d-block pv-muted">link ważny do <?= h(date('d.m.Y', strtotime((string)$q['expires_at']))) ?></span><?php endif; ?>
             <?php if ($q['done_at']): ?><span class="d-block pv-muted"><?= h(date('d.m.Y H:i', strtotime((string)$q['done_at']))) ?></span><?php endif; ?></td>
-          <td class="small"><?= h((string)($q['result'] ?: $q['note'] ?: '')) ?></td>
+          <td class="small"><?= h((string)($q['result'] ?: $q['note'] ?: '')) ?>
+            <?php if (!empty($q['ezd_sprawa_id'])): ?><span class="d-block">EZD: <a href="<?= APP_URL ?>/ezd/sprawy/view.php?id=<?= (int)$q['ezd_sprawa_id'] ?>"><?= h((string)$q['ezd_znak']) ?></a></span><?php endif; ?></td>
           <td class="text-end">
             <?php if ($q['status'] === 'pending' && $canAsk): ?>
             <form method="post" onsubmit="return confirm('Anulować wniosek? Link w mailu przestanie działać.')">

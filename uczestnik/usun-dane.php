@@ -77,7 +77,7 @@ http_response_code($state === 'invalid' ? 410 : 200);
   <h2>Co usuniemy</h2>
   <ul><li>imię i nazwisko, e-mail, telefon i adres</li><li>notatki i treść korespondencji z nami</li><li>zapisy na wydarzenia, tagi i dostęp do Portalu beneficjenta</li></ul>
   <h2>Co musi zostać</h2>
-  <ul><li>umowy i dokumenty, które musimy przechowywać z mocy prawa (np. księgowe)</li><li>dane w systemie Fundacji poza bazą kontaktów, np. kadry i ewidencja szkoleń</li><li>informacja, że nie chcesz dostawać od nas wiadomości</li></ul>
+  <ul><li>umowy i dokumenty, które musimy przechowywać z mocy prawa (np. księgowe)</li><li>dane w systemie Fundacji poza bazą kontaktów, np. kadry i ewidencja szkoleń</li><li>informacja, że nie chcesz dostawać od nas wiadomości</li><li>Twój wniosek w rejestrze spraw (to dowód, że go wykonaliśmy)</li></ul>
   <h2>Potwierdzenie</h2>
   <?php if ($err !== ''): ?><p class="bad" role="alert" id="errMsg"><?= h($err) ?></p><?php endif; ?>
   <form method="post" style="margin-top:.5rem">

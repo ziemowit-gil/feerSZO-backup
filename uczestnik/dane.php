@@ -42,8 +42,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $r = crm_privacy_request_create($cid, 'portal');
         crm_portal_log($cid, 'erase_requested', $r['status'] ?: 'error');
         if (!$r['ok']) portal_flash('err', $r['error']);
-        elseif ($r['status'] === 'blocked') portal_flash('ok', 'Przyjęliśmy wniosek. Części Twoich danych nie możemy usunąć od razu, bo łączą się z umową albo dokumentami, które musimy przechowywać. Zespół sprawdzi wniosek i odpowie Ci w ciągu miesiąca.');
-        else portal_flash('ok', 'Wysłaliśmy e-mail na adres ' . $c['email'] . '. Kliknij w nim przycisk, żeby potwierdzić usunięcie danych. Link jest ważny 7 dni.');
+        elseif ($r['status'] === 'blocked') portal_flash('ok', 'Przyjęliśmy wniosek' . ($r['ezd_znak'] !== '' ? ' i zarejestrowaliśmy go jako sprawę nr ' . $r['ezd_znak'] : '') . '. Części Twoich danych nie możemy usunąć od razu, bo łączą się z umową albo dokumentami, które musimy przechowywać. Zespół sprawdzi wniosek i odpowie Ci w ciągu miesiąca.');
+        else portal_flash('ok', ($r['ezd_znak'] !== '' ? 'Zarejestrowaliśmy sprawę nr ' . $r['ezd_znak'] . '. ' : '') . 'Wysłaliśmy e-mail na adres ' . $c['email'] . '. Kliknij w nim przycisk, żeby potwierdzić usunięcie danych. Link jest ważny 7 dni.');
     } elseif (($_POST['op'] ?? '') === 'request') {
         $msg = trim((string)($_POST['msg'] ?? ''));
         if ($msg !== '') {
@@ -90,10 +90,10 @@ $erasePending = $eraseLast && $eraseLast['status'] === 'pending' && (string)$era
     <div class="col-md-6"><h3 class="h6">Co usuniemy</h3>
       <ul><li>imię i nazwisko, e-mail, telefon i adres</li><li>notatki i treść korespondencji z nami</li><li>zapisy na wydarzenia, tagi i dostęp do tego portalu</li></ul></div>
     <div class="col-md-6"><h3 class="h6">Co musi zostać</h3>
-      <ul><li>umowy i dokumenty, które musimy przechowywać z mocy prawa (np. księgowe)</li><li>dane w systemie Fundacji poza bazą kontaktów, np. kadry i ewidencja szkoleń</li><li>informacja, że nie chcesz dostawać od nas wiadomości</li></ul></div>
+      <ul><li>umowy i dokumenty, które musimy przechowywać z mocy prawa (np. księgowe)</li><li>dane w systemie Fundacji poza bazą kontaktów, np. kadry i ewidencja szkoleń</li><li>informacja, że nie chcesz dostawać od nas wiadomości</li><li>Twój wniosek w rejestrze spraw (to dowód, że go wykonaliśmy)</li></ul></div>
   </div>
   <?php if ($erasePending): ?>
-  <p class="mb-0" role="status"><strong>Czekamy na Twoje potwierdzenie.</strong> Wysłaliśmy e-mail z linkiem, który jest ważny do <?= h(portal_date($eraseLast['expires_at'])) ?>. Jeśli maila nie ma, sprawdź folder ze spamem albo wyślij prośbę jeszcze raz.</p>
+  <p class="mb-0" role="status"><strong>Czekamy na Twoje potwierdzenie<?= !empty($eraseLast['ezd_znak']) ? ' (sprawa nr ' . h($eraseLast['ezd_znak']) . ')' : '' ?>.</strong> Wysłaliśmy e-mail z linkiem, który jest ważny do <?= h(portal_date($eraseLast['expires_at'])) ?>. Jeśli maila nie ma, sprawdź folder ze spamem albo wyślij prośbę jeszcze raz.</p>
   <?php endif; ?>
   <button type="button" class="btn btn-outline-danger mt-2" data-pu-dialog="dErase" aria-haspopup="dialog"<?= crm_portal_is_preview() ? ' disabled' : '' ?>><i class="bi bi-trash me-1" aria-hidden="true"></i><?= $erasePending ? 'Wyślij prośbę jeszcze raz' : 'Usuń moje dane' ?></button>
 </section>

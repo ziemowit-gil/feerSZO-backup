@@ -77,6 +77,10 @@ function crm_privacy_migrate(): void
             done_at       DATETIME
         )");
         db()->exec("CREATE INDEX IF NOT EXISTS idx_crm_privacy_req_contact ON crm_privacy_requests(contact_id, status)");
+        foreach (["ALTER TABLE crm_privacy_requests ADD COLUMN ezd_sprawa_id INTEGER",
+                  "ALTER TABLE crm_privacy_requests ADD COLUMN ezd_znak TEXT"] as $sql) {
+            try { db()->exec($sql); } catch (\Throwable $e) {}
+        }
     } catch (\Throwable $e) { error_log('[crm_privacy_migrate] ' . $e->getMessage()); }
 }
 
@@ -616,6 +620,162 @@ function _crm_privacy_notify_staff(int $contact_id, string $title): void
     } catch (\Throwable $e) {}
 }
 
+// ── Rejestracja wniosku w EZD (2026-12-04) ──────────────────────────────────
+//
+// Każdy wniosek (z portalu albo od pracownika) dostaje własną sprawę w EZD w haśle JRWA
+// „042 Żądania osób, których dane dotyczą” (pod „04 Ochrona danych osobowych”; symbol
+// w ustawieniu organizacji ezd_rodo_wnioski_jrwa), a w niej pismo przychodzące wypełnione
+// ze wzoru „Żądanie usunięcia danych osobowych” (art. 17 RODO). Po wykonaniu dochodzi pismo
+// wychodzące z informacją dla osoby.
+//
+// Sprawy EZD NIE wiążemy z kartoteką CRM (crm_cases / crm_communications.ezd_sprawa_id):
+// takie powiązanie zablokowałoby anonimizację („dokumenty w EZD”). Numer sprawy jest tylko
+// przy wniosku (crm_privacy_requests.ezd_sprawa_id / ezd_znak). Pisma w EZD zostają —
+// to dokumentacja kancelaryjna, że żądanie przyjęto i wykonano.
+
+function _crm_privacy_ezd_ready(): bool
+{
+    if (function_exists('module_enabled') && !module_enabled('ezd_enabled')) return false;
+    if (!function_exists('ezd_sprawa_create')) {
+        if (!is_file(__DIR__ . '/ezd.php')) return false;
+        require_once __DIR__ . '/ezd.php';
+    }
+    return function_exists('ezd_sprawa_create') && function_exists('ezd_pismo_create');
+}
+
+/** Autor wpisów w EZD: pracownik, który złożył wniosek, a przy wniosku z portalu opiekun kartoteki albo administrator. */
+function _crm_privacy_ezd_user(array $req, ?array $c = null): int
+{
+    $uid = (int)($req['requested_by'] ?? 0) ?: (int)($c['owner_id'] ?? 0);
+    if (!$uid) $uid = (int)(db_one("SELECT id FROM users WHERE role='admin' AND COALESCE(is_active,1)=1 ORDER BY id LIMIT 1")['id'] ?? 0);
+    return $uid;
+}
+
+/** Teczka roczna wniosków RODO (hasło JRWA i teczka zakładane w razie potrzeby). */
+function _crm_privacy_ezd_teczka_id(int $user_id): int
+{
+    $sym = trim((string)(function_exists('org_setting') ? org_setting('ezd_rodo_wnioski_jrwa') : '')) ?: '042';
+    $j = db_one("SELECT id FROM ezd_jrwa WHERE symbol=?", [$sym]);
+    if ($j) $jid = (int)$j['id'];
+    else {
+        $parent = db_one("SELECT id FROM ezd_jrwa WHERE symbol='04'");
+        db()->prepare("INSERT INTO ezd_jrwa (symbol,title,kat_arch,description,parent_id,sort_order) VALUES (?,?,?,?,?,?)")
+            ->execute([$sym, 'Żądania osób, których dane dotyczą', 'B5',
+                       'Wnioski z art. 15–22 RODO, m.in. o usunięcie danych (CRM → Usuwanie i anonimizacja danych)',
+                       $parent ? (int)$parent['id'] : null, 42]);
+        $jid = (int)db()->lastInsertId();
+    }
+    $rok = (int)date('Y');
+    $t = db_one("SELECT id FROM ezd_teczki WHERE jrwa_id=? AND rok=? AND status='open' ORDER BY id LIMIT 1", [$jid, $rok]);
+    if ($t) return (int)$t['id'];
+    return ezd_teczka_create(['jrwa_id' => $jid, 'symbol' => $sym, 'title' => "Żądania osób, których dane dotyczą $rok",
+                              'rok' => $rok, 'owner_id' => null], $user_id);
+}
+
+/** Treść pisma ze wzoru „Żądanie usunięcia danych osobowych” wypełniona danymi wniosku. */
+function _crm_privacy_request_letter(array $req, array $c, string $org): string
+{
+    $actions = [];
+    try {
+        foreach (db_all("SELECT a.nazwa FROM crm_action_links l JOIN actions a ON a.id=l.action_id WHERE l.contact_id=? ORDER BY a.nazwa", [(int)$c['id']]) as $a) $actions[] = (string)$a['nazwa'];
+    } catch (\Throwable $e) {}
+    $kanal = $req['source'] === 'portal'
+        ? 'Panel beneficjenta (wniosek złożony elektronicznie przez osobę zalogowaną do portalu)'
+        : 'zarejestrowany przez pracownika: ' . $req['requester'] . ' (dane z kartoteki CRM)';
+    $L = [
+        'WNIOSEK BENEFICJENTA O USUNIĘCIE DANYCH OSOBOWYCH Z SYSTEMÓW FEER',
+        '',
+        'Do: ' . $org,
+        'Od: ' . (string)$c['imie_nazwisko'],
+        'Adres / e-mail do odpowiedzi: ' . (trim((string)$c['email']) ?: '—'),
+        'Identyfikator Beneficjenta: kartoteka CRM nr ' . (int)$c['id'] . ', wniosek nr ' . (int)$req['id'],
+        '',
+        'ŻĄDANIE USUNIĘCIA DANYCH OSOBOWYCH',
+        '',
+        'Jako Beneficjent i osoba, której dane dotyczą, na podstawie art. 17 ust. 1 RODO wnoszę o niezwłoczne usunięcie dotyczących mnie danych osobowych przetwarzanych w systemach FEER oraz w innych zbiorach pozostających pod kontrolą FEER, w związku z udziałem w ' . ($actions ? implode(', ', $actions) : 'działaniach FEER') . ', w zakresie, w jakim zachodzą przesłanki usunięcia danych i nie ma zastosowania wyjątek przewidziany w art. 17 ust. 3 RODO.',
+        '',
+        'Żądanie obejmuje dane pozwalające zidentyfikować mnie jako Beneficjenta, w tym dane znajdujące się w systemach i bazach danych FEER oraz ich kopie, o ile ich dalsze przechowywanie nie jest konieczne na podstawie przepisów prawa lub z innej przesłanki określonej w RODO.',
+        '',
+        'Jeżeli usunięcie całości lub części danych nie będzie możliwe, proszę o wskazanie, których danych to dotyczy, konkretnej podstawy prawnej i celu dalszego przetwarzania, zastosowanego wyjątku od prawa do usunięcia oraz okresu przechowywania albo kryteriów jego ustalenia.',
+        '',
+        'Proszę o poinformowanie mnie o działaniach podjętych w związku z niniejszym żądaniem w terminie określonym w art. 12 ust. 3 RODO. Jeżeli FEER nie jest administratorem tych danych, proszę o wskazanie właściwego administratora oraz, o ile jest to możliwe, przekazanie mu niniejszego żądania.',
+        '',
+        'Proszę o przekazanie odpowiedzi na wskazany wyżej adres e-mail.',
+        '',
+        '— Dane rejestracyjne —',
+        'Kanał: ' . $kanal,
+        'Data złożenia: ' . date('d.m.Y H:i', strtotime((string)$req['created_at'])),
+        'Podpis: wniosek elektroniczny; tożsamość potwierdzana kliknięciem jednorazowego linku wysłanego na adres e-mail z kartoteki (wpisanie adresu i oświadczenie „Rozumiem”).',
+    ];
+    return implode("\n", $L);
+}
+
+/**
+ * Zakłada sprawę EZD dla wniosku i rejestruje pismo przychodzące. Błąd EZD nie blokuje wniosku
+ * (zapisuje się w nocie wniosku). @return array{id:int,znak:string}|null
+ */
+function _crm_privacy_ezd_register(int $request_id): ?array
+{
+    if (!_crm_privacy_ezd_ready()) return null;
+    $req = db_one("SELECT * FROM crm_privacy_requests WHERE id=?", [$request_id]);
+    $c   = $req ? db_one("SELECT * FROM crm_contacts WHERE id=?", [(int)$req['contact_id']]) : null;
+    if (!$req || !$c) return null;
+    $uid = _crm_privacy_ezd_user($req, $c);
+    $org = (function_exists('org_setting') ? org_setting('org_name') : '') ?: (defined('ORG_NAME') ? ORG_NAME : 'FEER');
+    try {
+        $sid = ezd_sprawa_create([
+            'teczka_id'   => _crm_privacy_ezd_teczka_id($uid),
+            'title'       => 'Żądanie usunięcia danych osobowych (art. 17 RODO), wniosek nr ' . $request_id,
+            'description' => 'Wniosek z modułu CRM → Usuwanie i anonimizacja danych. Kanał: ' . ($req['source'] === 'portal' ? 'Panel beneficjenta' : 'CRM') . '. Termin odpowiedzi: art. 12 ust. 3 RODO (miesiąc).',
+            'priority'    => 'normal',
+            'owner_id'    => ((int)($c['owner_id'] ?? 0)) ?: ($uid ?: null),
+            'deadline'    => date('Y-m-d', strtotime('+30 days')),
+            'ref_type'    => 'crm_privacy',
+            'ref_id'      => $request_id,
+        ], $uid);
+        ezd_pismo_create([
+            'sprawa_id'     => $sid,
+            'kierunek'      => 'przychodzace',
+            'title'         => 'Żądanie usunięcia danych osobowych (art. 17 RODO)',
+            'tresc'         => _crm_privacy_request_letter($req, $c, $org),
+            'nadawca'       => (string)$c['imie_nazwisko'] . (trim((string)$c['email']) !== '' ? ' <' . trim((string)$c['email']) . '>' : ''),
+            'odbiorca'      => $org,
+            'data_pisma'    => date('Y-m-d'),
+            'data_wplywu'   => date('Y-m-d'),
+            'status'        => 'nowe',
+            'owner_id'      => ((int)($c['owner_id'] ?? 0)) ?: null,
+            'rodzaj_medium' => $req['source'] === 'portal' ? 'inne' : 'email',
+        ], $uid);
+        $znak = (string)(db_one("SELECT znak_sprawy FROM ezd_sprawy WHERE id=?", [$sid])['znak_sprawy'] ?? '');
+        db()->prepare("UPDATE crm_privacy_requests SET ezd_sprawa_id=?, ezd_znak=? WHERE id=?")->execute([$sid, $znak, $request_id]);
+        return ['id' => $sid, 'znak' => $znak];
+    } catch (\Throwable $e) {
+        error_log('[crm_privacy_ezd_register] ' . $e->getMessage());
+        try {
+            db()->prepare("UPDATE crm_privacy_requests SET note=TRIM(COALESCE(note,'') || ' EZD: nie zarejestrowano (' || ? || ')') WHERE id=?")
+                ->execute([mb_substr($e->getMessage(), 0, 150), $request_id]);
+        } catch (\Throwable $e2) {}
+        return null;
+    }
+}
+
+/** Pismo w sprawie EZD wniosku (np. informacja o wykonaniu); bez sprawy — nic. */
+function _crm_privacy_ezd_letter(int $request_id, string $kierunek, string $title, string $tresc, string $party): void
+{
+    $req = db_one("SELECT r.ezd_sprawa_id, r.requested_by, c.owner_id FROM crm_privacy_requests r LEFT JOIN crm_contacts c ON c.id=r.contact_id WHERE r.id=?", [$request_id]);
+    if (!$req || empty($req['ezd_sprawa_id']) || !_crm_privacy_ezd_ready()) return;
+    $org = (function_exists('org_setting') ? org_setting('org_name') : '') ?: (defined('ORG_NAME') ? ORG_NAME : 'FEER');
+    try {
+        ezd_pismo_create([
+            'sprawa_id' => (int)$req['ezd_sprawa_id'], 'kierunek' => $kierunek, 'title' => $title, 'tresc' => $tresc,
+            'nadawca' => $kierunek === 'wychodzace' ? $org : $party, 'odbiorca' => $kierunek === 'wychodzace' ? $party : $org,
+            'data_pisma' => date('Y-m-d'), 'data_wplywu' => $kierunek === 'przychodzace' ? date('Y-m-d') : null,
+            'data_wysylki' => $kierunek === 'wychodzace' ? date('Y-m-d') : null,
+            'status' => $kierunek === 'wychodzace' ? 'zakonczone' : 'nowe', 'rodzaj_medium' => 'email',
+        ], _crm_privacy_ezd_user($req, $req));
+    } catch (\Throwable $e) { error_log('[crm_privacy_ezd_letter] ' . $e->getMessage()); }
+}
+
 /**
  * Złożenie wniosku: sprawdza blokady, zakłada wniosek i wysyła osobie mail z linkiem.
  * Kartoteka zablokowana (umowa, rdzeń SZO, obowiązek przechowywania) dostaje wniosek
@@ -627,7 +787,7 @@ function _crm_privacy_notify_staff(int $contact_id, string $title): void
 function crm_privacy_request_create(int $contact_id, string $source = 'crm', string $mode = 'anonymize'): array
 {
     crm_privacy_migrate();
-    $out = ['ok' => false, 'status' => '', 'error' => '', 'id' => 0, 'blockers' => []];
+    $out = ['ok' => false, 'status' => '', 'error' => '', 'id' => 0, 'blockers' => [], 'ezd_znak' => ''];
     $c = db_one("SELECT * FROM crm_contacts WHERE id=?", [$contact_id]);
     if (!$c || !empty($c['anonymized_at'])) { $out['error'] = 'Kartoteka nie istnieje albo jest już zanonimizowana.'; return $out; }
     $email = trim((string)$c['email']);
@@ -649,8 +809,11 @@ function crm_privacy_request_create(int $contact_id, string $source = 'crm', str
             'requested_by' => $source === 'crm' ? ((int)($u['id'] ?? 0) ?: null) : null, 'requester' => $who,
             'note' => mb_substr(implode('; ', $blockers), 0, 1000), 'created_at' => $now,
         ]);
+        $ezd = _crm_privacy_ezd_register($out['id']);
+        $out['ezd_znak'] = $ezd['znak'] ?? '';
+        _crm_privacy_mail_blocked($c, $out['ezd_znak']);
         _crm_privacy_notify_staff($contact_id, 'Wniosek o usunięcie danych nr ' . $out['id'] . ' wymaga decyzji');
-        if (function_exists('audit_log')) audit_log('crm_privacy_request', ['id' => $out['id'], 'source' => $source, 'status' => 'blocked']);
+        if (function_exists('audit_log')) audit_log('crm_privacy_request', ['id' => $out['id'], 'source' => $source, 'status' => 'blocked', 'ezd' => $out['ezd_znak']]);
         return array_merge($out, ['ok' => true, 'status' => 'blocked', 'blockers' => $blockers]);
     }
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
@@ -667,6 +830,9 @@ function crm_privacy_request_create(int $contact_id, string $source = 'crm', str
         'created_at' => $now,
     ]);
 
+    $ezd = _crm_privacy_ezd_register($out['id']);
+    $out['ezd_znak'] = $ezd['znak'] ?? '';
+
     require_once __DIR__ . '/mail_queue.php';
     $org  = (function_exists('org_setting') ? org_setting('org_name') : '') ?: (defined('ORG_NAME') ? ORG_NAME : 'Fundacja');
     $name = trim((string)($c['imie'] ?? '')) ?: (string)$c['imie_nazwisko'];
@@ -676,6 +842,7 @@ function crm_privacy_request_create(int $contact_id, string $source = 'crm', str
         . '<p>dostaliśmy prośbę o usunięcie Twoich danych z naszej bazy kontaktów. Usuniemy je dopiero wtedy, gdy to potwierdzisz.</p>'
         . '<p><a href="' . h($url) . '" style="display:inline-block;background:#B42318;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:600">Potwierdzam usunięcie danych</a></p>'
         . '<p>Usuniemy imię i nazwisko, adres e-mail, telefon, adres, notatki i treść korespondencji z nami. Zostanie tylko to, co musimy przechowywać z mocy prawa, na przykład umowy i dokumenty księgowe.</p>'
+        . ($out['ezd_znak'] !== '' ? '<p>Wniosek zarejestrowaliśmy jako sprawę nr <strong>' . h($out['ezd_znak']) . '</strong>. Jeśli będziesz do nas pisać w tej sprawie, podaj ten numer.</p>' : '')
         . '<p style="color:#4B5563;font-size:13px">Link jest ważny ' . CRM_PRIVACY_LINK_DAYS . ' dni i działa tylko raz. Jeśli to nie Ty prosisz o usunięcie danych, zignoruj tę wiadomość. Twoje dane zostaną wtedy bez zmian.</p>'
         . '<p>Pozdrawiamy<br>' . h($org) . '</p>';
     $ok = (bool)mail_queue_add($email, (string)$c['imie_nazwisko'], 'Potwierdź usunięcie swoich danych, ' . $org,
@@ -686,9 +853,27 @@ function crm_privacy_request_create(int $contact_id, string $source = 'crm', str
         $out['error'] = 'Nie udało się wysłać maila z linkiem potwierdzającym.';
         return $out;
     }
-    if (function_exists('audit_log')) audit_log('crm_privacy_request', ['id' => $out['id'], 'source' => $source, 'status' => 'pending']);
+    if (function_exists('audit_log')) audit_log('crm_privacy_request', ['id' => $out['id'], 'source' => $source, 'status' => 'pending', 'ezd' => $out['ezd_znak']]);
     if ($source === 'portal') _crm_privacy_notify_staff($contact_id, 'Wniosek o usunięcie danych nr ' . $out['id'] . ' z portalu — czeka na potwierdzenie osoby');
     return array_merge($out, ['ok' => true, 'status' => 'pending']);
+}
+
+/** Mail do osoby, gdy kartoteki nie da się zanonimizować od razu (treść: humanizer, 2026-12-04). */
+function _crm_privacy_mail_blocked(array $c, string $znak): void
+{
+    $email = trim((string)($c['email'] ?? ''));
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) return;
+    try {
+        require_once __DIR__ . '/mail_queue.php';
+        $org  = (function_exists('org_setting') ? org_setting('org_name') : '') ?: (defined('ORG_NAME') ? ORG_NAME : 'Fundacja');
+        $name = trim((string)($c['imie'] ?? '')) ?: (string)$c['imie_nazwisko'];
+        $html = '<p>Dzień dobry' . ($name !== '' ? ', ' . h($name) : '') . ',</p>'
+            . '<p>przyjęliśmy Twój wniosek o usunięcie danych' . ($znak !== '' ? ' i zarejestrowaliśmy go jako sprawę nr <strong>' . h($znak) . '</strong>' : '') . '. '
+            . 'Części danych nie możemy usunąć od razu, bo łączą się z umową albo z dokumentami, które musimy przechowywać z mocy prawa.</p>'
+            . '<p>Sprawdzimy wniosek i w ciągu miesiąca napiszemy, których danych to dotyczy, na jakiej podstawie je przechowujemy i jak długo.</p>'
+            . '<p>Pozdrawiamy<br>' . h($org) . '</p>';
+        mail_queue_add($email, (string)$c['imie_nazwisko'], 'Przyjęliśmy Twój wniosek o usunięcie danych, ' . $org, $html, '', 'crm_privacy', (int)$c['id'], '', true);
+    } catch (\Throwable $e) { error_log('[crm_privacy_mail_blocked] ' . $e->getMessage()); }
 }
 
 /** Wniosek po tokenie z linku (tylko oczekujący); wygasły oznacza jako „expired”. */
@@ -724,6 +909,10 @@ function crm_privacy_request_confirm(string $token): array
     if ($blockers) {
         db()->prepare("UPDATE crm_privacy_requests SET status='blocked', token_hash=NULL, confirmed_at=?, note=? WHERE id=?")
             ->execute([$now, mb_substr(implode('; ', $blockers), 0, 1000), $rid]);
+        _crm_privacy_ezd_letter($rid, 'przychodzace', 'Potwierdzenie żądania przez osobę (link e-mail)',
+            'Osoba potwierdziła żądanie usunięcia danych linkiem z e-maila ' . date('d.m.Y H:i') . '. Automatyczne usunięcie wstrzymane: ' . implode('; ', $blockers) . '. Wymaga odpowiedzi zespołu (art. 12 ust. 3 RODO).',
+            $c ? (string)$c['imie_nazwisko'] : '');
+        if ($c) _crm_privacy_mail_blocked($c, (string)($r['ezd_znak'] ?? ''));
         _crm_privacy_notify_staff($cid, 'Wniosek o usunięcie danych nr ' . $rid . ' potwierdzony, ale wymaga decyzji');
         return ['ok' => true, 'status' => 'blocked', 'error' => ''];
     }
@@ -766,11 +955,18 @@ function crm_privacy_request_confirm(string $token): array
         try {
             require_once __DIR__ . '/mail_queue.php';
             $org = (function_exists('org_setting') ? org_setting('org_name') : '') ?: (defined('ORG_NAME') ? ORG_NAME : 'Fundacja');
+            $znak = (string)($r['ezd_znak'] ?? '');
             mail_queue_add($email, '', 'Usunęliśmy Twoje dane, ' . $org,
-                '<p>Dzień dobry,</p><p>zgodnie z Twoją prośbą usunęliśmy Twoje dane z naszej bazy kontaktów. Na ten adres nie wyślemy już żadnej wiadomości.</p><p>Pozdrawiamy<br>' . h($org) . '</p>',
+                '<p>Dzień dobry,</p><p>zgodnie z Twoją prośbą usunęliśmy Twoje dane z naszej bazy kontaktów. Na ten adres nie wyślemy już żadnej wiadomości.</p>'
+                . ($znak !== '' ? '<p>Numer sprawy: ' . h($znak) . '.</p>' : '') . '<p>Pozdrawiamy<br>' . h($org) . '</p>',
                 '', 'crm_privacy', $rid, '', true);
         } catch (\Throwable $e) {}
     }
+    // Pismo wychodzące w sprawie EZD: informacja dla osoby o wykonaniu (bez danych z kartoteki — tych już nie ma)
+    _crm_privacy_ezd_letter($rid, 'wychodzace', 'Informacja o usunięciu danych osobowych (art. 17 RODO)',
+        'Na podstawie żądania potwierdzonego przez osobę ' . date('d.m.Y H:i') . ' dane osobowe w bazie kontaktów (CRM) zostały usunięte lub zanonimizowane. '
+        . 'Zachowano dokumenty, których przechowywanie wynika z przepisów (umowy, dokumenty księgowe, dokumentacja kancelaryjna). Informację wysłano e-mailem.',
+        $email);
     _crm_privacy_notify_staff($cid, 'Wniosek o usunięcie danych nr ' . $rid . ' wykonany');
     return ['ok' => true, 'status' => 'done', 'error' => ''];
 }
