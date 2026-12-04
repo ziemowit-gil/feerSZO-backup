@@ -5,7 +5,7 @@ declare(strict_types=1);
  * modules/isbnPakiet/lib/IsbnNotatka.php — krótka notatka do akt po zakończeniu sprawy ISBN (status „Zakończone” albo „odrzucony”),
  * do wydruku i dołączenia do wersji papierowej (podpisanych oryginałów). Jedna strona A4, mPDF, układ jak UPZ:
  *   numery (EZD, Rejestr, KRO, znak pakietu), wnioskodawca i publikacja, wynik (nadane ISBN albo powód odrzucenia),
- *   przebieg (historia statusów), miejsce na podpis. Stopka z kodem rejestru dokumentów (doc_prints, kind isbn_notatka).
+ *   przebieg (historia statusów), podpis sporządzającego, miejsce na decyzję i podpis osoby podejmującej decyzję. Stopka z kodem rejestru dokumentów (doc_prints, kind isbn_notatka).
  * Generowana na żądanie: GET /isbn/rejestr/{id}/notatka (rola admin); nic nie zapisuje poza wpisem w rejestrze wydruków.
  */
 require_once __DIR__ . '/IsbnCase.php';
@@ -102,7 +102,13 @@ final class IsbnNotatka
             . ($w['ezd_znak'] ? ' oraz sprawa ' . h((string)$w['ezd_znak']) . ' w EZD' : '') . '.</p>';
 
         $h .= '<table class="sig"><tr><td>Sporządził(a): ' . h($closedBy !== '' ? $closedBy : (string)(function_exists('current_user') ? (current_user()['name'] ?? '') : '')) . '</td>'
-            . '<td class="line">podpis</td></tr></table>';
+            . '<td class="line">data i podpis</td></tr></table>';
+
+        // decyzja: wypełnia odręcznie osoba podejmująca decyzję
+        $h .= '<div class="sec">Decyzja</div><div class="dec">'
+            . str_repeat('<div class="wl">&nbsp;</div>', 5) . '</div>'
+            . '<table class="sig dsig"><tr><td class="line">imię i nazwisko osoby podejmującej decyzję</td><td class="gap"></td>'
+            . '<td class="line sm">data</td><td class="gap"></td><td class="line">podpis</td></tr></table>';
         return $h;
     }
 
@@ -119,6 +125,6 @@ final class IsbnNotatka
             . '.why{border-left:2.5pt solid #111;padding:2pt 8pt;font-size:9.5pt}'
             . '.hi td{padding:2pt 0;font-size:9pt;vertical-align:top}.hd-d{width:22%;color:#444}'
             . '.muted{color:#555;font-weight:normal}.small{font-size:8pt;margin-top:6pt}'
-            . '.sig{margin-top:34pt}.sig td{font-size:9pt;vertical-align:bottom}.sig .line{width:40%;border-top:.6pt dotted #111;text-align:center;font-size:7.5pt;color:#555;padding-top:2pt}';
+            . '.sig{margin-top:26pt}.dsig{margin-top:30pt}.sig .gap{width:4%}.sig .sm{width:18%}.dec{margin-top:4pt}.wl{border-bottom:.6pt dotted #777;height:20pt}.sig td{font-size:9pt;vertical-align:bottom}.sig .line{width:36%;border-top:.6pt dotted #111;text-align:center;font-size:7.5pt;color:#555;padding-top:2pt}';
     }
 }
