@@ -94,7 +94,7 @@ include __DIR__ . '/includes/header_crm.php';
 
 <ol class="cw-steps" id="cwSteps" aria-label="Kroki kreatora">
   <?php foreach (['Odbiorcy', 'Kanał i szablon', 'Treść', 'Załączniki', 'Sprawdź i wyślij'] as $i => $l): ?>
-  <li><button type="button" data-go="<?= $i ?>" disabled><span class="cw-n"><?= $i + 1 ?></span><?= $l ?></button></li>
+  <li><button type="button" data-go="<?= $i ?>" disabled><span class="cw-n" aria-hidden="true"><span class="cw-num"><?= $i + 1 ?></span><i class="bi bi-check-lg cw-ok"></i></span><span class="cw-l"><span class="visually-hidden">Krok <?= $i + 1 ?>: </span><?= $l ?><span class="visually-hidden cw-done-sr"> (zrobione)</span></span></button></li>
   <?php endforeach; ?>
 </ol>
 
@@ -221,12 +221,24 @@ include __DIR__ . '/includes/header_crm.php';
 </form>
 
 <style>
-.cw-steps { list-style:none; padding:0; margin:0 0 1rem; display:flex; flex-wrap:wrap; gap:.35rem; }
-.cw-steps button { border:1px solid #D1D5DB; background:#fff; color:#374151; border-radius:2rem; padding:.3rem .8rem .3rem .35rem; font-size:.85rem; display:flex; align-items:center; gap:.45rem; }
-.cw-steps button:disabled { color:#6B7280; opacity:1; }
-.cw-steps .cw-n { width:1.5rem; height:1.5rem; border-radius:50%; background:#E5E7EB; color:#111827; display:inline-flex; align-items:center; justify-content:center; font-weight:700; font-size:.78rem; }
-.cw-steps [aria-current="step"] { border-color:#1E6DFF; color:#0B3FA8; font-weight:600; }
-.cw-steps [aria-current="step"] .cw-n, .cw-steps .is-done .cw-n { background:#1E6DFF; color:#fff; }
+/* Pasek etapów jak w Dynamics 365 (przepływ procesu biznesowego): kółka na wspólnej linii, bieżący etap wypełniony,
+   zakończone z ptaszkiem i niebieską linią. Kontrast tekstu ≥ 4,5:1, fokus widoczny. */
+#cwSteps.cw-steps { list-style:none; margin:0 0 1rem; padding:.55rem .75rem; display:flex; background:#fff; border:1px solid #E1DFDD; border-radius:6px; box-shadow:0 1px 2px rgba(0,0,0,.06); overflow-x:auto; }
+#cwSteps.cw-steps li { flex:1 1 0; min-width:9.5rem; position:relative; display:flex; align-items:center; }
+#cwSteps.cw-steps li:not(:last-child)::after { content:""; position:absolute; left:2.1rem; right:0; top:50%; height:2px; background:#C8C6C4; z-index:0; }
+#cwSteps.cw-steps li:has(.is-done)::after { background:#1E6DFF; }
+#cwSteps.cw-steps button { position:relative; z-index:1; display:flex; align-items:center; gap:.5rem; border:0 !important; border-radius:999px !important; background:#fff !important; box-shadow:none !important;
+  padding:.2rem .7rem .2rem .2rem; font-size:.86rem; color:#323130; white-space:nowrap; opacity:1; }
+#cwSteps.cw-steps button:disabled { color:#605E5C; cursor:default; }
+#cwSteps.cw-steps button:not(:disabled):hover .cw-l { text-decoration:underline; }
+#cwSteps.cw-steps button:focus-visible { outline:2px solid #1E6DFF; outline-offset:2px; }
+#cwSteps .cw-n { width:1.7rem; height:1.7rem; flex:0 0 auto; border-radius:50%; border:2px solid #8A8886; background:#fff; color:#323130; display:inline-flex; align-items:center; justify-content:center; font-weight:700; font-size:.8rem; }
+#cwSteps .cw-ok, #cwSteps .cw-done-sr { display:none; }
+#cwSteps [aria-current="step"] .cw-n { background:#1E6DFF; border-color:#1E6DFF; color:#fff; box-shadow:0 0 0 3px #D6E4FF; }
+#cwSteps [aria-current="step"] { font-weight:600; color:#0B3FA8 !important; background:#EEF4FF !important; }
+#cwSteps .is-done .cw-n { background:#fff; border-color:#1E6DFF; color:#1E6DFF; }
+#cwSteps .is-done .cw-num { display:none; }
+#cwSteps .is-done .cw-ok, #cwSteps .is-done .cw-done-sr { display:inline; }
 .cw-step { border:1px solid #E5E7EB; border-radius:12px; }
 .cw-drop { position:absolute; z-index:1050; left:0; right:0; top:calc(100% + 2px); max-height:300px; overflow:auto; box-shadow:0 10px 30px rgba(0,0,0,.12); }
 .cw-drop .list-group-item { cursor:pointer; font-size:.85rem; }
