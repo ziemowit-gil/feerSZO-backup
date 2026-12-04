@@ -5,7 +5,8 @@
  * swoje odpowiedniki. Zostają w starym panelu:
  *   - podgląd „zaloguj jako” (kierownik, prowadzący, administrator: $student['imp']),
  *   - kursant bez kartoteki w CRM albo bez dostępu do portalu (inaczej nie miałby gdzie wejść),
- *   - zakładki, których w portalu jeszcze nie ma (np. egzaminy, vLab, PFRON, ustawienia) — działają po staremu.
+ *   - testy i egzaminy, ustawienia konta, regulaminy i zgłoszenie problemu otwierają się w ramce portalu
+ *     (uczestnik/panel.php?tab=…, tryb KUR_EMBED); pozostałe zakładki bez odpowiednika (zapisy, vLab, PFRON…) działają po staremu.
  */
 function kursant_portal_target(string $tab): ?string {
     $map = [
@@ -16,11 +17,13 @@ function kursant_portal_target(string $tab): ?string {
         'komunikaty' => 'sprawy.php?karta=panel', 'wiadomosci' => 'sprawy.php', 'upowaznieni' => 'upowaznieni.php',
         'poczta' => 'claude.php', 'dokumenty' => 'dokumenty.php?karta=teczka',
     ];
+    // Zakładki bez własnej wersji w portalu: osadzone w ramce portalu (uczestnik/panel.php)
+    foreach (['egzaminy', 'testy', 'ustawienia', 'regulaminy', 'problem'] as $t) $map[$t] ??= 'panel.php?tab=' . $t;
     return $map[$tab] ?? null;
 }
 
 function kursant_to_portal(array $student): void {
-    if (!empty($student['imp']) || ($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') return;
+    if (defined('KUR_EMBED') || !empty($student['imp']) || ($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') return;
     if (array_diff(array_keys($_GET), ['tab'])) return;   // linki z parametrami (lekcja, plik, akcja) obsługuje jeszcze stary panel
     $target = kursant_portal_target((string)($_GET['tab'] ?? ''));
     if ($target === null) return;

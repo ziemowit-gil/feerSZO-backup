@@ -86,6 +86,10 @@ function portal_page_start(string $title, ?array $contact = null): void {
             foreach (crm_portal_student_accounts((int)$contact['id']) as $_a) {
                 try { if (portal_ti_billing_state($contact, (int)$_a['client_id']) === 'ok') { $nav['Mój kurs'][] = ['kursant.php?w=rozliczenia', 'Rozliczenia i płatności', 'bi-wallet2']; break; } } catch (\Throwable $e) {}
             }
+            // Zakładki starego panelu kursanta bez własnej wersji w portalu, osadzone w ramce portalu (uczestnik/panel.php)
+            $nav['Mój kurs'][] = ['panel.php?tab=egzaminy', 'Testy i egzaminy', 'bi-card-checklist'];
+            $_panelMore = [['panel.php?tab=ustawienia', 'Ustawienia konta kursanta', 'bi-gear'],
+                ['panel.php?tab=regulaminy', 'Regulaminy', 'bi-file-earmark-text'], ['panel.php?tab=problem', 'Zgłoś problem', 'bi-life-preserver']];
         }
         foreach ($groups as $g => $keys) foreach ($keys as $k) {
             if (!isset(CRM_PORTAL_SECTIONS[$k]) || !crm_portal_section_on($k)) continue;
@@ -99,14 +103,16 @@ function portal_page_start(string $title, ?array $contact = null): void {
             require_once __DIR__ . '/_stud.php';
             if (portal_stud_account($contact)) $nav['Ty'][] = ['claude.php', 'Poczta kursanta i Claude', 'bi-envelope-at'];
         } catch (\Throwable $e) {}
+        if (!empty($_panelMore)) foreach ($_panelMore as $_pm) $nav['Więcej'][] = $_pm;
     }
     $cur = basename($_SERVER['SCRIPT_NAME'] ?? '');
     // Pozycja z parametrem (kursant.php?w=lekcje) jest bieżąca, gdy zgadza się też ?w=; bez ?w= — strona startowa skryptu
     $curW = (string)($_GET['w'] ?? '');
-    $isCur = function (string $href) use ($cur, $curW): bool {
+    $curT = $cur === 'panel.php' ? (string)($_GET['tab'] ?? '') : '';
+    $isCur = function (string $href) use ($cur, $curW, $curT): bool {
         [$f, $q] = array_pad(explode('?', $href, 2), 2, '');
         parse_str($q, $qa);
-        return $f === $cur && (string)($qa['w'] ?? '') === ($curW === 'start' ? '' : $curW);
+        return $f === $cur && (string)($qa['w'] ?? '') === ($curW === 'start' ? '' : $curW) && (string)($qa['tab'] ?? '') === $curT;
     };
     $flash = portal_flash();
     ?><!doctype html>
@@ -352,7 +358,7 @@ html.pu-hc :focus-visible { outline-color:#fff !important; }
 <nav class="pu-side" aria-label="Portal beneficjenta" id="pu-menu">
   <button type="button" class="pu-btn-plain pu-nav-toggle" aria-expanded="false" aria-controls="pu-nav-list"><span>Menu portalu</span><i class="bi bi-list" aria-hidden="true"></i></button>
   <div id="pu-nav-list">
-  <?php foreach ($nav as $g => $items): if ($g === 'Mój kurs'): $subOpen = $cur === 'kursant.php'; [$h0, $l0, $i0] = $items[0]; ?>
+  <?php foreach ($nav as $g => $items): if ($g === 'Mój kurs'): $subOpen = $cur === 'kursant.php' || ($cur === 'panel.php' && (bool)array_filter($items, fn($it) => $isCur($it[0]))); [$h0, $l0, $i0] = $items[0]; ?>
    <div class="pu-side-sec">
     <div class="pu-sub-head<?= $subOpen ? ' is-in' : '' ?>">
       <a href="<?= h(crm_portal_url($h0)) ?>"<?= $isCur($h0) ? ' aria-current="page"' : '' ?>><i class="bi <?= $i0 ?>" aria-hidden="true"></i><?= h($l0) ?></a>

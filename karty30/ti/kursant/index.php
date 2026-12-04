@@ -155,6 +155,7 @@ if (isset($_GET['ui'])) {
 $KUR_UI = STUDENT_UI_FORCE_ALT ? 'alt' : (($kur_imp && isset($_SESSION['k30_student_ui']))
     ? (string)$_SESSION['k30_student_ui']
     : student_ui((int)$student['id']));
+if (defined('KUR_EMBED')) $KUR_UI = 'klasyczny';   // zakładka osadzona w Portalu beneficjenta (uczestnik/panel.php)
 $ui_switch_url = 'index.php?tab=' . rawurlencode($tab)
     . '&ui=' . ($KUR_UI === 'alt' ? 'klasyczny' : 'alt');
 // Sposób nawigacji w widoku alternatywnym: zakładki albo menu rozwijane (wybór w Tożsamości)
@@ -1958,6 +1959,7 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 </script>
 
+<?php if (defined('KUR_EMBED')) echo "<!--KUR_EMBED_START-->"; /* początek treści zakładki — uczestnik/panel.php osadza tylko ją */ ?>
 <?php if ($tab === 'dane'):
   // ── Banner rejestracji żetonowej — gdy trwa (lub jest ogłoszona) tura zapisów
   // na zajęcia w następnym okresie, kursant widzi to od razu po zalogowaniu.
@@ -5240,6 +5242,7 @@ document.addEventListener('DOMContentLoaded', function() {
   <?php endif; ?>
 
 <?php endif; ?>
+<?php if (defined('KUR_EMBED')) echo "<!--KUR_EMBED_END-->"; ?>
 
 <?php if ($tab === 'upowaznieni' && !$is_minor): ?>
 
