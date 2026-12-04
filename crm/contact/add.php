@@ -82,6 +82,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $data['created_by'] = $user_id;
             $new_id = CrmManager::createContact($data);
             CrmManager::saveFieldValues($new_id, crm_post_custom_fields($data['type']));
+            // Cel wejścia „Utworzenie kontaktu” zapisany sam (2026-12-04): wpis w dzienniku wejść (modules/crmAccessLog), więc
+            // nowa kartoteka otwiera się od razu, bez pytania o cel; osoba widzi go w portalu (Dostęp do moich danych).
+            try {
+                require_once dirname(dirname(__DIR__)) . '/modules/crmAccessLog/logic/crmAccessLog.php';
+                crmAccessMigrate();
+                $u = current_user() ?: [];
+                $now = date('Y-m-d H:i:s');
+                $logId = (int)db_insert('crm_access_log', [
+                    'contact_id' => $new_id, 'user_id' => $user_id ?: null,
+                    'user_name' => trim((string)($u['first_name'] ?? '') . ' ' . (string)($u['last_name'] ?? '')) ?: (string)($u['name'] ?? ''),
+                    'reason_id' => null, 'reason_label' => 'Utworzenie kontaktu', 'reason_text' => '',
+                    'visible' => 1, 'views' => 1, 'ip' => mb_substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45),
+                    'created_at' => $now, 'last_at' => $now,
+                ]);
+                $_SESSION['crm_access'][$new_id] = ['log_id' => $logId, 'until' => time() + crmAccessTtl() * 60];
+                audit_log('crm.contact.access', ['contact_id' => $new_id, 'log_id' => $logId, 'reason' => 'Utworzenie kontaktu', 'visible' => 1]);
+            } catch (\Throwable $e) {
+                error_log('[crm add] cel wejścia przy utworzeniu: ' . $e->getMessage());
+            }
             flash_set('success', 'Kontakt dodany pomyślnie.');
             header('Location: ' . APP_URL . '/crm/contact/view.php?id=' . $new_id);
         }
