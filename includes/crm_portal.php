@@ -23,6 +23,7 @@ const CRM_PORTAL_SECTIONS = [
     'formularze' => ['Zapisy i formularze', 'bi-ui-checks'],
     'kursant'    => ['Moje kursy (instytucja szkoleniowa)', 'bi-mortarboard'],
     'dokumenty'  => ['Dokumenty do podpisu', 'bi-pen'],
+    'dostep'     => ['Dostęp do moich danych', 'bi-eye'],
 ];
 const CRM_PORTAL_SESSION = 'feer_uczestnik';
 
@@ -67,6 +68,8 @@ function crm_portal_sections(): array {
     $list = $raw === '' ? array_keys(CRM_PORTAL_SECTIONS) : (json_decode($raw, true) ?: []);
     // Sekcja dodana później (2026-12-03): włączona także przy zapisanych wcześniej ustawieniach, dopóki ktoś jej nie wyłączy (znacznik _v2)
     if ($raw !== '' && !in_array('_v2', $list, true)) $list[] = 'dokumenty';
+    // „Dostęp do moich danych” (2026-12-04, dziennik wejść w kartotekę) — tak samo, znacznik _v3
+    if ($raw !== '' && !in_array('_v3', $list, true)) $list[] = 'dostep';
     return array_values(array_intersect(array_keys(CRM_PORTAL_SECTIONS), $list));
 }
 function crm_portal_section_on(string $s): bool { return in_array($s, crm_portal_sections(), true); }
