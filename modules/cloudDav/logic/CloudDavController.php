@@ -135,6 +135,8 @@ final class CloudDavController
             'cal' => $cal, 'ab' => $ab, 'note' => $note,
         ];
         if (($st['purpose'] ?? '') === 'dpoczta') { try { DavPrompt::markConnected($ctx['userId']); } catch (\Throwable $e) {} }
+        try { DavPrompt::markAny($ctx['userId']); } catch (\Throwable $e) {}
+        unset($_SESSION['crm_cred_ok']);
         if (function_exists('log_user_action')) {
             try { log_user_action($ctx['userId'], $ctx['userId'], 'cloud_dav_connect', 'Kalendarz i kontakty z chmury: ' . (self::purposes()[$st['purpose'] ?? '']['label'] ?? '')); } catch (\Throwable $e) {}
         }

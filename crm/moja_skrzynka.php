@@ -17,12 +17,13 @@ require_once dirname(__DIR__) . '/includes/auth.php';
 require_once dirname(__DIR__) . '/includes/functions.php';
 require_once dirname(__DIR__) . '/includes/crm.php';
 require_once dirname(__DIR__) . '/modules/userSmtp/lib/UserSmtp.php';
+require_once __DIR__ . '/includes/connReset.php';
 
 require_login();
 require_module_enabled('crm_enabled', 'Moduł CRM');
 crm_require('contacts', 'read');
 
-$PAGE_TITLE = 'Moja skrzynka';
+$PAGE_TITLE = 'Połącz poświadczenia';
 $me   = current_user();
 $uid  = (int)$me['id'];
 $box  = UserSmtp::mailboxOf($me);
@@ -63,13 +64,27 @@ $statusText = [
     'changed'     => 'Hasło do poczty zostało zmienione — podaj nowe, aby znów wysyłać ze swojej skrzynki.',
     'auth_failed' => 'Serwer poczty odrzucił zapisane hasło (zapewne zostało zmienione) — podaj aktualne hasło.',
 ][$status] ?? '';
+$miss = crm_cred_missing($me);   // bramka CRM (crm_cred_gate): czego jeszcze brakuje
+$cloudHost = $miss['cloud'] !== '' ? $miss['cloud'] : 'chmury';
 
 include __DIR__ . '/includes/header_crm.php';
 ?>
 <div class="d-flex align-items-center gap-2 mb-3 flex-wrap">
   <a href="<?= h($back !== '' ? $back : APP_URL . '/crm/dashboard.php') ?>" class="btn btn-sm btn-outline-secondary" aria-label="Wróć"><i class="bi bi-arrow-left" aria-hidden="true"></i></a>
-  <h1 class="h4 mb-0"><i class="bi bi-envelope-at me-2" aria-hidden="true"></i>Moja skrzynka</h1>
+  <h1 class="h4 mb-0"><i class="bi bi-key me-2" aria-hidden="true"></i>Połącz poświadczenia</h1>
 </div>
+
+<?php if ($miss['mail'] || $miss['dav']): ?>
+<div class="alert alert-warning py-2" role="alert" style="max-width:640px;color:#713F12">
+  <strong>Aby pracować w CRM, połącz:</strong>
+  <?= h(implode(' oraz ', array_filter([$miss['mail'] ? 'pocztę (hasło do skrzynki)' : '', $miss['dav'] ? 'kalendarz z chmury ' . $cloudHost : '']))) ?>.
+  Do tego czasu CRM będzie Cię tu kierować.
+</div>
+<?php elseif (!empty($_GET['wymagane'])): ?>
+<div class="alert alert-success py-2" role="status" style="max-width:640px;color:#14532D">Wszystko połączone. Możesz wrócić do pracy w CRM.</div>
+<?php endif; ?>
+
+<h2 class="h6 fw-semibold mb-2"><i class="bi bi-envelope-at me-2" aria-hidden="true"></i>Poczta (Moja skrzynka)</h2>
 
 <div class="card shadow-sm" style="max-width:640px"><div class="card-body">
 <?php if ($box === ''): ?>
@@ -108,10 +123,13 @@ include __DIR__ . '/includes/header_crm.php';
   <?php endif; ?>
 <?php endif; ?>
 </div></div>
-<div class="card shadow-sm mt-3" style="max-width:640px"><div class="card-body">
-  <h2 class="h6 fw-semibold mb-2"><i class="bi bi-calendar-week me-2" aria-hidden="true"></i>Kalendarz i kontakty z chmury (CalDAV)</h2>
-  <p class="small mb-2">Kalendarz z chmury podepniesz w poczcie dPoczta, w telefonie albo w programie na komputerze. Po odpięciu połączenia trzeba to zrobić ponownie.</p>
-  <a class="btn btn-outline-primary btn-sm" href="<?= APP_URL ?>/kalendarz-kontakty"><i class="bi bi-link-45deg me-1" aria-hidden="true"></i>Podepnij kalendarz</a>
+<h2 class="h6 fw-semibold mt-4 mb-2"><i class="bi bi-calendar-week me-2" aria-hidden="true"></i>Kalendarz i kontakty z chmury (CalDAV)</h2>
+<div class="card shadow-sm" style="max-width:640px"><div class="card-body">
+  <p class="small mb-2" role="status"><strong>Stan:</strong>
+    <?= $miss['cloud'] === '' ? 'chmura nie jest skonfigurowana w SZO.' : ($miss['dav'] ? 'nie połączono z chmurą ' . h($cloudHost) . '.' : 'połączono z chmurą ' . h($cloudHost) . '.') ?></p>
+  <p class="small mb-2">Zaloguj się do chmury <?= h($cloudHost) ?> i potwierdź dostęp. SZO samo odczyta Twoje kalendarze i książki adresowe
+    i pokaże gotowe ustawienia do poczty dPoczta, telefonu albo programu na komputerze (dla iPhone'a, iPada i Maca profil instalowany jednym dotknięciem).</p>
+  <a class="btn btn-<?= $miss['dav'] ? 'primary' : 'outline-primary' ?> btn-sm" href="<?= APP_URL ?>/kalendarz-kontakty"><i class="bi bi-cloud-check me-1" aria-hidden="true"></i>Zaloguj się do chmury <?= h($cloudHost) ?></a>
 </div></div>
 <?php if (crm_can('settings', 'write')): ?>
 <p class="small mt-3 mb-0" style="max-width:640px">

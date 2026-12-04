@@ -79,6 +79,7 @@ $mailLabel = [
 $davLabel = [
     ''          => 'brak',
     'connected' => 'podpięty w dPoczcie',
+    'cloud'     => 'połączony z chmurą',
     'dismissed' => 'oznaczony jako podpięty',
 ];
 $fmt = static fn(string $d): string => $d !== '' ? date('d.m.Y H:i', strtotime($d)) : '';

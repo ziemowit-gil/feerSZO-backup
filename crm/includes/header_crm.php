@@ -21,6 +21,10 @@ require_once dirname(dirname(__DIR__)) . '/includes/functions.php';
     ika_require(APP_URL . $uri);
 })();
 
+// ── Połącz poświadczenia — poczta (Moja skrzynka) i kalendarz z chmury są wymagane do pracy w CRM (2026-12-04) ──
+require_once __DIR__ . '/connReset.php';
+crm_cred_gate();
+
 $_cu        = current_user();
 $_crm_title = $PAGE_TITLE ?? 'CRM';
 $_uri       = $_SERVER['REQUEST_URI'] ?? '';

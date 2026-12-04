@@ -23,6 +23,25 @@ final class DavPrompt
             dpoczta_at   TEXT,
             dismissed_at TEXT
         )");
+        // any_at: udane połączenie z chmurą na /kalendarz-kontakty dla dowolnego urządzenia (bramka CRM „Połącz poświadczenia”, 2026-12-04)
+        $cols = array_column(db_all("PRAGMA table_info(cloud_dav_prompt)"), 'name');
+        if (!in_array('any_at', $cols, true)) db()->exec("ALTER TABLE cloud_dav_prompt ADD COLUMN any_at TEXT");
+    }
+
+    /** Udane połączenie z chmurą (dowolne urządzenie). */
+    public static function markAny(int $uid): void
+    {
+        self::migrate();
+        db()->prepare("INSERT INTO cloud_dav_prompt (user_id, any_at) VALUES (?, datetime('now','localtime'))
+                       ON CONFLICT(user_id) DO UPDATE SET any_at=excluded.any_at")->execute([$uid]);
+    }
+
+    /** Czy osoba ma podpięty kalendarz z chmury (połączenie na /kalendarz-kontakty albo „Mam już podpięty”). */
+    public static function connected(int $uid): bool
+    {
+        self::migrate();
+        $r = db_one("SELECT dpoczta_at, dismissed_at, any_at FROM cloud_dav_prompt WHERE user_id=?", [$uid]);
+        return $r && ($r['dpoczta_at'] || $r['dismissed_at'] || $r['any_at']);
     }
 
     public static function markConnected(int $uid): void
