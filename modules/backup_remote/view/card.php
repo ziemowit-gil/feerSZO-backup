@@ -82,6 +82,9 @@ $_brTrig = ['cron' => 'CRON', 'panel' => 'panel'];
     <div class="alert alert-danger py-2 mb-2" role="alert"><strong>Ostatnia wysyłka (<?= h($_brChan[$_brLast['channel']] ?? $_brLast['channel']) ?>) nie powiodła się:</strong> <?= h($_brLast['error'] ?? '') ?></div>
     <?php endif; ?>
     <p class="small mb-2" style="color:#4B5563">Kopie wysyła wyłącznie CRON (nowe co godzinę, pełna w nocy) — ręczne uruchamianie jest wyłączone.</p>
+    <?php if ((int)org_setting('backup_remote_nc_folder') > 0): ?>
+    <p class="small mb-2" style="color:#1F2937"><i class="bi bi-cloud-check me-1" style="color:#1E6DFF" aria-hidden="true"></i>Cel: Nextcloud (folder zespołowy nr <?= (int)org_setting('backup_remote_nc_folder') ?>, widoczny po każdej wysyłce dla grupy admin).</p>
+    <?php endif; ?>
     <?php if ($_brSt['runs']): ?>
     <details class="mb-2">
       <summary class="text-body-secondary" style="cursor:pointer">Historia wysyłek (ostatnie <?= count($_brSt['runs']) ?>)</summary>

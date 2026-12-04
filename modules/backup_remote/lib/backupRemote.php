@@ -451,7 +451,31 @@ function backupRemoteSend(array &$cfg, array $items): array {
     $err = backupRemoteValidate($cfg);
     if ($err) throw new RuntimeException('Niepełne ustawienia serwera zdalnego: ' . implode(' ', $err));
     if (!$items) return ['files' => 0, 'bytes' => 0];
-    return $cfg['method'] === 'rsync' ? backupRemoteSendRsync($cfg, $items) : backupRemoteSendSftp($cfg, $items);
+    $r = $cfg['method'] === 'rsync' ? backupRemoteSendRsync($cfg, $items) : backupRemoteSendSftp($cfg, $items);
+    backupRemoteNcScan($cfg);
+    return $r;
+}
+
+/**
+ * Cel = folder zespołowy Nextclouda (2026-12-04, „backup do nextcloud”): pliki wgrane przez SFTP prosto do
+ * <data>/__groupfolders/<id>/files Nextcloud widzi dopiero po skanie. Gdy ustawione backup_remote_nc_root (katalog
+ * instalacji Nextclouda na serwerze) i backup_remote_nc_folder (id folderu), po wysyłce woła tym samym połączeniem SSH
+ * `php occ groupfolders:scan <id>`. Błąd skanu tylko do dziennika — kopia już jest na serwerze.
+ */
+function backupRemoteNcScan(array &$cfg): void {
+    $root = trim((string)org_setting('backup_remote_nc_root'));
+    $fid  = (int)org_setting('backup_remote_nc_folder');
+    if ($root === '' || $fid <= 0 || !preg_match('~^/[A-Za-z0-9._/-]+$~', $root)) return;
+    try {
+        [$ssh] = backupRemoteSftpConnect($cfg);
+        backupRemoteSftpLogin($ssh, $cfg);
+        $ssh->setTimeout(600);
+        $out = (string)$ssh->exec('cd ' . escapeshellarg($root) . ' && php occ groupfolders:scan ' . $fid . ' 2>&1');
+        if ($ssh->getExitStatus()) error_log('[backup_remote] skan folderu Nextclouda ' . $fid . ': ' . trim(substr($out, -300)));
+        $ssh->disconnect();
+    } catch (\Throwable $e) {
+        error_log('[backup_remote] skan folderu Nextclouda: ' . $e->getMessage());
+    }
 }
 
 // ── Stan wysyłek ────────────────────────────────────────────────────────────
