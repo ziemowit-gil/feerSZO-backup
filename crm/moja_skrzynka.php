@@ -108,6 +108,11 @@ include __DIR__ . '/includes/header_crm.php';
   <?php endif; ?>
 <?php endif; ?>
 </div></div>
+<div class="card shadow-sm mt-3" style="max-width:640px"><div class="card-body">
+  <h2 class="h6 fw-semibold mb-2"><i class="bi bi-calendar-week me-2" aria-hidden="true"></i>Kalendarz i kontakty z chmury (CalDAV)</h2>
+  <p class="small mb-2">Kalendarz z chmury podepniesz w poczcie dPoczta, w telefonie albo w programie na komputerze. Po odpięciu połączenia trzeba to zrobić ponownie.</p>
+  <a class="btn btn-outline-primary btn-sm" href="<?= APP_URL ?>/kalendarz-kontakty"><i class="bi bi-link-45deg me-1" aria-hidden="true"></i>Podepnij kalendarz</a>
+</div></div>
 <?php if (crm_can('settings', 'write')): ?>
 <p class="small mt-3 mb-0" style="max-width:640px">
   <i class="bi bi-plug me-1" aria-hidden="true"></i>Połączenia poczty i kalendarza innych osób odepniesz w

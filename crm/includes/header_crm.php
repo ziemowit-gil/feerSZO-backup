@@ -742,6 +742,7 @@ window.openCommModal = function(contactId, channel, opts) {
           <div class="text-muted" style="font-size:.75rem"><?= h($_cu['email'] ?? '') ?></div>
         </li>
         <li><a class="dropdown-item" href="<?= APP_URL ?>/panel/index.php"><i class="bi bi-person-circle me-2"></i>Moje konto</a></li>
+        <li><a class="dropdown-item" href="<?= APP_URL ?>/crm/moja_skrzynka.php"><i class="bi bi-key me-2" aria-hidden="true"></i>Połącz poświadczenia</a></li>
         <li><a class="dropdown-item" href="<?= APP_URL ?>/index.php"><i class="bi bi-house me-2"></i>System główny</a></li>
         <li><hr class="dropdown-divider my-1"></li>
         <li><a class="dropdown-item text-danger" href="<?= APP_URL ?>/auth/logout.php"><i class="bi bi-box-arrow-right me-2"></i>Wyloguj się</a></li>
