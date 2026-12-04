@@ -147,7 +147,7 @@ include __DIR__ . '/../includes/header_crm.php';
   </div>
   <div>
     <h1 class="crm-object-title"><?= $is_edit ? 'Edytuj kontakt' : 'Nowy kontakt CRM' ?></h1>
-    <div class="crm-object-count"><?= $is_edit ? h($row['imie_nazwisko']) : 'Wypełnij dane poniżej' ?></div>
+    <div class="crm-object-count"><?= $is_edit ? h($row['imie_nazwisko']) : 'Wystarczy imię i nazwisko, resztę możesz dodać później' ?></div>
   </div>
   <div class="crm-object-actions">
     <?php if ($is_edit): ?>
@@ -173,176 +173,173 @@ include __DIR__ . '/../includes/header_crm.php';
 </div>
 <?php endif; ?>
 
-<!-- ══ FORMULARZ ════════════════════════════════════════════════════════════ -->
-<form method="post" novalidate data-dupcheck="<?= APP_URL ?>/crm/api/dup_check.php" aria-label="Formularz kontaktu CRM">
+<!-- ══ FORMULARZ ════════════════════════════════════════════════════════════
+     Uproszczony 2026-12-04: na górze tylko najważniejsze (nazwa, typ, e-mail, telefon) i przycisk zapisu;
+     reszta w zwijanej sekcji „Więcej danych (opcjonalnie)”, rozwiniętej przy edycji i gdy coś w niej wpisano. -->
+<?php
+$_lock = static fn(string $k): string => !$_sfe[$k]['edit'] ? '<span class="badge bg-secondary ms-1" style="font-size:.65rem" title="Brak uprawnień do edycji"><i class="bi bi-lock-fill" aria-hidden="true"></i><span class="visually-hidden">tylko do odczytu</span></span>' : '';
+$_ro   = static fn(string $k): string => !$_sfe[$k]['edit'] ? ' readonly disabled' : '';
+$_rocl = static fn(string $k): string => !$_sfe[$k]['edit'] ? ' bg-light text-muted' : '';
+$_more_open = $is_edit || $errors;
+if (!$_more_open) {
+    foreach (['stanowisko','organizacja','addr_street','addr_city','addr_postal','nip','krs','notatka','owner_id'] as $_mk) {
+        if (trim((string)($row[$_mk] ?? '')) !== '') { $_more_open = true; break; }
+    }
+}
+?>
+<form method="post" novalidate data-dupcheck="<?= APP_URL ?>/crm/api/dup_check.php" aria-label="Formularz kontaktu CRM" class="ck-form">
 <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
 
-<div class="row g-3">
+<section class="card ck-key" aria-labelledby="ck-key-h">
+  <div class="card-body">
+    <h2 id="ck-key-h" class="ck-key-title">Najważniejsze</h2>
 
-  <!-- Lewa: główne dane -->
-  <div class="col-lg-8">
-    <div class="card">
-      <div class="card-body">
-        <div class="crm-section-title">Dane podstawowe</div>
-
-        <div class="row g-3">
-          <div class="col-sm-8">
-            <label class="form-label fw-semibold" for="imie_nazwisko">
-              <span data-crm-label="osoba"<?= $cur_key === 'osoba' ? '' : ' hidden' ?>>Imię i nazwisko</span>
-              <span data-crm-label="organizacja"<?= $cur_key === 'organizacja' ? '' : ' hidden' ?>>Nazwa podmiotu</span>
-              <span class="text-danger" aria-hidden="true">*</span>
-            </label>
-            <input type="text" name="imie_nazwisko" id="imie_nazwisko"
-                   class="form-control"
-                   value="<?= h($row['imie_nazwisko'] ?? '') ?>"
-                   required
-                   aria-required="true"
-                   data-ph-osoba="np. Jan Kowalski"
-                   data-ph-organizacja="np. Fundacja Edukacji XYZ"
-                   placeholder="<?= $cur_key === 'organizacja' ? 'np. Fundacja Edukacji XYZ' : 'np. Jan Kowalski' ?>">
-          </div>
-          <div class="col-sm-4">
-            <label class="form-label fw-semibold" for="type">Typ kontaktu</label>
-            <?php /* Wszystkie typy ze słownika. Wcześniej były tylko dwa, więc edycja
-                     kontrahenta albo partnera po cichu przestawiała go na „osobę”. */ ?>
-            <select name="type" id="type" class="form-select" aria-label="Typ kontaktu">
-              <?php foreach (CRM_CONTACT_TYPES as $tk => $tv): ?>
-              <option value="<?= h($tk) ?>" <?= $cur_type === $tk ? 'selected' : '' ?>><?= h($tv['label']) ?></option>
-              <?php endforeach; ?>
-            </select>
-            <div class="form-text" style="font-size:.77rem">Przełącza pola widoczne w formularzu.</div>
-          </div>
-        </div>
-
-        <div class="row g-3 mt-0">
-          <?php if ($_sfe['email']['vis']): ?>
-          <div class="col-sm-6">
-            <label class="form-label" for="email">
-              Adres e-mail
-              <?php if (!$_sfe['email']['edit']): ?><span class="badge bg-secondary ms-1" style="font-size:.65rem" title="Brak uprawnień do edycji"><i class="bi bi-lock-fill"></i></span><?php endif; ?>
-            </label>
-            <input type="email" name="email" id="email"
-                   class="form-control<?= !$_sfe['email']['edit'] ? ' bg-light text-muted' : '' ?>"
-                   value="<?= h($row['email'] ?? '') ?>"
-                   placeholder="email@domena.pl"
-                   autocomplete="email"
-                   <?= !$_sfe['email']['edit'] ? 'readonly disabled' : '' ?>>
-          </div>
-          <?php endif; ?>
-          <?php if ($_sfe['telefon']['vis']): ?>
-          <div class="col-sm-6">
-            <label class="form-label" for="telefon">
-              Numer telefonu
-              <?php if (!$_sfe['telefon']['edit']): ?><span class="badge bg-secondary ms-1" style="font-size:.65rem" title="Brak uprawnień do edycji"><i class="bi bi-lock-fill"></i></span><?php endif; ?>
-            </label>
-            <input type="tel" name="telefon" id="telefon"
-                   class="form-control phone-48<?= !$_sfe['telefon']['edit'] ? ' bg-light text-muted' : '' ?>"
-                   value="<?= h($row['telefon'] ?? '') ?>"
-                   placeholder="123 456 789"
-                   autocomplete="tel"
-                   <?= !$_sfe['telefon']['edit'] ? 'readonly disabled' : '' ?>>
-          </div>
-          <?php endif; ?>
-        </div>
-
-        <div class="row g-3 mt-0">
-          <?php if ($_sfe['stanowisko']['vis']): ?>
-          <div class="col-sm-6">
-            <label class="form-label" for="stanowisko">
-              Stanowisko / Rola
-              <?php if (!$_sfe['stanowisko']['edit']): ?><span class="badge bg-secondary ms-1" style="font-size:.65rem" title="Brak uprawnień do edycji"><i class="bi bi-lock-fill"></i></span><?php endif; ?>
-            </label>
-            <input type="text" name="stanowisko" id="stanowisko"
-                   class="form-control<?= !$_sfe['stanowisko']['edit'] ? ' bg-light text-muted' : '' ?>"
-                   value="<?= h($row['stanowisko'] ?? '') ?>"
-                   placeholder="np. Prezes, Wolontariusz"
-                   <?= !$_sfe['stanowisko']['edit'] ? 'readonly disabled' : '' ?>>
-          </div>
-          <?php endif; ?>
-          <?php if ($_sfe['organizacja']['vis']): ?>
-          <?php /* Dla podmiotu nazwa organizacji jest w polu głównym — to pole to
-                   PRACODAWCA osoby, więc przy typie organizacji nie ma sensu. */ ?>
-          <div class="col-sm-6" data-crm-only="osoba"<?= $cur_key === 'osoba' ? '' : ' hidden' ?>>
-            <label class="form-label" for="organizacja">
-              Firma / Organizacja
-              <?php if (!$_sfe['organizacja']['edit']): ?><span class="badge bg-secondary ms-1" style="font-size:.65rem" title="Brak uprawnień do edycji"><i class="bi bi-lock-fill"></i></span><?php endif; ?>
-            </label>
-            <input type="text" name="organizacja" id="organizacja"
-                   class="form-control<?= !$_sfe['organizacja']['edit'] ? ' bg-light text-muted' : '' ?>"
-                   value="<?= h($row['organizacja'] ?? '') ?>"
-                   placeholder="Nazwa firmy lub org."
-                   <?= !$_sfe['organizacja']['edit'] ? 'readonly disabled' : '' ?>>
-          </div>
-          <?php endif; ?>
-        </div>
-
-        <?php if ($_sfe['adres']['vis']): ?>
-        <div class="mt-3">
-          <?php echo address_widget($row, ['label'=>'Adres korespondencyjny', 'autocomplete'=>true, 'readonly' => !$_sfe['adres']['edit']]); ?>
-        </div>
-        <?php endif; ?>
+    <div class="row g-3">
+      <div class="col-md-8">
+        <label class="form-label fw-semibold" for="imie_nazwisko">
+          <span data-crm-label="osoba"<?= $cur_key === 'osoba' ? '' : ' hidden' ?>>Imię i nazwisko</span>
+          <span data-crm-label="organizacja"<?= $cur_key === 'organizacja' ? '' : ' hidden' ?>>Nazwa podmiotu</span>
+          <span class="text-danger" aria-hidden="true">*</span><span class="visually-hidden">(wymagane)</span>
+        </label>
+        <input type="text" name="imie_nazwisko" id="imie_nazwisko"
+               class="form-control form-control-lg"
+               value="<?= h($row['imie_nazwisko'] ?? '') ?>"
+               required aria-required="true"
+               <?= $errors && trim((string)($row['imie_nazwisko'] ?? '')) === '' ? 'aria-invalid="true" autofocus' : (!$is_edit ? 'autofocus' : '') ?>
+               data-ph-osoba="np. Jan Kowalski"
+               data-ph-organizacja="np. Fundacja Edukacji XYZ"
+               placeholder="<?= $cur_key === 'organizacja' ? 'np. Fundacja Edukacji XYZ' : 'np. Jan Kowalski' ?>">
       </div>
+      <div class="col-md-4">
+        <label class="form-label fw-semibold" for="type">Typ</label>
+        <?php /* Wszystkie typy ze słownika — edycja kontrahenta czy partnera nie może go przestawić na „osobę”. */ ?>
+        <select name="type" id="type" class="form-select form-select-lg">
+          <?php foreach (CRM_CONTACT_TYPES as $tk => $tv): ?>
+          <option value="<?= h($tk) ?>" <?= $cur_type === $tk ? 'selected' : '' ?>><?= h($tv['label']) ?></option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+
+      <?php if ($_sfe['email']['vis']): ?>
+      <div class="col-sm-6">
+        <label class="form-label fw-semibold" for="email">E-mail<?= $_lock('email') ?></label>
+        <input type="email" name="email" id="email"
+               class="form-control form-control-lg<?= $_rocl('email') ?>"
+               value="<?= h($row['email'] ?? '') ?>"
+               placeholder="email@domena.pl" autocomplete="email"
+               <?= $errors && ($row['email'] ?? '') !== '' && !filter_var($row['email'], FILTER_VALIDATE_EMAIL) ? 'aria-invalid="true"' : '' ?><?= $_ro('email') ?>>
+      </div>
+      <?php endif; ?>
+      <?php if ($_sfe['telefon']['vis']): ?>
+      <div class="col-sm-6">
+        <label class="form-label fw-semibold" for="telefon">Telefon<?= $_lock('telefon') ?></label>
+        <input type="tel" name="telefon" id="telefon"
+               class="form-control form-control-lg phone-48<?= $_rocl('telefon') ?>"
+               value="<?= h($row['telefon'] ?? '') ?>"
+               placeholder="123 456 789" autocomplete="tel"<?= $_ro('telefon') ?>>
+      </div>
+      <?php endif; ?>
     </div>
 
-    <!-- Dane firmowe (NIP/KRS) — tylko podmioty -->
-    <?php if ($_sfe['nip']['vis'] || $_sfe['krs']['vis']): ?>
-    <div class="card mt-3" data-crm-only="organizacja"<?= $cur_key === 'organizacja' ? '' : ' hidden' ?>>
-      <div class="card-body">
-        <div class="crm-section-title">Dane rejestrowe (opcjonalnie)</div>
-        <div class="row g-3">
-          <?php if ($_sfe['nip']['vis']): ?>
-          <div class="col-sm-6">
-            <label class="form-label" for="nip">
-              NIP
-              <?php if (!$_sfe['nip']['edit']): ?><span class="badge bg-secondary ms-1" style="font-size:.65rem" title="Brak uprawnień do edycji"><i class="bi bi-lock-fill"></i></span><?php endif; ?>
-            </label>
-            <input type="text" name="nip" id="nip"
-                   class="form-control font-monospace<?= !$_sfe['nip']['edit'] ? ' bg-light text-muted' : '' ?>"
-                   value="<?= h($row['nip'] ?? '') ?>"
-                   placeholder="0000000000"
-                   maxlength="13"
-                   pattern="[\d\-]{9,13}"
-                   inputmode="numeric"
-                   <?= !$_sfe['nip']['edit'] ? 'readonly disabled' : '' ?>>
-          </div>
-          <?php endif; ?>
-          <?php if ($_sfe['krs']['vis']): ?>
-          <div class="col-sm-6">
-            <label class="form-label" for="krs">
-              KRS
-              <?php if (!$_sfe['krs']['edit']): ?><span class="badge bg-secondary ms-1" style="font-size:.65rem" title="Brak uprawnień do edycji"><i class="bi bi-lock-fill"></i></span><?php endif; ?>
-            </label>
-            <input type="text" name="krs" id="krs"
-                   class="form-control font-monospace<?= !$_sfe['krs']['edit'] ? ' bg-light text-muted' : '' ?>"
-                   value="<?= h($row['krs'] ?? '') ?>"
-                   placeholder="0000000000"
-                   maxlength="10"
-                   pattern="\d{10}"
-                   inputmode="numeric"
-                   <?= !$_sfe['krs']['edit'] ? 'readonly disabled' : '' ?>>
-          </div>
-          <?php endif; ?>
-        </div>
-      </div>
+    <div class="d-flex flex-wrap gap-2 align-items-center mt-4">
+      <button type="submit" class="btn btn-crm-primary btn-lg">
+        <i class="bi bi-check-lg me-1" aria-hidden="true"></i><?= $is_edit ? 'Zapisz zmiany' : 'Utwórz kontakt' ?>
+      </button>
+      <a href="<?= $is_edit ? APP_URL . '/crm/contact/view.php?id=' . $edit_id : APP_URL . '/crm/index.php' ?>" class="btn btn-outline-secondary">Anuluj</a>
+      <span class="ck-hint">Wymagane jest tylko <span data-crm-label="osoba"<?= $cur_key === 'osoba' ? '' : ' hidden' ?>>imię i nazwisko</span><span data-crm-label="organizacja"<?= $cur_key === 'organizacja' ? '' : ' hidden' ?>>nazwa podmiotu</span>.</span>
     </div>
-    <?php endif; ?>
-
-    <!-- Notatka wstępna -->
-    <?php if ($_sfe['notatka']['vis']): ?>
-    <div class="card mt-3">
-      <div class="card-body">
-        <div class="crm-section-title">Notatka</div>
-        <label class="form-label visually-hidden" for="notatka">Notatka</label>
-        <textarea name="notatka" id="notatka"
-                  class="form-control<?= !$_sfe['notatka']['edit'] ? ' bg-light text-muted' : '' ?>"
-                  rows="4"
-                  placeholder="Opcjonalna notatka o kontakcie…"
-                  aria-label="Notatka o kontakcie"
-                  <?= !$_sfe['notatka']['edit'] ? 'readonly disabled' : '' ?>><?= h($row['notatka'] ?? '') ?></textarea>
-      </div>
-    </div>
-    <?php endif; ?>
   </div>
+</section>
+
+<details class="card ck-more mt-3"<?= $_more_open ? ' open' : '' ?>>
+  <summary class="ck-more-sum">
+    <span class="ck-more-title">Więcej danych <span class="fw-normal">(opcjonalnie)</span></span>
+    <span class="ck-more-list">stanowisko, firma, adres, status, opiekun, notatka</span>
+  </summary>
+  <div class="card-body pt-0">
+
+    <div class="row g-3">
+      <?php if ($_sfe['stanowisko']['vis']): ?>
+      <div class="col-sm-6">
+        <label class="form-label" for="stanowisko">Stanowisko / rola<?= $_lock('stanowisko') ?></label>
+        <input type="text" name="stanowisko" id="stanowisko"
+               class="form-control<?= $_rocl('stanowisko') ?>"
+               value="<?= h($row['stanowisko'] ?? '') ?>"
+               placeholder="np. Prezes, Wolontariusz"<?= $_ro('stanowisko') ?>>
+      </div>
+      <?php endif; ?>
+      <?php if ($_sfe['organizacja']['vis']): ?>
+      <?php /* Pracodawca osoby; dla podmiotu nazwa jest w polu głównym. */ ?>
+      <div class="col-sm-6" data-crm-only="osoba"<?= $cur_key === 'osoba' ? '' : ' hidden' ?>>
+        <label class="form-label" for="organizacja">Firma / organizacja<?= $_lock('organizacja') ?></label>
+        <input type="text" name="organizacja" id="organizacja"
+               class="form-control<?= $_rocl('organizacja') ?>"
+               value="<?= h($row['organizacja'] ?? '') ?>"
+               placeholder="Nazwa firmy lub organizacji"<?= $_ro('organizacja') ?>>
+      </div>
+      <?php endif; ?>
+    </div>
+
+    <?php if ($_sfe['nip']['vis'] || $_sfe['krs']['vis']): ?>
+    <div class="row g-3 mt-0" data-crm-only="organizacja"<?= $cur_key === 'organizacja' ? '' : ' hidden' ?>>
+      <?php if ($_sfe['nip']['vis']): ?>
+      <div class="col-sm-6">
+        <label class="form-label" for="nip">NIP<?= $_lock('nip') ?></label>
+        <input type="text" name="nip" id="nip"
+               class="form-control font-monospace<?= $_rocl('nip') ?>"
+               value="<?= h($row['nip'] ?? '') ?>"
+               placeholder="0000000000" maxlength="13" pattern="[\d\-]{9,13}" inputmode="numeric"<?= $_ro('nip') ?>>
+      </div>
+      <?php endif; ?>
+      <?php if ($_sfe['krs']['vis']): ?>
+      <div class="col-sm-6">
+        <label class="form-label" for="krs">KRS<?= $_lock('krs') ?></label>
+        <input type="text" name="krs" id="krs"
+               class="form-control font-monospace<?= $_rocl('krs') ?>"
+               value="<?= h($row['krs'] ?? '') ?>"
+               placeholder="0000000000" maxlength="10" pattern="\d{10}" inputmode="numeric"<?= $_ro('krs') ?>>
+      </div>
+      <?php endif; ?>
+    </div>
+    <?php endif; ?>
+
+    <?php if ($_sfe['adres']['vis']): ?>
+    <div class="mt-3">
+      <?php echo address_widget($row, ['label'=>'Adres korespondencyjny', 'autocomplete'=>true, 'readonly' => !$_sfe['adres']['edit']]); ?>
+    </div>
+    <?php endif; ?>
+
+    <div class="row g-3 mt-1">
+      <div class="col-sm-6">
+        <label class="form-label" for="status">Status</label>
+        <select name="status" id="status" class="form-select" aria-describedby="status-help">
+          <?php foreach (crm_statuses_with((string)($row["status"] ?? crm_status_default())) as $sk => $sv): ?>
+          <option value="<?= h($sk) ?>" <?= ($row['status'] ?? 'prospect') === $sk ? 'selected' : '' ?>><?= h($sv['label']) ?></option>
+          <?php endforeach; ?>
+        </select>
+        <div id="status-help" class="form-text">Etap relacji z kontaktem.</div>
+      </div>
+      <div class="col-sm-6">
+        <?php /* Opiekun = kto prowadzi relację; nie autor wpisu i nie dostęp z grup. */ ?>
+        <label class="form-label" for="owner_id">Opiekun</label>
+        <select name="owner_id" id="owner_id" class="form-select" aria-describedby="owner-help">
+          <option value="">— nieprzypisany —</option>
+          <?php foreach ($_crm_owner_users as $ou): ?>
+          <option value="<?= (int)$ou['id'] ?>" <?= (int)($row['owner_id'] ?? 0) === (int)$ou['id'] ? 'selected' : '' ?>><?= h($ou['n']) ?></option>
+          <?php endforeach; ?>
+        </select>
+        <div id="owner-help" class="form-text">Kto prowadzi ten kontakt. Nie zmienia dostępu.</div>
+      </div>
+    </div>
+
+    <?php if ($_sfe['notatka']['vis']): ?>
+    <div class="mt-3">
+      <label class="form-label" for="notatka">Notatka<?= $_lock('notatka') ?></label>
+      <textarea name="notatka" id="notatka"
+                class="form-control<?= $_rocl('notatka') ?>" rows="3"
+                placeholder="Opcjonalna notatka o kontakcie…"<?= $_ro('notatka') ?>><?= h($row['notatka'] ?? '') ?></textarea>
+    </div>
+    <?php endif; ?>
 
   <?php
   // Renderujemy definicje OBU typów. Te nietrafione w bieżący typ idą z atrybutem
@@ -352,10 +349,10 @@ include __DIR__ . '/../includes/header_crm.php';
   if ($visible_defs):
   ?>
   <!-- Dodatkowe pola -->
-  <div class="col-12" id="cf-section">
-    <div class="card">
-      <div class="card-body">
-        <div class="crm-section-title">Dodatkowe informacje</div>
+  <div class="mt-4" id="cf-section">
+    <div>
+      <div>
+        <h3 class="ck-sub">Dodatkowe informacje</h3>
         <div class="row g-3">
           <?php foreach ($visible_defs as $fd):
             $fid      = (int)$fd['id'];
@@ -421,63 +418,33 @@ include __DIR__ . '/../includes/header_crm.php';
   </div>
   <?php endif; ?>
 
-  <!-- Prawa: status + akcje -->
-  <div class="col-lg-4">
-    <div class="card mb-3">
-      <div class="card-body">
-        <div class="crm-section-title">Status i widoczność</div>
-        <label class="form-label" for="status">Status kontaktu</label>
-        <select name="status" id="status" class="form-select" aria-label="Status kontaktu">
-          <?php foreach (crm_statuses_with((string)($row["status"] ?? crm_status_default())) as $sk => $sv): ?>
-          <option value="<?= h($sk) ?>" <?= ($row['status'] ?? 'prospect') === $sk ? 'selected' : '' ?>>
-            <?= h($sv['label']) ?>
-          </option>
-          <?php endforeach; ?>
-        </select>
-        <div class="form-text mt-1" style="font-size:.77rem">
-          Status określa etap cyklu życia kontaktu.
-        </div>
 
-        <?php /* Opiekun to KTO prowadzi relację — co innego niż autor wpisu
-                 (created_by) i co innego niż dostęp przez grupy. */ ?>
-        <label class="form-label mt-3" for="owner_id">Opiekun kontaktu</label>
-        <select name="owner_id" id="owner_id" class="form-select" aria-label="Opiekun kontaktu">
-          <option value="">— nieprzypisany —</option>
-          <?php foreach ($_crm_owner_users as $ou): ?>
-          <option value="<?= (int)$ou['id'] ?>" <?= (int)($row['owner_id'] ?? 0) === (int)$ou['id'] ? 'selected' : '' ?>>
-            <?= h($ou['n']) ?>
-          </option>
-          <?php endforeach; ?>
-        </select>
-        <div class="form-text mt-1" style="font-size:.77rem">
-          Kto prowadzi ten kontakt. Nie wpływa na dostęp — ten wynika z grup.
-        </div>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="card-body">
-        <div class="d-grid gap-2">
-          <button type="submit" class="btn btn-crm-primary">
-            <i class="bi bi-check-lg me-1"></i>
-            <?= $is_edit ? 'Zapisz zmiany' : 'Utwórz kontakt' ?>
-          </button>
-          <a href="<?= $is_edit ? APP_URL . '/crm/contact/view.php?id=' . $edit_id : APP_URL . '/crm/index.php' ?>"
-             class="btn btn-outline-secondary">
-            Anuluj
-          </a>
-        </div>
-      </div>
+    <div class="d-flex flex-wrap gap-2 mt-4">
+      <button type="submit" class="btn btn-crm-primary">
+        <i class="bi bi-check-lg me-1" aria-hidden="true"></i><?= $is_edit ? 'Zapisz zmiany' : 'Utwórz kontakt' ?>
+      </button>
     </div>
   </div>
-
-</div><!-- /row -->
+</details>
 </form>
 
 <style>
 /* Bootstrap ustawia .card { display:flex }, co bije domyślne [hidden] przeglądarki.
    Bez tej reguły karta „Dane rejestrowe” nie chowałaby się przy typie „osoba”. */
 [data-crm-only][hidden], [data-crm-label][hidden], #cf-section[hidden] { display:none !important }
+/* Uproszczony formularz: wyróżnione najważniejsze, reszta zwinięta. Kontrast tekstu ≥ 4,5:1. */
+.ck-form { max-width: 880px; }
+.ck-key { border: 2px solid #1E6DFF; border-left-width: 6px; }
+.ck-key-title { font-size: 1.05rem; font-weight: 700; color: #1F2937; margin-bottom: 1rem; }   /* 14,7:1 */
+.ck-hint { font-size: .85rem; color: #4B5563; }                                                  /* 7,6:1 */
+.ck-more-sum { cursor: pointer; padding: .9rem 1rem; display: flex; flex-wrap: wrap; gap: .25rem .75rem; align-items: baseline; list-style: none; }
+.ck-more-sum::-webkit-details-marker { display: none; }
+.ck-more-sum::before { content: "▸"; color: #1E3A8A; font-size: .9rem; }                       /* 10,4:1 */
+.ck-more[open] > .ck-more-sum::before { content: "▾"; }
+.ck-more-title { font-weight: 600; color: #1E3A8A; }
+.ck-more-list { font-size: .82rem; color: #4B5563; }
+.ck-more-sum:focus-visible { outline: 3px solid #1E6DFF; outline-offset: 2px; border-radius: 4px; }
+.ck-sub { font-size: .95rem; font-weight: 600; color: #1F2937; margin-bottom: .75rem; }
 </style>
 <script>
 /**
