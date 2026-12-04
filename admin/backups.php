@@ -247,12 +247,6 @@ $_sp_enabled = (new M365Graph())->is_configured() && m365_setting('sp_enabled') 
         <i class="bi bi-play-circle me-1"></i>Uruchom backup teraz
       </button>
     </form>
-    <button class="btn btn-sm <?= $_sp_enabled ? 'btn-primary' : 'btn-outline-secondary' ?>"
-            id="btn-sp-backup"
-            <?= !$_sp_enabled ? 'disabled' : '' ?>
-            title="<?= $_sp_enabled ? 'Backup bazy SQLite do SharePoint' : 'Skonfiguruj SharePoint, aby włączyć tę funkcję' ?>">
-      <i class="bi bi-cloud-arrow-up me-1"></i>Backup do SharePoint
-    </button>
     <?php if (!$_sp_enabled): ?>
     <a href="<?= APP_URL ?>/admin/sp_onboarding.php" class="btn btn-sm btn-outline-primary align-self-center"
        title="Skonfiguruj SharePoint backup">
@@ -261,7 +255,6 @@ $_sp_enabled = (new M365Graph())->is_configured() && m365_setting('sp_enabled') 
     <?php endif; ?>
   </div>
 </div>
-<div id="sp-backup-result" class="mb-3" style="display:none"></div>
 
 <?php include dirname(__DIR__) . '/modules/backup_restore/view/card.php'; ?>
 
@@ -572,36 +565,5 @@ $_openssl    = backup_openssl_available();
   &middot; <i class="bi bi-hdd-network"></i> Serwer zdalny (SFTP / rsync): <?= $_rm['enabled'] ? 'nowe kopie co godzinę, pełna kopia ' . (backupRemoteConfig()['full_every'] === 7 ? 'co 7 dni' : 'co noc') . '.' : '<a href="#backup-remote">wyłączony — skonfiguruj</a>.' ?>
 </div>
 
-<?php if ($_sp_enabled): ?>
-<script>
-document.getElementById('btn-sp-backup').addEventListener('click', async function () {
-    if (!confirm('Utworzyć backup bazy danych i wysłać na SharePoint?')) return;
-    const btn = this;
-    btn.disabled = true;
-    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Tworzę backup…';
-
-    const res = await fetch('<?= APP_URL ?>/admin/api/sp_backup.php', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'backup' }),
-    }).then(r => r.json()).catch(e => ({ ok: false, error: e.message }));
-
-    btn.disabled = false;
-    btn.innerHTML = '<i class="bi bi-cloud-arrow-up me-1"></i>Backup do SharePoint';
-
-    const box = document.getElementById('sp-backup-result');
-    box.style.display = 'block';
-    if (res.ok) {
-        const link = res.web_url ? ' <a href="' + res.web_url + '" target="_blank" class="ms-1">Otwórz w SharePoint</a>' : '';
-        box.innerHTML = '<div class="alert alert-success py-2 small mb-0">'
-            + '<i class="bi bi-check-circle-fill me-1"></i>Backup wysłany: <code>'
-            + (res.sp_path || '?') + '</code> (' + (res.size_h || '?') + ')' + link + '</div>';
-    } else {
-        box.innerHTML = '<div class="alert alert-danger py-2 small mb-0">'
-            + '<i class="bi bi-x-circle-fill me-1"></i>' + (res.error || 'Nieznany błąd.') + '</div>';
-    }
-});
-</script>
-<?php endif; ?>
 
 <?php include dirname(__DIR__) . '/includes/footer.php'; ?>

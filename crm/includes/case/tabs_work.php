@@ -351,13 +351,6 @@ if (!isset($case)) { http_response_code(400); exit; }
             </svg>OneDrive
           </button>
           <?php endif; ?>
-          <?php if (m365_setting('sp_enabled') === '1' && is_admin()): ?>
-          <button type="button" id="sp-backup-btn"
-                  class="btn btn-outline-dark btn-sm ms-auto"
-                  aria-label="Wykonaj backup bazy danych na SharePoint">
-            <i class="bi bi-cloud-arrow-up me-1" aria-hidden="true"></i>Backup DB → SharePoint
-          </button>
-          <?php endif; ?>
         </div>
 
         <!-- Kolejka uploadu — ogłoszenia dla czytników ekranu -->
@@ -777,41 +770,6 @@ if (!isset($case)) { http_response_code(400); exit; }
           }
         }
 
-        // ── Backup DB → SharePoint ───────────────────────────────────────────
-        var spBtn = document.getElementById('sp-backup-btn');
-        if (spBtn) {
-          spBtn.addEventListener('click', function() {
-            if (!confirm('Wykonać teraz backup bazy danych na SharePoint?')) return;
-            spBtn.disabled = true;
-            spBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Backup…';
-            spBtn.setAttribute('aria-busy', 'true');
-            fetch('<?= APP_URL ?>/api/sp_backup.php', {
-              method: 'POST',
-              headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-              body:   '_csrf=' + encodeURIComponent(CSRF),
-            })
-            .then(function(r){ return r.json(); })
-            .then(function(res) {
-              spBtn.disabled = false;
-              spBtn.removeAttribute('aria-busy');
-              spBtn.innerHTML = '<i class="bi bi-cloud-arrow-up me-1" aria-hidden="true"></i>Backup DB → SharePoint';
-              if (res.ok) {
-                setAnnounce('Backup wykonany: ' + (res.sp_path || '') + ' (' + (res.size_h || '') + ')');
-                spBtn.classList.replace('btn-outline-dark', 'btn-outline-success');
-                setTimeout(function(){ spBtn.classList.replace('btn-outline-success','btn-outline-dark'); }, 4000);
-              } else {
-                setAnnounce('Błąd backupu: ' + (res.error || 'Nieznany błąd'));
-                alert('Błąd backupu: ' + (res.error || 'Nieznany błąd'));
-              }
-            })
-            .catch(function() {
-              spBtn.disabled = false;
-              spBtn.removeAttribute('aria-busy');
-              spBtn.innerHTML = '<i class="bi bi-cloud-arrow-up me-1" aria-hidden="true"></i>Backup DB → SharePoint';
-              alert('Błąd sieci podczas backupu.');
-            });
-          });
-        }
       })();
       </script>
       <style>

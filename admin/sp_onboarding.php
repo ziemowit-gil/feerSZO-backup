@@ -285,14 +285,8 @@ include dirname(__DIR__) . '/includes/header.php';
       <button class="btn btn-primary" id="btn-save" <?= !$m365_ok ? 'disabled' : '' ?>>
         <i class="bi bi-check-lg me-1"></i>Zapisz konfigurację
       </button>
-      <button class="btn btn-success" id="btn-backup-now"
-              <?= !$sp_ok ? 'disabled' : '' ?>
-              title="<?= !$sp_ok ? 'Najpierw skonfiguruj i włącz SharePoint' : 'Utwórz backup bazy danych na SharePoint teraz' ?>">
-        <i class="bi bi-cloud-arrow-up me-1"></i>Backup bazy teraz
-      </button>
     </div>
     <div id="save-result" class="mt-2" style="display:none"></div>
-    <div id="backup-result" class="mt-2" style="display:none"></div>
   </div>
 
   <!-- Log operacji -->
@@ -377,7 +371,6 @@ include dirname(__DIR__) . '/includes/header.php';
 (function () {
 
 const API_WIZARD = '<?= APP_URL ?>/admin/api/sp_wizard.php';
-const API_BACKUP = '<?= APP_URL ?>/admin/api/sp_backup.php';
 const CSRF       = <?= json_encode(csrf_token()) ?>;
 // Blokada zmiany połączenia (SpConnection): przy zapisie wysyłamy ZAPISANE wartości lokalizacji, nie to, co pokazują pola
 const LOCKED        = <?= json_encode($sp_locked) ?>;
@@ -643,39 +636,9 @@ document.getElementById('btn-save').addEventListener('click', async function () 
     if (res.ok) {
         showAlert('save-result', true, 'Konfiguracja zapisana pomyślnie.');
         log('Konfiguracja zapisana.', 'ok');
-        if (enabled && url) {
-            document.getElementById('btn-backup-now').disabled = false;
-            document.getElementById('btn-backup-now').title = '';
-        }
     } else {
         showAlert('save-result', false, res.error || 'Nieznany błąd zapisu.');
         log('Błąd zapisu: ' + (res.error || '?'), 'err');
-    }
-});
-
-// ── Backup teraz ─────────────────────────────────────────────────────────────
-document.getElementById('btn-backup-now').addEventListener('click', async function () {
-    if (!confirm('Utworzyć backup bazy danych i wysłać na SharePoint?')) return;
-
-    setBtn('btn-backup-now', true, 'Tworzę backup…');
-    log('Tworzenie backupu bazy danych…');
-
-    const res = await fetch(API_BACKUP, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'backup' }),
-    }).then(r => r.json()).catch(e => ({ ok: false, error: e.message }));
-
-    setBtn('btn-backup-now', false, '<i class="bi bi-cloud-arrow-up me-1"></i>Backup bazy teraz');
-
-    if (res.ok) {
-        const link = res.web_url ? ' <a href="' + res.web_url + '" target="_blank" class="ms-1">Otwórz w SharePoint</a>' : '';
-        showAlert('backup-result', true,
-            'Backup wysłany: <code>' + (res.sp_path || '?') + '</code> (' + (res.size_h || '?') + ')' + link);
-        log('Backup OK: ' + (res.sp_path || '?') + ' (' + (res.size_h || '?') + ')', 'ok');
-    } else {
-        showAlert('backup-result', false, res.error || 'Nieznany błąd backupu.');
-        log('Błąd backupu: ' + (res.error || '?'), 'err');
     }
 });
 

@@ -13,6 +13,12 @@ require_once dirname(dirname(__DIR__)) . '/includes/m365.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
+// 2026-12-04: kopie poza serwer (SharePoint, Nextcloud) robi wyłącznie CRON — ręczne uruchamianie wyłączone.
+http_response_code(410);
+echo json_encode(['ok' => false, 'error' => 'Ręczny backup jest wyłączony. Kopie poza serwer wysyła automatycznie CRON.'], JSON_UNESCAPED_UNICODE);
+exit;
+
+
 if (!current_user() || !is_admin()) {
     http_response_code(403);
     echo json_encode(['ok' => false, 'error' => 'Brak dostępu.']);

@@ -93,6 +93,8 @@ function backupRemoteHandlePost(string $act): array {
     }
 
     if ($act === 'remote_send' || $act === 'remote_send_full') {
+        // 2026-12-04: kopię na serwer zdalny (Nextcloud) wysyła tylko CRON.
+        return $res('Ręczna wysyłka jest wyłączona — kopie wysyła automatycznie CRON.', 'warning');
         @set_time_limit(0);
         @ignore_user_abort(true);
         $full = $act === 'remote_send_full';

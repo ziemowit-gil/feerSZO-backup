@@ -81,16 +81,7 @@ $_brTrig = ['cron' => 'CRON', 'panel' => 'panel'];
     <?php if ($_brLast && !$_brLast['ok']): ?>
     <div class="alert alert-danger py-2 mb-2" role="alert"><strong>Ostatnia wysyłka (<?= h($_brChan[$_brLast['channel']] ?? $_brLast['channel']) ?>) nie powiodła się:</strong> <?= h($_brLast['error'] ?? '') ?></div>
     <?php endif; ?>
-    <div class="d-flex flex-wrap gap-2 mb-2">
-      <form method="post" class="d-inline" onsubmit="return confirm('Wysłać teraz nowe kopie na serwer zdalny?<?= (int)$_brSt['last_full'] ? '' : ' To będzie pierwsza wysyłka — pełna kopia całego systemu, może potrwać.' ?>')">
-        <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
-        <button class="btn btn-sm btn-primary" name="_action" value="remote_send"><i class="bi bi-cloud-upload me-1" aria-hidden="true"></i>Wyślij teraz</button>
-      </form>
-      <form method="post" class="d-inline" onsubmit="return confirm('Zbudować i wysłać teraz pełną kopię (baza, cały katalog uploads, certs)? Może potrwać kilka minut.')">
-        <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
-        <button class="btn btn-sm btn-outline-primary" name="_action" value="remote_send_full"><i class="bi bi-boxes me-1" aria-hidden="true"></i>Wyślij pełną kopię teraz</button>
-      </form>
-    </div>
+    <p class="small mb-2" style="color:#4B5563">Kopie wysyła wyłącznie CRON (nowe co godzinę, pełna w nocy) — ręczne uruchamianie jest wyłączone.</p>
     <?php if ($_brSt['runs']): ?>
     <details class="mb-2">
       <summary class="text-body-secondary" style="cursor:pointer">Historia wysyłek (ostatnie <?= count($_brSt['runs']) ?>)</summary>
