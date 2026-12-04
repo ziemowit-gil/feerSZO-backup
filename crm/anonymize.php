@@ -8,7 +8,9 @@
  * w dzienniku operacji (bez danych osobowych). Logika: includes/crm_privacy.php.
  *   GET  ?crit=manual&q=…  |  ?crit=inactive&years=N  |  ?crit=consent|optout|flagged  |  ?contact=ID
  *   GET  ?view=preview&ids[]=…&mode=anonymize|delete
- *   POST op=run (ids[], mode, confirm=ANONIMIZUJ)
+ *   POST op=request (ids[], mode)       — mail z linkiem do osoby; dane znikają dopiero po jej potwierdzeniu
+ *   POST op=cancel_request (request_id)
+ *   POST op=run (ids[], mode, confirm=ANONIMIZUJ) — bez potwierdzenia, tylko administrator
  */
 require_once dirname(__DIR__) . '/config.php';
 require_once dirname(__DIR__) . '/includes/db.php';
@@ -27,15 +29,36 @@ crm_privacy_migrate();
 
 $self   = APP_URL . '/crm/anonymize.php';
 $canRun = crm_privacy_can_run();
+// Prośbę o potwierdzenie może wysłać także rola z zapisem w obszarze „privacy”: niczego nie usuwa, decyduje osoba
+$canAsk = $canRun || crm_can('privacy', 'write');
 $crits  = crm_privacy_criteria();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
+    $op = (string)($_POST['op'] ?? 'run');
+    if ($op === 'cancel_request') {
+        if ($canAsk && crm_privacy_request_cancel((int)($_POST['request_id'] ?? 0))) flash_set('success', 'Wniosek anulowany, link przestał działać.');
+        header('Location: ' . $self . '#wnioski'); exit;
+    }
     $ids  = array_map('intval', (array)($_POST['ids'] ?? []));
     $mode = ($_POST['mode'] ?? '') === 'delete' ? 'delete' : 'anonymize';
     $back = $self . '?view=preview&mode=' . $mode . '&' . http_build_query(['ids' => $ids]);
-    if (!$canRun) {
-        flash_set('danger', 'Brak uprawnień do usuwania i anonimizacji danych.');
+    if ($op === 'request') {
+        if (!$canAsk) { flash_set('danger', 'Brak uprawnień do wysyłania wniosków o usunięcie danych.'); header('Location: ' . $back); exit; }
+        $sent = 0; $blocked = 0; $errs = [];
+        foreach (array_unique($ids) as $cid) {
+            $r = crm_privacy_request_create($cid, 'crm', $mode);
+            if (!$r['ok']) { $errs[] = '#' . $cid . ': ' . $r['error']; continue; }
+            $r['status'] === 'blocked' ? $blocked++ : $sent++;
+        }
+        flash_set($errs ? 'warning' : 'success', "Wysłano prośby o potwierdzenie: {$sent}"
+            . ($blocked ? ", zablokowane (wniosek czeka na decyzję zespołu): {$blocked}" : '')
+            . ($errs ? '. Nie wysłano: ' . implode('; ', array_slice($errs, 0, 5)) : '') . '. Dane znikną dopiero po kliknięciu linku przez osobę.');
+        header('Location: ' . $self . '#wnioski'); exit;
+    }
+    // Wykonanie bez potwierdzenia osoby (retencja, brak e-maila) — wyłącznie administrator
+    if ($op !== 'run' || !is_admin()) {
+        flash_set('danger', 'Bez potwierdzenia osoby dane może usunąć wyłącznie administrator. Wyślij osobie prośbę o potwierdzenie.');
         header('Location: ' . $back); exit;
     }
     if (mb_strtoupper(trim((string)($_POST['confirm'] ?? ''))) !== 'ANONIMIZUJ') {
@@ -89,6 +112,8 @@ if ($view === 'preview') {
 }
 
 $ops    = crm_privacy_ops(30);
+$reqs   = crm_privacy_requests(100);
+$reqSt  = crm_privacy_request_statuses();
 $tLabel = crm_privacy_table_labels();
 $doLbl  = ['anon' => 'Anonimizacja', 'delete' => 'Usunięcie', 'keep' => 'Zostaje'];
 
@@ -118,7 +143,8 @@ include __DIR__ . '/includes/header_crm.php';
   <ol class="pv-steps" aria-label="Kroki">
     <li<?= $view === 'select' ? ' aria-current="step"' : '' ?>>1. Wybór kartotek</li>
     <li<?= $view === 'preview' ? ' aria-current="step"' : '' ?>>2. Podgląd i potwierdzenie</li>
-    <li>3. Dziennik operacji</li>
+    <li>3. Potwierdzenie przez osobę (e-mail)</li>
+    <li>4. Wnioski i dziennik</li>
   </ol>
 
 <?php if ($view === 'select'): ?>
@@ -253,12 +279,36 @@ include __DIR__ . '/includes/header_crm.php';
   </section>
 
   <?php $runIds = array_map(fn($p) => (int)$p['contact']['id'], array_filter($plans, fn($p) => $p['mode'] !== 'blocked')); ?>
-  <section class="pv-panel" aria-labelledby="pvRunH">
-    <h2 id="pvRunH" class="h6">Potwierdzenie</h2>
-    <?php if (!$canRun): ?>
-      <p class="pv-bad mb-2"><i class="bi bi-lock" aria-hidden="true"></i> Wykonać operację może administrator albo rola z uprawnieniem CRM „Usuwanie i anonimizacja danych” na poziomie „Zapis + usuwanie”.</p>
+  <?php $askIds = array_map(fn($p) => (int)$p['contact']['id'], array_filter($plans, fn($p) => $p['mode'] !== 'blocked' && filter_var(trim((string)($p['contact']['email'] ?? '')), FILTER_VALIDATE_EMAIL))); ?>
+  <section class="pv-panel" aria-labelledby="pvAskH">
+    <h2 id="pvAskH" class="h6">Wyślij osobie prośbę o potwierdzenie</h2>
+    <p class="small mb-2">Każda osoba dostanie e-mail z jednorazowym linkiem ważnym <?= CRM_PRIVACY_LINK_DAYS ?> dni. Dane znikną dopiero wtedy, gdy sama potwierdzi usunięcie. Stan wniosku zobaczysz niżej, w części „Wnioski o usunięcie danych”.</p>
+    <?php if (count($askIds) < count($runIds)): ?>
+      <p class="small pv-bad mb-2">Kartotek bez poprawnego adresu e-mail: <?= count($runIds) - count($askIds) ?>. Do nich prośby nie wyślemy.</p>
     <?php endif; ?>
-    <form method="post" id="pvRun">
+    <?php if (!$canAsk): ?>
+      <p class="pv-bad mb-2"><i class="bi bi-lock" aria-hidden="true"></i> Wysłać prośbę może administrator albo rola z uprawnieniem CRM „Usuwanie i anonimizacja danych” na poziomie „Zapis”.</p>
+    <?php endif; ?>
+    <form method="post" id="pvAsk">
+      <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
+      <input type="hidden" name="op" value="request">
+      <input type="hidden" name="mode" value="<?= h($mode) ?>">
+      <?php foreach ($askIds as $rid): ?><input type="hidden" name="ids[]" value="<?= $rid ?>"><?php endforeach; ?>
+      <button class="btn btn-crm-primary btn-sm"<?= ($canAsk && $askIds) ? '' : ' disabled' ?>>
+        <i class="bi bi-envelope-check me-1" aria-hidden="true"></i>Wyślij prośbę do <?= count($askIds) ?> <?= count($askIds) === 1 ? 'osoby' : 'osób' ?>
+      </button>
+    </form>
+    <script>
+    document.getElementById('pvAsk')?.addEventListener('submit', function (e) {
+      if (!confirm('Wysłać e-mail z prośbą o potwierdzenie usunięcia danych?')) e.preventDefault();
+    });
+    </script>
+  </section>
+
+  <?php if ($canRun && is_admin()): ?>
+  <details class="pv-panel">
+    <summary class="fw-semibold">Bez potwierdzenia osoby (np. retencja, brak adresu e-mail). Tylko administrator</summary>
+    <form method="post" id="pvRun" class="mt-2">
       <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
       <input type="hidden" name="op" value="run">
       <input type="hidden" name="mode" value="<?= h($mode) ?>">
@@ -268,21 +318,60 @@ include __DIR__ . '/includes/header_crm.php';
       <label class="form-label small fw-semibold mb-1" for="pvConfirm">Operacja jest nieodwracalna. Wpisz słowo ANONIMIZUJ</label>
       <div class="d-flex gap-2 flex-wrap">
         <input class="form-control form-control-sm" style="max-width:14rem" id="pvConfirm" name="confirm" autocomplete="off" required
-               aria-describedby="pvConfirmHelp"<?= ($canRun && $runIds) ? '' : ' disabled' ?>>
-        <button class="btn btn-danger btn-sm"<?= ($canRun && $runIds) ? '' : ' disabled' ?>>
-          <i class="bi bi-eraser me-1" aria-hidden="true"></i>Wykonaj dla <?= count($runIds) ?> kartotek
+               aria-describedby="pvConfirmHelp"<?= $runIds ? '' : ' disabled' ?>>
+        <button class="btn btn-danger btn-sm"<?= $runIds ? '' : ' disabled' ?>>
+          <i class="bi bi-eraser me-1" aria-hidden="true"></i>Wykonaj od razu dla <?= count($runIds) ?> kartotek
         </button>
       </div>
-      <p id="pvConfirmHelp" class="small pv-muted mt-1 mb-0">Kartoteki zablokowane zostaną pominięte. W dzienniku zapisze się, kto, kiedy i ile rekordów — bez danych osobowych.</p>
+      <p id="pvConfirmHelp" class="small pv-muted mt-1 mb-0">Kartoteki zablokowane zostaną pominięte. W dzienniku zapisze się, kto, kiedy i ile rekordów, bez danych osobowych.</p>
     </form>
     <script>
     document.getElementById('pvRun')?.addEventListener('submit', function (e) {
-      if (!confirm('Na pewno wykonać? Tej operacji nie da się cofnąć.')) e.preventDefault();
+      if (!confirm('Na pewno wykonać bez potwierdzenia osoby? Tej operacji nie da się cofnąć.')) e.preventDefault();
     });
     </script>
-  </section>
+  </details>
+  <?php endif; ?>
   <?php endif; ?>
 <?php endif; ?>
+
+  <section class="pv-panel" id="wnioski" aria-labelledby="pvReqH">
+    <h2 id="pvReqH" class="h6">Wnioski o usunięcie danych</h2>
+    <?php if (!$reqs): ?>
+      <p class="pv-muted mb-0">Nie ma jeszcze wniosków. Wniosek składa pracownik (podgląd wyżej) albo sama osoba w Panelu beneficjenta (Moje dane).</p>
+    <?php else: ?>
+    <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+      <caption class="visually-hidden">Wnioski o usunięcie danych i ich stan</caption>
+      <thead><tr><th scope="col">Nr</th><th scope="col">Kartoteka</th><th scope="col">Złożony</th><th scope="col">Stan</th><th scope="col">Wynik / powód</th><th scope="col"></th></tr></thead>
+      <tbody>
+      <?php foreach ($reqs as $q): ?>
+        <tr>
+          <td><?= (int)$q['id'] ?></td>
+          <th scope="row" class="fw-normal">
+            <?php if ($q['imie_nazwisko'] === null): ?><span class="pv-muted">kartoteka usunięta</span>
+            <?php else: ?><a href="<?= APP_URL ?>/crm/contact/view.php?id=<?= (int)$q['contact_id'] ?>"><?= h($q['imie_nazwisko']) ?></a><?php endif; ?>
+          </th>
+          <td class="small"><?= h(date('d.m.Y H:i', strtotime((string)$q['created_at']))) ?><span class="d-block pv-muted"><?= $q['source'] === 'portal' ? 'z portalu' : h($q['requester']) ?></span></td>
+          <td class="small<?= in_array($q['status'], ['blocked', 'failed'], true) ? ' pv-bad' : ($q['status'] === 'done' ? ' pv-ok' : '') ?>"><?= h($reqSt[$q['status']] ?? $q['status']) ?>
+            <?php if ($q['status'] === 'pending'): ?><span class="d-block pv-muted">link ważny do <?= h(date('d.m.Y', strtotime((string)$q['expires_at']))) ?></span><?php endif; ?>
+            <?php if ($q['done_at']): ?><span class="d-block pv-muted"><?= h(date('d.m.Y H:i', strtotime((string)$q['done_at']))) ?></span><?php endif; ?></td>
+          <td class="small"><?= h((string)($q['result'] ?: $q['note'] ?: '')) ?></td>
+          <td class="text-end">
+            <?php if ($q['status'] === 'pending' && $canAsk): ?>
+            <form method="post" onsubmit="return confirm('Anulować wniosek? Link w mailu przestanie działać.')">
+              <input type="hidden" name="_csrf" value="<?= csrf_token() ?>">
+              <input type="hidden" name="op" value="cancel_request">
+              <input type="hidden" name="request_id" value="<?= (int)$q['id'] ?>">
+              <button class="btn btn-sm btn-crm-outline py-0">Anuluj<span class="visually-hidden"> wniosek nr <?= (int)$q['id'] ?></span></button>
+            </form>
+            <?php endif; ?>
+          </td>
+        </tr>
+      <?php endforeach; ?>
+      </tbody>
+    </table></div>
+    <?php endif; ?>
+  </section>
 
   <section class="pv-panel" id="dziennik" aria-labelledby="pvLogH">
     <h2 id="pvLogH" class="h6">Dziennik operacji</h2>

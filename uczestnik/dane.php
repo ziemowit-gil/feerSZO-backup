@@ -2,7 +2,8 @@
 /**
  * uczestnik/dane.php — moje dane: podgląd i samodzielna zmiana telefonu i adresu (historia zmian kartoteki
  * crm_contact_audit z autorem „Portal beneficjenta”, powiadomienie opiekuna). Zmiana e-maila (to także login)
- * i nazwiska — prośba do zespołu (sprawa w CRM).
+ * i nazwiska — prośba do zespołu (sprawa w CRM). „Usuń moje dane” — wniosek potwierdzany mailem (includes/crm_privacy.php,
+ * strona potwierdzenia uczestnik/usun-dane.php).
  */
 require __DIR__ . '/_boot.php';
 $c = portal_require();
@@ -33,6 +34,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             crm_portal_log($cid, 'data_changed', implode(',', array_keys($diff)));
             portal_flash('ok', 'Zapisaliśmy zmiany.');
         } else portal_flash('ok', 'Nic się nie zmieniło.');
+    } elseif (($_POST['op'] ?? '') === 'erase') {
+        // Wniosek o usunięcie danych: mail z linkiem, dane znikają dopiero po potwierdzeniu (includes/crm_privacy.php)
+        if (crm_portal_is_preview()) { header('Location: dane.php'); exit; }
+        require_once dirname(__DIR__) . '/includes/crm_privacy.php';
+        if (empty($_POST['understand'])) { portal_flash('err', 'Zaznacz pole „Rozumiem…”, żeby wysłać prośbę o usunięcie danych.'); header('Location: dane.php'); exit; }
+        $r = crm_privacy_request_create($cid, 'portal');
+        crm_portal_log($cid, 'erase_requested', $r['status'] ?: 'error');
+        if (!$r['ok']) portal_flash('err', $r['error']);
+        elseif ($r['status'] === 'blocked') portal_flash('ok', 'Przyjęliśmy wniosek. Części Twoich danych nie możemy usunąć od razu, bo łączą się z umową albo dokumentami, które musimy przechowywać. Zespół sprawdzi wniosek i odpowie Ci w ciągu miesiąca.');
+        else portal_flash('ok', 'Wysłaliśmy e-mail na adres ' . $c['email'] . '. Kliknij w nim przycisk, żeby potwierdzić usunięcie danych. Link jest ważny 7 dni.');
     } elseif (($_POST['op'] ?? '') === 'request') {
         $msg = trim((string)($_POST['msg'] ?? ''));
         if ($msg !== '') {
@@ -70,4 +81,29 @@ portal_page_start('Moje dane', $c);
   </div>
   <button class="btn btn-primary mt-3"<?= crm_portal_is_preview() ? ' disabled' : '' ?>>Zapisz zmiany</button>
 </form>
+<?php require_once dirname(__DIR__) . '/includes/crm_privacy.php';
+$eraseLast = crm_privacy_request_last($cid);
+$erasePending = $eraseLast && $eraseLast['status'] === 'pending' && (string)$eraseLast['expires_at'] >= date('Y-m-d H:i:s'); ?>
+<section class="pu-card mt-4" aria-labelledby="hErase"><h2 class="h5" id="hErase">Usuń moje dane</h2>
+  <p>Możesz poprosić o usunięcie swoich danych z naszej bazy kontaktów. Wyślemy Ci e-mail z linkiem. Dane usuniemy dopiero wtedy, gdy klikniesz w nim przycisk i potwierdzisz.</p>
+  <div class="row">
+    <div class="col-md-6"><h3 class="h6">Co usuniemy</h3>
+      <ul><li>imię i nazwisko, e-mail, telefon i adres</li><li>notatki i treść korespondencji z nami</li><li>zapisy na wydarzenia, tagi i dostęp do tego portalu</li></ul></div>
+    <div class="col-md-6"><h3 class="h6">Co musi zostać</h3>
+      <ul><li>umowy i dokumenty, które musimy przechowywać z mocy prawa (np. księgowe)</li><li>dane w systemie Fundacji poza bazą kontaktów, np. kadry i ewidencja szkoleń</li><li>informacja, że nie chcesz dostawać od nas wiadomości</li></ul></div>
+  </div>
+  <?php if ($erasePending): ?>
+  <p class="mb-0" role="status"><strong>Czekamy na Twoje potwierdzenie.</strong> Wysłaliśmy e-mail z linkiem, który jest ważny do <?= h(portal_date($eraseLast['expires_at'])) ?>. Jeśli maila nie ma, sprawdź folder ze spamem albo wyślij prośbę jeszcze raz.</p>
+  <?php endif; ?>
+  <button type="button" class="btn btn-outline-danger mt-2" data-pu-dialog="dErase" aria-haspopup="dialog"<?= crm_portal_is_preview() ? ' disabled' : '' ?>><i class="bi bi-trash me-1" aria-hidden="true"></i><?= $erasePending ? 'Wyślij prośbę jeszcze raz' : 'Usuń moje dane' ?></button>
+</section>
+<dialog class="pu-dialog" id="dErase" aria-labelledby="dEraseH" aria-describedby="dEraseD">
+  <form method="post"><?= portal_csrf_field() ?><input type="hidden" name="op" value="erase">
+    <h2 class="h4" id="dEraseH">Usunąć Twoje dane?</h2>
+    <p id="dEraseD">Wyślemy e-mail na adres <strong><?= h($c['email'] ?: '—') ?></strong>. Dane usuniemy dopiero po kliknięciu przycisku w tym mailu. Potem nie zalogujesz się już do portalu, a usuniętych danych nie da się przywrócić.</p>
+    <div class="form-check mt-2"><input class="form-check-input" type="checkbox" id="eraseOk" name="understand" value="1" required>
+      <label class="form-check-label" for="eraseOk">Rozumiem, że po potwierdzeniu w mailu moich danych nie da się przywrócić.</label></div>
+    <div class="d-flex flex-wrap gap-2 mt-3"><button class="btn btn-danger">Wyślij e-mail z potwierdzeniem</button><button type="button" class="btn btn-outline-dark" data-pu-close>Anuluj</button></div>
+  </form>
+</dialog>
 <?php portal_page_end();

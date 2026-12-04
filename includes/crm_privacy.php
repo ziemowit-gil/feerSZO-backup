@@ -31,6 +31,7 @@
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/crm_retention.php';
 require_once __DIR__ . '/crm_perms.php';
+require_once dirname(__DIR__) . '/modules/audit_logs/logic/audit_logs.php';
 
 const CRM_PRIVACY_REDACTED = '[dane usunięte]';
 const CRM_PRIVACY_KEEP_YEARS = 5;    // rachunkowość: dokumenty przechowuje się 5 lat
@@ -57,6 +58,25 @@ function crm_privacy_migrate(): void
             tables_json         TEXT                                 -- {tabela: liczba rekordów}
         )");
         db()->exec("CREATE INDEX IF NOT EXISTS idx_crm_privacy_ops_at ON crm_privacy_ops(created_at)");
+        // Wnioski o usunięcie danych potwierdzane przez samą osobę (link z maila, 2026-12-04)
+        db()->exec("CREATE TABLE IF NOT EXISTS crm_privacy_requests (
+            id            INTEGER PRIMARY KEY AUTOINCREMENT,
+            contact_id    INTEGER NOT NULL,
+            source        TEXT NOT NULL DEFAULT 'crm',        -- crm | portal
+            mode          TEXT NOT NULL DEFAULT 'anonymize',  -- anonymize | delete
+            status        TEXT NOT NULL DEFAULT 'pending',    -- pending | done | blocked | expired | cancelled | failed
+            token_hash    TEXT,
+            expires_at    DATETIME,
+            requested_by  INTEGER,                            -- pracownik (NULL = z portalu)
+            requester     TEXT NOT NULL DEFAULT '',           -- kto złożył: nazwa pracownika albo „Portal beneficjenta”
+            note          TEXT,                               -- powody blokady / błąd, bez danych osobowych
+            op_id         INTEGER,
+            result        TEXT,                               -- tryb i liczba rekordów
+            created_at    DATETIME NOT NULL,
+            confirmed_at  DATETIME,
+            done_at       DATETIME
+        )");
+        db()->exec("CREATE INDEX IF NOT EXISTS idx_crm_privacy_req_contact ON crm_privacy_requests(contact_id, status)");
     } catch (\Throwable $e) { error_log('[crm_privacy_migrate] ' . $e->getMessage()); }
 }
 
@@ -149,6 +169,10 @@ function crm_privacy_spec(): array
         ['t' => 'mail_queue', 'w' => 'id IN (SELECT mail_queue_id FROM action_message_recipients WHERE contact_id = ? AND mail_queue_id IS NOT NULL)',
          'req' => 'action_message_recipients', 'do' => 'anon', 'label' => 'Kolejka poczty — komunikaty działań (niewysłane są anulowane)',
          'set' => ['to_email' => '', 'to_name' => null, 'subject' => $R, 'body_html' => '', 'body_text' => '', 'cc_emails' => null, 'bcc_emails' => null,
+                   'status' => ['raw' => "CASE WHEN status IN ('pending','queued','retry') THEN 'cancelled' ELSE status END"]]],
+        ['t' => 'mail_queue', 'w' => "context_type IN ('crm_portal') AND context_id = ?", 'do' => 'anon',
+         'label' => 'Kolejka poczty — maile Portalu beneficjenta (linki logowania, powiadomienia)',
+         'set' => ['to_email' => '', 'to_name' => null, 'subject' => $R, 'body_html' => '', 'body_text' => '',
                    'status' => ['raw' => "CASE WHEN status IN ('pending','queued','retry') THEN 'cancelled' ELSE status END"]]],
         ['t' => 'crm_form_intake_log', 'w' => 'contact_id = ?', 'do' => 'anon', 'label' => 'Dziennik formularzy (treść zgłoszeń)',
          'set' => ['payload' => null, 'remote_ip' => null, 'error' => null]],
@@ -413,7 +437,7 @@ function _crm_privacy_execute_one(int $cid, string $want, string $reason): array
  *
  * @return array{ok:bool,error:string,op_id:int,anonymized:int,deleted:int,blocked:int,records:int}
  */
-function crm_privacy_execute(array $ids, string $want, string $criteria): array
+function crm_privacy_execute(array $ids, string $want, string $criteria, ?string $actor = null): array
 {
     crm_privacy_migrate();
     $ids  = array_values(array_unique(array_filter(array_map('intval', $ids))));
@@ -439,7 +463,7 @@ function crm_privacy_execute(array $ids, string $want, string $criteria): array
         $res['op_id'] = (int)db_insert('crm_privacy_ops', [
             'created_at'          => date('Y-m-d H:i:s'),
             'user_id'             => (int)($u['id'] ?? 0) ?: null,
-            'user_name'           => (string)(($u['imie_nazwisko'] ?? '') ?: ($u['name'] ?? ($u['username'] ?? ''))),
+            'user_name'           => $actor ?? (string)(($u['imie_nazwisko'] ?? '') ?: ($u['name'] ?? ($u['username'] ?? ''))),
             'mode'                => $want,
             'criteria'            => mb_substr($criteria, 0, 300),
             'contacts_anonymized' => $res['anonymized'],
@@ -550,4 +574,234 @@ function crm_privacy_table_labels(): array
             'crm_contact_persons' => 'Osoby kontaktowe'];
     foreach (crm_privacy_spec() as $s) $out[$s['t']] ??= $s['label'];
     return $out;
+}
+
+// ── Wnioski potwierdzane mailem przez samą osobę ─────────────────────────────
+//
+// Wniosek składa pracownik (crm/anonymize.php) albo osoba w Panelu beneficjenta
+// (uczestnik/dane.php). Osoba dostaje mail z jednorazowym linkiem ważnym
+// CRM_PRIVACY_LINK_DAYS dni. Link otwiera stronę uczestnik/usun-dane.php, a dopiero
+// kliknięcie tam przycisku (POST) uruchamia anonimizację — skanery poczty, które
+// same otwierają linki, niczego nie usuną. W bazie leży tylko skrót tokenu.
+
+const CRM_PRIVACY_LINK_DAYS = 7;
+
+/** Stany wniosku: klucz => etykieta. */
+function crm_privacy_request_statuses(): array
+{
+    return [
+        'pending'   => 'Czeka na potwierdzenie osoby',
+        'done'      => 'Wykonany',
+        'blocked'   => 'Zablokowany — wymaga decyzji zespołu',
+        'expired'   => 'Link wygasł',
+        'cancelled' => 'Anulowany',
+        'failed'    => 'Błąd wykonania',
+    ];
+}
+
+/** Adres strony potwierdzenia (publiczna, działa także przy wyłączonym portalu). */
+function crm_privacy_confirm_url(string $token): string
+{
+    return rtrim(APP_URL, '/') . '/uczestnik/usun-dane.php?t=' . rawurlencode($token);
+}
+
+/** Powiadomienie opiekuna kartoteki (albo administratorów) — bez danych osobowych w treści. */
+function _crm_privacy_notify_staff(int $contact_id, string $title): void
+{
+    try {
+        require_once __DIR__ . '/notifications.php';
+        $owner = (int)(db_one("SELECT owner_id FROM crm_contacts WHERE id=?", [$contact_id])['owner_id'] ?? 0);
+        $uids = $owner ? [$owner] : array_column(db_all("SELECT id FROM users WHERE role='admin' AND COALESCE(is_active,1)=1 LIMIT 3"), 'id');
+        foreach ($uids as $u) notif_create((int)$u, 'crm_privacy', $title, 'Usuwanie i anonimizacja danych', APP_URL . '/crm/anonymize.php#wnioski');
+    } catch (\Throwable $e) {}
+}
+
+/**
+ * Złożenie wniosku: sprawdza blokady, zakłada wniosek i wysyła osobie mail z linkiem.
+ * Kartoteka zablokowana (umowa, rdzeń SZO, obowiązek przechowywania) dostaje wniosek
+ * w stanie „blocked” bez linku — zespół musi się nim zająć ręcznie.
+ *
+ * @param string $source crm | portal
+ * @return array{ok:bool,status:string,error:string,id:int,blockers:list<string>}
+ */
+function crm_privacy_request_create(int $contact_id, string $source = 'crm', string $mode = 'anonymize'): array
+{
+    crm_privacy_migrate();
+    $out = ['ok' => false, 'status' => '', 'error' => '', 'id' => 0, 'blockers' => []];
+    $c = db_one("SELECT * FROM crm_contacts WHERE id=?", [$contact_id]);
+    if (!$c || !empty($c['anonymized_at'])) { $out['error'] = 'Kartoteka nie istnieje albo jest już zanonimizowana.'; return $out; }
+    $email = trim((string)$c['email']);
+    $source = $source === 'portal' ? 'portal' : 'crm';
+    $mode   = $mode === 'delete' ? 'delete' : 'anonymize';
+    $u = function_exists('current_user') ? (current_user() ?? []) : [];
+    $who = $source === 'portal' ? 'Portal beneficjenta'
+         : ((string)(($u['imie_nazwisko'] ?? '') ?: ($u['name'] ?? 'pracownik')));
+    $now = date('Y-m-d H:i:s');
+
+    $blockers = crm_privacy_blockers($c);
+    // poprzednie niepotwierdzone wnioski tej osoby tracą ważność — działa tylko najnowszy link
+    db()->prepare("UPDATE crm_privacy_requests SET status='cancelled', token_hash=NULL WHERE contact_id=? AND status='pending'")
+        ->execute([$contact_id]);
+
+    if ($blockers) {
+        $out['id'] = (int)db_insert('crm_privacy_requests', [
+            'contact_id' => $contact_id, 'source' => $source, 'mode' => $mode, 'status' => 'blocked',
+            'requested_by' => $source === 'crm' ? ((int)($u['id'] ?? 0) ?: null) : null, 'requester' => $who,
+            'note' => mb_substr(implode('; ', $blockers), 0, 1000), 'created_at' => $now,
+        ]);
+        _crm_privacy_notify_staff($contact_id, 'Wniosek o usunięcie danych nr ' . $out['id'] . ' wymaga decyzji');
+        if (function_exists('audit_log')) audit_log('crm_privacy_request', ['id' => $out['id'], 'source' => $source, 'status' => 'blocked']);
+        return array_merge($out, ['ok' => true, 'status' => 'blocked', 'blockers' => $blockers]);
+    }
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $out['error'] = 'Kartoteka nie ma poprawnego adresu e-mail, więc osoba nie może potwierdzić wniosku.';
+        return $out;
+    }
+
+    $token = bin2hex(random_bytes(32));
+    $out['id'] = (int)db_insert('crm_privacy_requests', [
+        'contact_id' => $contact_id, 'source' => $source, 'mode' => $mode, 'status' => 'pending',
+        'token_hash' => hash('sha256', $token),
+        'expires_at' => date('Y-m-d H:i:s', time() + CRM_PRIVACY_LINK_DAYS * 86400),
+        'requested_by' => $source === 'crm' ? ((int)($u['id'] ?? 0) ?: null) : null, 'requester' => $who,
+        'created_at' => $now,
+    ]);
+
+    require_once __DIR__ . '/mail_queue.php';
+    $org  = (function_exists('org_setting') ? org_setting('org_name') : '') ?: (defined('ORG_NAME') ? ORG_NAME : 'Fundacja');
+    $name = trim((string)($c['imie'] ?? '')) ?: (string)$c['imie_nazwisko'];
+    $url  = crm_privacy_confirm_url($token);
+    // Treść przepisana skillem humanizer (2026-12-04)
+    $html = '<p>Dzień dobry' . ($name !== '' ? ', ' . h($name) : '') . ',</p>'
+        . '<p>dostaliśmy prośbę o usunięcie Twoich danych z naszej bazy kontaktów. Usuniemy je dopiero wtedy, gdy to potwierdzisz.</p>'
+        . '<p><a href="' . h($url) . '" style="display:inline-block;background:#B42318;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:600">Potwierdzam usunięcie danych</a></p>'
+        . '<p>Usuniemy imię i nazwisko, adres e-mail, telefon, adres, notatki i treść korespondencji z nami. Zostanie tylko to, co musimy przechowywać z mocy prawa, na przykład umowy i dokumenty księgowe.</p>'
+        . '<p style="color:#4B5563;font-size:13px">Link jest ważny ' . CRM_PRIVACY_LINK_DAYS . ' dni i działa tylko raz. Jeśli to nie Ty prosisz o usunięcie danych, zignoruj tę wiadomość. Twoje dane zostaną wtedy bez zmian.</p>'
+        . '<p>Pozdrawiamy<br>' . h($org) . '</p>';
+    $ok = (bool)mail_queue_add($email, (string)$c['imie_nazwisko'], 'Potwierdź usunięcie swoich danych, ' . $org,
+        $html, '', 'crm_privacy', $out['id'], '', true);
+    if (!$ok) {
+        db()->prepare("UPDATE crm_privacy_requests SET status='failed', token_hash=NULL, note=? WHERE id=?")
+            ->execute(['nie udało się wysłać maila z linkiem', $out['id']]);
+        $out['error'] = 'Nie udało się wysłać maila z linkiem potwierdzającym.';
+        return $out;
+    }
+    if (function_exists('audit_log')) audit_log('crm_privacy_request', ['id' => $out['id'], 'source' => $source, 'status' => 'pending']);
+    if ($source === 'portal') _crm_privacy_notify_staff($contact_id, 'Wniosek o usunięcie danych nr ' . $out['id'] . ' z portalu — czeka na potwierdzenie osoby');
+    return array_merge($out, ['ok' => true, 'status' => 'pending']);
+}
+
+/** Wniosek po tokenie z linku (tylko oczekujący); wygasły oznacza jako „expired”. */
+function crm_privacy_request_by_token(string $token): ?array
+{
+    crm_privacy_migrate();
+    if (!preg_match('/^[a-f0-9]{64}$/', $token)) return null;
+    $r = db_one("SELECT * FROM crm_privacy_requests WHERE token_hash=? AND status='pending'", [hash('sha256', $token)]);
+    if (!$r) return null;
+    if ((string)$r['expires_at'] < date('Y-m-d H:i:s')) {
+        db()->prepare("UPDATE crm_privacy_requests SET status='expired', token_hash=NULL WHERE id=?")->execute([(int)$r['id']]);
+        return null;
+    }
+    return $r;
+}
+
+/**
+ * Potwierdzenie przez osobę (kliknięcie na stronie z linku): jednorazowe, w jednej transakcji
+ * z anonimizacją. Przed wykonaniem jeszcze raz sprawdza blokady — przez 7 dni mogła powstać umowa.
+ *
+ * @return array{ok:bool,status:string,error:string}
+ */
+function crm_privacy_request_confirm(string $token): array
+{
+    $r = crm_privacy_request_by_token($token);
+    if (!$r) return ['ok' => false, 'status' => 'invalid', 'error' => 'Link jest nieważny, wygasł albo został już użyty.'];
+    $rid = (int)$r['id']; $cid = (int)$r['contact_id'];
+    $c = db_one("SELECT * FROM crm_contacts WHERE id=?", [$cid]);
+    $email = trim((string)($c['email'] ?? ''));
+    $now = date('Y-m-d H:i:s');
+
+    $blockers = $c ? crm_privacy_blockers($c) : ['kartoteka nie istnieje'];
+    if ($blockers) {
+        db()->prepare("UPDATE crm_privacy_requests SET status='blocked', token_hash=NULL, confirmed_at=?, note=? WHERE id=?")
+            ->execute([$now, mb_substr(implode('; ', $blockers), 0, 1000), $rid]);
+        _crm_privacy_notify_staff($cid, 'Wniosek o usunięcie danych nr ' . $rid . ' potwierdzony, ale wymaga decyzji');
+        return ['ok' => true, 'status' => 'blocked', 'error' => ''];
+    }
+
+    $pdo = db();
+    $own = !$pdo->inTransaction();
+    try {
+        if ($own) $pdo->beginTransaction();
+        // token zużywamy przed wykonaniem — drugie kliknięcie nic nie zrobi
+        $st = $pdo->prepare("UPDATE crm_privacy_requests SET token_hash=NULL, confirmed_at=? WHERE id=? AND status='pending' AND token_hash IS NOT NULL");
+        $st->execute([$now, $rid]);
+        if ($st->rowCount() !== 1) throw new \RuntimeException('wniosek już obsłużony');
+        $res = crm_privacy_execute([$cid], (string)$r['mode'], 'wniosek nr ' . $rid . ' potwierdzony przez osobę (' . ($r['source'] === 'portal' ? 'portal' : 'CRM') . ')',
+            'Osoba, której dane dotyczą');
+        if (!$res['ok']) throw new \RuntimeException($res['error']);
+        $pdo->prepare("UPDATE crm_privacy_requests SET status='done', done_at=?, op_id=?, result=? WHERE id=?")
+            ->execute([$now, $res['op_id'], ($res['deleted'] ? 'usunięta' : 'zanonimizowana') . ', rekordów: ' . $res['records'], $rid]);
+        if ($own) $pdo->commit();
+    } catch (\Throwable $e) {
+        if (!$own) throw $e;
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        error_log('[crm_privacy_request_confirm] ' . $e->getMessage());
+        try {
+            db()->prepare("UPDATE crm_privacy_requests SET status='failed', token_hash=NULL, note=? WHERE id=?")
+                ->execute(['błąd wykonania: ' . mb_substr($e->getMessage(), 0, 200), $rid]);
+        } catch (\Throwable $e2) {}
+        _crm_privacy_notify_staff($cid, 'Wniosek o usunięcie danych nr ' . $rid . ': błąd wykonania');
+        return ['ok' => false, 'status' => 'failed', 'error' => 'Nie udało się usunąć danych. Zespół dostał powiadomienie i zajmie się wnioskiem.'];
+    }
+
+    // Maile z linkiem do tego wniosku (i wcześniejszych wniosków osoby) już nie są potrzebne — bez adresu i treści
+    try {
+        db()->prepare("UPDATE mail_queue SET to_email='', to_name='', body_html='', body_text='', subject=?
+                        WHERE context_type='crm_privacy' AND context_id IN (SELECT id FROM crm_privacy_requests WHERE contact_id=?)")
+            ->execute([CRM_PRIVACY_REDACTED, $cid]);
+    } catch (\Throwable $e) { error_log('[crm_privacy_request_confirm] mail_queue: ' . $e->getMessage()); }
+
+    // Krótkie potwierdzenie na adres zapamiętany przed usunięciem (treść: humanizer, 2026-12-04)
+    if (filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        try {
+            require_once __DIR__ . '/mail_queue.php';
+            $org = (function_exists('org_setting') ? org_setting('org_name') : '') ?: (defined('ORG_NAME') ? ORG_NAME : 'Fundacja');
+            mail_queue_add($email, '', 'Usunęliśmy Twoje dane, ' . $org,
+                '<p>Dzień dobry,</p><p>zgodnie z Twoją prośbą usunęliśmy Twoje dane z naszej bazy kontaktów. Na ten adres nie wyślemy już żadnej wiadomości.</p><p>Pozdrawiamy<br>' . h($org) . '</p>',
+                '', 'crm_privacy', $rid, '', true);
+        } catch (\Throwable $e) {}
+    }
+    _crm_privacy_notify_staff($cid, 'Wniosek o usunięcie danych nr ' . $rid . ' wykonany');
+    return ['ok' => true, 'status' => 'done', 'error' => ''];
+}
+
+/** Anulowanie oczekującego wniosku przez pracownika. */
+function crm_privacy_request_cancel(int $id): bool
+{
+    crm_privacy_migrate();
+    $st = db()->prepare("UPDATE crm_privacy_requests SET status='cancelled', token_hash=NULL WHERE id=? AND status='pending'");
+    $st->execute([$id]);
+    if ($st->rowCount() && function_exists('audit_log')) audit_log('crm_privacy_request', ['id' => $id, 'status' => 'cancelled']);
+    return $st->rowCount() > 0;
+}
+
+/** Lista wniosków do CRM (wygasłe oznacza przy okazji). */
+function crm_privacy_requests(int $limit = 100): array
+{
+    crm_privacy_migrate();
+    try {
+        db()->prepare("UPDATE crm_privacy_requests SET status='expired', token_hash=NULL WHERE status='pending' AND expires_at < ?")
+            ->execute([date('Y-m-d H:i:s')]);
+        return db_all("SELECT r.*, c.imie_nazwisko, c.anonymized_at
+                         FROM crm_privacy_requests r LEFT JOIN crm_contacts c ON c.id = r.contact_id
+                     ORDER BY r.id DESC LIMIT " . max(1, min(500, $limit)));
+    } catch (\Throwable $e) { return []; }
+}
+
+/** Ostatni wniosek osoby (do portalu). */
+function crm_privacy_request_last(int $contact_id): ?array
+{
+    crm_privacy_migrate();
+    try { return db_one("SELECT * FROM crm_privacy_requests WHERE contact_id=? ORDER BY id DESC LIMIT 1", [$contact_id]) ?: null; }
+    catch (\Throwable $e) { return null; }
 }
