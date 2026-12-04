@@ -192,6 +192,17 @@ if (($account['last_login_date'] ?? '') !== $today_str) {
 }
 $streak = (int)($account['login_streak'] ?? 0);
 
+// Mój dysk: konto w chmurze ownCloud zakładane od razu przy wejściu w zakładkę, bez przycisku „Aktywuj” (2026-12-04,
+// „założenia owncloud nie trzeba potwierdzać”). Jedna próba na sesję; nie w podglądzie administratora. Login i hasło
+// pokazuje zakładka (owncloud_reveal), jak po kliknięciu; błąd zostaje w komunikacie, a przycisk nadal działa.
+if ($tab === 'dysk' && $_SERVER['REQUEST_METHOD'] === 'GET' && empty($kur_imp) && empty($account['owncloud_username'])
+    && empty($_SESSION['k30_oc_auto'][(int)$student['id']]) && owncloud_enabled() && owncloud_admin_configured()) {
+    $_SESSION['k30_oc_auto'][(int)$student['id']] = 1;
+    $r = owncloud_create_student_account((int)$student['id']);
+    if ($r['ok']) $_SESSION['owncloud_reveal'] = $r; else $_SESSION['k30_oc_msg'] = ['err', $r['msg']];
+    header('Location: index.php?tab=dysk'); exit;
+}
+
 // ── Odwołanie / przywrócenie udziału w lekcji przez Beneficjenta ─────────────
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $op  = $_POST['_op'] ?? '';
