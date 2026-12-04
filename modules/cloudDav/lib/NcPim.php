@@ -175,10 +175,22 @@ final class NcPim
         return ['ok' => true, 'summary' => mb_substr($text, 0, 1000)];
     }
 
+    /**
+     * CRM → chmura (modules/crmCloud): książka adresowa i kalendarz osoby według pliku JSON (szoNcPim.php crm-sync).
+     * @return array{addressbook?:array, calendar?:array}
+     */
+    public static function crmSync(string $uid, string $file): array
+    {
+        $j = self::tool(['crm-sync', $uid, $file], 900);
+        unset($j['ok']);
+        return $j;
+    }
+
     private static function tool(array $args, int $timeout = 300): array
     {
         if (self::ssh()) {
             if (in_array($args[0] ?? '', ['import-vcards'], true)) $args[3] = self::push((string)$args[3]);
+            if (($args[0] ?? '') === 'crm-sync') $args[2] = self::push((string)$args[2]);
             if (($args[0] ?? '') === 'ensure-subscription') $args[4] = self::push((string)$args[4]);
             $script = self::push(self::script());
         } else {
