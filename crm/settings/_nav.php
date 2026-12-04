@@ -14,6 +14,7 @@ $_sn_groups = [
     ['Moje',                 'bi-person-gear', [
         ['Ogólne',               '/crm/settings/',                  'bi-gear-fill',          '#root'],
         ['Mój podpis',           '/crm/settings/signature.php',     'bi-pen',                'settings/signature'],
+        ['Moje zadania w Todoist', '/crm/settings/todoist.php',     'bi-check2-circle',      'settings/todoist'],
     ]],
     ['Kartoteki i pola',     'bi-collection', [
         ['Kategorie kontaktów',  '/crm/settings/categories.php',    'bi-diagram-2',          'settings/categories'],

@@ -18,6 +18,7 @@ require_once $base_dir . '/includes/db.php';
 require_once $base_dir . '/includes/functions.php';
 require_once $base_dir . '/includes/tasks.php';
 require_once $base_dir . '/includes/task_todoist.php';
+require_once $base_dir . '/includes/crm_todoist.php';
 
 echo "[" . date('Y-m-d H:i:s') . "] Start: tasks_todoist_sync\n";
 
@@ -39,6 +40,15 @@ foreach ($user_ids as $uid) {
     } else {
         echo "  ✗ user #{$uid}: {$r['error']}\n";
         $totalErrors++;
+    }
+}
+
+// Zadania CRM i terminy spraw (każdy włącza w CRM → Ustawienia → Moje zadania w Todoist)
+if (module_enabled('crm_enabled')) {
+    foreach (crm_todoist_user_ids() as $uid) {
+        $r = crm_todoist_sync_user($uid);
+        if ($r['ok']) echo "  ✓ CRM user #{$uid}: pushed={$r['pushed']} updated={$r['updated']} closed={$r['closed']} pulled={$r['pulled']} removed={$r['removed']}\n";
+        else { echo "  ✗ CRM user #{$uid}: {$r['error']}\n"; $totalErrors++; }
     }
 }
 

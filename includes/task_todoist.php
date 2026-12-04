@@ -71,7 +71,8 @@ final class TodoistApi
     /** @return array|null odpowiedź JSON (null przy 204); wyjątek z kodem HTTP przy błędzie */
     public function call(string $method, string $path, ?array $body = null, array $query = []): ?array
     {
-        $url = TODOIST_API . $path . ($query ? '?' . http_build_query($query) : '');
+        $url = (getenv('SZO_TODOIST_API') ?: TODOIST_API) . $path   // zmienna tylko do testów (atrapa API)
+               . ($query ? '?' . http_build_query($query) : '');
         $ch = curl_init($url);
         $h = ['Authorization: Bearer ' . $this->token, 'Accept: application/json'];
         if ($body !== null) { $h[] = 'Content-Type: application/json'; curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($body, JSON_UNESCAPED_UNICODE)); }
@@ -150,6 +151,7 @@ function task_todoist_disconnect(int $user_id): void {
     task_todoist_migrate();
     db()->prepare("DELETE FROM task_todoist_tokens WHERE user_id=?")->execute([$user_id]);
     db()->prepare("DELETE FROM task_todoist_links WHERE user_id=?")->execute([$user_id]);
+    try { db()->prepare("DELETE FROM crm_todoist_links WHERE user_id=?")->execute([$user_id]); } catch (\Throwable $e) {}   // CRM (includes/crm_todoist.php)
 }
 
 function task_todoist_active_user_ids(): array {
