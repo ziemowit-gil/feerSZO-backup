@@ -2950,4 +2950,21 @@ return [
             foreach ($res as $r) if ($r['errors']) throw new \RuntimeException('Słownik ' . $r['dictionary'] . ': ' . implode('; ', $r['errors']));
         },
     ],
+
+    // Rejestr wniosków ISBN (2026-12-04): status „Dokumentacja w systemie (zweryfikowana)” po „Zakończone” w słowniku isbn_statusy.
+    // Dopisuje TYLKO brakujący wpis (bez importu całego słownika, żeby nie nadpisać etykiet zmienionych ręcznie).
+    '2026-12_dictionary_isbn_status_dokumentacja' => [
+        'desc' => 'Słownik Centralny: status wniosku ISBN „Dokumentacja w systemie (zweryfikowana)”',
+        'run'  => static function () use ($ROOT): void {
+            require_once $ROOT . '/modules/dictionary/lib/dictionaryApi.php';
+            require_once $ROOT . '/modules/isbnPakiet/lib/IsbnCase.php';
+            $repo = dictRepository();
+            $d = $repo->findDictionaryByCode('isbn_statusy', true);
+            if (!$d) return;                                   // słownika nie ma: założy go seed 2026-12_dictionary_isbn_statusy (już z tym wpisem)
+            if ($repo->findEntryByCode($d->id, 'dokumentacja')) return;
+            [$label, $color, $desc] = IsbnCase::STATUSES['dokumentacja'];
+            dictService()->createEntry('isbn_statusy', EntryInput::fromArray(['code' => 'dokumentacja', 'label' => $label, 'description' => $desc,
+                'attributes' => ['kolor' => $color], 'sort_order' => 45, 'is_active' => true]));
+        },
+    ],
 ];
