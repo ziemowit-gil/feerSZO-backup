@@ -31,7 +31,6 @@ $_sn_groups = [
         ['Uprawnienia (role, pola)', '/crm/settings/permissions.php', 'bi-shield-lock',      'settings/permissions'],
         ['Opiekunowie (automat)', '/crm/settings/owner_rules.php',  'bi-person-gear',        'settings/owner_rules'],
         ['Uzasadnienia wejść',   '/crm/settings/access_reasons.php', 'bi-shield-exclamation', 'settings/access_reasons'],
-        ['Połączenia poczty i kalendarza', '/crm/settings/connections.php', 'bi-plug-fill', 'settings/connections'],
     ]],
     ['Zgody i wysyłki',      'bi-shield-check', [
         ['Cele zgód',            '/crm/settings/consents.php',      'bi-shield-check',       'settings/consents'],
@@ -53,6 +52,10 @@ if (is_admin()) $_sn_groups[] = ['Zaawansowane', 'bi-sliders2', [
     ['Telefonia Spikon',     '/modules/spikon/router.php',      'bi-telephone-outbound', 'modules/spikon'],
     ['Import TERYT',         '/admin/teryt_import.php',         'bi-geo-alt',            ''],
     ['Baza danych CRM',      '/admin/crm_database.php',         'bi-database-gear',      ''],
+]];
+// Na samym końcu menu (polecenie 2026-12-04)
+if (crm_can('settings', 'write')) $_sn_groups[] = ['Połączenia', 'bi-plug-fill', [
+    ['Połączenia poczty i kalendarza', '/crm/settings/connections.php', 'bi-plug-fill', 'settings/connections'],
 ]];
 $_sn_is = static fn(array $it): bool => $it[3] === '#root' ? (bool)$_sn_root : ($it[3] !== '' && str_contains($_sn_uri, $it[3]));
 ?>
