@@ -48,7 +48,7 @@ $next = IsbnCase::FLOW[$st] ?? [];
         <?php if (!$next): ?>
           <p class="small text-secondary mb-0">Status „<?= h(IsbnCase::label($st)) ?>” jest końcowy.</p>
         <?php else: ?>
-          <form method="post" action="<?= h(route('isbn.case.status', ['id' => (int)$w['id']])) ?>" id="stForm">
+          <form method="post" action="<?= h(route('isbn.case.status', ['id' => (int)$w['id']])) ?>" id="stForm" enctype="multipart/form-data">
             <?= Router::csrfField() ?>
             <fieldset class="mb-2"><legend class="form-label fw-semibold fs-6">Nowy status</legend>
               <?php foreach ($next as $i => $k): ?>
@@ -60,6 +60,25 @@ $next = IsbnCase::FLOW[$st] ?? [];
               <div class="mb-2" data-for="nadano_isbn"><label class="form-label fw-semibold" for="st-isbn">Nadane numery ISBN</label>
                 <textarea class="form-control font-monospace" id="st-isbn" name="isbn" rows="3" placeholder="978-83-…  (każdy w osobnym wierszu, z postacią, np. „PDF: 978-83-…”)" aria-describedby="st-isbn-h"></textarea>
                 <div class="form-text" id="st-isbn-h">Wymagane przy „Nadano ISBN”. Wnioskodawca zobaczy je w e-mailu i na swojej stronie.</div></div>
+            <?php endif; ?>
+            <?php if (in_array(IsbnDokumentacja::STATUS, $next, true)): ?>
+              <div data-for="<?= h(IsbnDokumentacja::STATUS) ?>">
+                <p class="small text-secondary mb-2">Skany trafią do koszulki EZD, a wnioskodawca dostanie e-mail z dostępem tylko do nich (link + kod SMS).</p>
+                <div class="mb-2"><label class="form-label fw-semibold" for="st-skany">Skany potwierdzone za zgodność z oryginałem</label>
+                  <input class="form-control" type="file" id="st-skany" name="skany[]" multiple accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" aria-describedby="st-skany-h">
+                  <div class="form-text" id="st-skany-h">Wymagane. PDF, JPG albo PNG, do 25 MB każdy.</div></div>
+                <div class="row g-2 mb-2">
+                  <div class="col-sm-7"><label class="form-label fw-semibold" for="st-tel">Telefon wnioskodawcy</label>
+                    <input class="form-control" type="tel" id="st-tel" name="telefon" autocomplete="off" value="<?= h(IsbnDokumentacja::phoneHint($w)) ?>" aria-describedby="st-tel-h">
+                    <div class="form-text" id="st-tel-h">Na ten numer przyjdzie kod SMS do otwarcia plików.</div></div>
+                  <div class="col-sm-5"><label class="form-label fw-semibold" for="st-waz">Dostęp ważny</label>
+                    <select class="form-select" id="st-waz" name="waznosc">
+                      <?php require_once dirname(__DIR__, 3) . '/includes/ezd.php'; foreach (EZD_EXT_SHARE_VALID_HOURS as $hh => $lab): ?>
+                        <option value="<?= (int)$hh ?>"<?= $hh === IsbnDokumentacja::HOURS_DEFAULT ? ' selected' : '' ?>><?= h($lab) ?></option>
+                      <?php endforeach; ?>
+                    </select></div>
+                </div>
+              </div>
             <?php endif; ?>
             <div class="mb-2"><label class="form-label fw-semibold" for="st-uwaga">Wiadomość do wnioskodawcy</label>
               <textarea class="form-control" id="st-uwaga" name="uwaga" rows="3" aria-describedby="st-uwaga-h"></textarea>

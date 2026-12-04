@@ -10,6 +10,7 @@ require_once dirname(__DIR__) . '/lib/IsbnCase.php';
 require_once __DIR__ . '/IsbnController.php';
 require_once dirname(__DIR__) . '/lib/IsbnUpz.php';
 require_once dirname(__DIR__) . '/lib/IsbnNotatka.php';
+require_once dirname(__DIR__) . '/lib/IsbnDokumentacja.php';
 
 final class IsbnCaseController
 {
@@ -53,9 +54,18 @@ final class IsbnCaseController
     {
         try {
             $to = (string)($_POST['status'] ?? '');
-            IsbnCase::setStatus($id, $to, (string)($_POST['uwaga'] ?? ''), (string)($_POST['isbn'] ?? ''), (int)(current_user()['id'] ?? 0));
-            $_SESSION['isbn_flash'] = ['success', 'Zmieniono status. Wnioskodawca dostał powiadomienie e-mailem.'];
-            if (in_array($to, IsbnNotatka::FINAL, true)) $_SESSION['isbn_note'] = $id;   // po zakończeniu: przypomnienie o wydruku notatki
+            $uid = (int)(current_user()['id'] ?? 0);
+            $uwaga = (string)($_POST['uwaga'] ?? '');
+            $msg = 'Zmieniono status. Wnioskodawca dostał powiadomienie e-mailem.';
+            if ($to === IsbnDokumentacja::STATUS) {   // najpierw skany do EZD i udostępnienie; błąd → status bez zmian
+                $w = IsbnCase::get($id) ?? throw new \RuntimeException('Nie ma takiego wniosku.');
+                $s = IsbnDokumentacja::share($w, IsbnDokumentacja::files($_FILES['skany'] ?? null), (string)($_POST['telefon'] ?? ''), (int)($_POST['waznosc'] ?? 0), $uwaga, $uid);
+                $uwaga = trim('Udostępniono wnioskodawcy skany za zgodność z oryginałem: ' . $s['files'] . ' (link do ' . $s['until'] . ', kod SMS). ' . trim($uwaga));
+                $msg = 'Zmieniono status. Skany (' . $s['files'] . ') są w koszulce EZD, a wnioskodawca ' . ($s['mail'] ? 'dostał' : 'NIE dostał (błąd poczty, wyślij ponownie w EZD)') . ' e-mail z dostępem do nich.';
+            }
+            IsbnCase::setStatus($id, $to, $uwaga, (string)($_POST['isbn'] ?? ''), $uid);
+            $_SESSION['isbn_flash'] = ['success', $msg];
+            if (in_array($to, IsbnNotatka::REMIND, true)) $_SESSION['isbn_note'] = $id;   // po zakończeniu: przypomnienie o wydruku notatki
         } catch (\Throwable $e) { $_SESSION['isbn_flash'] = ['danger', $e->getMessage()]; }
         header('Location: ' . route('isbn.case', ['id' => $id]) . '#status', true, 303);
         return null;

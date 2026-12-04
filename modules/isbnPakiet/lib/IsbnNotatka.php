@@ -13,7 +13,10 @@ require_once __DIR__ . '/IsbnCase.php';
 final class IsbnNotatka
 {
     /** Statusy, po których notatka jest dostępna. */
-    public const FINAL = ['zakonczone', 'odrzucony'];
+    public const FINAL = ['zakonczone', 'dokumentacja', 'odrzucony'];
+
+    /** Statusy, po których karta wniosku przypomina o wydruku (zakończenie sprawy). */
+    public const REMIND = ['zakonczone', 'odrzucony'];
 
     public static function available(array $w): bool { return in_array((string)$w['status'], self::FINAL, true); }
 
@@ -63,7 +66,7 @@ final class IsbnNotatka
         $closedAt = $last['created_at'] ?? $w['updated_at'] ?? null;
         $closedBy = (string)($last['user_name'] ?? '');
         $msgs = count(IsbnCase::messages((int)$w['id']));
-        $ok = (string)$w['status'] === 'zakonczone';
+        $ok = (string)$w['status'] !== 'odrzucony';
         $org = function_exists('org_setting') ? (org_setting('org_name') ?: 'Fundacja Edukacji Empatii Rozwoju „FEER”') : 'Fundacja Edukacji Empatii Rozwoju „FEER”';
         $row = fn(string $l, string $v, bool $mono = false) => '<tr><th>' . h($l) . '</th><td' . ($mono ? ' class="mono"' : '') . '>' . ($v !== '' ? $v : '—') . '</td></tr>';
 

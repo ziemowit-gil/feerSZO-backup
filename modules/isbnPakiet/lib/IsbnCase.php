@@ -5,7 +5,7 @@ declare(strict_types=1);
  * modules/isbnPakiet/lib/IsbnCase.php — obsługa wniosku z Rejestru (isbn_wnioski): statusy, historia, prywatne wiadomości.
  *
  * Statusy (Słownik Centralny `isbn_statusy`, zapas STATUSES):
- *   nowy → weryfikacja → nadano_isbn → zakonczone
+ *   nowy → weryfikacja → nadano_isbn → zakonczone → dokumentacja („Dokumentacja w systemie (zweryfikowana)”: skany do EZD + udostępnienie samych plików, lib/IsbnDokumentacja.php)
  *                      ↘ odrzucony („Weryfikacja negatywna / wniosek odrzucony”)
  * Wnioskodawca widzi swój wniosek pod prywatnym linkiem /isbn/wniosek/{token} (token z e-maila) albo — zalogowany —
  * na liście „Moje wnioski”. Fundacja: /isbn/rejestr (rola admin). Każda zmiana statusu i każda wiadomość Fundacji
@@ -21,6 +21,7 @@ final class IsbnCase
         'weryfikacja' => ['Weryfikacja', 'info', 'Sprawdzamy dokumenty i dane publikacji.'],
         'nadano_isbn' => ['Nadano ISBN', 'success', 'Biblioteka Narodowa nadała numery ISBN.'],
         'zakonczone'  => ['Zakończone', 'dark', 'Sprawa jest zakończona.'],
+        'dokumentacja' => ['Dokumentacja w systemie (zweryfikowana)', 'primary', 'Sprawa jest zakończona, a jej dokumentacja jest kompletna i zweryfikowana.'],
         'odrzucony'   => ['Weryfikacja negatywna / wniosek odrzucony', 'danger', 'Nie możemy wystąpić o ISBN dla tego wniosku. Szczegóły są w wiadomości od Fundacji.'],
     ];
 
@@ -29,7 +30,8 @@ final class IsbnCase
         'nowy'        => ['weryfikacja'],
         'weryfikacja' => ['nadano_isbn', 'odrzucony'],
         'nadano_isbn' => ['zakonczone'],
-        'zakonczone'  => [],
+        'zakonczone'  => ['dokumentacja'],
+        'dokumentacja' => [],
         'odrzucony'   => [],
     ];
 
@@ -128,6 +130,9 @@ final class IsbnCase
         return db_all("SELECT m.*, u.name AS user_name FROM isbn_wiadomosci m LEFT JOIN users u ON u.id = m.user_id WHERE m.wniosek_id = ? ORDER BY m.id", [$id]);
     }
 
+    /** Statusy bez zwykłego e-maila o zmianie (dokumentacja: wnioskodawca dostaje e-mail z udostępnieniem plików z EZD). */
+    public const QUIET = ['dokumentacja'];
+
     /** Zmiana statusu przez Fundację (tylko dozwolone przejścia). Powiadamia wnioskodawcę. */
     public static function setStatus(int $id, string $to, string $note, string $isbn, int $userId): void
     {
@@ -141,6 +146,7 @@ final class IsbnCase
             ->execute([$to, $isbn, $isbn, date('Y-m-d H:i:s'), $id]);
         db()->prepare("INSERT INTO isbn_wnioski_historia (wniosek_id, status, uwaga, user_id) VALUES (?,?,?,?)")->execute([$id, $to, mb_substr(trim($note), 0, 2000), $userId]);
         self::ezdNote($w, 'Status wniosku ' . $w['nr'] . ': ' . self::label($to) . ($isbn !== '' ? ' (ISBN: ' . $isbn . ')' : ''), $userId);
+        if (in_array($to, self::QUIET, true)) return;
         self::notifyApplicant(self::get($id) ?? $w, 'Zmiana statusu wniosku: ' . self::label($to),
             '<p>Status Twojego wniosku zmienił się na <b>' . h(self::label($to)) . '</b>.</p><p>' . h(self::STATUSES[$to][2]) . '</p>'
             . ($isbn !== '' ? '<p>Nadane numery ISBN:<br><b style="font-family:monospace;font-size:15px">' . nl2br(h($isbn)) . '</b></p>' : '')
