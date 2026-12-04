@@ -407,6 +407,10 @@ function cron_dispatcher_registry(): array
             'file'     => $cronDir . '/agents/cloud_pim.php',
             'interval' => 300,          // co 5 min — kalendarze i kontakty Microsoft 365 → kopia (zaszyfrowane .ics/.vcf) → chmura Nextcloud (modules/cloudDav/logic/PimImport.php), porcja ~4 min; bez zadań pomija
         ],
+        'crm_cloud_sync' => [
+            'file'     => $cronDir . '/agents/crmCloudSync.php',
+            'interval' => 900,          // co 15 min — kontakty CRM (książka „Kontakty CRM”) i wydarzenia CRM osoby (kalendarz „CRM”) → chmura Nextcloud (modules/crmCloud), bez zmian pomija; wyłącznik crm_cloud_sync_enabled
+        ],
         'sso_cloud_teams' => [
             'file'     => $cronDir . '/agents/sso_cloud_teams.php',
             'interval' => 120,          // co 2 min — zespoły i obszary robocze z Zadań → grupy „szo-zespol-{id}” / „szo-obszar-{id}” w chmurze (modules/sso_logto/logic/CloudTeamsSync.php); bez zmian same odczyty; bez chmury pomija
