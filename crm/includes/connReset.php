@@ -1,0 +1,73 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * crm/includes/connReset.php — „Wymuś ponowne połączenie” poczty i kalendarza CalDAV (CRM → Ustawienia → Połączenia poczty i kalendarza).
+ *
+ * Odpina zapamiętane po stronie SZO połączenia osoby, nie ruszając wiadomości ani wydarzeń:
+ *  - poczta (modules/userSmtp, tabela user_smtp_accounts): hasło do skrzynki dPoczta jest kasowane, a zapis dostaje status
+ *    'changed', więc CRM nie wyśle „z mojej skrzynki”, dopóki osoba nie poda hasła ponownie w CRM → Moja skrzynka
+ *    (crm_sender_problem() pokazuje wtedy, co zrobić; wiadomość nie wychodzi po cichu z innego konta);
+ *  - kalendarz CalDAV z chmury (modules/cloudDav, tabela cloud_dav_prompt): znika znacznik „podpięty w dPoczcie” albo
+ *    „mam już podpięty”, więc po najbliższym zalogowaniu osoba znów dostaje okienko „Podepnij kalendarz” i łączy się
+ *    od nowa przez /kalendarz-kontakty; dla osoby, która to klika, czyścimy też stan połączenia w jej sesji.
+ * Hasła aplikacji wpisane już w urządzeniach (dPoczta, telefon, Thunderbird) są w Nextcloudzie, SZO ich nie zna,
+ * więc tu ich nie unieważniamy.
+ */
+require_once dirname(__DIR__, 2) . '/modules/userSmtp/lib/UserSmtp.php';
+require_once dirname(__DIR__, 2) . '/modules/cloudDav/lib/DavPrompt.php';
+
+/** Osoby z zapamiętanym połączeniem poczty albo kalendarza. @return list<array{id:int,name:string,email:string,mail:string,mail_at:string,dav:string,dav_at:string}> */
+function crm_conn_list(): array
+{
+    UserSmtp::schema();
+    DavPrompt::migrate();
+    $rows = db_all(
+        "SELECT x.user_id, u.name, u.email,
+                s.status AS mail, s.updated_at AS mail_at,
+                p.dpoczta_at, p.dismissed_at
+         FROM (SELECT user_id FROM user_smtp_accounts
+               UNION SELECT user_id FROM cloud_dav_prompt WHERE dpoczta_at IS NOT NULL OR dismissed_at IS NOT NULL) x
+         LEFT JOIN users u ON u.id = x.user_id
+         LEFT JOIN user_smtp_accounts s ON s.user_id = x.user_id
+         LEFT JOIN cloud_dav_prompt p ON p.user_id = x.user_id
+         ORDER BY u.name COLLATE NOCASE, x.user_id"
+    );
+    $out = [];
+    foreach ($rows as $r) {
+        $dav = $r['dpoczta_at'] ? 'connected' : ($r['dismissed_at'] ? 'dismissed' : '');
+        $out[] = [
+            'id'      => (int)$r['user_id'],
+            'name'    => (string)($r['name'] ?? ''),
+            'email'   => (string)($r['email'] ?? ''),
+            'mail'    => (string)($r['mail'] ?? ''),
+            'mail_at' => (string)($r['mail_at'] ?? ''),
+            'dav'     => $dav,
+            'dav_at'  => (string)($r['dpoczta_at'] ?: ($r['dismissed_at'] ?? '')),
+        ];
+    }
+    return $out;
+}
+
+/**
+ * Odpina połączenia jednej osoby. @return array{mail:bool, dav:bool} — co faktycznie było zapamiętane i zostało odpięte.
+ */
+function crm_conn_reset(int $userId, string $reason = 'Połączenie odpięte w ustawieniach CRM — podaj hasło do poczty ponownie.'): array
+{
+    UserSmtp::schema();
+    DavPrompt::migrate();
+    $st = db()->prepare("UPDATE user_smtp_accounts SET pass_enc = '', status = 'changed', last_error = ?, updated_at = datetime('now')
+                         WHERE user_id = ? AND (status <> 'changed' OR pass_enc <> '')");
+    $st->execute([mb_substr($reason, 0, 300), $userId]);
+    $mail = $st->rowCount() > 0;
+
+    $st = db()->prepare("DELETE FROM cloud_dav_prompt WHERE user_id = ?");
+    $st->execute([$userId]);
+    $dav = $st->rowCount() > 0;
+
+    // Własna sesja: zapomnij hasło aplikacji z /kalendarz-kontakty i pozwól okienku pokazać się od razu
+    if (session_status() === PHP_SESSION_ACTIVE && function_exists('current_user') && (int)(current_user()['id'] ?? 0) === $userId) {
+        unset($_SESSION['cloud_dav'], $_SESSION[DavPrompt::SESSION_FLAG]);
+    }
+    return ['mail' => $mail, 'dav' => $dav];
+}
