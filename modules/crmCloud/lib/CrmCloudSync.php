@@ -132,10 +132,13 @@ final class CrmCloudSync
     /** @return array<string,string> UID => vCard (wspólne dla wszystkich osób) */
     public static function contactCards(): array
     {
-        $rows = db_all("SELECT * FROM crm_contacts
-                        WHERE COALESCE(crm_active, 1) = 1 AND COALESCE(restricted, 0) = 0 AND anonymized_at IS NULL
-                          AND TRIM(COALESCE(imie_nazwisko, '')) <> ''
-                        ORDER BY id");
+        // Warunki tylko na kolumnach, które ta baza ma (produkcja może nie mieć np. restricted, gdy migracja jeszcze nie przeszła)
+        $cols = array_column(db_all("PRAGMA table_info(crm_contacts)"), 'name');
+        $w = ["TRIM(COALESCE(imie_nazwisko, '')) <> ''"];
+        if (in_array('crm_active', $cols, true)) $w[] = 'COALESCE(crm_active, 1) = 1';
+        if (in_array('restricted', $cols, true)) $w[] = 'COALESCE(restricted, 0) = 0';
+        if (in_array('anonymized_at', $cols, true)) $w[] = 'anonymized_at IS NULL';
+        $rows = db_all("SELECT * FROM crm_contacts WHERE " . implode(' AND ', $w) . " ORDER BY id");
         $out = [];
         foreach ($rows as $r) $out[self::PREFIX . 'contact-' . (int)$r['id']] = self::vcard($r);
         return $out;
@@ -190,8 +193,9 @@ final class CrmCloudSync
     /** @return array<string,string> UID => VCALENDAR (wydarzenia utworzone przez osobę) */
     public static function eventObjects(int $userId): array
     {
+        $anon = in_array('anonymized_at', array_column(db_all("PRAGMA table_info(crm_contacts)"), 'name'), true) ? ' AND c.anonymized_at IS NULL' : '';
         $rows = db_all("SELECT e.*, c.imie_nazwisko AS contact_name FROM crm_events e
-                        LEFT JOIN crm_contacts c ON c.id = e.contact_id AND c.anonymized_at IS NULL
+                        LEFT JOIN crm_contacts c ON c.id = e.contact_id" . $anon . "
                         WHERE e.created_by = ? AND COALESCE(e.event_end_date, e.event_date) >= date('now', ?)
                         ORDER BY e.id", [$userId, '-' . self::PAST_DAYS . ' days']);
         $out = [];
