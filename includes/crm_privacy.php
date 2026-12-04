@@ -1,0 +1,553 @@
+<?php
+/**
+ * includes/crm_privacy.php — usuwanie i anonimizacja danych osób w CRM (2026-12-04).
+ *
+ * Strona: crm/anonymize.php (CRM → Porządek → Usuwanie i anonimizacja danych).
+ *
+ * Retencja (includes/crm_retention.php) proponuje kartoteki według reguł i czyści
+ * samą kartotekę, notatki i korespondencję. Ten moduł idzie dalej: dla wybranych
+ * kartotek (ręcznie, z karty kontaktu albo według kryteriów) liczy PLAN — co
+ * w których tabelach CRM zostanie zanonimizowane albo usunięte i co zostaje
+ * z jakiego powodu — a po potwierdzeniu go wykonuje i zapisuje w dzienniku
+ * operacji (bez danych osobowych).
+ *
+ * ZASADY:
+ *  1. Ruszamy tylko tabele CRM. Rdzeń SZO (użytkownicy, kadry i kartoteka osób,
+ *     księgowość, Instytucja Szkoleniowa / Ewidencja TI, EZD) i umowy zostają
+ *     nietknięte. Kartoteka powiązana z czymkolwiek z tej listy jest BLOKOWANA
+ *     w całości, z powodem w podglądzie — połowiczna anonimizacja zostawiłaby
+ *     dane w umowie, a w CRM wyglądałoby na załatwione.
+ *  2. Domyślnie anonimizacja: rekordy zostają (statystyki, liczniki, historia
+ *     spraw), znikają z nich dane osobowe i treści.
+ *  3. Twarde usunięcie tylko wtedy, gdy od kartoteki nic nie zależy (brak
+ *     korespondencji, spraw, zgód, działań, wysyłek…). W przeciwnym razie ta sama
+ *     kartoteka jest anonimizowana — podgląd mówi to wprost.
+ *  4. Uruchamia administrator albo rola z obszarem CRM „Usuwanie i anonimizacja
+ *     danych” na poziomie „Zapis + usuwanie” (crm_privacy_can_run). Bez
+ *     skonfigurowanych uprawnień ról tylko administrator — dotychczasowe
+ *     uprawnienie „crm” nie wystarcza, bo operacja jest nieodwracalna.
+ */
+
+require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/crm_retention.php';
+require_once __DIR__ . '/crm_perms.php';
+
+const CRM_PRIVACY_REDACTED = '[dane usunięte]';
+const CRM_PRIVACY_KEEP_YEARS = 5;    // rachunkowość: dokumenty przechowuje się 5 lat
+
+function crm_privacy_migrate(): void
+{
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    crm_retention_migrate();
+    if (function_exists('szo_schema_current') && szo_schema_current('crm_privacy_migrate', __FILE__)) return;
+    try {
+        db()->exec("CREATE TABLE IF NOT EXISTS crm_privacy_ops (
+            id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+            created_at          DATETIME NOT NULL,
+            user_id             INTEGER,
+            user_name           TEXT NOT NULL DEFAULT '',
+            mode                TEXT NOT NULL DEFAULT 'anonymize',  -- anonymize | delete
+            criteria            TEXT NOT NULL DEFAULT '',            -- opis wyboru, bez danych osobowych
+            contacts_anonymized INTEGER NOT NULL DEFAULT 0,
+            contacts_deleted    INTEGER NOT NULL DEFAULT 0,
+            contacts_blocked    INTEGER NOT NULL DEFAULT 0,
+            records             INTEGER NOT NULL DEFAULT 0,
+            tables_json         TEXT                                 -- {tabela: liczba rekordów}
+        )");
+        db()->exec("CREATE INDEX IF NOT EXISTS idx_crm_privacy_ops_at ON crm_privacy_ops(created_at)");
+    } catch (\Throwable $e) { error_log('[crm_privacy_migrate] ' . $e->getMessage()); }
+}
+
+// ── Uprawnienia ──────────────────────────────────────────────────────────────
+
+/** Podgląd: administrator albo odczyt obszaru CRM „privacy”. */
+function crm_privacy_can_view(?array $user = null): bool
+{
+    if (function_exists('is_admin') && is_admin()) return true;
+    return crm_can('privacy', 'read', $user);
+}
+
+/**
+ * Wykonanie: administrator albo rola z jawnie nadanym poziomem „Zapis + usuwanie”
+ * w obszarze „privacy”. Fallback crm_can() (can_delete('crm') przy nieskonfigurowanej
+ * roli) celowo tu nie działa — operacja jest nieodwracalna.
+ */
+function crm_privacy_can_run(?array $user = null): bool
+{
+    if (function_exists('is_admin') && is_admin()) return true;
+    $role = crm_perm_role($user);
+    if ($role === '' || !crm_perms_configured($role)) return false;
+    return _crm_perm_rank(crm_perms_for_role($role)['privacy'] ?? 'none') >= _crm_perm_rank('delete');
+}
+
+// ── Pomocnicze ───────────────────────────────────────────────────────────────
+
+/** Kolumny tabeli: nazwa => notnull (bool); [] gdy tabeli nie ma. */
+function _crm_priv_cols(string $table): array
+{
+    static $cache = [];
+    if (isset($cache[$table])) return $cache[$table];
+    $out = [];
+    try {
+        foreach (db_all("PRAGMA table_info(" . $table . ")") as $c) $out[(string)$c['name']] = !empty($c['notnull']);
+    } catch (\Throwable $e) {}
+    return $cache[$table] = $out;
+}
+
+function _crm_priv_count(string $table, string $where, array $params): int
+{
+    if (!_crm_priv_cols($table)) return 0;
+    try { return (int)(db_one("SELECT COUNT(*) AS n FROM {$table} WHERE {$where}", $params)['n'] ?? 0); }
+    catch (\Throwable $e) { return 0; }
+}
+
+/**
+ * Specyfikacja działań na tabelach CRM dla jednej kartoteki.
+ * 'do' => anon (UPDATE pól) | delete (DELETE wierszy) | keep (zostaje, z powodem).
+ * 'set' => kolumna => wartość; null = NULL (albo '' dla NOT NULL), CRM_PRIVACY_REDACTED = znacznik,
+ *          ['raw' => 'SQL'] = wyrażenie. Kolumny, których w bazie nie ma, są pomijane.
+ * 'where' z jednym '?' (id kartoteki), chyba że 'n' mówi inaczej.
+ */
+function crm_privacy_spec(): array
+{
+    $R = CRM_PRIVACY_REDACTED;
+    return [
+        // — anonimizacja: rekordy zostają, treści i dane osobowe znikają —
+        ['t' => 'crm_contact_persons', 'w' => 'contact_id = ? OR linked_contact_id = ?', 'n' => 2, 'do' => 'anon',
+         'label' => 'Osoby kontaktowe (także wpisy tej osoby w innych kartotekach)',
+         'set' => ['imie_nazwisko' => $R, 'email' => null, 'telefon' => null, 'stanowisko' => null, 'notatka' => null]],
+        ['t' => 'crm_notes', 'w' => 'contact_id = ?', 'do' => 'anon', 'label' => 'Notatki',
+         'set' => ['body' => $R]],
+        ['t' => 'crm_communications', 'w' => 'contact_id = ?', 'do' => 'anon', 'label' => 'Korespondencja (e-mail, SMS, telefon)',
+         'set' => ['subject' => $R, 'body' => $R, 'body_html' => null, 'from_name' => null, 'from_email' => null, 'template_name' => null]],
+        ['t' => 'crm_activities', 'w' => 'contact_id = ?', 'do' => 'anon', 'label' => 'Działania i spotkania',
+         'set' => ['title' => $R, 'description' => null, 'outcome' => null]],
+        ['t' => 'crm_tasks', 'w' => 'contact_id = ?', 'do' => 'anon', 'label' => 'Zadania',
+         'set' => ['title' => $R, 'description' => null]],
+        ['t' => 'crm_events', 'w' => 'contact_id = ?', 'do' => 'anon', 'label' => 'Wydarzenia w kalendarzu',
+         'set' => ['title' => $R, 'description' => null]],
+        ['t' => 'crm_cases', 'w' => 'contact_id = ?', 'do' => 'anon', 'label' => 'Sprawy zamknięte (zostają do statystyk)',
+         'set' => ['title' => $R, 'description' => null, 'closed_reason' => null]],
+        ['t' => 'crm_opportunities', 'w' => 'contact_id = ?', 'do' => 'anon', 'label' => 'Szanse (lejek)',
+         'set' => ['title' => $R, 'notes' => null, 'next_step' => null, 'lost_reason' => null]],
+        ['t' => 'crm_offers', 'w' => 'contact_id = ?', 'do' => 'anon', 'label' => 'Oferty nieprzyjęte',
+         'set' => ['client_snapshot' => null, 'notes_internal' => null, 'access_token' => null]],
+        ['t' => 'crm_consents', 'w' => 'contact_id = ?', 'do' => 'anon', 'label' => 'Zgody — zostaje cel, decyzja i data (dowód), znika IP i uwagi',
+         'set' => ['ip' => null, 'note' => null, 'source_detail' => null]],
+        ['t' => 'crm_campaign_recipients', 'w' => 'contact_id = ?', 'do' => 'anon', 'label' => 'Odbiorcy kampanii (dane do korespondencji seryjnej)',
+         'set' => ['merge_data' => null]],
+        ['t' => 'crm_campaign_events', 'w' => 'contact_id = ?', 'do' => 'anon', 'label' => 'Zdarzenia kampanii (otwarcia, kliknięcia)',
+         'set' => ['ip' => null, 'user_agent' => null, 'detail' => null]],
+        ['t' => 'action_message_recipients', 'w' => 'contact_id = ?', 'do' => 'anon', 'label' => 'Odbiorcy komunikatów działań',
+         'set' => ['email' => '', 'phone_tail' => '', 'sms_error' => '']],
+        ['t' => 'mail_queue', 'w' => 'id IN (SELECT mail_queue_id FROM crm_campaign_recipients WHERE contact_id = ? AND mail_queue_id IS NOT NULL)',
+         'req' => 'crm_campaign_recipients', 'do' => 'anon', 'label' => 'Kolejka poczty — maile kampanii (niewysłane są anulowane)',
+         'set' => ['to_email' => '', 'to_name' => null, 'subject' => $R, 'body_html' => '', 'body_text' => '', 'cc_emails' => null, 'bcc_emails' => null,
+                   'status' => ['raw' => "CASE WHEN status IN ('pending','queued','retry') THEN 'cancelled' ELSE status END"]]],
+        ['t' => 'mail_queue', 'w' => 'id IN (SELECT mail_queue_id FROM action_message_recipients WHERE contact_id = ? AND mail_queue_id IS NOT NULL)',
+         'req' => 'action_message_recipients', 'do' => 'anon', 'label' => 'Kolejka poczty — komunikaty działań (niewysłane są anulowane)',
+         'set' => ['to_email' => '', 'to_name' => null, 'subject' => $R, 'body_html' => '', 'body_text' => '', 'cc_emails' => null, 'bcc_emails' => null,
+                   'status' => ['raw' => "CASE WHEN status IN ('pending','queued','retry') THEN 'cancelled' ELSE status END"]]],
+        ['t' => 'crm_form_intake_log', 'w' => 'contact_id = ?', 'do' => 'anon', 'label' => 'Dziennik formularzy (treść zgłoszeń)',
+         'set' => ['payload' => null, 'remote_ip' => null, 'error' => null]],
+        ['t' => 'crm_automation_log', 'w' => 'contact_id = ?', 'do' => 'anon', 'label' => 'Dziennik automatyzacji',
+         'set' => ['detail' => null]],
+        ['t' => 'crm_contact_audit', 'w' => 'contact_id = ?', 'do' => 'anon', 'label' => 'Historia zmian kartoteki (dawne wartości pól)',
+         'set' => ['old_value' => null, 'new_value' => null]],
+        ['t' => 'crm_contact_services', 'w' => 'contact_id = ?', 'do' => 'anon', 'label' => 'Usługi świadczone (zostają do statystyk, bez uwag)',
+         'set' => ['uwagi' => null]],
+        ['t' => 'crm_action_links', 'w' => 'contact_id = ?', 'do' => 'anon', 'label' => 'Udział w działaniach (zostaje do statystyk, bez notatki)',
+         'set' => ['nota' => null]],
+        ['t' => 'crm_outcome_measures', 'w' => 'contact_id = ?', 'do' => 'anon', 'label' => 'Pomiary efektów (zostają do statystyk, bez notatki)',
+         'set' => ['note' => null]],
+        ['t' => 'ev_registrations', 'w' => 'crm_contact_id = ?', 'do' => 'anon', 'label' => 'Zapisy na wydarzenia',
+         'set' => ['first_name' => $R, 'last_name' => '', 'email' => '', 'phone' => null, 'notes' => null, 'reg_data' => null]],
+        ['t' => 'mautic_events', 'w' => 'contact_id = ?', 'do' => 'anon', 'label' => 'Zdarzenia z Mautica',
+         'set' => ['email' => null]],
+
+        // — usunięcie: wiersze, od których nic nie zależy —
+        ['t' => 'crm_tags', 'w' => 'contact_id = ?', 'do' => 'delete', 'label' => 'Tagi'],
+        ['t' => 'crm_group_members', 'w' => 'contact_id = ?', 'do' => 'delete', 'label' => 'Przynależność do grup'],
+        ['t' => 'crm_contact_categories', 'w' => 'contact_id = ?', 'do' => 'delete', 'label' => 'Kategorie kartoteki'],
+        ['t' => 'crm_contact_field_values', 'w' => 'contact_id = ?', 'do' => 'delete', 'label' => 'Pola własne'],
+        ['t' => 'crm_portal_tokens', 'w' => 'contact_id = ?', 'do' => 'delete', 'label' => 'Kody i linki portalu beneficjenta'],
+        ['t' => 'crm_portal_log', 'w' => 'contact_id = ?', 'do' => 'delete', 'label' => 'Dziennik portalu beneficjenta (IP, zdarzenia)'],
+        ['t' => 'crm_janitor_findings', 'w' => 'contact_id = ?', 'do' => 'delete', 'label' => 'Znaleziska bota sprzątającego'],
+        ['t' => 'crm_flow_queue', 'w' => 'contact_id = ?', 'do' => 'delete', 'label' => 'Kolejka automatyzacji (zaplanowane kroki)'],
+        ['t' => 'crm_tech_marks', 'w' => 'contact_id = ?', 'do' => 'delete', 'label' => 'Oznaczenia techniczne'],
+        ['t' => 'mautic_contact_map', 'w' => 'contact_id = ?', 'do' => 'delete', 'label' => 'Powiązanie z Mauticiem'],
+
+        // — zostaje: nie ruszamy, powód w podglądzie —
+        ['t' => 'donations', 'w' => 'contact_id = ?', 'do' => 'keep', 'label' => 'Darowizny',
+         'reason' => 'dokumenty księgowe — ustawa o rachunkowości (moduł Finanse)'],
+        ['t' => 'invoices', 'w' => 'contact_id = ?', 'do' => 'keep', 'label' => 'Faktury',
+         'reason' => 'dokumenty księgowe — ustawa o rachunkowości i VAT'],
+        ['t' => 'crm_status_auto_log', 'w' => 'contact_id = ?', 'do' => 'keep', 'label' => 'Dziennik automatycznych zmian statusu',
+         'reason' => 'nie zawiera danych osobowych (statusy i daty)'],
+        ['t' => 'crm_households', 'w' => 'primary_contact_id = ?', 'do' => 'keep', 'label' => 'Gospodarstwo domowe (osoba główna)',
+         'reason' => 'dotyczy także innych osób — wymaga osobnej decyzji'],
+    ];
+}
+
+/** Czy działanie ze specyfikacji da się wykonać w tej bazie (tabela i ewentualna tabela z podzapytania istnieją). */
+function _crm_priv_spec_ok(array $s): bool
+{
+    return _crm_priv_cols($s['t']) && (empty($s['req']) || _crm_priv_cols($s['req']));
+}
+
+/** Tabele, których wiersze świadczą, że „coś od kartoteki zależy” (blokują twarde usunięcie). */
+function _crm_privacy_dependents(): array
+{
+    return [
+        'crm_communications', 'crm_notes', 'crm_cases', 'crm_activities', 'crm_tasks', 'crm_events',
+        'crm_offers', 'crm_opportunities', 'crm_consents', 'crm_campaign_recipients', 'crm_campaign_events',
+        'action_message_recipients', 'crm_action_links', 'crm_outcome_measures', 'crm_contact_services',
+        'crm_form_intake_log', 'crm_automation_log', 'crm_status_auto_log', 'ev_registrations', 'mautic_events',
+        'donations', 'invoices', 'crm_households',
+    ];
+}
+
+/**
+ * Powody blokady kartoteki (pusta lista = można działać).
+ * Wszystkie dotyczą rdzenia SZO, umów albo obowiązku przechowywania.
+ *
+ * @return list<string>
+ */
+function crm_privacy_blockers(array $c): array
+{
+    $cid = (int)$c['id'];
+    $why = [];
+    $years = CRM_PRIVACY_KEEP_YEARS;
+    $email = mb_strtolower(trim((string)($c['email'] ?? '')));
+
+    if (!empty($c['anonymized_at'])) $why[] = 'kartoteka jest już zanonimizowana';
+    if (!empty($c['retention_hold'])) $why[] = 'kartoteka ręcznie wyłączona z retencji';
+
+    // Umowy (rdzeń SZO): po kartotece osób / PESEL-u / NIP-ie i po adresie e-mail
+    $contracts = [];
+    try { if (function_exists('crm_contact_contracts')) $contracts = crm_contact_contracts($c); } catch (\Throwable $e) {}
+    if ($contracts) $why[] = 'powiązana z umową (' . count($contracts) . ') — umów nie ruszamy';
+    if ($email !== '' && !$contracts) {
+        $n = 0;
+        foreach (['umowy_wolontariat', 'umowy_zlecenie', 'umowy_dzielo', 'umowy_praca', 'umowy_uslugi',
+                  'umowy_powierzenie', 'umowy_inne', 'umowy_szk'] as $t) {
+            if (isset(_crm_priv_cols($t)['email'])) $n += _crm_priv_count($t, 'LOWER(TRIM(email)) = ?', [$email]);
+        }
+        if ($n) $why[] = 'adres e-mail występuje w umowie (' . $n . ') — umów nie ruszamy';
+    }
+    if ((int)($c['person_id'] ?? 0) > 0) $why[] = 'powiązana z kartoteką osób SZO (kadry, umowy)';
+    if ($email !== '' && _crm_priv_count('users', 'LOWER(TRIM(email)) = ?', [$email])) {
+        $why[] = 'adres e-mail konta użytkownika SZO';
+    }
+
+    // Sprawy: otwarte, powiązane z umową albo z EZD
+    $active = function_exists('crm_case_active_sql') ? crm_case_active_sql('status') : "status IN ('open','in_progress')";
+    if (_crm_priv_count('crm_cases', "contact_id = ? AND {$active}", [$cid])) $why[] = 'otwarta sprawa';
+    if (isset(_crm_priv_cols('crm_cases')['contract_id'])
+        && _crm_priv_count('crm_cases', "contact_id = ? AND COALESCE(contract_id, 0) > 0", [$cid])) {
+        $why[] = 'sprawa powiązana z umową';
+    }
+    if (_crm_priv_count('crm_cases', "contact_id = ? AND COALESCE(ezd_sprawa_id, 0) > 0", [$cid])
+        || _crm_priv_count('crm_communications', "contact_id = ? AND COALESCE(ezd_sprawa_id, 0) > 0", [$cid])) {
+        $why[] = 'dokumenty zarejestrowane w EZD (przepisy archiwalne)';
+    }
+
+    // Księgowość: świeże dokumenty
+    if (_crm_priv_count('donations', "contact_id = ? AND COALESCE(donation_date, created_at) > date('now', '-{$years} years')", [$cid])) {
+        $why[] = "darowizna z ostatnich {$years} lat (rachunkowość)";
+    }
+    if (_crm_priv_count('invoices', "contact_id = ? AND COALESCE(issue_date, created_at) > date('now', '-{$years} years')", [$cid])) {
+        $why[] = "faktura z ostatnich {$years} lat (rachunkowość)";
+    }
+
+    // Instytucja Szkoleniowa / Ewidencja TI / rekrutacja (kadry)
+    if (_crm_priv_count('crm_beneficiary_links', 'contact_id = ?', [$cid])) $why[] = 'beneficjent Instytucji Szkoleniowej';
+    if (_crm_priv_count('ti_nabor_submissions', 'crm_contact_id = ?', [$cid])) $why[] = 'zgłoszenie w Ewidencji TI';
+    if (_crm_priv_count('rekr_applications', 'crm_contact_id = ?', [$cid])) $why[] = 'kandydat w rekrutacji (kadry)';
+
+    // Przyjęta oferta to podstawa umowy
+    if (_crm_priv_count('crm_offers', "contact_id = ? AND deleted_at IS NULL AND (status IN ('accepted','converted') OR converted_at IS NOT NULL)", [$cid])) {
+        $why[] = 'przyjęta oferta (podstawa umowy)';
+    }
+    return $why;
+}
+
+/**
+ * Plan dla jednej kartoteki.
+ *
+ * @return array{contact:array, blockers:list<string>, mode:string,
+ *               rows:list<array{t:string,label:string,do:string,n:int,reason:string}>, records:int}
+ *   mode: blocked | anonymize | delete (faktyczny tryb przy wybranym $want)
+ */
+function crm_privacy_plan(int $cid, string $want = 'anonymize'): array
+{
+    crm_privacy_migrate();
+    $c = db_one("SELECT * FROM crm_contacts WHERE id = ?", [$cid]);
+    if (!$c) return ['contact' => ['id' => $cid], 'blockers' => ['kartoteka nie istnieje'], 'mode' => 'blocked', 'rows' => [], 'records' => 0];
+
+    $blockers = crm_privacy_blockers($c);
+    $rows = [];
+    $dep  = 0;
+    foreach (crm_privacy_spec() as $s) {
+        if (!_crm_priv_spec_ok($s)) continue;
+        $n = _crm_priv_count($s['t'], $s['w'], array_fill(0, $s['n'] ?? 1, $cid));
+        if (in_array($s['t'], _crm_privacy_dependents(), true)) $dep += $n;
+        if (!$n) continue;
+        $rows[] = ['t' => $s['t'], 'label' => $s['label'], 'do' => $s['do'], 'n' => $n, 'reason' => (string)($s['reason'] ?? '')];
+    }
+    // Lista blokad wysyłki trzyma adres celowo — bez niej osoba mogłaby dostać kolejny mailing
+    $email = mb_strtolower(trim((string)($c['email'] ?? '')));
+    if ($email !== '' && ($n = _crm_priv_count('crm_suppressions', 'LOWER(TRIM(email)) = ?', [$email]))) {
+        $rows[] = ['t' => 'crm_suppressions', 'label' => 'Lista blokad wysyłki', 'do' => 'keep', 'n' => $n,
+                   'reason' => 'adres zostaje, żeby nie wysłać do tej osoby ponownie (sprzeciw, art. 21 RODO)'];
+    }
+
+    $mode = $blockers ? 'blocked' : (($want === 'delete' && $dep === 0) ? 'delete' : 'anonymize');
+    array_unshift($rows, ['t' => 'crm_contacts', 'label' => 'Kartoteka',
+        'do' => $mode === 'delete' ? 'delete' : 'anon', 'n' => 1,
+        'reason' => $mode === 'delete' ? '' : 'zostaje jako ślad (typ, status, źródło, daty), dane osobowe znikają']);
+    if ($mode === 'delete') {
+        // przy usunięciu kartoteki historia zmian i osoby kontaktowe idą razem z nią
+        foreach ($rows as &$r) if (in_array($r['t'], ['crm_contact_audit', 'crm_contact_persons'], true)) $r['do'] = 'delete';
+        unset($r);
+    }
+    $records = 0;
+    foreach ($rows as $r) if ($r['do'] !== 'keep') $records += $r['n'];
+    return ['contact' => $c, 'blockers' => $blockers, 'mode' => $mode, 'rows' => $rows, 'records' => $records,
+            'dependents' => $dep];
+}
+
+/** UPDATE według 'set' ze specyfikacji; zwraca liczbę wierszy. */
+function _crm_priv_apply_set(string $table, string $where, array $params, array $set): int
+{
+    $cols = _crm_priv_cols($table);
+    if (!$cols) return 0;
+    $parts = []; $vals = [];
+    foreach ($set as $col => $v) {
+        if (!array_key_exists($col, $cols)) continue;
+        if (is_array($v) && isset($v['raw'])) { $parts[] = "{$col} = {$v['raw']}"; continue; }
+        if ($v === null && $cols[$col]) $v = '';
+        $parts[] = "{$col} = ?"; $vals[] = $v;
+    }
+    if (!$parts) return 0;
+    $st = db()->prepare("UPDATE {$table} SET " . implode(', ', $parts) . " WHERE {$where}");
+    $st->execute(array_merge($vals, $params));
+    return $st->rowCount();
+}
+
+/**
+ * Wykonanie planu dla jednej kartoteki — w transakcji wywołującego.
+ * @return array{mode:string, tables:array<string,int>}
+ */
+function _crm_privacy_execute_one(int $cid, string $want, string $reason): array
+{
+    $plan = crm_privacy_plan($cid, $want);
+    if ($plan['mode'] === 'blocked') return ['mode' => 'blocked', 'tables' => []];
+
+    $pdo = db();
+    $tables = [];
+    $add = static function (string $t, int $n) use (&$tables) { if ($n) $tables[$t] = ($tables[$t] ?? 0) + $n; };
+    $now = date('Y-m-d H:i:s');
+
+    if ($plan['mode'] === 'delete') {
+        foreach (crm_privacy_spec() as $s) {
+            if ($s['do'] !== 'delete' || !_crm_priv_spec_ok($s)) continue;
+            $st = $pdo->prepare("DELETE FROM {$s['t']} WHERE {$s['w']}");
+            $st->execute(array_fill(0, $s['n'] ?? 1, $cid));
+            $add($s['t'], $st->rowCount());
+        }
+        // osoby kontaktowe tej kartoteki usuwamy, wpisy tej osoby w innych kartotekach anonimizujemy
+        $st = $pdo->prepare("DELETE FROM crm_contact_persons WHERE contact_id = ?"); $st->execute([$cid]);
+        $add('crm_contact_persons', $st->rowCount());
+        $add('crm_contact_persons', _crm_priv_apply_set('crm_contact_persons', 'linked_contact_id = ?', [$cid],
+            ['imie_nazwisko' => CRM_PRIVACY_REDACTED, 'email' => null, 'telefon' => null, 'stanowisko' => null, 'notatka' => null, 'linked_contact_id' => null]));
+        $st = $pdo->prepare("DELETE FROM crm_contact_audit WHERE contact_id = ?"); $st->execute([$cid]);
+        $add('crm_contact_audit', $st->rowCount());
+        $st = $pdo->prepare("DELETE FROM crm_contacts WHERE id = ?"); $st->execute([$cid]);
+        $add('crm_contacts', $st->rowCount());
+        return ['mode' => 'delete', 'tables' => $tables];
+    }
+
+    // 1. Kartoteka — wszystkie pola mogące identyfikować osobę
+    $wipe = array_fill_keys(array_merge(CRM_RETENTION_WIPE_FIELDS, [
+        'imie', 'nazwisko', 'organizacja', 'nip', 'regon', 'krs', 'osoba_kontaktowa', 'critical_note',
+        'email_kind_why', 'addr_street', 'addr_house', 'addr_flat', 'addr_postal', 'addr_city', 'teryt_kod',
+        'office_push_error',
+    ]), null);
+    $wipe['imie_nazwisko'] = 'Dane usunięte (RODO)';
+    $wipe['anonymized_at'] = $now;
+    $wipe['crm_active']    = 0;
+    $wipe['portal_active'] = 0;
+    $wipe['is_critical']   = 0;
+    $add('crm_contacts', _crm_priv_apply_set('crm_contacts', 'id = ?', [$cid], $wipe));
+
+    // 2. Tabele CRM według specyfikacji
+    foreach (crm_privacy_spec() as $s) {
+        if ($s['do'] === 'keep' || !_crm_priv_spec_ok($s)) continue;
+        $p = array_fill(0, $s['n'] ?? 1, $cid);
+        if ($s['do'] === 'delete') {
+            $st = $pdo->prepare("DELETE FROM {$s['t']} WHERE {$s['w']}");
+            $st->execute($p);
+            $add($s['t'], $st->rowCount());
+        } else {
+            $add($s['t'], _crm_priv_apply_set($s['t'], $s['w'], $p, $s['set']));
+        }
+    }
+
+    // 3. Ślad w historii kartoteki — dowód wykonania obowiązku (po wyczyszczeniu dawnych wartości)
+    $u = function_exists('current_user') ? (current_user() ?? []) : [];
+    $pdo->prepare("INSERT INTO crm_contact_audit (contact_id, field, old_value, new_value, user_id, user_name, created_at)
+                   VALUES (?, 'anonimizacja', ?, ?, ?, ?, ?)")
+        ->execute([$cid, 'dane osobowe w tabelach CRM', 'usunięte — ' . $reason,
+                   (int)($u['id'] ?? 0) ?: null,
+                   (function_exists('crm_user_display') && $u ? crm_user_display($u) : '') ?: 'system', $now]);
+
+    return ['mode' => 'anonymize', 'tables' => $tables];
+}
+
+/**
+ * Wykonanie dla listy kartotek: całość w jednej transakcji, wpis w dzienniku operacji
+ * i w audit_log (tylko liczby — bez danych osobowych).
+ *
+ * @return array{ok:bool,error:string,op_id:int,anonymized:int,deleted:int,blocked:int,records:int}
+ */
+function crm_privacy_execute(array $ids, string $want, string $criteria): array
+{
+    crm_privacy_migrate();
+    $ids  = array_values(array_unique(array_filter(array_map('intval', $ids))));
+    $want = $want === 'delete' ? 'delete' : 'anonymize';
+    $res  = ['ok' => false, 'error' => '', 'op_id' => 0, 'anonymized' => 0, 'deleted' => 0, 'blocked' => 0, 'records' => 0];
+    if (!$ids) { $res['error'] = 'Nie wybrano żadnej kartoteki.'; return $res; }
+
+    $pdo = db();
+    $own = !$pdo->inTransaction();
+    $tables = [];
+    try {
+        if ($own) $pdo->beginTransaction();
+        foreach ($ids as $cid) {
+            $r = _crm_privacy_execute_one($cid, $want, 'usuwanie i anonimizacja danych (CRM)');
+            if ($r['mode'] === 'blocked') { $res['blocked']++; continue; }
+            $r['mode'] === 'delete' ? $res['deleted']++ : $res['anonymized']++;
+            foreach ($r['tables'] as $t => $n) $tables[$t] = ($tables[$t] ?? 0) + $n;
+        }
+        $res['records'] = array_sum($tables);
+        ksort($tables);
+
+        $u = function_exists('current_user') ? (current_user() ?? []) : [];
+        $res['op_id'] = (int)db_insert('crm_privacy_ops', [
+            'created_at'          => date('Y-m-d H:i:s'),
+            'user_id'             => (int)($u['id'] ?? 0) ?: null,
+            'user_name'           => (string)(($u['imie_nazwisko'] ?? '') ?: ($u['name'] ?? ($u['username'] ?? ''))),
+            'mode'                => $want,
+            'criteria'            => mb_substr($criteria, 0, 300),
+            'contacts_anonymized' => $res['anonymized'],
+            'contacts_deleted'    => $res['deleted'],
+            'contacts_blocked'    => $res['blocked'],
+            'records'             => $res['records'],
+            'tables_json'         => json_encode($tables, JSON_UNESCAPED_UNICODE),
+        ]);
+        if (function_exists('audit_log')) {
+            audit_log('crm_privacy_run', [
+                'op_id' => $res['op_id'], 'mode' => $want, 'anonymized' => $res['anonymized'],
+                'deleted' => $res['deleted'], 'blocked' => $res['blocked'], 'records' => $res['records'],
+            ]);
+        }
+        if ($own) $pdo->commit();
+        $res['ok'] = true;
+    } catch (\Throwable $e) {
+        error_log('[crm_privacy_execute] ' . $e->getMessage());
+        if (!$own) throw $e;    // transakcja wywołującego — niech ona zdecyduje o wycofaniu całości
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        $res['error'] = 'Operacja przerwana, nic nie zmieniono: ' . $e->getMessage();
+    }
+    return $res;
+}
+
+// ── Wybór kartotek ───────────────────────────────────────────────────────────
+
+/** Kryteria wyboru: klucz => etykieta. */
+function crm_privacy_criteria(): array
+{
+    return [
+        'manual'   => 'Wybór ręczny (wyszukaj po nazwie, e-mailu albo numerze)',
+        'inactive' => 'Brak aktywności od N lat',
+        'consent'  => 'Wycofana zgoda (ostatnia decyzja w danym celu: brak zgody)',
+        'optout'   => 'Rezygnacja z wysyłki (e-mail)',
+        'flagged'  => 'Oznaczone przez retencję do przeglądu',
+    ];
+}
+
+/**
+ * Kartoteki spełniające kryterium (bez zanonimizowanych). Najwyżej $limit.
+ * @return list<array{id:int,imie_nazwisko:string,email:?string,type:string,status:string,last_touch:string,crm_active:int}>
+ */
+function crm_privacy_find(string $crit, array $o = [], int $limit = 200): array
+{
+    crm_privacy_migrate();
+    $limit = max(1, min(1000, $limit));
+    $touch = "MAX(COALESCE((SELECT MAX(sent_at) FROM crm_communications m WHERE m.contact_id = c.id), ''),
+                  COALESCE(c.updated_at, ''), COALESCE(c.created_at, ''))";
+    $base  = "SELECT c.id, c.imie_nazwisko, c.email, c.type, c.status, c.crm_active, {$touch} AS last_touch
+                FROM crm_contacts c WHERE c.anonymized_at IS NULL";
+    $p = [];
+    switch ($crit) {
+        case 'manual':
+            $q = trim((string)($o['q'] ?? ''));
+            $ids = array_values(array_filter(array_map('intval', (array)($o['ids'] ?? []))));
+            if ($q === '' && !$ids) return [];
+            $w = [];
+            if ($ids) { $w[] = 'c.id IN (' . implode(',', $ids) . ')'; }
+            if ($q !== '') {
+                if (ctype_digit($q)) { $w[] = 'c.id = ?'; $p[] = (int)$q; }
+                $w[] = 'c.imie_nazwisko LIKE ?'; $p[] = '%' . $q . '%';
+                $w[] = 'c.email LIKE ?';         $p[] = '%' . $q . '%';
+                $w[] = 'c.telefon LIKE ?';       $p[] = '%' . $q . '%';
+            }
+            $sql = "{$base} AND (" . implode(' OR ', $w) . ") ORDER BY c.imie_nazwisko LIMIT {$limit}";
+            break;
+        case 'inactive':
+            $years = max(1, min(30, (int)($o['years'] ?? 3)));
+            $sql = "SELECT * FROM ({$base}) t WHERE t.last_touch < datetime('now', '-{$years} years')
+                    ORDER BY t.last_touch LIMIT {$limit}";
+            break;
+        case 'consent':
+            // ostatnia decyzja w każdym celu; wystarczy jeden cel z wycofaną zgodą
+            $sql = "{$base} AND EXISTS (
+                        SELECT 1 FROM crm_consents k
+                         WHERE k.contact_id = c.id AND k.granted = 0
+                           AND NOT EXISTS (SELECT 1 FROM crm_consents k2
+                                            WHERE k2.contact_id = k.contact_id AND k2.purpose_id = k.purpose_id
+                                              AND (k2.event_at > k.event_at OR (k2.event_at = k.event_at AND k2.id > k.id))))
+                    ORDER BY c.imie_nazwisko LIMIT {$limit}";
+            break;
+        case 'optout':
+            $sql = "{$base} AND COALESCE(c.email_opt_out, 0) = 1 ORDER BY c.imie_nazwisko LIMIT {$limit}";
+            break;
+        case 'flagged':
+            $sql = "{$base} AND c.retention_flagged_at IS NOT NULL ORDER BY c.retention_flagged_at LIMIT {$limit}";
+            break;
+        default:
+            return [];
+    }
+    try { return db_all($sql, $p); }
+    catch (\Throwable $e) { error_log('[crm_privacy_find] ' . $e->getMessage()); return []; }
+}
+
+/** Dziennik operacji (najnowsze na górze). */
+function crm_privacy_ops(int $limit = 50): array
+{
+    crm_privacy_migrate();
+    try { return db_all("SELECT * FROM crm_privacy_ops ORDER BY id DESC LIMIT " . max(1, min(500, $limit))); }
+    catch (\Throwable $e) { return []; }
+}
+
+/** Etykiety tabel do dziennika (z specyfikacji). */
+function crm_privacy_table_labels(): array
+{
+    $out = ['crm_contacts' => 'Kartoteki', 'crm_contact_audit' => 'Historia zmian kartoteki',
+            'crm_contact_persons' => 'Osoby kontaktowe'];
+    foreach (crm_privacy_spec() as $s) $out[$s['t']] ??= $s['label'];
+    return $out;
+}

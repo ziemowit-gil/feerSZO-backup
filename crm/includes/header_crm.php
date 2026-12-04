@@ -887,7 +887,7 @@ $_crm_nav[] = ['label'=>'Raporty', 'icon'=>'bi-bar-chart-line', 'active'=>$_hit(
 
 if ($_crm_can_write)
     $_crm_nav[] = ['label'=>'Porządek', 'icon'=>'bi-tools',
-        'active'=>$_hit('/crm/janitor','/crm/triage','/crm/settings','/crm/contact/merge','/crm/contact/domains','/crm/contact/analyze','/crm/export'),
+        'active'=>$_hit('/crm/janitor','/crm/triage','/crm/settings','/crm/contact/merge','/crm/contact/domains','/crm/contact/analyze','/crm/export','/crm/anonymize'),
         'badge'=>(int)$_crm_janitor_open, 'badge_hot'=>true, 'title'=>'Znaleziska bota czekające na decyzję',
         'groups'=>[
             ['label'=>'Higiena kartoteki', 'items'=>[
@@ -902,6 +902,10 @@ if ($_crm_can_write)
             ['label'=>'Narzędzia', 'items'=>[
                 ['label'=>'Ustawienia CRM', 'path'=>'/crm/settings/index.php', 'icon'=>'bi-sliders'],
                 ['label'=>'Eksport danych', 'path'=>'/crm/export.php', 'icon'=>'bi-download'],
+            ]],
+            ['label'=>'Ochrona danych', 'items'=>[
+                ['label'=>'Usuwanie i anonimizacja danych', 'path'=>'/crm/anonymize.php', 'icon'=>'bi-eraser'],
+                ['label'=>'Retencja danych', 'path'=>'/crm/settings/retention.php', 'icon'=>'bi-shield-check'],
             ]],
         ]];
 

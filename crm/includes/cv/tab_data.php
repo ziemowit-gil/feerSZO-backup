@@ -329,6 +329,16 @@ if (!isset($contact)) { http_response_code(400); exit; }
     </div></div>
     <?php endif; ?>
 
+    <?php /* Usuwanie i anonimizacja danych (crm/anonymize.php) — podgląd z tej kartoteki */
+          require_once dirname(dirname(dirname(__DIR__))) . '/includes/crm_privacy.php';
+          if (empty($cv_ret['anonymized_at']) && crm_privacy_can_view()): ?>
+    <p class="small mb-3">
+      <a href="<?= APP_URL ?>/crm/anonymize.php?contact=<?= (int)$id ?>">
+        <i class="bi bi-eraser me-1" aria-hidden="true"></i>Usuń lub zanonimizuj dane tej osoby (podgląd)
+      </a>
+    </p>
+    <?php endif; ?>
+
     <!-- Strefa zagrożenia -->
     <?php if ($crm_can_delete): ?>
     <div class="cv-panel cv-panel--danger"><div class="cv-panel__body">

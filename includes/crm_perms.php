@@ -65,6 +65,7 @@ function crm_perm_areas(): array {
         'import'    => ['label' => 'Import',        'desc' => 'Import kontaktów i podmiotów'],
         'export'    => ['label' => 'Eksport',       'desc' => 'Pobieranie danych do pliku'],
         'settings'  => ['label' => 'Ustawienia CRM','desc' => 'Statusy, szablony, konfiguracja modułu'],
+        'privacy'   => ['label' => 'Usuwanie i anonimizacja danych', 'desc' => 'Odczyt = podgląd; „Zapis + usuwanie” = wykonanie (nieodwracalne)'],
     ];
 }
 
