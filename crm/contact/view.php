@@ -1962,49 +1962,88 @@ require_once dirname(__DIR__, 2) . '/includes/dynRecord.php';
   }
   ?>
 
-<!-- Pasek poleceń (układ Dynamics 365 — assets/css/dynamics.css) -->
+<!-- Pasek poleceń (układ Dynamics 365 — assets/css/dynamics.css). Porządek (2026-12-04): na wierzchu edycja, wiadomości
+     i zadanie; portal beneficjenta w jednym menu (podgląd, działanie w imieniu beneficjenta); rzadsze polecenia w „Więcej”. -->
+<?php
+  $_cb_w = $crm_can_write && !$_is_tech;
+  $_ss_can = !$_is_tech && crm_can('contacts', 'write') && crm_sekrety_enabled();
+  $_cb_imp = $crm_can_write && !$_is_tech && $contract_import_data;
+  $_cb_asg = $_cb_w && empty(CRM_CONTACT_TYPES[$contact['type']]['org_like']);
+  $_cb_lay = !$_is_tech && (is_admin() || crm_can('settings', 'write'));
+  $_cb_rc  = $roundcube_url && $contact['email'];
+  $_cb_crit = !empty($contact['is_critical']);
+?>
 <div class="dyn-cmdbar" role="toolbar" aria-label="Polecenia kontaktu">
   <a href="<?= APP_URL ?>/crm/index.php" class="dyn-cmd"><i class="bi bi-arrow-left" aria-hidden="true"></i><span>Kontakty</span></a>
   <span class="dyn-sep" aria-hidden="true"></span>
-    <?php if ($crm_can_write && !$_is_tech): ?>
+    <?php if ($_cb_w): ?>
     <a href="<?= APP_URL ?>/crm/contact/add.php?id=<?= $id ?>" class="btn btn-sm btn-crm-primary">
       <i class="bi bi-pencil-fill me-1" aria-hidden="true"></i>Edytuj dane
     </a>
     <?php endif; ?>
-    <?php if (!$_is_tech && (is_admin() || crm_can('settings', 'write'))): ?>
-    <button type="button" class="btn btn-sm btn-crm-outline" id="cvLayoutBtn" aria-expanded="false" title="Kolejność i widoczność zakładek i paneli dla wszystkich użytkowników">
-      <i class="bi bi-layout-text-window-reverse me-1" aria-hidden="true"></i>Układ karty
+    <button type="button" class="btn btn-sm btn-crm-outline" onclick="openCommModal(<?= $id ?>,'email')">
+      <i class="bi bi-envelope-fill me-1" aria-hidden="true"></i>Wyślij e-mail
+    </button>
+    <button type="button" class="btn btn-sm btn-crm-outline" onclick="openCommModal(<?= $id ?>,'sms')">
+      <i class="bi bi-phone-fill me-1" aria-hidden="true"></i>Wyślij SMS
+    </button>
+    <?php if ($_ss_can): ?>
+    <button type="button" class="btn btn-sm btn-crm-outline" data-bs-toggle="modal" data-bs-target="#secretSendModal"
+            title="Wyślij hasło albo dane dostępowe jednorazowym linkiem Sekrety FEER">
+      <i class="bi bi-key-fill me-1" aria-hidden="true"></i>Wyślij sekret
+    </button>
+    <?php endif; ?>
+    <?php if ($crm_can_write): ?>
+    <button type="button" class="btn btn-sm btn-crm-outline" data-bs-toggle="modal" data-bs-target="#crmTaskModal"
+            title="Zadanie CRM przy tej kartotece: dla siebie albo zlecone komuś z zespołu">
+      <i class="bi bi-check2-square me-1" aria-hidden="true"></i>Dodaj zadanie
     </button>
     <?php endif; ?>
     <?php if (!$_is_tech):
       require_once dirname(dirname(__DIR__)) . '/includes/crm_portal.php';
       $_pu_mail = trim((string)($contact['email'] ?? '')); $_pu_ok = filter_var($_pu_mail, FILTER_VALIDATE_EMAIL);
-      $_pu_on = crm_portal_enabled() && crm_portal_is_active($id); $_pu_auto = $_pu_on && crm_portal_is_auto($id); ?>
-    <?php if (!$_pu_on && $crm_can_write): ?>
-    <form method="post" action="<?= APP_URL ?>/crm/api/portal.php" class="d-inline" onsubmit="return confirm(this.dataset.q)"
-          data-q="<?= h($_pu_ok ? 'Aktywować portal beneficjenta i wysłać zaproszenie na ' . $_pu_mail . '?' : 'Aktywować portal beneficjenta? Kontakt nie ma adresu e-mail, więc zaproszenie nie pójdzie. Dopisz e-mail, żeby mógł się logować kodem.') ?>">
-      <?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>"><input type="hidden" name="op" value="activate"><input type="hidden" name="invite" value="1">
-      <button class="btn btn-sm btn-crm-outline" title="Uczestnik zobaczy swoje działania, sprawy, zajęcia, dane i zgody na kontakt"><i class="bi bi-person-badge me-1" aria-hidden="true"></i>Aktywuj portal</button>
-    </form>
-    <?php elseif ($_pu_on): ?>
+      $_pu_glob = crm_portal_enabled();
+      $_pu_on = $_pu_glob && crm_portal_is_active($id); $_pu_auto = $_pu_on && crm_portal_is_auto($id); ?>
+    <?php if ($_pu_on || $crm_can_write): ?>
     <div class="dropdown d-inline-block">
-      <button type="button" class="btn btn-sm btn-crm-outline dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
-        <i class="bi bi-person-badge me-1" aria-hidden="true"></i>Portal aktywny
+      <button type="button" class="btn btn-sm btn-crm-outline dropdown-toggle" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
+        <i class="bi bi-person-badge me-1" aria-hidden="true"></i><?= $_pu_on ? 'Portal aktywny' : 'Portal beneficjenta' ?>
       </button>
-      <div class="dropdown-menu p-2" style="min-width:16rem">
-        <?php if ($crm_can_write): ?>
+      <div class="dropdown-menu p-2" style="min-width:19rem">
+        <?php if (!$_pu_on && $crm_can_write): ?>
+        <form method="post" action="<?= APP_URL ?>/crm/api/portal.php" onsubmit="return confirm(this.dataset.q)"
+              data-q="<?= h($_pu_ok ? 'Aktywować portal beneficjenta i wysłać zaproszenie na ' . $_pu_mail . '?' : 'Aktywować portal beneficjenta? Kontakt nie ma adresu e-mail, więc zaproszenie nie pójdzie. Dopisz e-mail, żeby mógł się logować kodem.') ?>">
+          <?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>"><input type="hidden" name="op" value="activate"><input type="hidden" name="invite" value="1">
+          <button class="dropdown-item"><i class="bi bi-person-check me-2" aria-hidden="true"></i>Aktywuj portal i wyślij zaproszenie</button>
+        </form>
+        <?php elseif ($crm_can_write): ?>
         <form method="post" action="<?= APP_URL ?>/crm/api/portal.php" onsubmit="return confirm(this.dataset.q)" data-q="<?= h('Wysłać zaproszenie do portalu na adres ' . $_pu_mail . '?') ?>">
           <?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>"><input type="hidden" name="op" value="invite">
           <button class="dropdown-item"<?= $_pu_ok ? '' : ' disabled' ?>><i class="bi bi-envelope-paper me-2" aria-hidden="true"></i>Wyślij zaproszenie jeszcze raz</button>
         </form>
         <?php endif; ?>
+        <?php if ($_pu_glob): ?>
         <form method="post" action="<?= APP_URL ?>/crm/api/portal.php" target="_blank">
           <?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>"><input type="hidden" name="op" value="preview">
-          <button class="dropdown-item"><i class="bi bi-eye me-2" aria-hidden="true"></i>Podgląd oczami beneficjenta</button>
+          <button class="dropdown-item"><i class="bi bi-eye me-2" aria-hidden="true"></i>Podgląd oczami beneficjenta <span class="visually-hidden">(otwiera się w nowej karcie)</span></button>
         </form>
+        <?php if ($crm_can_write): ?>
+        <div class="dropdown-divider"></div>
+        <form method="post" action="<?= APP_URL ?>/crm/api/portal.php" target="_blank" class="px-2 pb-1">
+          <?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>"><input type="hidden" name="op" value="act">
+          <p class="fw-semibold small mb-1"><i class="bi bi-person-workspace me-1" aria-hidden="true"></i>Wykonaj akcje w imieniu beneficjenta</p>
+          <p class="small mb-2" style="color:#4A4A4A">Wejdziesz do portalu jako ta osoba, ze zmianami włączonymi. Każda zmiana zapisze się z Twoim nazwiskiem.</p>
+          <label class="form-label small mb-1" for="cbActReason">Powód</label>
+          <input type="text" class="form-control form-control-sm mb-2" id="cbActReason" name="reason" required minlength="3" maxlength="200" placeholder="np. rozmowa telefoniczna, zmiana zgód">
+          <button class="btn btn-sm btn-crm-primary w-100">Wejdź w imieniu beneficjenta <span class="visually-hidden">(otwiera się w nowej karcie)</span></button>
+        </form>
+        <?php endif; ?>
+        <?php endif; ?>
         <?php if ($_pu_auto): ?>
-        <p class="small text-body-secondary px-2 mb-0 mt-1">Portal jest włączony obowiązkowo dla grupy tej osoby (CRM → Ustawienia → Portal beneficjenta).</p>
-        <?php elseif ($crm_can_write): ?>
+        <div class="dropdown-divider"></div>
+        <p class="small px-2 mb-0" style="color:#4A4A4A">Portal jest włączony obowiązkowo dla grupy tej osoby (CRM → Ustawienia → Portal beneficjenta).</p>
+        <?php elseif ($_pu_on && $crm_can_write): ?>
+        <div class="dropdown-divider"></div>
         <form method="post" action="<?= APP_URL ?>/crm/api/portal.php" onsubmit="return confirm('Wyłączyć portal dla tej osoby? Nie zaloguje się do niego, dane zostaną.')">
           <?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>"><input type="hidden" name="op" value="deactivate">
           <button class="dropdown-item text-danger"><i class="bi bi-slash-circle me-2" aria-hidden="true"></i>Wyłącz portal</button>
@@ -2013,52 +2052,43 @@ require_once dirname(__DIR__, 2) . '/includes/dynRecord.php';
       </div>
     </div>
     <?php endif; endif; ?>
-    <button type="button" class="btn btn-sm btn-crm-outline" onclick="openCommModal(<?= $id ?>,'email')">
-      <i class="bi bi-envelope-fill me-1" aria-hidden="true"></i>Wyślij e-mail
-    </button>
-    <button type="button" class="btn btn-sm btn-crm-outline" onclick="openCommModal(<?= $id ?>,'sms')">
-      <i class="bi bi-phone-fill me-1" aria-hidden="true"></i>Wyślij SMS
-    </button>
-    <?php $_ss_can = !$_is_tech && crm_can('contacts', 'write') && crm_sekrety_enabled(); if ($_ss_can): ?>
-    <button type="button" class="btn btn-sm btn-crm-outline" data-bs-toggle="modal" data-bs-target="#secretSendModal"
-            title="Wyślij hasło albo dane dostępowe jednorazowym linkiem Sekrety FEER">
-      <i class="bi bi-key-fill me-1" aria-hidden="true"></i>Wyślij sekret
+    <?php if ($_cb_crit && $_cb_w): ?>
+    <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#criticalModal"
+            title="Kontakt krytyczny operacyjnie: zmień albo zdejmij oznaczenie">
+      <i class="bi bi-exclamation-octagon-fill me-1" aria-hidden="true"></i>Krytyczny operacyjnie
     </button>
     <?php endif; ?>
-    <?php if ($crm_can_write && !$_is_tech): ?>
-    <button type="button" class="btn btn-sm <?= !empty($contact['is_critical']) ? 'btn-outline-danger' : 'btn-outline-secondary' ?>"
-            data-bs-toggle="modal" data-bs-target="#criticalModal"
-            title="Oznacz kontakt, bez którego staje część działalności — bank, dostawca internetu, hosting">
-      <i class="bi bi-exclamation-octagon<?= !empty($contact['is_critical']) ? '-fill' : '' ?> me-1" aria-hidden="true"></i>
-      <?= !empty($contact['is_critical']) ? 'Krytyczny operacyjnie' : 'Oznacz jako krytyczny' ?>
-    </button>
-    <?php endif; ?>
-    <?php if ($crm_can_write && !$_is_tech && empty(CRM_CONTACT_TYPES[$contact['type']]['org_like'])): ?>
-    <button type="button" class="btn btn-sm btn-outline-secondary"
-            data-bs-toggle="modal" data-bs-target="#assignPersonModal"
-            title="Dopisz tę osobę jako osobę kontaktową przy innej kartotece (np. przy firmie)">
-      <i class="bi bi-person-plus me-1" aria-hidden="true"></i>Przypisz jako osobę kontaktową
-    </button>
-    <?php endif; ?>
-    <?php if ($crm_can_write && !$_is_tech): ?>
-    <button type="button" class="btn btn-sm btn-outline-secondary"
-            data-bs-toggle="modal" data-bs-target="#convertTypeModal"
-            title="Zmień typ kontaktu: Osoba ↔ Organizacja">
-      <i class="bi bi-arrow-left-right me-1" aria-hidden="true"></i>Konwertuj typ
-    </button>
-    <?php endif; ?>
-    <?php if ($crm_can_write && !$_is_tech && $contract_import_data): ?>
-    <button type="button" class="btn btn-sm btn-outline-secondary"
-            data-bs-toggle="modal" data-bs-target="#importContractModal"
-            title="Zaciągnij dane osobowe z umów tej osoby">
-      <i class="bi bi-file-earmark-arrow-down me-1" aria-hidden="true"></i>Zaciągnij z umowy
-    </button>
-    <?php endif; ?>
-    <?php if ($roundcube_url && $contact['email']): ?>
-    <a href="<?= APP_URL ?>/crm/webmail.php?compose_to=<?= urlencode($contact['email']) ?>"
-       class="btn btn-sm btn-outline-secondary" title="Napisz przez Roundcube">
-      <i class="bi bi-envelope-at me-1" aria-hidden="true"></i>Roundcube
-    </a>
+    <?php if ($_cb_w || $_cb_imp || $_cb_lay || $_cb_rc): ?>
+    <div class="dropdown d-inline-block">
+      <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+        <i class="bi bi-three-dots me-1" aria-hidden="true"></i>Więcej
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end">
+        <?php if ($_cb_w || $_cb_imp): ?>
+        <li><h2 class="dropdown-header">Dane kontaktu</h2></li>
+        <?php if ($_cb_imp): ?>
+        <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#importContractModal"><i class="bi bi-file-earmark-arrow-down me-2" aria-hidden="true"></i>Zaciągnij dane z umowy</button></li>
+        <?php endif; ?>
+        <?php if ($_cb_asg): ?>
+        <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#assignPersonModal"><i class="bi bi-person-plus me-2" aria-hidden="true"></i>Przypisz jako osobę kontaktową</button></li>
+        <?php endif; ?>
+        <?php if ($_cb_w): ?>
+        <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#convertTypeModal"><i class="bi bi-arrow-left-right me-2" aria-hidden="true"></i>Konwertuj typ (osoba ↔ organizacja)</button></li>
+        <?php if (!$_cb_crit): ?>
+        <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#criticalModal"><i class="bi bi-exclamation-octagon me-2" aria-hidden="true"></i>Oznacz jako krytyczny operacyjnie</button></li>
+        <?php endif; ?>
+        <?php endif; ?>
+        <?php endif; ?>
+        <?php if ($_cb_rc): ?>
+        <li><h2 class="dropdown-header">Poczta</h2></li>
+        <li><a class="dropdown-item" href="<?= APP_URL ?>/crm/webmail.php?compose_to=<?= urlencode($contact['email']) ?>"><i class="bi bi-envelope-at me-2" aria-hidden="true"></i>Napisz przez Roundcube</a></li>
+        <?php endif; ?>
+        <?php if ($_cb_lay): ?>
+        <li><h2 class="dropdown-header">Karta</h2></li>
+        <li><button type="button" class="dropdown-item" id="cvLayoutBtn" aria-expanded="false"><i class="bi bi-layout-text-window-reverse me-2" aria-hidden="true"></i>Układ karty (dla wszystkich)</button></li>
+        <?php endif; ?>
+      </ul>
+    </div>
     <?php endif; ?>
   </div>
 
