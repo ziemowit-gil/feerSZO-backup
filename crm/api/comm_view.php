@@ -95,35 +95,55 @@ $fmt = static function (int $b): string {
   <?php endif; ?>
 </dl>
 
+<?php
+// Załączniki na górze, z wyraźnym „Pobierz” (2026-12-04). Gdy wiadomość ma albo zapowiada załącznik, a CRM go nie zapisał
+// (stara droga przez Microsoft 365 zapisywała tylko podgląd treści), mówimy to wprost zamiast milczeć.
+$att_missing = !$att && (!empty($m['has_attachments'])
+    || preg_match('/za[łl][aą]cz(nik|am|eniu|onym|ony|one)/iu', (string)($m['body'] ?? '') . ' ' . (string)($m['subject'] ?? '')));
+?>
+<?php if ($att): ?>
+<section class="mb-3" aria-labelledby="cv-att-h">
+  <h3 id="cv-att-h" class="mb-2" style="font-size:.85rem;font-weight:600;color:#1F2937">
+    <i class="bi bi-paperclip me-1" aria-hidden="true"></i>Załączniki (<?= count($att) ?>)
+  </h3>
+  <ul class="list-unstyled mb-0 d-grid gap-1">
+  <?php foreach ($att as $a):
+        // Wydanie przez crm/api/attachment.php — sprawdza dostęp do skrzynki i dociąga plik, gdy nie ma go na dysku.
+        $has = !empty($a['stored_path']) || !empty($a['graph_attachment_id']);
+        $nm  = (string)$a['original_name']; ?>
+    <li class="d-flex align-items-center gap-2 border rounded px-2 py-1" style="font-size:.85rem;background:#fff">
+      <i class="bi bi-file-earmark text-secondary" aria-hidden="true"></i>
+      <?php if ($has): ?>
+      <a class="text-truncate flex-grow-1" target="_blank" rel="noopener"
+         href="<?= APP_URL ?>/crm/api/attachment.php?id=<?= (int)$a['id'] ?>"><?= h($nm) ?><span class="visually-hidden"> (otwiera się w nowej karcie)</span></a>
+      <?php else: ?>
+      <span class="text-truncate flex-grow-1"><?= h($nm) ?></span>
+      <?php endif; ?>
+      <?php if (!empty($a['size_bytes'])): ?>
+      <span style="font-size:.76rem;color:#4B5563"><?= h($fmt((int)$a['size_bytes'])) ?></span>
+      <?php endif; ?>
+      <?php if ($has): ?>
+      <a class="btn btn-sm btn-primary py-0" href="<?= APP_URL ?>/crm/api/attachment.php?id=<?= (int)$a['id'] ?>&amp;dl=1"
+         aria-label="<?= h('Pobierz: ' . $nm) ?>"><i class="bi bi-download me-1" aria-hidden="true"></i>Pobierz</a>
+      <?php else: ?>
+      <span style="font-size:.76rem;color:#7C2D12">plik niedostępny</span>
+      <?php endif; ?>
+    </li>
+  <?php endforeach; ?>
+  </ul>
+</section>
+<?php elseif ($att_missing): ?>
+<div class="alert alert-warning py-2 mb-3" role="note" style="font-size:.82rem;color:#713F12">
+  <i class="bi bi-paperclip me-1" aria-hidden="true"></i>
+  Ta wiadomość <?= !empty($m['has_attachments']) ? 'ma' : 'może mieć' ?> załącznik, ale CRM go nie zapisał<?= !empty($m['external_id']) || !empty($m['outlook_message_id']) ? ' (wiadomość przyszła przez Microsoft 365, z którego CRM brał tylko treść)' : '' ?>.
+  Pobierz go z poczty<?= !empty($m['mailbox_name']) ? ' ' . h((string)$m['mailbox_name']) : '' ?>, np. w <a href="https://poczta.feer.org.pl" target="_blank" rel="noopener">poczta.feer.org.pl<span class="visually-hidden"> (otwiera się w nowej karcie)</span></a>.
+</div>
+<?php endif; ?>
+
 <?php // Jedno miejsce na rozpoznanie i oczyszczenie treści — zob. includes/mime_text.php
       $html = crm_mail_display_body($m); ?>
 <div class="border rounded p-3 bg-light" style="font-size:.88rem;line-height:1.6;overflow-wrap:anywhere;max-height:55vh;overflow-y:auto">
   <?= $html !== '' ? $html : '<span class="text-muted">Wiadomość bez treści.</span>' ?>
 </div>
 
-<?php if ($att): ?>
-<div class="mt-2">
-  <div class="text-muted mb-1" style="font-size:.76rem">Załączniki (<?= count($att) ?>)</div>
-  <?php foreach ($att as $a): ?>
-  <?php /* Otwieramy przez crm/api/attachment.php — sprawdza dostęp do skrzynki
-           i dociąga plik ze skrzynki, gdy nie ma go na dysku. Sama nazwa bez
-           odnośnika mówiła tylko tyle, że coś przyszło. */
-        $has = !empty($a['stored_path']) || !empty($a['graph_attachment_id']); ?>
-  <div class="d-flex align-items-center gap-2" style="font-size:.82rem">
-    <i class="bi bi-paperclip text-muted" aria-hidden="true"></i>
-    <?php if ($has): ?>
-    <a class="text-truncate flex-grow-1" target="_blank" rel="noopener"
-       href="<?= APP_URL ?>/crm/api/attachment.php?id=<?= (int)$a['id'] ?>"
-       title="Otwórz załącznik: <?= h((string)$a['original_name']) ?>"><?= h((string)$a['original_name']) ?></a>
-    <a class="text-muted" title="Pobierz"
-       href="<?= APP_URL ?>/crm/api/attachment.php?id=<?= (int)$a['id'] ?>&amp;dl=1"><i class="bi bi-download"></i></a>
-    <?php else: ?>
-    <span class="text-truncate flex-grow-1"><?= h((string)$a['original_name']) ?></span>
-    <?php endif; ?>
-    <?php if (!empty($a['size_bytes'])): ?>
-    <span class="text-muted" style="font-size:.74rem"><?= h($fmt((int)$a['size_bytes'])) ?></span>
-    <?php endif; ?>
-  </div>
-  <?php endforeach; ?>
-</div>
-<?php endif; ?>
+
