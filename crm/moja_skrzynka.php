@@ -108,4 +108,10 @@ include __DIR__ . '/includes/header_crm.php';
   <?php endif; ?>
 <?php endif; ?>
 </div></div>
+<?php if (crm_can('settings', 'write')): ?>
+<p class="small mt-3 mb-0" style="max-width:640px">
+  <i class="bi bi-plug me-1" aria-hidden="true"></i>Połączenia poczty i kalendarza innych osób odepniesz w
+  <a href="<?= APP_URL ?>/crm/settings/connections.php">Ustawienia → Połączenia poczty i kalendarza</a>.
+</p>
+<?php endif; ?>
 <?php include __DIR__ . '/includes/footer_crm.php'; ?>
