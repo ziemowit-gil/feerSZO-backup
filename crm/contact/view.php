@@ -22,6 +22,7 @@ require_once dirname(dirname(__DIR__)) . '/includes/address.php';
 require_once dirname(dirname(__DIR__)) . '/includes/crm_offers.php';
 require_once dirname(dirname(__DIR__)) . '/modules/payment_portal/logic/paymentPortal.php'; // pp_vnrb_for_crm()
 require_once dirname(dirname(__DIR__)) . '/includes/crm_office.php';
+require_once dirname(dirname(__DIR__)) . '/includes/crm_sekrety.php';     // „Wyślij sekret” (jednorazowe linki Sekrety FEER)
 
 require_login();
 require_module_enabled('crm_enabled', 'Moduł CRM');
@@ -2018,6 +2019,12 @@ require_once dirname(__DIR__, 2) . '/includes/dynRecord.php';
     <button type="button" class="btn btn-sm btn-crm-outline" onclick="openCommModal(<?= $id ?>,'sms')">
       <i class="bi bi-phone-fill me-1" aria-hidden="true"></i>Wyślij SMS
     </button>
+    <?php $_ss_can = !$_is_tech && crm_can('contacts', 'write') && crm_sekrety_enabled(); if ($_ss_can): ?>
+    <button type="button" class="btn btn-sm btn-crm-outline" data-bs-toggle="modal" data-bs-target="#secretSendModal"
+            title="Wyślij hasło albo dane dostępowe jednorazowym linkiem Sekrety FEER">
+      <i class="bi bi-key-fill me-1" aria-hidden="true"></i>Wyślij sekret
+    </button>
+    <?php endif; ?>
     <?php if ($crm_can_write && !$_is_tech): ?>
     <button type="button" class="btn btn-sm <?= !empty($contact['is_critical']) ? 'btn-outline-danger' : 'btn-outline-secondary' ?>"
             data-bs-toggle="modal" data-bs-target="#criticalModal"
@@ -3361,4 +3368,5 @@ const ActivityUI = (function () {
   'url' => APP_URL . '/crm/api/card_layout.php'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) ?>;</script>
 <script src="<?= APP_URL ?>/assets/js/crm-card-layout.js?v=1" defer></script>
 <?php endif; ?>
+<?php if (!empty($_ss_can)) include __DIR__ . '/../includes/secret_send_modal.php'; ?>
 <?php include __DIR__ . '/../includes/footer_crm.php'; ?>
