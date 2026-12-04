@@ -332,7 +332,14 @@ final class CrmCloudSync
     {
         self::schema();
         if (!self::enabled()) return ['synchronizacja CRM → chmura wyłączona (CRM → Ustawienia → Połączenia poczty i kalendarza)'];
-        if (!NcPim::available()) return ['chmura niedostępna: ' . NcPim::diagnose()];
+        // Dostępność sprawdzana na serwerze chmury z ustawienia cloud_pim_targets (atlas przez SSH), nie lokalnie
+        $t0 = NcPim::targets()[0] ?? null;
+        NcPim::use($t0);
+        try {
+            if (!NcPim::available()) return ['chmura niedostępna: ' . NcPim::diagnose()];
+        } finally {
+            NcPim::use(null);
+        }
         $params = [];
         $sql = "SELECT s.user_id, s.last_error, s.last_run_at, s.last_ok_at FROM crm_cloud_sync s JOIN users u ON u.id = s.user_id
                 WHERE COALESCE(u.is_active, 1) = 1 AND u.merged_into_id IS NULL";
