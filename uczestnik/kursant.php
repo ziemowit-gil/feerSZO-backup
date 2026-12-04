@@ -14,6 +14,7 @@ $op = (string)($_POST['op'] ?? '');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $op === 'go') {
     crm_portal_csrf_check();
+    if (crm_portal_actor()) { portal_flash('err', 'Przy działaniu w imieniu beneficjenta panel kursanta jest niedostępny.'); header('Location: kursant.php'); exit; }
     $root = dirname(__DIR__);
     require_once $root . '/includes/karty30.php';
     require_once $root . '/includes/ti_messages.php';

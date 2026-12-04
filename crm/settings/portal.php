@@ -22,6 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $sec = array_values(array_intersect(array_keys(CRM_PORTAL_SECTIONS), (array)($_POST['sections'] ?? [])));
     $sec[] = '_v2';   // znacznik: lista zna sekcję „dokumenty” (crm_portal_sections)
     $sec[] = '_v3';   // znacznik: lista zna sekcję „dostep”
+    $sec[] = '_v4';   // znacznik: lista zna sekcję „sekrety”
     crm_setting_save('crm_portal_sections', json_encode($sec));
     crm_setting_save('crm_portal_auto', json_encode(['groups' => array_values(array_map('intval', (array)($_POST['auto_groups'] ?? []))),
         'ti' => !empty($_POST['auto_ti']), 'actions' => !empty($_POST['auto_actions'])]));

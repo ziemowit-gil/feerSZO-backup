@@ -69,8 +69,8 @@ function portal_page_start(string $title, ?array $contact = null): void {
     // Menu boczne w grupach, krótkie nazwy (2026-12-03, „przebuduj nawigację”)
     $short = ['zgody' => 'Zgody na kontakt', 'dane' => 'Moje dane', 'dzialania' => 'Działania', 'sprawy' => 'Sprawy i wiadomości',
               'darowizny' => 'Darowizny', 'formularze' => 'Zapisy', 'dokumenty' => 'Dokumenty',
-              'dostep' => 'Dostęp do moich danych'];
-    $groups = ['Ty' => ['zgody', 'dane', 'dostep'], 'Twój udział' => ['dzialania', 'sprawy', 'dokumenty'], 'Więcej' => ['formularze', 'darowizny']];
+              'dostep' => 'Dostęp do moich danych', 'sekrety' => 'Hasła i poufne dane'];
+    $groups = ['Ty' => ['zgody', 'dane', 'dostep'], 'Twój udział' => ['dzialania', 'sprawy', 'dokumenty', 'sekrety'], 'Więcej' => ['formularze', 'darowizny']];
     $nav = [];
     if ($contact) {
         $nav[''][] = ['index.php', 'Start', 'bi-house'];
@@ -100,6 +100,7 @@ function portal_page_start(string $title, ?array $contact = null): void {
         }
         foreach ($groups as $g => $keys) foreach ($keys as $k) {
             if (!isset(CRM_PORTAL_SECTIONS[$k]) || !crm_portal_section_on($k)) continue;
+            if ($k === 'sekrety') { require_once dirname(__DIR__) . '/includes/crm_sekrety.php'; if (!crm_sekrety_enabled()) continue; }
             if ($k === 'darowizny' && !db_one("SELECT 1 FROM donations WHERE contact_id=? AND deleted_at IS NULL LIMIT 1", [(int)$contact['id']])) continue;
             $nav[$g][] = [$k . '.php', $short[$k], CRM_PORTAL_SECTIONS[$k][1]];
         }
@@ -334,6 +335,8 @@ html.pu-hc .pu-att-num { color:#FFD400 !important; }
 .form-switch .form-check-input { width:2.4em; }
 .alert:focus { outline:3px solid var(--pu-focus); }
 .pu-preview { background:#FFF4DB; border-bottom:1px solid #EA8F00; color:#5C3A00; }
+.pu-actor { background:#E8F0FF; border-bottom:1px solid #1E6DFF; color:#0B2E6B; }
+.pu-actor a { color:#0B2E6B; font-weight:600; text-decoration:underline; }
 footer.pu-foot { border-top:1px solid var(--pu-line); background:#fff; padding:1.25rem 0; color:var(--pu-muted); font-size:.9rem; }
 /* Wysoki kontrast */
 html.pu-hc body, html.pu-hc .pu-top, html.pu-hc .pu-side, html.pu-hc .pu-side a, html.pu-hc .pu-card, html.pu-hc .pu-tile, html.pu-hc footer.pu-foot, html.pu-hc .pu-a11y-pop, html.pu-hc .pu-btn-plain, html.pu-hc .table, html.pu-hc .table * { background:#000 !important; color:#FFD400 !important; border-color:#FFD400 !important; }
@@ -348,6 +351,9 @@ html.pu-hc :focus-visible { outline-color:#fff !important; }
 <a class="pu-skip" href="#tresc">Przejdź do treści</a>
 <?php if ($contact && $nav): ?><a class="pu-skip" href="#pu-menu">Przejdź do menu</a><?php endif; ?>
 <?php if ($contact && crm_portal_is_preview()): ?><div class="pu-preview py-2 text-center small" role="note"><strong>Podgląd pracownika:</strong> widzisz portal tak jak beneficjent. Zmiany są wyłączone.</div><?php endif; ?>
+<?php if ($contact && ($_act = crm_portal_actor())): ?><div class="pu-actor py-2 text-center small" role="note"><strong>Działasz w imieniu: <?= h($contact['imie_nazwisko']) ?>.</strong>
+  Zalogowany pracownik: <?= h($_act['name']) ?>. Każda zmiana zapisuje się z Twoim nazwiskiem<?= $_act['reason'] !== '' ? ' (powód: ' . h($_act['reason']) . ')' : '' ?>.
+  <a href="<?= h(crm_portal_url('wyloguj.php')) ?>">Zakończ działanie w imieniu beneficjenta</a></div><?php endif; ?>
 <header class="pu-top"><div class="pu-wrap">
   <a class="pu-brand" href="<?= h(crm_portal_url($contact ? 'index.php' : 'login.php')) ?>">
     <?php if ($logo): ?><img src="<?= h($logo) ?>" alt="" height="40"><?php endif; ?><span><?= h($org) ?><small>Portal beneficjenta</small></span></a>

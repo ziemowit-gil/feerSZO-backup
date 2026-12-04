@@ -104,6 +104,8 @@ function crm_sekrety_migrate(): void {
         deleted_at   VARCHAR(20) NULL
     )");
     try { $pdo->exec("CREATE INDEX " . ($mysql ? '' : 'IF NOT EXISTS ') . "idx_crm_secret_shares_contact ON crm_secret_shares(contact_id)"); } catch (\Throwable $e) {}
+    // out = Fundacja → kontakt (karta CRM), in = kontakt → Fundacja (portal beneficjenta, crm_sekrety_receive)
+    try { $pdo->exec("ALTER TABLE crm_secret_shares ADD COLUMN direction VARCHAR(5) NOT NULL DEFAULT 'out'"); } catch (\Throwable $e) {}
     $done = true;
 }
 
@@ -410,4 +412,88 @@ function crm_sekrety_revoke(int $shareId, int $contactId, array $user): array {
 function crm_sekrety_audit(string $action, array $details, int $uid): void {
     if (!function_exists('audit_log')) @include_once dirname(__DIR__) . '/modules/audit_logs/logic/audit_logs.php';
     try { if (function_exists('audit_log')) audit_log($action, $details, $uid ?: null); } catch (\Throwable $e) { error_log('[crm_sekrety] audit_log: ' . $e->getMessage()); }
+}
+
+
+// ── Od beneficjenta (portal) ─────────────────────────────────────────────────
+
+/** Kto dostaje dane przekazane w portalu: opiekun kontaktu, a bez opiekuna adres Fundacji. @return array{email:string, name:string, uid:int} */
+function crm_sekrety_inbox_for(array $contact): array {
+    $u = !empty($contact['owner_id']) ? db_one("SELECT id, name, email FROM users WHERE id=? AND COALESCE(is_active,1)=1", [(int)$contact['owner_id']]) : null;
+    if ($u && filter_var(trim((string)$u['email']), FILTER_VALIDATE_EMAIL)) return ['email' => trim((string)$u['email']), 'name' => (string)$u['name'], 'uid' => (int)$u['id']];
+    $org = trim((string)(function_exists('org_setting') ? org_setting('org_email') : ''));
+    return ['email' => filter_var($org, FILTER_VALIDATE_EMAIL) ? $org : '', 'name' => 'Biuro ' . crm_sekrety_org(), 'uid' => 0];
+}
+
+/** Mail do pracownika z linkiem do danych od beneficjenta. Treść w stylu humanizera. @return array{subject:string, text:string, html:string} */
+function crm_sekrety_email_in(array $contact, array $s, string $label, ?array $actor): array {
+    $who   = (string)($contact['imie_nazwisko'] ?? 'Beneficjent');
+    $opis  = $label !== '' ? ' (' . $label . ')' : '';
+    $term  = date('d.m.Y, H:i', strtotime($s['expires']));
+    $card  = rtrim(APP_URL, '/') . '/crm/contact/view.php?id=' . (int)$contact['id'];
+    $p1 = $actor ? $actor['name'] . ' wpisał(a) w portalu beneficjenta, w imieniu: ' . $who . ', poufne dane' . $opis . '. Otworzysz je pod linkiem:'
+                 : $who . ' przekazuje przez portal beneficjenta poufne dane' . $opis . '. Otworzysz je pod linkiem:';
+    $p2 = 'Link działa do ' . $term . ' i otworzy się tylko raz. Zapisz dane od razu tam, gdzie powinny trafić. SZO ich nie przechowuje.';
+    $p3 = 'Karta kontaktu w CRM: ' . $card;
+    $text = "Dzień dobry,\n\n" . $p1 . "\n\n" . $s['url'] . "\n\n" . $p2 . "\n\n" . $p3 . "\n";
+    $e = static fn(string $v): string => htmlspecialchars($v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $html = '<div style="font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.5;color:#1D1D1A">'
+          . '<p>Dzień dobry,</p><p>' . $e($p1) . '</p>'
+          . '<p><a href="' . $e($s['url']) . '" style="color:#0B4FC4;font-weight:bold;word-break:break-all">' . $e($s['url']) . '</a></p>'
+          . '<p>' . $e($p2) . '</p><p><a href="' . $e($card) . '" style="color:#0B4FC4">Karta kontaktu w CRM</a></p></div>';
+    return ['subject' => 'Poufne dane z portalu: ' . $who, 'text' => $text, 'html' => $html];
+}
+
+/**
+ * Beneficjent przekazuje Fundacji poufne dane przez portal: jednorazowy link (3 dni, 1 otwarcie) idzie mailem do opiekuna
+ * kontaktu albo na adres Fundacji. W SZO zostaje link bez klucza, termin i notatka na karcie; treści nie ma nigdzie.
+ * $actor: pracownik działający w imieniu beneficjenta (crm_portal_actor) albo null.
+ * @return array{ok:bool, error?:string, to?:string}
+ */
+function crm_sekrety_receive(array $contact, string $secret, string $label, ?array $actor = null): array {
+    crm_sekrety_migrate();
+    $cid   = (int)$contact['id'];
+    $label = mb_substr(trim(preg_replace('/\s+/u', ' ', $label)), 0, 60);
+    if (!crm_sekrety_enabled()) return ['ok' => false, 'error' => 'Przekazywanie danych jest chwilowo niedostępne. Napisz do nas w sprawach.'];
+    if (trim($secret) === '') return ['ok' => false, 'error' => 'Wpisz dane do przekazania.'];
+    if (mb_strlen($secret) > 10000) return ['ok' => false, 'error' => 'Dane mogą mieć najwyżej 10 000 znaków.'];
+    if ($label !== '' && mb_strlen($label) >= 4 && str_contains($secret, $label)) return ['ok' => false, 'error' => 'Opis nie może zawierać samych danych: opis widać w historii.'];
+    $to = crm_sekrety_inbox_for($contact);
+    if ($to['email'] === '') return ['ok' => false, 'error' => 'Nie mamy adresu, na który moglibyśmy to przekazać. Napisz do nas w sprawach.'];
+
+    try { $s = crm_sekrety_create($secret, '3D', 1); }
+    catch (\Throwable $e) { return ['ok' => false, 'error' => 'Nie udało się zapisać danych. Spróbuj za chwilę.']; }
+    unset($secret);
+
+    $mail = crm_sekrety_email_in($contact, $s, $label, $actor);
+    $err = ''; $qid = 0;
+    try {
+        $r = crm_sekrety_mail_send($to['email'], $to['name'], $mail, $cid);
+        $qid = (int)($r['queue_id'] ?? 0);
+        if (empty($r['ok'])) $err = 'Mail nie wyszedł' . (($r['error'] ?? '') !== '' ? ': ' . $r['error'] : '.');
+    } catch (\Throwable $e) { $err = 'Mail nie wyszedł: ' . $e->getMessage(); }
+    try { crm_sekrety_mail_scrub($qid, $s['url'], $s['link'], $err === ''); } catch (\Throwable $e) {}
+    $err = str_replace($s['url'], $s['link'], $err);
+    unset($s['url'], $mail);
+    if ($err !== '') { try { crm_sekrety_delete($s['id']); } catch (\Throwable $e) {} }
+
+    $now = date('Y-m-d H:i:s');
+    $by = $actor ? 'Pracownik ' . $actor['name'] . ' w imieniu beneficjenta (portal)' : 'Beneficjent (portal)';
+    $row = ['contact_id' => $cid, 'secret_id' => $s['id'], 'link' => $s['link'], 'channel' => 'email', 'direction' => 'in',
+        'recipient' => $to['email'], 'label' => $label, 'max_views' => (int)$s['maxViews'], 'expires_at' => $s['expires'],
+        'status' => $err === '' ? 'wysłany' : 'błąd', 'error' => mb_substr($err, 0, 500),
+        'sent_by' => $actor ? (int)$actor['id'] : null, 'sent_by_name' => mb_substr($by, 0, 190), 'created_at' => $now];
+    $row['id'] = crm_insert('crm_secret_shares', $row);
+    if ($err === '') {
+        try {
+            db_insert('crm_notes', ['contact_id' => $cid, 'body' => $by . ': przekazano poufne dane' . ($label !== '' ? ' (' . $label . ')' : '')
+                . ' przez Sekrety FEER. Jednorazowy link poszedł na ' . $to['email'] . ', ważny do ' . date('d.m.Y H:i', strtotime($s['expires']))
+                . '. Treść i klucz linku nie są zapisywane w SZO.', 'created_by' => $actor ? (int)$actor['id'] : null, 'created_at' => $now]);
+        } catch (\Throwable $e) {}
+    }
+    crm_sekrety_audit($err === '' ? 'crm.secret_receive' : 'crm.secret_receive_failed',
+        ['share_id' => $row['id'], 'contact_id' => $cid, 'to' => $to['email'], 'secret_id' => $s['id'], 'actor' => $actor['id'] ?? null]
+        + ($err !== '' ? ['error' => mb_substr($err, 0, 250)] : []), (int)($actor['id'] ?? 0));
+    if ($err !== '') return ['ok' => false, 'error' => 'Nie udało się wysłać danych do Fundacji. Spróbuj za chwilę albo napisz do nas w sprawach.'];
+    return ['ok' => true, 'to' => $to['uid'] ? $to['name'] : 'biuro Fundacji'];
 }

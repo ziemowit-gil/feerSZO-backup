@@ -34,9 +34,11 @@ $_SESSION['portal']['panel_acc'] = (int)$acc['id'];
 $title = PORTAL_PANEL_TABS[$tab];
 
 // Podgląd pracownika: bez logowania do panelu kursanta
-if (crm_portal_is_preview()) {
+// Działanie pracownika w imieniu beneficjenta też nie loguje do panelu kursanta (tam są testy, hasła i ustawienia konta kursanta)
+if (crm_portal_is_preview() || crm_portal_actor()) {
     portal_page_start($title, $c);
-    echo '<div class="pu-card"><p class="mb-0">W podglądzie pracownika ta część panelu kursanta jest niedostępna (wymaga zalogowania jako kursant).</p></div>';
+    echo '<div class="pu-card"><p class="mb-0">' . (crm_portal_actor() ? 'Przy działaniu w imieniu beneficjenta' : 'W podglądzie pracownika')
+       . ' ta część panelu kursanta jest niedostępna (wymaga zalogowania jako kursant).</p></div>';
     portal_page_end(); exit;
 }
 

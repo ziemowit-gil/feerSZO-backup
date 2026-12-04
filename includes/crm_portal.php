@@ -24,6 +24,7 @@ const CRM_PORTAL_SECTIONS = [
     'kursant'    => ['Moje kursy (instytucja szkoleniowa)', 'bi-mortarboard'],
     'dokumenty'  => ['Dokumenty do podpisu', 'bi-pen'],
     'dostep'     => ['Dostęp do moich danych', 'bi-eye'],
+    'sekrety'    => ['Hasła i poufne dane', 'bi-key'],
 ];
 const CRM_PORTAL_SESSION = 'feer_uczestnik';
 
@@ -55,6 +56,7 @@ function crm_portal_migrate(): void {
     )");
     try { $pdo->exec("ALTER TABLE crm_case_notes ADD COLUMN portal INTEGER NOT NULL DEFAULT 0"); } catch (\Throwable $e) {}
     try { $pdo->exec("ALTER TABLE crm_portal_tokens ADD COLUMN account_id INTEGER"); } catch (\Throwable $e) {}
+    try { $pdo->exec("ALTER TABLE crm_portal_tokens ADD COLUMN note TEXT"); } catch (\Throwable $e) {}   // powód działania pracownika (purpose=act)
     // Portal aktywowany dla konkretnej osoby (przycisk „Aktywuj portal” w kartotece) — bez tego nie da się wejść
     try { $pdo->exec("ALTER TABLE crm_contacts ADD COLUMN portal_active INTEGER NOT NULL DEFAULT 0"); } catch (\Throwable $e) {}
     try { $pdo->exec("ALTER TABLE crm_contacts ADD COLUMN portal_active_at DATETIME"); } catch (\Throwable $e) {}   // konto panelu kursanta (przejście TI → portal)
@@ -70,6 +72,8 @@ function crm_portal_sections(): array {
     if ($raw !== '' && !in_array('_v2', $list, true)) $list[] = 'dokumenty';
     // „Dostęp do moich danych” (2026-12-04, dziennik wejść w kartotekę) — tak samo, znacznik _v3
     if ($raw !== '' && !in_array('_v3', $list, true)) $list[] = 'dostep';
+    // „Hasła i poufne dane” (2026-12-04, Sekrety FEER) — znacznik _v4
+    if ($raw !== '' && !in_array('_v4', $list, true)) $list[] = 'sekrety';
     return array_values(array_intersect(array_keys(CRM_PORTAL_SECTIONS), $list));
 }
 function crm_portal_section_on(string $s): bool { return in_array($s, crm_portal_sections(), true); }
@@ -78,24 +82,27 @@ function crm_portal_url(string $path = ''): string { return rtrim(APP_URL, '/') 
 
 function crm_portal_log(?int $cid, string $event, string $detail = ''): void {
     crm_portal_migrate();
+    // Pracownik działający w imieniu beneficjenta: każde zdarzenie dostaje jego nazwisko
+    if (($a = crm_portal_actor()) && !str_starts_with($event, 'act')) $detail = trim($detail . ' [pracownik: ' . $a['name'] . ' #' . $a['id'] . ']');
     try { db_insert('crm_portal_log', ['contact_id' => $cid, 'event' => $event, 'detail' => mb_substr($detail, 0, 500),
         'ip' => $_SERVER['REMOTE_ADDR'] ?? null, 'created_at' => date('Y-m-d H:i:s')]); } catch (\Throwable $e) {}
 }
 
 /**
  * Nowy token portalu. Zwraca ['token' => …, 'code' => '123456' | null].
- * purpose: login (20 min, z kodem), invite (7 dni), preview (2 min, tylko do odczytu), kursant (2 min).
+ * purpose: login (20 min, z kodem), invite (7 dni), preview (2 min, tylko do odczytu), kursant (2 min),
+ * act (2 min: pracownik działa w imieniu beneficjenta, zmiany włączone i podpisane jego nazwiskiem).
  */
-function crm_portal_token_create(int $contact_id, string $purpose = 'login', ?int $by = null, ?int $account_id = null): array {
+function crm_portal_token_create(int $contact_id, string $purpose = 'login', ?int $by = null, ?int $account_id = null, ?string $note = null): array {
     crm_portal_migrate();
-    $ttl = ['login' => 1200, 'invite' => 7 * 86400, 'preview' => 120, 'kursant' => 120][$purpose] ?? 1200;
+    $ttl = ['login' => 1200, 'invite' => 7 * 86400, 'preview' => 120, 'kursant' => 120, 'act' => 120][$purpose] ?? 1200;
     $token = bin2hex(random_bytes(24));
     $code = $purpose === 'login' ? str_pad((string)random_int(0, 999999), 6, '0', STR_PAD_LEFT) : null;
     db_exec("DELETE FROM crm_portal_tokens WHERE expires_at < ? OR (used_at IS NOT NULL AND used_at < ?)",
         [date('Y-m-d H:i:s'), date('Y-m-d H:i:s', time() - 86400)]);
     db_insert('crm_portal_tokens', ['contact_id' => $contact_id, 'token_hash' => hash('sha256', $token),
         'code_hash' => $code ? hash('sha256', $contact_id . ':' . $code) : null, 'purpose' => $purpose,
-        'created_by' => $by, 'account_id' => $account_id, 'expires_at' => date('Y-m-d H:i:s', time() + $ttl), 'created_at' => date('Y-m-d H:i:s')]);
+        'created_by' => $by, 'account_id' => $account_id, 'note' => $note, 'expires_at' => date('Y-m-d H:i:s', time() + $ttl), 'created_at' => date('Y-m-d H:i:s')]);
     return ['token' => $token, 'code' => $code];
 }
 
@@ -184,10 +191,15 @@ function crm_portal_contact(): ?array {
     if (!$p || time() - (int)$p['ts'] > 7200) return null;
     $_SESSION['portal']['ts'] = time();
     $c = db_one("SELECT * FROM crm_contacts WHERE id=? AND crm_active=1 AND anonymized_at IS NULL", [(int)$p['cid']]);
-    if ($c && empty($p['preview']) && (int)($c['portal_active'] ?? 0) !== 1 && !crm_portal_is_auto((int)$c['id'])) return null;   // portal wyłączony dla tej osoby
+    if ($c && empty($p['preview']) && empty($p['actor']) && (int)($c['portal_active'] ?? 0) !== 1 && !crm_portal_is_auto((int)$c['id'])) return null;   // portal wyłączony dla tej osoby
     return $c ?: null;
 }
 function crm_portal_is_preview(): bool { return !empty($_SESSION['portal']['preview']); }
+/** Pracownik działający w imieniu beneficjenta (wejście z karty CRM, op=act): ['id', 'name', 'reason'] albo null. */
+function crm_portal_actor(): ?array {
+    $a = $_SESSION['portal']['actor'] ?? null;
+    return is_array($a) && !empty($a['id']) ? $a : null;
+}
 function crm_portal_csrf(): string { return (string)($_SESSION['portal']['csrf'] ?? ''); }
 function crm_portal_csrf_check(): void {
     if (!hash_equals(crm_portal_csrf(), (string)($_POST['_csrf'] ?? ''))) { http_response_code(403); exit('Sesja wygasła. Odśwież stronę i spróbuj ponownie.'); }

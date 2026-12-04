@@ -2,7 +2,9 @@
 /**
  * crm/api/portal.php — akcje pracownika na karcie kontaktu: zaproszenie do Portalu beneficjenta (e-mail z linkiem na 7 dni)
  * i podgląd portalu oczami beneficjenta (token 2 min, tylko do odczytu), aktywacja i wyłączenie portalu dla osoby.
- * POST: _csrf, id, op=activate (invite=1 → od razu zaproszenie)|deactivate|invite|preview.
+ * POST: _csrf, id, op=activate (invite=1 → od razu zaproszenie)|deactivate|invite|preview|act (reason).
+ * act: pracownik wchodzi do portalu i działa w imieniu beneficjenta (zmiany włączone, w dzienniku portalu z jego nazwiskiem,
+ * notatka na karcie i audit_log). Panel kursanta jest wtedy niedostępny.
  */
 require_once dirname(dirname(__DIR__)) . '/config.php';
 require_once dirname(dirname(__DIR__)) . '/includes/db.php';
@@ -86,6 +88,16 @@ if ($op === 'invite') {
     if ($ok) $note('Wysłano zaproszenie do portalu beneficjenta na ' . $c['email'] . '.');
     flash_set($ok ? 'success' : 'danger', $ok ? 'Wysłano zaproszenie do portalu na ' . $c['email'] . '.' : 'Nie udało się wysłać zaproszenia.');
     header('Location: ' . $back); exit;
+}
+if ($op === 'act') {
+    if (!(is_admin() || crm_can('contacts', 'write'))) { http_response_code(403); exit('Brak uprawnień.'); }
+    $reason = mb_substr(trim(preg_replace('/\s+/u', ' ', (string)($_POST['reason'] ?? ''))), 0, 200);
+    if (mb_strlen($reason) < 3) { flash_set('danger', 'Wpisz powód działania w imieniu beneficjenta (np. „rozmowa telefoniczna, prośba o zmianę zgód”).'); header('Location: ' . $back); exit; }
+    $t = crm_portal_token_create($id, 'act', $uid, null, $reason);
+    $note('Wejście do portalu beneficjenta w imieniu tej osoby. Powód: ' . $reason . '.');
+    if (!function_exists('audit_log')) @include_once dirname(dirname(__DIR__)) . '/modules/audit_logs/logic/audit_logs.php';
+    try { if (function_exists('audit_log')) audit_log('crm_portal_act', ['contact_id' => $id, 'reason' => $reason], $uid ?: null); } catch (\Throwable $e) {}
+    header('Location: ' . crm_portal_url('wejdz.php?t=' . $t['token'])); exit;
 }
 if ($op === 'preview') {
     $t = crm_portal_token_create($id, 'preview', $uid);
