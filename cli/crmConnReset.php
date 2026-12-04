@@ -3,7 +3,8 @@
  * cli/crmConnReset.php — „Wymuś ponowne połączenie” poczty i kalendarza CalDAV u wszystkich (albo jednej osoby) z CLI.
  * Ta sama logika co CRM → Ustawienia → Połączenia poczty i kalendarza (crm/includes/connReset.php):
  *   poczta    — kasuje zapisane hasło do Mojej skrzynki (user_smtp_accounts: status 'changed'); osoba poda je ponownie w CRM → Moja skrzynka,
- *   kalendarz — usuwa znacznik podpiętego kalendarza z chmury (cloud_dav_prompt); po zalogowaniu osoba znów dostaje okienko „Podepnij kalendarz”.
+ *   kalendarz — usuwa znacznik podpiętego kalendarza z chmury (cloud_dav_prompt); po zalogowaniu osoba znów dostaje okienko „Podepnij kalendarz”,
+ *   synchronizacja CRM → chmura — czyści stan (crm_cloud_sync), najbliższy przebieg crona wysyła kontakty i wydarzenia od nowa.
  * Wiadomości i wydarzenia zostają. Wpis audit_logs 'crm_conn_reset' (source: cli).
  *
  * Użycie (na produkcji, w katalogu aplikacji):
@@ -39,7 +40,7 @@ if ($user !== '') {
 }
 if (!$list) { echo "Nikt nie ma zapamiętanego połączenia poczty ani kalendarza.\n"; exit(0); }
 
-$mail = $dav = 0;
+$mail = $dav = $sync = 0;
 $done = [];
 foreach ($list as $r) {
     printf("%-6d %-40s poczta: %-12s kalendarz: %s\n", $r['id'], mb_strimwidth($r['name'] . ' <' . $r['email'] . '>', 0, 40, '…'),
@@ -48,10 +49,11 @@ foreach ($list as $r) {
     $res = crm_conn_reset($r['id']);
     $mail += (int)$res['mail'];
     $dav  += (int)$res['dav'];
-    if ($res['mail'] || $res['dav']) $done[] = ['user_id' => $r['id'], 'mail' => $res['mail'], 'dav' => $res['dav']];
+    $sync += (int)$res['sync'];
+    if ($res['mail'] || $res['dav'] || $res['sync']) $done[] = ['user_id' => $r['id'], 'mail' => $res['mail'], 'dav' => $res['dav'], 'sync' => $res['sync']];
 }
 
 if (!$apply) { echo "\nPodgląd, liczba osób: " . count($list) . ". Aby odpiąć, dodaj --apply.\n"; exit(0); }
 
-audit_log('crm_conn_reset', ['source' => 'cli', 'target' => $user !== '' ? $user : 'all', 'mail' => $mail, 'caldav' => $dav, 'users' => $done], null);
-echo "\nOdpięto. Poczta: {$mail}, kalendarz CalDAV: {$dav}.\n";
+audit_log('crm_conn_reset', ['source' => 'cli', 'target' => $user !== '' ? $user : 'all', 'mail' => $mail, 'caldav' => $dav, 'cloud_sync' => $sync, 'users' => $done], null);
+echo "\nOdpięto. Poczta: {$mail}, kalendarz CalDAV: {$dav}, synchronizacja CRM → chmura od nowa: {$sync}.\n";
