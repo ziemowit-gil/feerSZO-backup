@@ -390,6 +390,16 @@ $komm_body_html    = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     dyd_token_check();
     $op        = $_POST['_op'] ?? '';
+    // Zapis z własnej strony widoku „portal” (obecnosc.php, oceny.php, materialy.php…): po operacji wróć na tę stronę
+    // zamiast na zakładkę klasycznego panelu. Biała lista stron w dyd_pf_ret (dydaktyk/_portal_frame.php).
+    if (!empty($_POST['_ret'])) {
+        require_once __DIR__ . '/_portal_frame.php';
+        if (($_pf_ret = dyd_pf_ret((string)$_POST['_ret'])) !== '') {
+            header_register_callback(function () use ($_pf_ret) {
+                foreach (headers_list() as $_h) if (stripos($_h, 'Location:') === 0) { header('Location: ' . $_pf_ret, true, 302); break; }
+            });
+        }
+    }
     $course_id = (int)($_POST['course_id'] ?? 0);
 
     // Grupa zamknięta („Zamknij i archiwizuj"): żadnych zmian ani protokołów.
