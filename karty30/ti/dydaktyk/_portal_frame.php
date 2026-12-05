@@ -29,7 +29,7 @@ function dyd_pf_header(array $tb): void {
   <a class="pu-brand" href="start.php">
     <?php if ($logo): ?><img src="<?= h($logo) ?>" alt="" height="40"><?php endif; ?><span><?= h($org) ?><small>Panel prowadzącego</small></span></a>
   <div class="pu-tools">
-    <?php if ($name !== ''): ?><span class="pu-user"><span class="visually-hidden">Zalogowano jako </span><?= h($name) ?><?= !empty($um['role']) ? ' · ' . h($um['role']) : '' ?></span><?php endif; ?>
+    <?php if ($name !== ''): ?><span class="pu-user"><span class="visually-hidden">Zalogowano jako </span><?= h($name) ?></span><?php endif; ?>
     <?php if (!empty($tb['notifications'])): ?><span class="dyd-pf-notif d-flex align-items-center gap-2"><?= $tb['notifications'] ?></span><?php endif; ?>
     <div class="pu-a11y">
       <button type="button" class="pu-btn-plain" id="pu-a11y-btn" aria-expanded="false" aria-controls="pu-a11y-pop"><i class="bi bi-universal-access" aria-hidden="true"></i>Ułatwienia dostępu</button>
