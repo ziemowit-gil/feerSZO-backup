@@ -2765,19 +2765,23 @@ $hwFormHtml = function(?array $r, string $pfx) use ($cur_course, $dtv, $sessionP
       <h5 class="modal-title" id="<?= $pfx ?>_t"><i class="bi bi-<?= $isEdit?'pencil':'journal-plus' ?> me-2"></i><?= $isEdit?'Edytuj zadanie':'Nowe zadanie' ?></h5>
       <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zamknij"></button>
     </div>
-    <div class="modal-body">
+    <div class="modal-body py-2">
+     <div class="row g-3">
+      <div class="col-lg-7">
       <div class="mb-2">
         <label class="form-label fw-semibold" for="<?= $pfx ?>_title">Tytuł <span class="text-danger">*</span></label>
         <input type="text" class="form-control" id="<?= $pfx ?>_title" name="title" required value="<?= h($r['title'] ?? '') ?>" placeholder="np. Ćwiczenie 1 — formularz HTML">
       </div>
       <div class="mb-2">
         <label class="form-label" for="<?= $pfx ?>_desc">Polecenie / opis</label>
-        <textarea class="form-control hw-desc-editor" id="<?= $pfx ?>_desc" name="description" rows="6"><?= h(($r['description'] ?? '') !== '' && !k30_hw_desc_is_html((string)$r['description']) ? nl2br(h((string)$r['description'])) : (string)($r['description'] ?? '')) ?></textarea>
+        <textarea class="form-control hw-desc-editor" id="<?= $pfx ?>_desc" name="description" rows="8"><?= h(($r['description'] ?? '') !== '' && !k30_hw_desc_is_html((string)$r['description']) ? nl2br(h((string)$r['description'])) : (string)($r['description'] ?? '')) ?></textarea>
       </div>
       <div class="mb-2">
         <label class="form-label" for="<?= $pfx ?>_hint"><i class="bi bi-lightbulb me-1" aria-hidden="true"></i>Podpowiedź <span class="text-body-secondary small">(opc.)</span></label>
         <textarea class="form-control" id="<?= $pfx ?>_hint" name="hint" rows="2" placeholder="Wskazówka dla kursanta"><?= h($r['hint'] ?? '') ?></textarea>
       </div>
+      </div>
+      <div class="col-lg-5">
       <div class="mb-2">
         <label class="form-label" for="<?= $pfx ?>_session_txt">Powiązana lekcja <span class="text-body-secondary small">(opc.)</span></label>
         <?php $sessionPicker($pfx, (int)($r['session_id'] ?? 0)); ?>
@@ -2796,7 +2800,7 @@ $hwFormHtml = function(?array $r, string $pfx) use ($cur_course, $dtv, $sessionP
           <input type="datetime-local" class="form-control" id="<?= $pfx ?>_close" name="close_at" value="<?= $dtv($r['close_at'] ?? '') ?>">
         </div>
       </div>
-      <div class="mb-3 d-flex flex-wrap gap-1 align-items-center" role="group" aria-label="Szybkie ustawienie otwarcia i zamknięcia" data-hwq="<?= $pfx ?>" data-next="<?= h($hwNextLesson) ?>">
+      <div class="mb-2 d-flex flex-wrap gap-1 align-items-center" role="group" aria-label="Szybkie ustawienie otwarcia i zamknięcia" data-hwq="<?= $pfx ?>" data-next="<?= h($hwNextLesson) ?>">
         <button type="button" class="btn btn-sm btn-outline-success" data-hwq-act="open-now"><i class="bi bi-unlock me-1"></i>Otwórz teraz</button>
         <span class="small text-body-secondary ms-2">Zamknij za:</span>
         <button type="button" class="btn btn-sm btn-outline-secondary" data-hwq-act="close-days" data-days="3">3 dni</button>
@@ -2820,6 +2824,8 @@ $hwFormHtml = function(?array $r, string $pfx) use ($cur_course, $dtv, $sessionP
         <input class="form-check-input" type="checkbox" name="notify" id="<?= $pfx ?>_notify" value="1">
         <label class="form-check-label" for="<?= $pfx ?>_notify">Powiadom kursantów (e-mail / SMS)</label>
       </div>
+      </div>
+     </div>
     </div>
     <div class="modal-footer">
       <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Anuluj</button>

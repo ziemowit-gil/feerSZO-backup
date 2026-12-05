@@ -158,11 +158,11 @@
 </div>
 <!-- Wyskakujące okienka: dodawanie + edycja zadań -->
 <div class="modal fade" id="addH" tabindex="-1" aria-labelledby="addH_t" aria-hidden="true">
-  <div class="modal-dialog modal-lg modal-dialog-scrollable modal-dialog-centered"><div class="modal-content"><?php $hwFormHtml(null, 'addH'); ?></div></div>
+  <div class="modal-dialog modal-xl modal-dialog-scrollable modal-dialog-centered"><div class="modal-content"><?php $hwFormHtml(null, 'addH'); ?></div></div>
 </div>
 <?php foreach ($homeworks as $hw): ?>
 <div class="modal fade" id="edH<?= (int)$hw['id'] ?>" tabindex="-1" aria-labelledby="edH<?= (int)$hw['id'] ?>_t" aria-hidden="true">
-  <div class="modal-dialog modal-lg modal-dialog-scrollable modal-dialog-centered"><div class="modal-content"><?php $hwFormHtml($hw, 'edH'.(int)$hw['id']); ?></div></div>
+  <div class="modal-dialog modal-xl modal-dialog-scrollable modal-dialog-centered"><div class="modal-content"><?php $hwFormHtml($hw, 'edH'.(int)$hw['id']); ?></div></div>
 </div>
 <?php endforeach; ?>
 <style>.hw-desc p{margin:0 0 .4rem}.hw-desc pre{background:var(--bs-tertiary-bg);padding:.4rem .6rem;border-radius:.25rem;white-space:pre-wrap}.hw-desc h3{font-size:1.05rem}.hw-desc h4{font-size:.95rem}</style>
@@ -175,7 +175,7 @@
     if (!ta || !window.tinymce || tinymce.get(ta.id)) return;
     tinymce.init({
       target: ta, license_key: 'gpl', promotion: false, branding: false, menubar: false,
-      plugins: 'lists link code', height: 260, entity_encoding: 'raw',
+      plugins: 'lists link code', height: 300, entity_encoding: 'raw',
       toolbar: 'undo redo | blocks | bold italic underline | bullist numlist | blockquote | link | code | removeformat',
       block_formats: 'Akapit=p; Nagłówek=h3; Podnagłówek=h4; Kod=pre',
       setup: function(ed){ ed.on('change', function(){ ed.save(); }); }
