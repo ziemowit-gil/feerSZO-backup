@@ -95,6 +95,18 @@ $_lpPortal = (string)(db_one("SELECT value FROM settings WHERE key_='crm_portal_
             background: #1e6dff; border: 2px solid #1e6dff; color: #fff !important; font-size: 1.2rem; font-weight: 700; text-decoration: none; }
   .lp-sso:hover { background: #1559e0; border-color: #1559e0; }
   .lp-sso-h { text-align: center; }
+  /* 2026-12-05 („szybka przeróbka na nowy wygląd”): czcionka i kolory jak Portal beneficjenta / nowy panel prowadzącego */
+  @font-face { font-family:"Montserrat"; font-style:normal; font-weight:400 500; font-display:swap; src:url("<?= h(APP_URL) ?>/assets/fonts/Montserrat-Regular.ttf") format("truetype"); }
+  @font-face { font-family:"Montserrat"; font-style:normal; font-weight:600 800; font-display:swap; src:url("<?= h(APP_URL) ?>/assets/fonts/Montserrat-Bold.ttf") format("truetype"); }
+  body.pp, body.pp .pp-input, body.pp button, body.pp .btn { font-family: Montserrat, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  body.pp { color: #1D1D1A; }
+  .pp-top img { max-height: 44px; width: auto; }
+  .lp-one .pp-h1 { font-weight: 700; letter-spacing: -.01em; }
+  .lp-one .pp-input { border: 1px solid #8A93A0 !important; min-height: 3rem; }
+  .lp-one .pp-input:focus { border-color: #0B4FD9 !important; box-shadow: 0 0 0 3px rgba(11,79,217,.25) !important; outline: 0; }
+  .lp-one .pp-submit, .lp-sso { background: #0B4FD9 !important; border-color: #0B4FD9 !important; }
+  .lp-one .pp-submit:hover, .lp-sso:hover { background: #08307E !important; border-color: #08307E !important; }
+  .lp-alt, .lp-more a { color: #0B4FD9; }
   /* 2026-12-03 („zmień layout, uprość logowanie”): jasne tło bez zdjęcia, jedna wąska karta, jeden formularz. */
   body.pp { background: #F3F5F8; }
   .pp-top { background: #fff; border-bottom: 1px solid #D9DDE3; }
@@ -120,7 +132,7 @@ $_lpPortal = (string)(db_one("SELECT value FROM settings WHERE key_='crm_portal_
 <body class="pp">
 <?php
 $ppTitle = $_lpPortal ? 'Portal beneficjenta' : 'Panel kursanta / dydaktyka';   // nazwa wg polecenia 2026-11-14 „Panel TI = Panel kursanta / dydaktyka”
- $ppOrg = $_lpOrg; $ppCrumb = 'Logowanie'; $ppLogo = $_lpBase . '/assets/img/feer-logo-white.png'; $ppLoginUrl = $formAction; $ppAccount = null; $ppHideAuth = true;
+ $ppOrg = $_lpOrg; $ppCrumb = 'Logowanie'; $_lpLf = basename((string)org_setting('org_logo')); $ppLogo = $_lpLf !== '' && is_file(dirname(__DIR__, 3) . '/assets/logo/' . $_lpLf) ? APP_URL . '/assets/logo/' . rawurlencode($_lpLf) : '';   // kolorowe logo na białym pasku (jak Portal beneficjenta) $ppLoginUrl = $formAction; $ppAccount = null; $ppHideAuth = true;
 include dirname(__DIR__, 2) . '/ti/view/portal/_header.php';
 ?>
 <main id="pp-main" class="pp-wrap" tabindex="-1">
