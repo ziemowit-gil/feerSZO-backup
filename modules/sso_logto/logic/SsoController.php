@@ -554,7 +554,9 @@ final class SsoController
         // ti.feer.org.pl wraca na mostek karty30/ti/dydaktyk/sso_enter.php. Sesji SZO tu nie zakładamy, bo konta dydaktyk_ti
         // nie mają wstępu do SZO. Mostek dostaje jednorazowy znacznik z id konta i otwiera sesję panelu po obowiązkowym kodzie TOTP.
         if (self::isTiBridge($c['redirect'])) {
-            if (account_is_office_only($user)) return Router::redirect(APP_URL . self::TI_BRIDGE . '?blad=admin');
+            // 2026-12-05 „administratorzy też mogą przez SSO”: ten sam wyłącznik co w SZO (sso_admin_login, /ssoadmin);
+            // w panelu TI i tak obowiązuje kod TOTP (sso_enter.php → totp_gate.php).
+            if (account_is_office_only($user) && SsoConfig::get('sso_admin_login', '1') === '0') return Router::redirect(APP_URL . self::TI_BRIDGE . '?blad=admin');
             try { SsoAccounts::touchSignIn($c['sub']); } catch (\Throwable $e) {}
             authlog_write($uid, 'login', (string)$user['email'], 'Logowanie jednokrotne (Logto): panel dydaktyka TI');
             $_SESSION['sso_dyd'] = ['uid' => $uid, 'at' => time()];

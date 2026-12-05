@@ -43,7 +43,7 @@ $ERR = [
     6 => 'Logowanie jednokrotne jest teraz niedostępne. Spróbuj za chwilę.',
     7 => 'Nie znaleźliśmy konta dla tego logowania jednokrotnego. Napisz do kierownika albo do Helpdesku IT.',
     8 => 'To konto nie ma dostępu do panelu dydaktyka. Napisz do kierownika.',
-    9 => 'Konto administratora: wpisz hasło do SZO albo zaloguj się przez Microsoft 365.',
+    9 => 'Logowanie jednokrotne administratorów jest wyłączone. Wpisz hasło do SZO albo zaloguj się przez Microsoft 365.',
 ];
 $ec     = (int)($_GET['e'] ?? 0);
 $error  = $ec > 0 ? ($ERR[$ec] ?? TiLogin::ERROR) : null;

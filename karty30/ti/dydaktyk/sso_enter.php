@@ -13,7 +13,8 @@
  *  3. Mostek zdejmuje znacznik (ważny 5 minut), sprawdza konto i uprawnienia dydaktyka (dyd_profile_from_user) i odkłada
  *     profil na obowiązkowy kod TOTP (totp_gate.php), tak samo jak logowanie Microsoft 365 w office_enter.php.
  * Osoba zalogowana już do SZO (dowolną metodą) wchodzi od razu, jak w office_enter.php.
- * Administratorzy (konta tylko Microsoft 365) logują się przez Microsoft 365, nie tędy.
+ * Administratorzy (konta @feer.org.pl) też mogą wejść tędy (od 2026-12-05), chyba że w /ssoadmin wyłączono logowanie
+ * jednokrotne administratorów (sso_admin_login = '0') — wtedy ?blad=admin i hasło do SZO albo Microsoft 365.
  */
 require_once __DIR__ . '/auth.php';
 require_once dirname(__DIR__, 3) . '/modules/ti_login/logic/TiLogin.php';
