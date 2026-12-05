@@ -177,7 +177,12 @@ if ($cur && $cur['kind'] === 'c') { $cr = $cur['row']; $cur['title'] = CERTIFICA
 // Karty strony
 $tabs = ['podpis' => ['Do podpisu', 'bi-pen'], 'dokumenty' => ['Dokumenty', 'bi-file-earmark-check']];
 if ($accounts) $tabs['teczka'] = ['Instytucja szkoleniowa', 'bi-mortarboard'];
-if ($certs || $certFiles) $tabs['zaswiadczenia'] = ['Zaświadczenia', 'bi-patch-check'];
+// Zaświadczenia mają od 2026-12-05 własną sekcję „Certyfikaty i zaświadczenia” (certyfikaty.php); karta zostaje, gdy sekcja jest wyłączona
+$certSection = crm_portal_section_on('certyfikaty');
+if (($certs || $certFiles) && !$certSection) $tabs['zaswiadczenia'] = ['Zaświadczenia', 'bi-patch-check'];
+if ($certSection && (($_GET['karta'] ?? '') === 'zaswiadczenia' || ($cur && $cur['kind'] === 'c'))) {
+    header('Location: certyfikaty.php' . ($cur && $cur['kind'] === 'c' ? '?d=' . (int)$cur['row']['id'] : '')); exit;
+}
 $karta = (string)($_GET['karta'] ?? ($nOpen ? 'podpis' : ($accounts ? 'teczka' : 'dokumenty')));
 if (!isset($tabs[$karta])) $karta = 'podpis';
 $openItems = array_filter($items, fn($i) => $i['open']);

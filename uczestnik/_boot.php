@@ -70,8 +70,8 @@ function portal_page_start(string $title, ?array $contact = null): void {
     // Menu boczne w grupach, krótkie nazwy (2026-12-03, „przebuduj nawigację”)
     $short = ['zgody' => 'Zgody na kontakt', 'dane' => 'Moje dane', 'dzialania' => 'Działania', 'sprawy' => 'Sprawy i wiadomości',
               'darowizny' => 'Darowizny', 'formularze' => 'Zapisy', 'dokumenty' => 'Dokumenty',
-              'dostep' => 'Dostęp do moich danych', 'sekrety' => 'Hasła i poufne dane'];
-    $groups = ['Ty' => ['zgody', 'dane', 'dostep'], 'Twój udział' => ['dzialania', 'sprawy', 'dokumenty', 'sekrety'], 'Więcej' => ['formularze', 'darowizny']];
+              'dostep' => 'Dostęp do moich danych', 'sekrety' => 'Hasła i poufne dane', 'certyfikaty' => 'Certyfikaty i zaświadczenia'];
+    $groups = ['Ty' => ['zgody', 'dane', 'dostep'], 'Twój udział' => ['dzialania', 'sprawy', 'dokumenty', 'certyfikaty', 'sekrety'], 'Więcej' => ['formularze', 'darowizny']];
     $nav = [];
     if ($contact) {
         $nav[''][] = ['index.php', 'Start', 'bi-house'];

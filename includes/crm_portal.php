@@ -25,6 +25,7 @@ const CRM_PORTAL_SECTIONS = [
     'dokumenty'  => ['Dokumenty do podpisu', 'bi-pen'],
     'dostep'     => ['Dostęp do moich danych', 'bi-eye'],
     'sekrety'    => ['Hasła i poufne dane', 'bi-key'],
+    'certyfikaty' => ['Certyfikaty i zaświadczenia', 'bi-patch-check'],
 ];
 const CRM_PORTAL_SESSION = 'feer_uczestnik';
 
@@ -74,6 +75,8 @@ function crm_portal_sections(): array {
     if ($raw !== '' && !in_array('_v3', $list, true)) $list[] = 'dostep';
     // „Hasła i poufne dane” (2026-12-04, Sekrety FEER) — znacznik _v4
     if ($raw !== '' && !in_array('_v4', $list, true)) $list[] = 'sekrety';
+    // „Certyfikaty i zaświadczenia” (2026-12-05, osobna sekcja zamiast karty w Dokumentach) — znacznik _v5
+    if ($raw !== '' && !in_array('_v5', $list, true)) $list[] = 'certyfikaty';
     return array_values(array_intersect(array_keys(CRM_PORTAL_SECTIONS), $list));
 }
 function crm_portal_section_on(string $s): bool { return in_array($s, crm_portal_sections(), true); }

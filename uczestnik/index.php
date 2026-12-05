@@ -190,6 +190,7 @@ if (crm_portal_section_on('zgody')) $tiles[] = ['zgody.php', 'bi-shield-check', 
 if (crm_portal_section_on('dane')) $tiles[] = ['dane.php', 'bi-person-vcard', 'Moje dane', 'telefon, adres, e-mail'];
 if (crm_portal_section_on('dzialania')) $tiles[] = ['dzialania.php', 'bi-calendar-event', 'Działania i zajęcia', 'w czym bierzesz udział'];
 if (crm_portal_section_on('darowizny') && db_one("SELECT 1 FROM donations WHERE contact_id=? AND deleted_at IS NULL LIMIT 1", [$cid])) $tiles[] = ['darowizny.php', 'bi-heart', 'Moje darowizny', 'historia i suma za rok'];
+if (crm_portal_section_on('certyfikaty')) $tiles[] = ['certyfikaty.php', 'bi-patch-check', 'Certyfikaty i zaświadczenia', 'pobierz i wydrukuj'];
 if (crm_portal_section_on('formularze')) $tiles[] = ['formularze.php', 'bi-ui-checks', 'Zapisy i formularze', 'zgłoś się na zajęcia lub wydarzenie'];
 foreach ($tiles as [$href, $ico, $t, $sub]): ?>
         <li><a class="pu-short-a" href="<?= h($href) ?>"><i class="bi <?= $ico ?>" aria-hidden="true"></i><span><strong><?= h($t) ?></strong><small><?= h($sub) ?></small></span><i class="bi bi-chevron-right ms-auto" aria-hidden="true"></i></a></li>
