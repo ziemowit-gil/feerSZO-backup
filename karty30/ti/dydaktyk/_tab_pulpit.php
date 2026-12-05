@@ -225,6 +225,10 @@ if (!empty($_kp_counts)) $_tl[] = ['#1d1d1d', 'building', (int)$_kp_counts['grou
   </a>
   <?php endforeach; ?>
 </nav>
+<?php if (dyd_is_staff() && ($_tl_lc || $_tl_prot || !empty($_kp_counts))): ?>
+<p class="mb-3"><a class="btn btn-outline-dark" href="porzadkuj.php"><i class="bi bi-check2-all me-1" aria-hidden="true"></i>Uporządkuj zaległości</a>
+  <span class="small text-body-secondary ms-2">kontrola wpisów od początku miesiąca i zamknięcie protokołów za poprzednie miesiące</span></p>
+<?php endif; ?>
 <style>
 /* Kafle Start: pełny kolor, biały tekst (wszystkie kolory ≥ 4,5:1 z bielą), zero zaokrągleń */
 .dyd-tiles { display: grid; gap: .5rem; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin: 0 0 1.25rem; }

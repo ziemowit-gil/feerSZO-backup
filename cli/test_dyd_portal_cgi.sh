@@ -6,10 +6,10 @@ P=$PWD/cli/test_dyd_portal_cgi.php
 OUT=$(mktemp -d)
 N=0; F=0
 ok() { N=$((N+1)); if eval "$2"; then echo "OK   $1"; else F=$((F+1)); echo "FAIL $1"; fi }
-# req <plik> <query> <wynik> [układ] [?menu=] [grupa testowa] [POST]
+# req <plik> <query> <wynik> [układ] [?menu=] [grupa testowa] [POST] [kierownik=1]
 req() {
   local E="REDIRECT_STATUS=200 GATEWAY_INTERFACE=CGI/1.1 SCRIPT_FILENAME=$PWD/karty30/ti/dydaktyk/$1 SCRIPT_NAME=/karty30/ti/dydaktyk/$1 REQUEST_METHOD=GET QUERY_STRING=$2"
-  env ${=E} DYD_T_LAYOUT=${4:-portal} DYD_T_MENU=$5 DYD_T_COURSE=$6 DYD_T_POST=$7 php-cgi -d auto_prepend_file=$P -d display_errors=1 > $OUT/$3 2>&1
+  env ${=E} DYD_T_LAYOUT=${4:-portal} DYD_T_MENU=$5 DYD_T_COURSE=$6 DYD_T_POST=$7 DYD_T_STAFF=$8 php-cgi -d auto_prepend_file=$P -d display_errors=1 > $OUT/$3 2>&1
 }
 has() { grep -qF -- "$2" $OUT/$1 }
 
@@ -70,6 +70,14 @@ req start.php '' oldstart.html top
 ok "start.php przy zapisanym widoku klasycznym → strona Start" "has oldstart.html 'Na skróty' && ! grep -qi '^Location:' $OUT/oldstart.html"
 req index.php 'tab=pulpit' sw.html portal top
 ok "?menu=top nie przełącza na widok klasyczny" "has sw.html 'dyd_portal.css'"
+
+# Uporządkuj zaległości: tylko kierownik; podgląd, a POST zamyka stare protokoły
+req porzadkuj.php '' porz_dyd.html portal '' '' '' ''
+ok "porządkowanie: prowadzący bez dostępu" "has porz_dyd.html 'tylko dla kierownika'"
+req porzadkuj.php '' porz.html portal '' '' '' 1
+ok "porządkowanie: podgląd dla kierownika" "has porz.html 'Co się stanie' && has porz.html 'Uporządkuj zaległości' && ! grep -qE 'Fatal error|Warning:' $OUT/porz.html"
+req porzadkuj.php '' porz_post.html portal '' '' 'confirm=1' 1
+ok "porządkowanie: POST bez błędów, przekierowanie na pulpit" "grep -q 'Location: index.php?tab=pulpit' $OUT/porz_post.html && ! grep -qE 'Fatal error|Warning:' $OUT/porz_post.html"
 
 echo "WYNIK: $((N-F))/$N OK$( ((F)) && echo ", błędów: $F")"
 [ -n "$KEEP" ] && echo $OUT || rm -rf $OUT

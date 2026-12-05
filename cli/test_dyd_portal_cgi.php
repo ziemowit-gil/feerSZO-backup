@@ -43,10 +43,10 @@ ti_notices_mark_all_read_instructor($uid);
 
 dyd_start();
 $profile['totp_bypass'] = 'test php-cgi';
-$profile['is_staff'] = false;
+$profile['is_staff'] = getenv('DYD_T_STAFF') === '1';
 $profile['ts'] = time();
 $_SESSION[DYD_SESSION_KEY] = $profile;
-$_SESSION['k30_dyd_ctx'] = ['role' => 'instructor', 'mode' => 'kursy'];
+$_SESSION['k30_dyd_ctx'] = ['role' => getenv('DYD_T_STAFF') === '1' ? 'staff' : 'instructor', 'mode' => 'kursy'];
 $layout = (string)(getenv('DYD_T_LAYOUT') ?: 'portal');
 dyd_pref_set($uid, 'dyd_menu_layout', $layout);
 if (($m = (string)getenv('DYD_T_MENU')) !== '') $_GET['menu'] = $m;
