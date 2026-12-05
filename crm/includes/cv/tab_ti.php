@@ -98,6 +98,60 @@ $_ewid = APP_URL . '/karty30/ti/dydaktyk/konta.php';
             </div>
           </div>
 
+          <?php /* Oceny, ostatnie lekcje, oceny końcowe i zaświadczenia — includes/crm_kursant.php, 2026-12-05 */
+            require_once dirname(__DIR__, 3) . '/includes/crm_kursant.php';
+            $_kg = crm_kursant_grades($_cid); $_kl = crm_kursant_recent_lessons($_cid); $_kf = crm_kursant_final_grades($_cid);
+            $_kz = $_cl === ($c360['clients'][0] ?? null) ? crm_kursant_certificates((string)($contact['email'] ?? '')) : [];
+            $_dot = fn(string $col, string $txt) => '<span class="d-inline-flex align-items-center gap-1"><span aria-hidden="true" style="width:.6rem;height:.6rem;border-radius:50%;background:' . $col . ';display:inline-block"></span>' . h($txt) . '</span>'; ?>
+          <div class="row g-3 mt-1 pt-2 border-top">
+            <div class="col-lg-6">
+              <h3 class="h6 small text-uppercase text-body-secondary mb-2">Oceny</h3>
+              <?php if (!$_kg): ?><p class="small mb-0">Brak ocen.</p>
+              <?php else: ?>
+              <div class="table-responsive"><table class="table table-sm small mb-0">
+                <caption class="visually-hidden">Oceny: <?= h((string)$_cl['name']) ?></caption>
+                <thead><tr><th scope="col">Kurs</th><th scope="col">Oceny</th><th scope="col" class="text-center">Średnia</th></tr></thead>
+                <tbody><?php foreach ($_kg as $_g): ?>
+                  <tr><td><?= h($_g['name']) ?></td>
+                    <td><?php foreach ($_g['grades'] as $_gg): ?><span class="d-inline-block me-2" title="<?= h(trim($_gg['category'] . ', waga ' . (float)$_gg['weight'] . ' ' . $_gg['description'])) ?>"><?= h((string)$_gg['value_text']) ?></span><?php endforeach; ?></td>
+                    <td class="text-center fw-semibold"><?= $_g['avg'] !== null ? h(number_format($_g['avg'], 2, ',', '')) : '—' ?></td></tr>
+                <?php endforeach; ?></tbody>
+              </table></div>
+              <?php endif; ?>
+            </div>
+            <div class="col-lg-6">
+              <h3 class="h6 small text-uppercase text-body-secondary mb-2">Ostatnie lekcje</h3>
+              <?php if (!$_kl): ?><p class="small mb-0">Brak lekcji.</p>
+              <?php else: ?>
+              <div class="table-responsive"><table class="table table-sm small mb-0">
+                <caption class="visually-hidden">Ostatnie lekcje: <?= h((string)$_cl['name']) ?></caption>
+                <thead><tr><th scope="col">Data</th><th scope="col">Kurs i temat</th><th scope="col">Obecność</th></tr></thead>
+                <tbody><?php foreach ($_kl as $_l): ?>
+                  <tr><td class="text-nowrap"><?= h(date('d.m.Y', strtotime((string)$_l['lesson_date']))) ?></td>
+                    <td><?= h((string)$_l['course_name']) ?><?php if (trim((string)$_l['topic']) !== ''): ?><div class="text-body-secondary"><?= h((string)$_l['topic']) ?></div><?php endif; ?></td>
+                    <td class="text-nowrap"><?= (int)$_l['cancelled'] ? $_dot('#6B7280', 'odwołał(a)') : ((int)$_l['attended'] ? $_dot('#2E844A', 'obecny') : $_dot('#B42318', 'nieobecny')) ?></td></tr>
+                <?php endforeach; ?></tbody>
+              </table></div>
+              <?php endif; ?>
+            </div>
+            <div class="col-12">
+              <h3 class="h6 small text-uppercase text-body-secondary mb-2">Zaświadczenia i protokoły</h3>
+              <?php if (!$_kf && !$_kz): ?><p class="small mb-0">Brak ocen końcowych w zatwierdzonych protokołach i brak zaświadczeń.</p>
+              <?php else: ?>
+              <ul class="list-unstyled small mb-0">
+                <?php foreach ($_kf as $_f): ?>
+                <li class="py-1 border-bottom"><?= $_dot('#1E6DFF', 'Ocena końcowa: ' . (string)$_f['value']) ?> · <?= h((string)$_f['course_name']) ?><?= $_f['period'] !== '' ? ' (' . h((string)$_f['period']) . ')' : '' ?>
+                  <span class="text-body-secondary"> · protokół zatwierdził(a) <?= h((string)$_f['approved_name']) ?><?= $_f['approved_at'] ? ', ' . h($_fmt((string)$_f['approved_at'])) : '' ?></span></li>
+                <?php endforeach; ?>
+                <?php foreach ($_kz as $_z): ?>
+                <li class="py-1 border-bottom"><?= $_dot('#2E844A', 'Zaświadczenie') ?> · <a href="<?= h($_z['url']) ?>" target="_blank" rel="noopener"><?= h((string)$_z['training_title']) ?><span class="visually-hidden"> (PDF, nowa karta)</span></a>
+                  <span class="text-body-secondary"> · nr <?= h((string)$_z['cert_number']) ?>, <?= h($_fmt((string)$_z['created_at'])) ?></span></li>
+                <?php endforeach; ?>
+              </ul>
+              <?php endif; ?>
+            </div>
+          </div>
+
           <?php /* Dokumenty kursanta (teczka i dokumenty do akceptacji) — modules/ti_student_folder, 2026-12-03 */
             $_sf_list = [];
             foreach ($_accs[$_cid] ?? [] as $_a) {

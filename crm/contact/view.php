@@ -2318,7 +2318,11 @@ $case_status_cfg = crm_case_statuses();
   if (!$_is_tech) { try { $_cv_ewid_accs = crm_ewidencja_accounts($contact); } catch (\Throwable $e) { error_log('[crm_ewidencja] ' . $e->getMessage()); } }
   $_cv_ewid_prof = $_cv_ewid_accs ? crm_ewidencja_profile() : null;
   $_can_link  = !empty($contact['pesel']) || !empty($contact['nip']) || !empty($contact['person_id']);
+  // Kursant: alerty i szybkie akcje nad zakładkami (includes/crm_kursant.php, 2026-12-05)
+  $_cv_k_alerts = [];
+  if ($_cv_is_kursant) { require_once dirname(__DIR__, 2) . '/includes/crm_kursant.php'; $_cv_k_alerts = crm_kursant_alerts($c360['clients']); }
 ?>
+<?php if ($_cv_is_kursant): include __DIR__ . '/../includes/cv/kursant_bar.php'; endif; ?>
 <div class="cv-single">
 
     <?php if ($_is_tech): ?>
