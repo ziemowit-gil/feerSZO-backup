@@ -17,6 +17,7 @@ has() { grep -qF -- "$2" $OUT/$1 }
 req start.php '' start.html
 ok "start: wygląd portalu (dyd_portal.css, bez Metro)" "has start.html 'dyd_portal.css' && ! has start.html 'ti_metro_dyd.css'"
 ok "start: klasa body dyd-portal i menu boczne" "has start.html 'dyd-portal' && has start.html 'id=\"pu-menu\"' && has start.html 'class=\"pu-side\"'"
+ok "start: bez skórki Metro (body bez ti-skin/dyd-usos)" "! grep -q '<body class=\"[^\"]*\\(ti-skin\\|dyd-usos\\)' $OUT/start.html"
 ok "start: pasek z nazwą „Panel prowadzącego”" "has start.html 'Panel prowadzącego'"
 ok "start: dzisiejsza lekcja z linkiem do zajęć zdalnych" "has start.html 'Dziś prowadzisz zajęcia' && has start.html 'https://meet.example.invalid/test'"
 ok "start: kafelki „Na skróty” (obecność, oceny, zadania, materiały, wiadomości)" "has start.html 'Na skróty' && has start.html 'Lista obecności' && has start.html 'index.php?tab=oceny' && has start.html 'index.php?tab=zadania' && has start.html 'index.php?tab=materialy' && has start.html 'index.php?tab=wiadomosci'"

@@ -125,46 +125,77 @@ include dirname(__DIR__) . '/kursant/_layout_head.php';
 <link rel="stylesheet" href="../assets/ti_skin.css">
 
 <main id="main" class="dyd-wrap">
-<div class="container-fluid py-3" style="max-width:1300px">
+<div class="container-fluid py-3 mc-wrap">
 <?= flash_html() ?>
+<?php
+  // Wszystkie certyfikaty i klucze konta, rozpoznawane po odcisku (fingerprint). Aktywne na górze.
+  $_certs = x509_list_for_user($uid);
+  $_w_sys = [];
+  try { tiCertStoreMigrate(); foreach (db_all("SELECT fingerprint FROM k30_ti_cert_store WHERE user_id = ?", [$uid]) as $_r) $_w_sys[$_r['fingerprint']] = true; } catch (\Throwable $e) {}
+  $_fp = fn(string $x) => strtoupper(implode(':', str_split(substr($x, 0, 16), 2))) . '…';
+  $_stan = fn(array $c) => !empty($c['revoked_at']) ? 'odw' : (strtotime((string)$c['valid_to']) <= time() ? 'wyg' : 'akt');
+  usort($_certs, fn($a, $b) => [$_stan($a) !== 'akt', (string)($b['issued_at'] ?? '')] <=> [$_stan($b) !== 'akt', (string)($a['issued_at'] ?? '')]);
+?>
+<style>
+  .mc-wrap { max-width:1100px; }
+  .mc-status { display:flex; gap:1rem; align-items:flex-start; }
+  .mc-status-ico { font-size:2.25rem; line-height:1; }
+  .mc-ok { color:#146C2E; } .mc-no { color:#5B6472; }
+  .mc-dl { display:grid; grid-template-columns:repeat(auto-fit, minmax(10rem, 1fr)); gap:.75rem 1.5rem; margin:1rem 0 0; }
+  .mc-dl dt { font-weight:500; color:#4B5563; font-size:.85rem; margin:0; }
+  .mc-dl dd { margin:0; font-weight:600; }
+  .mc-row { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem 1rem; padding:.85rem 0; border-top:1px solid #E1E5EB; }
+  .mc-row:first-child { border-top:0; }
+  .mc-row-main { flex:1 1 16rem; min-width:0; }
+  .mc-row code { color:#7A1F5C; word-break:break-all; }
+  .mc-badge { display:inline-block; font-size:.8rem; font-weight:600; padding:.15rem .55rem; border-radius:999px; }
+  .mc-b-akt { background:#E3F4E8; color:#0F5323; } .mc-b-wyg { background:#FFF1D6; color:#5C3A00; }
+  .mc-b-odw { background:#ECEEF1; color:#374151; } .mc-b-sys { background:#EEF3FF; color:#173E9B; }
+</style>
 
 <h1 class="h4 fw-bold mb-2"><i class="bi bi-shield-check text-primary me-2" aria-hidden="true"></i>Mój certyfikat</h1>
-<p class="text-body-secondary small mb-3">
-  Certyfikat podpisuje Twoje protokoły miesięczne. Możesz go wygenerować samodzielnie: hasło ustawiasz sam,
-  a certyfikat zostaje zapisany w systemie. Przy podpisie protokołu klikasz „Odczytaj certyfikat”.
+<p class="text-body-secondary mb-4">
+  Certyfikatem podpisujesz protokoły miesięczne. Generujesz go sam i sam ustawiasz hasło. Przy podpisie protokołu klikasz
+  „Odczytaj certyfikat” i wpisujesz to hasło oraz kod z SMS-a. Zamiast certyfikatu możesz używać klucza YubiKey.
 </p>
 
-<div class="row g-4">
-<div class="col-lg-6">
-<div class="card border-0 shadow-sm">
+<section class="card border-0 shadow-sm mb-4" aria-labelledby="mcTwojH">
   <div class="card-body">
-    <p class="mb-2">Status: <?= $ma ? '<span class="badge bg-success">aktywny</span>' : '<span class="badge bg-secondary">brak</span>' ?></p>
-    <?= $cert_html ?>
+    <h2 class="h5 fw-bold mb-3" id="mcTwojH">Twój certyfikat</h2>
+    <div class="mc-status">
+      <i class="bi <?= $ma ? 'bi-shield-fill-check mc-ok' : 'bi-shield-slash mc-no' ?> mc-status-ico" aria-hidden="true"></i>
+      <div class="flex-grow-1">
+        <p class="h6 fw-bold mb-1"><?= $ma ? 'Aktywny — możesz podpisywać protokoły' : 'Nie masz aktywnego certyfikatu' ?></p>
+        <p class="mb-0 text-body-secondary"><?= $ma ? 'Certyfikat jest zapisany w systemie i zabezpieczony Twoim hasłem.' : 'Wygeneruj certyfikat, żeby podpisywać protokoły, albo dodaj klucz YubiKey.' ?></p>
+        <?php if ($cert): ?>
+        <dl class="mc-dl">
+          <div><dt>Numer</dt><dd class="font-monospace"><?= h((string)($cert['numer'] ?: '—')) ?></dd></div>
+          <div><dt>Wystawiony dla</dt><dd><?= h((string)$cert['subject_cn']) ?></dd></div>
+          <div><dt>Wystawiony</dt><dd><?= h(date('d.m.Y', strtotime((string)$cert['issued_at']))) ?></dd></div>
+          <div><dt>Ważny do</dt><dd><?= h(date('d.m.Y', strtotime((string)$cert['valid_to']))) ?></dd></div>
+        </dl>
+        <?php endif; ?>
+      </div>
+    </div>
     <?php if (!ti_cert_generation_open()): ?>
-    <div class="alert alert-info small py-2"><i class="bi bi-calendar-event" aria-hidden="true"></i> <?= h(ti_cert_generation_info()) ?></div>
+    <div class="alert alert-info small py-2 mt-3 mb-0"><i class="bi bi-calendar-event" aria-hidden="true"></i> <?= h(ti_cert_generation_info()) ?></div>
     <?php endif; ?>
-
     <?php if ($brak_email): ?>
-    <div class="alert alert-warning small py-2">Konto nie ma adresu e-mail. Poproś kierownika o jego uzupełnienie.</div>
+    <div class="alert alert-warning small py-2 mt-3 mb-0">Konto nie ma adresu e-mail. Poproś kierownika o jego uzupełnienie.</div>
     <?php else: ?>
-    <p class="small mb-2">
-      Hasło do pliku ustawiasz <strong>sam</strong> w kreatorze — system go nie losuje i nigdzie nie wysyła.
-      Certyfikat zostanie zapisany w systemie, a na e-mail przyjdzie tylko informacja o jego wygenerowaniu.
-      <?= $ma ? 'Obecny certyfikat przestanie wtedy działać.' : '' ?>
-    </p>
-    <button type="button" class="btn <?= $ma ? 'btn-outline-warning' : 'btn-primary' ?>" data-bs-toggle="modal" data-bs-target="#ustawHaslo" <?= ti_cert_generation_open() ? '' : 'disabled' ?>>
-      <i class="bi bi-<?= $ma ? 'arrow-repeat' : 'key' ?> me-1" aria-hidden="true"></i><?= $ma ? 'Wygeneruj nowy certyfikat' : 'Wygeneruj certyfikat' ?>
-    </button>
+    <hr class="my-3">
+    <div class="d-flex flex-wrap align-items-center gap-3">
+      <p class="mb-0 flex-grow-1 small" style="flex-basis:20rem">
+        Hasło ustawiasz <strong>sam</strong> w kreatorze. Zapamiętaj je: nie zapisujemy go i nigdzie nie wysyłamy.
+        Na e-mail przyjdzie tylko informacja o wygenerowaniu certyfikatu.<?= $ma ? ' Obecny certyfikat przestanie wtedy działać.' : '' ?>
+      </p>
+      <button type="button" class="btn <?= $ma ? 'btn-outline-dark' : 'btn-primary' ?>" data-bs-toggle="modal" data-bs-target="#ustawHaslo" <?= ti_cert_generation_open() ? '' : 'disabled' ?>>
+        <i class="bi bi-<?= $ma ? 'arrow-repeat' : 'key' ?> me-1" aria-hidden="true"></i><?= $ma ? 'Wygeneruj nowy certyfikat' : 'Wygeneruj certyfikat' ?>
+      </button>
+    </div>
     <?php endif; ?>
   </div>
-</div>
-
-<div class="card border-0 shadow-sm mt-3">
-  <div class="card-body">
-    <h2 class="h6 fw-semibold mb-2">Hasło do pliku certyfikatu</h2>
-    <p class="small mb-0">Hasło wybierasz sam w kreatorze (przycisk powyżej). Zapamiętaj je — nie zapisujemy go i nie wysyłamy.</p>
-  </div>
-</div>
+</section>
 
 <?php if (!$brak_email): ?>
 <div class="modal fade" id="ustawHaslo" tabindex="-1" aria-labelledby="ustawHasloLbl" aria-hidden="true">
@@ -292,23 +323,43 @@ include dirname(__DIR__) . '/kursant/_layout_head.php';
 </script>
 <?php endif; ?>
 
-<div class="card border-0 shadow-sm mt-3">
+<section class="card border-0 shadow-sm mb-4" aria-labelledby="mcYkH">
   <div class="card-body">
-    <h2 class="h6 fw-semibold mb-2">Zamiast certyfikatu: klucz YubiKey</h2>
-    <p class="small mb-2">
-      Możesz zamiast certyfikatu używać klucza sprzętowego (YubiKey). Zatwierdzasz nim protokół bez pliku .p12 i bez SMS-a.
-      Klucz zostaje w Twoich rękach — w systemie zapisujemy tylko jego identyfikator.
-    </p>
-    <p class="small mb-3">
-      Zarejestrowane klucze: <strong><?= count($klucze) ?></strong>
-      <?php if ($klucze): ?> (ostatni użyty: <?= h((string)($klucze[0]['last_used_at'] ?? '—')) ?>)<?php endif; ?>
-    </p>
-    <button type="button" class="btn btn-outline-success" id="ykRegBtn">
-      <i class="bi bi-usb-drive me-1" aria-hidden="true"></i>Dodaj klucz YubiKey
-    </button>
+    <div class="d-flex flex-wrap align-items-start gap-3">
+      <div class="flex-grow-1" style="flex-basis:20rem">
+        <h2 class="h5 fw-bold mb-1" id="mcYkH"><i class="bi bi-usb-drive me-1" aria-hidden="true"></i>Klucz YubiKey zamiast certyfikatu</h2>
+        <p class="small text-body-secondary mb-0">Kluczem sprzętowym zatwierdzasz protokół bez pliku .p12 i bez SMS-a. Klucz zostaje u Ciebie, w systemie zapisujemy tylko jego identyfikator.</p>
+      </div>
+      <button type="button" class="btn btn-outline-dark" id="ykRegBtn"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Dodaj klucz</button>
+    </div>
     <div class="small text-danger mt-2 d-none" id="ykRegErr" role="alert"></div>
+    <h3 class="h6 fw-bold mt-3 mb-0">Twoje klucze (<?= count($klucze) ?>)</h3>
+    <?php if (!$klucze): ?>
+    <p class="small text-body-secondary mt-2 mb-0">Nie masz zarejestrowanego klucza.</p>
+    <?php else: ?>
+    <div class="mt-1">
+    <?php foreach ($klucze as $_k):
+      // Odcisk klucza = SHA-256 identyfikatora klucza (credential_id) — stały, niezależny od nazwy.
+      $_kfp = hash('sha256', (string)$_k['credential_id']); ?>
+      <div class="mc-row" data-fp="<?= h($_kfp) ?>">
+        <div class="mc-row-main">
+          <div class="fw-semibold"><?= h((string)($_k['name'] ?: 'Klucz')) ?></div>
+          <div class="small text-body-secondary">Odcisk <code title="<?= h(strtoupper($_kfp)) ?>"><?= h($_fp($_kfp)) ?></code>
+            · dodany <?= h($_k['created_at'] ? date('d.m.Y', strtotime((string)$_k['created_at'])) : '—') ?>
+            · ostatnio użyty <?= h($_k['last_used_at'] ? date('d.m.Y H:i', strtotime((string)$_k['last_used_at'])) : 'nigdy') ?></div>
+        </div>
+        <form method="post" onsubmit="return confirm('Usunąć ten klucz? Przestanie działać przy podpisie protokołów.');">
+          <input type="hidden" name="_token" value="<?= h(dyd_token()) ?>">
+          <input type="hidden" name="_op" value="delete_key">
+          <input type="hidden" name="key_id" value="<?= (int)$_k['id'] ?>">
+          <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash me-1" aria-hidden="true"></i>Usuń<span class="visually-hidden"> klucz <?= h((string)($_k['name'] ?: '')) ?></span></button>
+        </form>
+      </div>
+    <?php endforeach; ?>
+    </div>
+    <?php endif; ?>
   </div>
-</div>
+</section>
 <script>
 (function () {
   var b = document.getElementById('ykRegBtn'); if (!b) return;
@@ -347,122 +398,56 @@ include dirname(__DIR__) . '/kursant/_layout_head.php';
 })();
 </script>
 
-
-</div><!-- /lewa kolumna -->
-
-<?php
-  // Prawa kolumna: wszystkie certyfikaty i klucze konta, rozpoznawane po odcisku (fingerprint).
-  $_certs = x509_list_for_user($uid);
-  $_w_sys = [];
-  try { tiCertStoreMigrate(); foreach (db_all("SELECT fingerprint FROM k30_ti_cert_store WHERE user_id = ?", [$uid]) as $_r) $_w_sys[$_r['fingerprint']] = true; } catch (\Throwable $e) {}
-  $_fp = fn(string $x) => strtoupper(implode(':', str_split(substr($x, 0, 16), 2))) . '…';
-?>
-<div class="col-lg-6">
-  <section class="card border-0 shadow-sm" aria-labelledby="mcListaH">
-    <div class="card-body">
-      <h2 class="h6 fw-semibold mb-1" id="mcListaH"><i class="bi bi-fingerprint me-1" aria-hidden="true"></i>Moje certyfikaty i klucze</h2>
-      <p class="small text-body-secondary mb-2">Każdy certyfikat i klucz ma swój odcisk (fingerprint) — po nim go rozpoznasz w protokole.
-        Odwołany certyfikat i usunięty klucz od razu przestają działać.</p>
-      <label class="form-label small fw-semibold mb-1" for="mcSzukaj">Szukaj po odcisku</label>
-      <input type="search" class="form-control form-control-sm mb-3 font-monospace" id="mcSzukaj" placeholder="np. 9F:3A albo 9f3a" autocomplete="off"
-             aria-describedby="mcSzukajWynik">
-      <p class="visually-hidden" role="status" aria-live="polite" id="mcSzukajWynik"></p>
-
-      <h3 class="h6 fw-semibold mb-2">Certyfikaty (<?= count($_certs) ?>)</h3>
-      <?php if (!$_certs): ?>
-      <p class="small text-body-secondary">Nie masz jeszcze certyfikatu.</p>
-      <?php else: ?>
-      <div class="table-responsive mb-3">
-        <table class="table table-sm align-middle small mb-0">
-          <caption class="visually-hidden">Twoje certyfikaty z odciskiem, stanem i ważnością</caption>
-          <thead><tr><th scope="col">Numer</th><th scope="col">Odcisk</th><th scope="col">Stan</th><th scope="col">Ważny do</th><th scope="col"><span class="visually-hidden">Akcje</span></th></tr></thead>
-          <tbody>
-          <?php foreach ($_certs as $_c):
-            $_odw = !empty($_c['revoked_at']);
-            $_wyg = !$_odw && strtotime((string)$_c['valid_to']) <= time(); ?>
-            <tr data-fp="<?= h(strtolower((string)$_c['fingerprint'])) ?>">
-              <td class="font-monospace"><?= h((string)($_c['numer'] ?: '—')) ?></td>
-              <td><code title="<?= h((string)$_c['fingerprint']) ?>"><?= h($_fp((string)$_c['fingerprint'])) ?></code></td>
-              <td>
-                <?php if ($_odw): ?><span class="badge text-bg-secondary">odwołany</span>
-                <?php elseif ($_wyg): ?><span class="badge text-bg-warning">wygasł</span>
-                <?php else: ?><span class="badge text-bg-success">aktywny</span><?php endif; ?>
-                <?php if (!empty($_w_sys[$_c['fingerprint']])): ?><span class="badge text-bg-light border text-dark">w systemie</span><?php endif; ?>
-              </td>
-              <td><?= h(date('d.m.Y', strtotime((string)$_c['valid_to']))) ?></td>
-              <td class="text-end">
-                <?php if (!$_odw && !$_wyg): ?>
-                <form method="post" class="d-inline"
-                      onsubmit="return confirm('Odwołać certyfikat <?= h((string)($_c['numer'] ?: '')) ?>? Przestanie działać przy podpisie protokołów. Tego nie da się cofnąć.');">
-                  <input type="hidden" name="_token" value="<?= h(dyd_token()) ?>">
-                  <input type="hidden" name="_op" value="revoke_cert">
-                  <input type="hidden" name="cert_id" value="<?= (int)$_c['id'] ?>">
-                  <button type="submit" class="btn btn-sm btn-outline-danger">
-                    <i class="bi bi-x-octagon me-1" aria-hidden="true"></i>Odwołaj<span class="visually-hidden"> certyfikat <?= h((string)($_c['numer'] ?: '')) ?></span>
-                  </button>
-                </form>
-                <?php endif; ?>
-              </td>
-            </tr>
-          <?php endforeach; ?>
-          </tbody>
-        </table>
+<section class="card border-0 shadow-sm mb-3" aria-labelledby="mcListaH">
+  <div class="card-body">
+    <div class="d-flex flex-wrap align-items-end gap-3 mb-2">
+      <div class="flex-grow-1" style="flex-basis:18rem">
+        <h2 class="h5 fw-bold mb-1" id="mcListaH"><i class="bi bi-fingerprint me-1" aria-hidden="true"></i>Wszystkie certyfikaty (<?= count($_certs) ?>)</h2>
+        <p class="small text-body-secondary mb-0">Każdy certyfikat i klucz ma swój odcisk (fingerprint), po nim rozpoznasz go w protokole. Odwołany certyfikat od razu przestaje działać.</p>
       </div>
-      <?php endif; ?>
-
-      <h3 class="h6 fw-semibold mb-2">Klucze bezpieczeństwa (<?= count($klucze) ?>)</h3>
-      <?php if (!$klucze): ?>
-      <p class="small text-body-secondary mb-0">Nie masz zarejestrowanego klucza.</p>
-      <?php else: ?>
-      <div class="table-responsive">
-        <table class="table table-sm align-middle small mb-0">
-          <caption class="visually-hidden">Twoje klucze bezpieczeństwa z odciskiem</caption>
-          <thead><tr><th scope="col">Nazwa</th><th scope="col">Odcisk</th><th scope="col">Dodany</th><th scope="col">Ostatnio użyty</th><th scope="col"><span class="visually-hidden">Akcje</span></th></tr></thead>
-          <tbody>
-          <?php foreach ($klucze as $_k):
-            // Odcisk klucza = SHA-256 identyfikatora klucza (credential_id) — stały, niezależny od nazwy.
-            $_kfp = hash('sha256', (string)$_k['credential_id']); ?>
-            <tr data-fp="<?= h($_kfp) ?>">
-              <td><?= h((string)($_k['name'] ?: 'Klucz')) ?></td>
-              <td><code title="<?= h(strtoupper($_kfp)) ?>"><?= h($_fp($_kfp)) ?></code></td>
-              <td><?= h($_k['created_at'] ? date('d.m.Y', strtotime((string)$_k['created_at'])) : '—') ?></td>
-              <td><?= h($_k['last_used_at'] ? date('d.m.Y H:i', strtotime((string)$_k['last_used_at'])) : 'nigdy') ?></td>
-              <td class="text-end">
-                <form method="post" class="d-inline" onsubmit="return confirm('Usunąć ten klucz? Przestanie działać przy podpisie protokołów.');">
-                  <input type="hidden" name="_token" value="<?= h(dyd_token()) ?>">
-                  <input type="hidden" name="_op" value="delete_key">
-                  <input type="hidden" name="key_id" value="<?= (int)$_k['id'] ?>">
-                  <button type="submit" class="btn btn-sm btn-outline-danger">
-                    <i class="bi bi-trash me-1" aria-hidden="true"></i>Usuń<span class="visually-hidden"> klucz <?= h((string)($_k['name'] ?: '')) ?></span>
-                  </button>
-                </form>
-              </td>
-            </tr>
-          <?php endforeach; ?>
-          </tbody>
-        </table>
+      <div style="flex:0 1 18rem">
+        <label class="form-label small fw-semibold mb-1" for="mcSzukaj">Szukaj po odcisku</label>
+        <input type="search" class="form-control font-monospace" id="mcSzukaj" placeholder="np. 9F:3A albo 9f3a" autocomplete="off" aria-describedby="mcSzukajWynik">
       </div>
-      <?php endif; ?>
     </div>
-  </section>
-</div>
-</div><!-- /.row -->
+    <p class="visually-hidden" role="status" aria-live="polite" id="mcSzukajWynik"></p>
+    <?php if (!$_certs): ?>
+    <p class="small text-body-secondary mb-0">Nie masz jeszcze certyfikatu.</p>
+    <?php else: foreach ($_certs as $_c): $_s = $_stan($_c); ?>
+      <div class="mc-row" data-fp="<?= h(strtolower((string)$_c['fingerprint'])) ?>">
+        <div class="mc-row-main">
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <span class="fw-semibold font-monospace"><?= h((string)($_c['numer'] ?: 'Bez numeru')) ?></span>
+            <span class="mc-badge mc-b-<?= $_s ?>"><?= ['akt' => 'Aktywny', 'wyg' => 'Wygasł', 'odw' => 'Odwołany'][$_s] ?></span>
+            <?php if (!empty($_w_sys[$_c['fingerprint']])): ?><span class="mc-badge mc-b-sys">Zapisany w systemie</span><?php endif; ?>
+          </div>
+          <div class="small text-body-secondary">Odcisk <code title="<?= h((string)$_c['fingerprint']) ?>"><?= h($_fp((string)$_c['fingerprint'])) ?></code>
+            · ważny do <?= h(date('d.m.Y', strtotime((string)$_c['valid_to']))) ?></div>
+        </div>
+        <?php if ($_s === 'akt'): ?>
+        <form method="post" onsubmit="return confirm('Odwołać certyfikat <?= h((string)($_c['numer'] ?: '')) ?>? Przestanie działać przy podpisie protokołów. Tego nie da się cofnąć.');">
+          <input type="hidden" name="_token" value="<?= h(dyd_token()) ?>">
+          <input type="hidden" name="_op" value="revoke_cert">
+          <input type="hidden" name="cert_id" value="<?= (int)$_c['id'] ?>">
+          <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-x-octagon me-1" aria-hidden="true"></i>Odwołaj<span class="visually-hidden"> certyfikat <?= h((string)($_c['numer'] ?: '')) ?></span></button>
+        </form>
+        <?php endif; ?>
+      </div>
+    <?php endforeach; endif; ?>
+  </div>
+</section>
 <script>
-// Szukaj po odcisku: dopasowanie bez dwukropków i wielkości liter, w obu tabelach naraz.
+// Szukaj po odcisku: bez dwukropków i wielkości liter, w certyfikatach i kluczach naraz.
 (function () {
   var inp = document.getElementById('mcSzukaj'), wynik = document.getElementById('mcSzukajWynik');
   if (!inp) return;
   inp.addEventListener('input', function () {
-    var q = inp.value.toLowerCase().replace(/[^0-9a-f]/g, ''), n = 0, rows = document.querySelectorAll('tr[data-fp]');
-    rows.forEach(function (tr) { var ok = !q || tr.dataset.fp.indexOf(q) !== -1; tr.hidden = !ok; if (ok) n++; });
+    var q = inp.value.toLowerCase().replace(/[^0-9a-f]/g, ''), n = 0, rows = document.querySelectorAll('.mc-row[data-fp]');
+    rows.forEach(function (r) { var ok = !q || r.dataset.fp.indexOf(q) !== -1; r.hidden = !ok; if (ok) n++; });
     wynik.textContent = q ? ('Pasujące pozycje: ' + n + ' z ' + rows.length) : '';
   });
 })();
 </script>
-
-<p class="small text-body-secondary mt-3">
-  Przy zatwierdzaniu protokołu klikasz „Odczytaj certyfikat” i wpisujesz hasło do niego oraz kod z SMS-a. Hasło nie jest zapisywane w systemie.
-</p>
 </div>
 </main>
 <?php include dirname(__DIR__) . '/kursant/_layout_foot.php'; ?>

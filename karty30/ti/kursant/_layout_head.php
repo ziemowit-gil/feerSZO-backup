@@ -251,6 +251,12 @@ a.kp-dash-card:focus-visible { outline:3px solid rgba(var(--bs-primary-rgb),.55)
 </style>
 <?php /* Skórki panelu linkujemy PO bloku <style> — inaczej bazowe reguły
          panelu wygrywają przy równej specyficzności. */ ?>
+<?php
+// 2026-12-05 „całkowicie wytnij Metro z panelu”: w widoku „portal” panelu prowadzącego żadnej skórki Metro (ti_skin, ti_metro_dyd)
+// i bez klas body ti-skin / dyd-usos, na które są ustawione jej reguły (także w ti_skin.css dołączanym przez strony w <body>).
+$KP_NO_METRO = str_contains((string)$KP_BODY_CLASS, 'dyd-portal');
+if ($KP_NO_METRO) $KP_EXTRA_CSS = array_values(array_filter($KP_EXTRA_CSS, fn($c) => !preg_match('~/(ti_skin|ti_metro[^/]*)\.css~', (string)$c)));
+?>
 <?php foreach ($KP_EXTRA_CSS as $_css): ?>
 <link rel="stylesheet" href="<?= h($_css) ?>">
 <?php endforeach; ?>
@@ -266,7 +272,7 @@ a.kp-dash-card:focus-visible { outline:3px solid rgba(var(--bs-primary-rgb),.55)
 <link rel="stylesheet" href="<?= h(APP_URL) ?>/karty30/ti/assets/ti_metro_dyd.css?v=<?= is_file($_dmc) ? (int)filemtime($_dmc) : 1 ?>">
 <?php endif; ?>
 </head>
-<body class="<?= h($KP_BODY_CLASS) ?>"<?php if (!empty($vapid_public_key ?? '')): ?> data-vapid-key="<?= h($vapid_public_key) ?>"<?php endif; ?>>
+<body class="<?= h($KP_NO_METRO ? trim(preg_replace('/(^|\s)(ti-skin|dyd-usos)(?=\s|$)/', ' ', (string)$KP_BODY_CLASS)) : $KP_BODY_CLASS) ?>"<?php if (!empty($vapid_public_key ?? '')): ?> data-vapid-key="<?= h($vapid_public_key) ?>"<?php endif; ?>>
 <?php
 // Komunikaty dla prowadzących (baner tylko w panelu dydaktyka). Dotyczy wyłącznie zalogowanego prowadzącego.
 if (function_exists('dyd_current') && dyd_current()) {

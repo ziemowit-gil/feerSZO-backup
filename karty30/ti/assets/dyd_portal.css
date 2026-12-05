@@ -157,3 +157,17 @@ html.pu-hc body.dyd-portal .pu-seg-tabs a[aria-current="page"] { color:#000 !imp
   html body.dyd-portal .pu-top .pu-brand { min-width:0; flex:0 1 auto; }
   html body.dyd-portal .pu-top .pu-brand span { font-size:.95rem; }
 }
+/* Bez Metro (2026-12-05): plakietki stanów jak w portalu — zaokrąglone, czytelne, jasne tło + ciemny tekst (≥ 4,5:1) */
+html body.dyd-portal main .badge { font-size:.78rem; font-weight:600; padding:.3em .65em; border-radius:999px !important; letter-spacing:0; text-transform:none; }
+html body.dyd-portal main .badge.bg-success, html body.dyd-portal main .badge.text-bg-success { background:#E3F4E8 !important; color:#0F5323 !important; }
+html body.dyd-portal main .badge.bg-warning, html body.dyd-portal main .badge.text-bg-warning { background:#FFF1D6 !important; color:#5C3A00 !important; }
+html body.dyd-portal main .badge.bg-danger, html body.dyd-portal main .badge.text-bg-danger { background:#FDE7E7 !important; color:#8A1C1C !important; }
+html body.dyd-portal main .badge.bg-secondary, html body.dyd-portal main .badge.text-bg-secondary,
+html body.dyd-portal main .badge.bg-light, html body.dyd-portal main .badge.text-bg-light { background:#ECEEF1 !important; color:#374151 !important; }
+html body.dyd-portal main .badge.bg-primary, html body.dyd-portal main .badge.text-bg-primary,
+html body.dyd-portal main .badge.bg-info, html body.dyd-portal main .badge.text-bg-info { background:#EEF3FF !important; color:#173E9B !important; }
+html body.dyd-portal main .badge.bg-dark, html body.dyd-portal main .badge.text-bg-dark { background:#1D1D1A !important; color:#fff !important; }
+/* Grupy przycisków (np. wybór dokumentu w podglądzie protokołu): zawijają się, tekst w jednym wierszu */
+html body.dyd-portal main .btn-group:not(.dropdown) { flex-wrap:wrap; gap:.35rem; }
+html body.dyd-portal main .btn-group:not(.dropdown) > .btn { white-space:nowrap; border-radius:8px !important; margin-left:0 !important; flex:0 0 auto; }
+html body.dyd-portal main .btn-group > .btn.active, html body.dyd-portal main .btn-group > .btn[aria-pressed="true"] { background:#1D1D1A !important; border-color:#1D1D1A !important; color:#fff !important; }

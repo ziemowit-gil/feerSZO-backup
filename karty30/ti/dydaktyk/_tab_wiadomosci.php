@@ -431,17 +431,18 @@ document.addEventListener('DOMContentLoaded', function () {
           <div class="row g-3">
             <!-- ═══ Kolumna 1: adresat (drzewo) ═══ -->
             <div class="col-md-5">
-              <label class="form-label fw-semibold" id="dydMsgRecipLbl">Adresat <span class="text-danger">*</span></label>
+              <label class="form-label fw-semibold" for="dydMsgRecipQ" id="dydMsgRecipLbl">Adresat <span class="text-danger">*</span></label>
               <input type="hidden" id="dydMsgRecip" name="_recip">
-              <div class="border rounded" id="dydMsgRecipTree" role="tree" aria-labelledby="dydMsgRecipLbl"
-                   style="max-height:340px;overflow-y:auto">
+              <div class="dyd-recip-search mb-2"><i class="bi bi-search" aria-hidden="true"></i>
+                <input type="search" class="form-control" id="dydMsgRecipQ" placeholder="Szukaj: imię, nazwisko, grupa" autocomplete="off" aria-describedby="dydMsgRecipHint"></div>
+              <div class="dyd-recip-box" id="dydMsgRecipTree" role="group" aria-labelledby="dydMsgRecipLbl">
                 <?php if (!empty($dyd_msg_accounts)): ?>
                 <details open class="dyd-recip-group">
                   <summary class="fw-semibold px-2 py-1"><i class="bi bi-people me-1" aria-hidden="true"></i>Kursanci</summary>
                   <div class="pb-1">
                     <?php foreach ($dyd_msg_accounts as $a): ?>
-                    <button type="button" class="dydRecipItem btn btn-sm d-block w-100 text-start border-0 rounded-0"
-                            data-value="s_<?= (int)$a['id'] ?>"><?= h($a['name']) ?> — <?= h($a['course_name']) ?></button>
+                    <button type="button" class="dydRecipItem" aria-pressed="false" data-label="<?= h($a['name'] . ' — ' . $a['course_name']) ?>"
+                            data-value="s_<?= (int)$a['id'] ?>"><span class="dyd-ri-n"><?= h($a['name']) ?></span><span class="dyd-ri-s"><?= h($a['course_name']) ?></span></button>
                     <?php endforeach; ?>
                   </div>
                 </details>
@@ -449,25 +450,25 @@ document.addEventListener('DOMContentLoaded', function () {
                 <details open class="dyd-recip-group">
                   <summary class="fw-semibold px-2 py-1"><i class="bi bi-building me-1" aria-hidden="true"></i>Kierownictwo</summary>
                   <div class="pb-1">
-                    <button type="button" class="dydRecipItem btn btn-sm d-block w-100 text-start border-0 rounded-0"
-                            data-value="a_-1"><?= h(TI_KIS_NAME) ?> — Kierownik Instytucji</button>
-                    <button type="button" class="dydRecipItem btn btn-sm d-block w-100 text-start border-0 rounded-0"
-                            data-value="a_0">Administratorzy (wszyscy)</button>
+                    <button type="button" class="dydRecipItem" aria-pressed="false" data-label="<?= h(TI_KIS_NAME) ?> — Kierownik Instytucji"
+                            data-value="a_-1"><span class="dyd-ri-n"><?= h(TI_KIS_NAME) ?></span><span class="dyd-ri-s">Kierownik Instytucji</span></button>
+                    <button type="button" class="dydRecipItem" aria-pressed="false" data-label="Administratorzy (wszyscy)"
+                            data-value="a_0"><span class="dyd-ri-n">Administratorzy</span><span class="dyd-ri-s">wszyscy naraz</span></button>
                     <?php foreach ($dyd_admin_users as $au): ?>
-                    <button type="button" class="dydRecipItem btn btn-sm d-block w-100 text-start border-0 rounded-0"
-                            data-value="a_<?= (int)$au['id'] ?>"><?= h($au['name']) ?></button>
+                    <button type="button" class="dydRecipItem" aria-pressed="false" data-label="<?= h($au['name']) ?>"
+                            data-value="a_<?= (int)$au['id'] ?>"><span class="dyd-ri-n"><?= h($au['name']) ?></span><span class="dyd-ri-s">administrator</span></button>
                     <?php endforeach; ?>
                   </div>
                 </details>
                 <details open class="dyd-recip-group">
                   <summary class="fw-semibold px-2 py-1"><i class="bi bi-life-preserver me-1" aria-hidden="true"></i>Pomoc techniczna</summary>
                   <div class="pb-1">
-                    <button type="button" class="dydRecipItem btn btn-sm d-block w-100 text-start border-0 rounded-0"
-                            data-value="h_1">Helpdesk IT — zgłoś problem</button>
+                    <button type="button" class="dydRecipItem" aria-pressed="false" data-label="Helpdesk IT — zgłoś problem"
+                            data-value="h_1"><span class="dyd-ri-n">Helpdesk IT</span><span class="dyd-ri-s">zgłoś problem techniczny</span></button>
                   </div>
                 </details>
               </div>
-              <div class="small text-body-secondary mt-1" id="dydMsgRecipHint">Wybierz adresata z listy powyżej.</div>
+              <div class="dyd-recip-picked mt-2" id="dydMsgRecipHint" aria-live="polite">Nie wybrano adresata. Kliknij osobę na liście.</div>
             </div>
 
             <!-- ═══ Kolumna 2: temat + treść (WYSIWYG) + załączniki ═══ -->
@@ -507,14 +508,27 @@ document.addEventListener('DOMContentLoaded', function () {
             </div>
           </div>
           <style>
-            #dydMsgRecipTree summary { cursor: pointer; list-style: none; background: var(--bs-tertiary-bg); }
+            .dyd-recip-search { position: relative; }
+            .dyd-recip-search .bi { position: absolute; left: .75rem; top: 50%; transform: translateY(-50%); color: #4B5563; }
+            .dyd-recip-search input { padding-left: 2.25rem; }
+            .dyd-recip-box { border: 1px solid #C9CFD8; border-radius: 10px; max-height: 360px; overflow-y: auto; background: #fff; }
+            #dydMsgRecipTree summary { cursor: pointer; list-style: none; position: sticky; top: 0; z-index: 1; background: #F3F5F8;
+              font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; color: #374151; padding: .45rem .75rem; }
             #dydMsgRecipTree summary::-webkit-details-marker { display: none; }
-            #dydMsgRecipTree summary::before { content: "\25B8"; display: inline-block; width: 1em; transition: transform .1s; }
-            #dydMsgRecipTree details[open] > summary::before { transform: rotate(90deg); }
-            #dydMsgRecipTree .dyd-recip-group + .dyd-recip-group { border-top: 1px solid var(--bs-border-color); }
-            .dydRecipItem { padding-left: 2rem !important; font-size: .875rem; }
-            .dydRecipItem:hover { background: var(--bs-tertiary-bg); }
-            .dydRecipItem.active { background: var(--bs-primary); color: #fff; }
+            #dydMsgRecipTree summary::after { content: "\25BE"; float: right; }
+            #dydMsgRecipTree details:not([open]) > summary::after { content: "\25B8"; }
+            #dydMsgRecipTree .dyd-recip-group + .dyd-recip-group { border-top: 1px solid #E1E5EB; }
+            .dydRecipItem { display: flex; flex-direction: column; width: 100%; text-align: left; border: 0; border-left: 3px solid transparent;
+              background: transparent; padding: .5rem .75rem; color: #1D1D1A; min-height: 2.75rem; }
+            .dydRecipItem + .dydRecipItem { border-top: 1px solid #F0F2F5; }
+            .dyd-ri-n { font-weight: 600; }
+            .dyd-ri-s { font-size: .82rem; color: #4B5563; }
+            .dydRecipItem:hover { background: #F5F8FF; }
+            .dydRecipItem.active, .dydRecipItem[aria-pressed="true"] { background: #EEF3FF; border-left-color: #0B4FD9; }
+            .dydRecipItem[aria-pressed="true"] .dyd-ri-n::after { content: " \2713"; color: #0B4FD9; }
+            .dyd-recip-picked { font-size: .9rem; color: #4B5563; }
+            .dyd-recip-picked.is-set { color: #1D1D1A; font-weight: 600; }
+            .dyd-recip-empty { padding: .75rem; color: #4B5563; font-size: .9rem; }
           </style>
         </div>
         <div class="modal-footer">
@@ -548,15 +562,26 @@ document.addEventListener('DOMContentLoaded', function () {
 
   // Drzewo adresatów: klik na pozycję ustawia ukryte pole + podświetla wybór
   function selectRecip(btn) {
-    items.forEach(function (b) { b.classList.remove('active'); });
-    btn.classList.add('active');
+    items.forEach(function (b) { b.classList.remove('active'); b.setAttribute('aria-pressed', 'false'); });
+    btn.classList.add('active'); btn.setAttribute('aria-pressed', 'true');
     sel.value = btn.dataset.value;
-    if (hint) { hint.textContent = 'Wybrano: ' + btn.textContent.trim(); hint.classList.remove('text-danger'); }
+    if (hint) { hint.textContent = 'Adresat: ' + (btn.dataset.label || btn.textContent.trim()); hint.classList.remove('text-danger'); hint.classList.add('is-set'); }
     applyRecip();
   }
   items.forEach(function (btn) {
     btn.addEventListener('click', function () { selectRecip(btn); });
   });
+  // Wyszukiwarka adresatów: filtruje listę, chowa puste grupy
+  var rq = document.getElementById('dydMsgRecipQ'), box = document.getElementById('dydMsgRecipTree');
+  if (rq && box) {
+    var empty = document.createElement('p'); empty.className = 'dyd-recip-empty d-none'; empty.textContent = 'Nikt nie pasuje do wyszukiwania.'; box.appendChild(empty);
+    rq.addEventListener('input', function () {
+      var q = rq.value.trim().toLowerCase(), n = 0;
+      items.forEach(function (b) { var ok = !q || (b.dataset.label || b.textContent).toLowerCase().indexOf(q) !== -1; b.hidden = !ok; if (ok) n++; });
+      box.querySelectorAll('.dyd-recip-group').forEach(function (g) { var any = g.querySelector('.dydRecipItem:not([hidden])'); g.hidden = !any; if (q && any) g.open = true; });
+      empty.classList.toggle('d-none', n > 0);
+    });
+  }
   applyRecip();
 
   // Przycisk "Nowa" w sekcji Kierownictwo/Kursanci — pre-select w drzewie
