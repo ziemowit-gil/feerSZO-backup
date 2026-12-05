@@ -201,6 +201,18 @@ function dyd_topbar_enrich(array $tb, bool $with_nav = true): array {
                 ['Konsultacje', 'choose_mode.php?mode=konsultacje', dyd_mode() === 'konsultacje'],
             ]];
         }
+        // Wygląd panelu (modules/ti_dyd_menu): klasyczny z górnym paskiem, z menu bocznym albo nowy — jak portal kursanta.
+        // Adres bieżącej strony z ?menu=…; wybór zapamiętywany per osoba (dyd_pref dyd_menu_layout).
+        if (function_exists('dydMenuLayout') && str_contains((string)($GLOBALS['KP_BODY_CLASS'] ?? ''), 'ti-skin')) {
+            $_lay = dydMenuLayout((int)$s['user_id']);
+            $_q = array_diff_key($_GET, ['menu' => 1]);
+            $_mk = fn(string $v) => '?' . http_build_query($_q + ['menu' => $v]);
+            $switches[] = ['title' => 'Wygląd panelu', 'options' => [
+                ['Nowy widok (jak portal kursanta)', $_mk('portal'), $_lay === 'portal'],
+                ['Klasyczny, menu u góry', $_mk('top'), $_lay === 'top'],
+                ['Klasyczny, menu z boku', $_mk('side'), $_lay === 'side'],
+            ]];
+        }
         $tb['user_menu'] = [
             'switches' => $switches,
             'name'  => (string)($tb['user'] ?? ($s['name'] ?? '')),
