@@ -128,7 +128,6 @@ function dydMenuSections(): array
         ]];
     } else {
         $start = [
-            ...(dydPortalOn() ? [$it('', 'Start — na skróty', 'start.php', 'grid-3x3-gap')] : []),
             $it('pulpit',          'Pulpit',            $gt('pulpit'),          'house'),
             $it('dostepnosc',      'Moja dostępność',   $gt('dostepnosc'),      'calendar-check', $nAvail),
             $it('',                'Moje protokoły',    'protokoly_moje.php',   'clipboard-check', $nProt, 'warning'),
@@ -153,6 +152,19 @@ function dydMenuSections(): array
         $start[] = $it('', 'Usługi IT', itPortalPublicUrl(), 'life-preserver', 0, 'secondary', true);
         $start[] = $it('', 'Powiadomienia',   '#', 'bell',     0, 'secondary', false, 'window.dydShowFlashPref && window.dydShowFlashPref()');
         $start[] = $it('', 'Tour powitalny',  '#', 'signpost', 0, 'secondary', false, 'window.dydStartTour && window.dydStartTour()');
+        // Widok „portal”: na górze własne wersje najczęstszych rzeczy prowadzącego (strony w stylu Portalu beneficjenta),
+        // pod nimi wszystkie ekrany panelu 1:1 w tych samych grupach co w menu bocznym
+        if (dydPortalOn()) {
+            $sec[] = ['key' => 'codzien', 'label' => 'Na co dzień', 'flat' => true, 'items' => [
+                $it('', 'Start', 'start.php', 'house'),
+                $it('', 'Moje zajęcia i plan', 'zajecia.php', 'calendar-week'),
+                $it('', 'Lista obecności', 'obecnosc.php', 'person-check'),
+                $it('', 'Oceny i zadania', 'oceny.php', 'award'),
+                $it('', 'Materiały', 'materialy.php', 'folder2-open'),
+                $it('', 'Komunikaty do grupy', 'komunikaty.php', 'megaphone'),
+                $it('wiadomosci', 'Wiadomości', $gt('wiadomosci'), 'chat-dots', $nMsg, 'danger'),
+            ]];
+        }
         $sec[] = ['key' => 'start', 'label' => 'Mój panel', 'items' => $start];
 
         // Kurs: zakładki bieżącej grupy z licznikami (index.php: $_sb_ctabs), poza index.php — same wejścia

@@ -258,13 +258,9 @@ a.kp-dash-card:focus-visible { outline:3px solid rgba(var(--bs-primary-rgb),.55)
 <?php if ($KP_SIDE_MENU !== ''): $_dsm = dirname(__DIR__) . '/assets/dyd_side_menu.css'; ?>
 <link rel="stylesheet" href="<?= h(APP_URL) ?>/karty30/ti/assets/dyd_side_menu.css?v=<?= is_file($_dsm) ? (int)filemtime($_dsm) : 1 ?>">
 <?php endif; ?>
-<?php if (str_contains((string)$KP_BODY_CLASS, 'dyd-portal')): $_dpc = dirname(__DIR__) . '/assets/dyd_portal.css'; ?>
-<?php /* Panel dydaktyka w widoku „portal” (modules/ti_dyd_menu, ?menu=portal): wygląd Portalu beneficjenta zamiast Metro — OSTATNI arkusz */ ?>
-<style>
-@font-face { font-family:"Montserrat"; font-style:normal; font-weight:400 500; font-display:swap; src:url("<?= h(APP_URL) ?>/assets/fonts/Montserrat-Regular.ttf") format("truetype"); }
-@font-face { font-family:"Montserrat"; font-style:normal; font-weight:600 800; font-display:swap; src:url("<?= h(APP_URL) ?>/assets/fonts/Montserrat-Bold.ttf") format("truetype"); }
-</style>
-<link rel="stylesheet" href="<?= h(APP_URL) ?>/karty30/ti/assets/dyd_portal.css?v=<?= is_file($_dpc) ? (int)filemtime($_dpc) : 1 ?>">
+<?php if (str_contains((string)$KP_BODY_CLASS, 'dyd-portal')): require_once dirname(__DIR__) . '/dydaktyk/_portal_frame.php'; ?>
+<?php /* Panel dydaktyka w widoku „portal” (modules/ti_dyd_menu, ?menu=portal): ramka i arkusz Portalu beneficjenta (includes/portal_ui.php) + dyd_portal.css dla treści — zamiast Metro, OSTATNIE */ ?>
+<?= dyd_pf_head_css() ?>
 <?php elseif (preg_match('/(^|\s)(dyd-usos|ext-mod)(\s|$)/', (string)$KP_BODY_CLASS)): $_dmc = dirname(__DIR__) . '/assets/ti_metro_dyd.css'; $KP_BODY_CLASS = trim($KP_BODY_CLASS . ' ti-metro'); ?>
 <?php /* Panel dydaktyka i Materiały zewnętrzne w szacie Metro — OSTATNI arkusz (po ti_skin.css i dyd_side_menu.css); klasa body.ti-metro */ ?>
 <link rel="stylesheet" href="<?= h(APP_URL) ?>/karty30/ti/assets/ti_metro_dyd.css?v=<?= is_file($_dmc) ? (int)filemtime($_dmc) : 1 ?>">
@@ -318,7 +314,7 @@ if (function_exists('dyd_current') && dyd_current()) {
   document.documentElement.classList.forEach(function (k) { document.body && document.body.classList.add(k); });
 </script>
 <a class="skip-link btn btn-primary btn-sm" href="#main">Przejdź do treści</a>
-<?php if ($KP_SIDE_MENU !== ''): ?><a class="skip-link btn btn-primary btn-sm" href="#dydSide">Przejdź do menu panelu</a><?php endif; ?>
+<?php if ($KP_SIDE_MENU !== '' && !(function_exists('dydPortalOn') && dydPortalOn())): ?><a class="skip-link btn btn-primary btn-sm" href="#dydSide">Przejdź do menu panelu</a><?php endif; ?>
 
 <?php $KP_IMP = function_exists('student_impersonator') ? student_impersonator() : null; if ($KP_IMP): ?>
 <div class="alert alert-warning border-0 rounded-0 mb-0 py-2" role="alert">
@@ -349,7 +345,7 @@ if ($KP_TOPBAR && empty($KP_TOPBAR['no_enrich']) && function_exists('dyd_current
     }
 }
 ?>
-<?php if ($KP_TOPBAR): ?>
+<?php if ($KP_TOPBAR && function_exists('dydPortalOn') && dydPortalOn()): dyd_pf_header($KP_TOPBAR); elseif ($KP_TOPBAR): ?>
 <header>
   <nav class="navbar bg-body-tertiary border-bottom" aria-label="Pasek użytkownika">
     <?php /* flex-wrap: przy wielu elementach po prawej (np. przełącznik grup +
@@ -358,11 +354,7 @@ if ($KP_TOPBAR && empty($KP_TOPBAR['no_enrich']) && function_exists('dyd_current
     <div class="container-fluid flex-wrap gap-2">
       <span class="navbar-brand kp-brand d-flex align-items-center gap-2 mb-0 fw-bold">
         <i class="bi bi-<?= h($KP_TOPBAR['icon'] ?? 'pc-display') ?>" aria-hidden="true"></i>
-        <?php if (str_contains((string)$KP_BODY_CLASS, 'dyd-portal')): ?>
-        <span class="dyd-pt-brand"><?= h(function_exists('org_setting') && org_setting('org_name') ? org_setting('org_name') : $KP_ORG) ?><small>Panel prowadzącego</small></span>
-        <?php else: ?>
         <span><?= h($KP_TOPBAR['brand'] ?? $KP_ORG) ?></span>
-        <?php endif; ?>
       </span>
       <?php if (!empty($KP_TOPBAR['nav'])): ?><?= $KP_TOPBAR['nav'] ?><?php endif; ?>
       <div class="d-flex align-items-center flex-wrap gap-2 gap-lg-3 ms-auto">
@@ -433,7 +425,7 @@ if ($KP_TOPBAR && empty($KP_TOPBAR['no_enrich']) && function_exists('dyd_current
 </header>
 <?php else: ?>
 <?php endif; ?>
-<?php if ($KP_SIDE_MENU !== ''): ?>
+<?php if ($KP_SIDE_MENU !== '' && !(function_exists('dydPortalOn') && dydPortalOn())): ?>
 <button type="button" class="dyd-side-toggle" id="dydSideToggle" aria-controls="dydSide" aria-expanded="false"><i class="bi bi-list" aria-hidden="true"></i>Menu</button>
 <div class="dyd-side-overlay" id="dydSideOverlay" aria-hidden="true"></div>
 <?php endif; ?>
