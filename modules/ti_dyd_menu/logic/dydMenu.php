@@ -43,7 +43,7 @@ function dydMenuLayout(int $uid = 0): string
     $v = '';
     if ($uid && function_exists('dyd_pref')) { try { $v = (string)dyd_pref($uid, 'dyd_menu_layout'); } catch (\Throwable $e) {} }
     if (!in_array($v, DYD_MENU_LAYOUTS, true)) { try { $v = (string)(db_one("SELECT value FROM settings WHERE key_='dyd_menu_layout'")['value'] ?? ''); } catch (\Throwable $e) {} }
-    return $memo[$uid] = (in_array($v, DYD_MENU_LAYOUTS, true) ? $v : 'top');
+    return $memo[$uid] = (in_array($v, DYD_MENU_LAYOUTS, true) ? $v : 'portal');   // 2026-12-05: widok „portal” domyślny; ustawienie settings.dyd_menu_layout i wybór osoby mają pierwszeństwo
 }
 
 /** Wołane z _layout_head.php: włącza menu dla zalogowanego w panelu dydaktyka w skórce ti-skin. Zwraca klasę dla <body>. */
