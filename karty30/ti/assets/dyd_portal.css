@@ -182,3 +182,22 @@ body.dyd-portal .lek-views>.btn{border-radius:0!important;margin-left:-1px}
 body.dyd-portal .lek-views>.btn:nth-child(2){border-radius:.5rem 0 0 .5rem!important;margin-left:0}
 body.dyd-portal .lek-views>.btn:last-child{border-radius:0 .5rem .5rem 0!important}
 body.dyd-portal .lek-views>.btn-check:checked+.btn{background:#1D1D1A!important;border-color:#1D1D1A!important;color:#fff!important}
+/* Kafle pulpitu w stylu portalu: białe karty, kolor tylko w ikonie i liczbie, opisy wyśrodkowane (2026-12-05) */
+body.dyd-portal .dyd-tiles,body.dyd-portal .dyd-bigtiles{gap:.75rem!important}
+body.dyd-portal .dyd-bt,body.dyd-portal .dyd-tile{background:#fff!important;color:#1D1D1A!important;border:1px solid #D9DEE7;border-radius:12px!important;
+  align-items:center!important;justify-content:center!important;text-align:center!important;gap:.45rem;padding:1rem .75rem!important;min-height:120px;filter:none!important;transition:border-color .12s,background .12s}
+body.dyd-portal .dyd-bt:hover,body.dyd-portal .dyd-tile:hover{border-color:#0B4FD9;background:#FAFBFF!important;color:#1D1D1A!important;outline:0}
+body.dyd-portal .dyd-bt:focus-visible,body.dyd-portal .dyd-tile:focus-visible{outline:3px solid #0B4FD9!important;outline-offset:2px;color:#1D1D1A!important}
+body.dyd-portal .dyd-bt .bi,body.dyd-portal .dyd-tile-ic{display:inline-flex;align-items:center;justify-content:center;width:3rem;height:3rem;border-radius:50%;
+  font-size:1.45rem!important;color:var(--k)!important;background:color-mix(in srgb,var(--k) 11%,#fff)}
+body.dyd-portal .dyd-bt span{margin-top:0!important;font-size:.95rem;font-weight:600;color:#1D1D1A}
+body.dyd-portal .dyd-bt small{margin-top:.15rem!important;color:#4B5563;opacity:1!important}
+body.dyd-portal .dyd-tile-n{margin-top:0!important;font-size:2.2rem!important;font-weight:700!important;color:var(--k)}
+body.dyd-portal .dyd-tile-l{margin-top:0!important;font-weight:600;color:#1D1D1A}
+body.dyd-portal .dyd-tile-s{color:#4B5563;opacity:1!important}
+body.dyd-portal .dyd-bt-h{letter-spacing:0;text-transform:none;font-size:1.05rem;font-weight:700;color:#1D1D1A}
+body.dyd-portal .btn{text-align:center;justify-content:center}
+@media (prefers-reduced-motion:reduce){body.dyd-portal .dyd-bt,body.dyd-portal .dyd-tile{transition:none}}
+/* Pulpit: kolumny „Dziś” i „Do zrobienia” jedna pod drugą na całą szerokość (treść obok menu jest za wąska na dwie) */
+body.dyd-portal .dyd-pulpit-cols>[class*="col-"]{flex:0 0 100%;max-width:100%}
+body.dyd-portal .dyd-pulpit-cols .card{border:1px solid #D9DEE7;border-radius:12px;box-shadow:none}
