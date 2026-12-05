@@ -84,20 +84,23 @@ function portal_page_start(string $title, ?array $contact = null): void {
                 ['kursant.php?w=uslugi', 'Moje usługi', 'bi-globe2']];
             // Rozliczenia — gdy choć jeden kursant ma je widoczne (kierownik może je ukryć w Ewidencji; małoletnim płatności prowadzi opiekun)
             require_once __DIR__ . '/_ti.php';
-            foreach (crm_portal_student_accounts((int)$contact['id']) as $_a) {
+            $_stAcc = crm_portal_student_accounts((int)$contact['id']);
+            foreach ($_stAcc as $_a) {
                 try { if (portal_ti_billing_state($contact, (int)$_a['client_id']) === 'ok') { $nav['Mój kurs'][] = ['kursant.php?w=rozliczenia', 'Rozliczenia i płatności', 'bi-wallet2']; break; } } catch (\Throwable $e) {}
             }
             // Zakładki starego panelu kursanta bez własnej wersji w portalu, osadzone w ramce portalu (uczestnik/panel.php)
-            $nav['Mój kurs'][] = ['panel.php?tab=egzaminy', 'Testy i egzaminy', 'bi-card-checklist'];
+            // Tylko zakładki, które panel kursanta otworzy (konto w trybie uproszczonym ma ich mniej — reszta szła na Lekcje)
+            if (portal_ti_panel_tab_any($_stAcc, 'egzaminy')) $nav['Mój kurs'][] = ['panel.php?tab=egzaminy', 'Testy i egzaminy', 'bi-card-checklist'];
             // Mój dysk: chmura ownCloud dla kursantów (aktywacja konta w zakładce) — tylko gdy administrator ją skonfigurował
             try {
                 require_once dirname(__DIR__) . '/includes/owncloud.php';
-                if (owncloud_enabled() && owncloud_admin_configured()) $nav['Mój kurs'][] = ['panel.php?tab=dysk', 'Mój dysk w chmurze', 'bi-cloud'];
+                if (owncloud_enabled() && owncloud_admin_configured() && portal_ti_panel_tab_any($_stAcc, 'dysk')) $nav['Mój kurs'][] = ['panel.php?tab=dysk', 'Mój dysk w chmurze', 'bi-cloud'];
             } catch (\Throwable $e) {}
             // Konto kursanta: sprawy instytucji szkoleniowej zebrane pod kursem, zamiast rozrzucenia po „Ty” i „Więcej” (2026-12-04, „uporządkuj menu”)
             $nav['Konto kursanta'] = [['upowaznieni.php', 'Upoważnione osoby', 'bi-person-check']];
             $_panelMore = [['panel.php?tab=ustawienia', 'Ustawienia konta kursanta', 'bi-gear'],
                 ['panel.php?tab=regulaminy', 'Regulaminy', 'bi-file-earmark-text'], ['panel.php?tab=problem', 'Zgłoś problem', 'bi-life-preserver']];
+            $_panelMore = array_values(array_filter($_panelMore, fn($_pm) => portal_ti_panel_tab_any($_stAcc, substr($_pm[0], strlen('panel.php?tab=')))));
         }
         foreach ($groups as $g => $keys) foreach ($keys as $k) {
             if (!isset(CRM_PORTAL_SECTIONS[$k]) || !crm_portal_section_on($k)) continue;

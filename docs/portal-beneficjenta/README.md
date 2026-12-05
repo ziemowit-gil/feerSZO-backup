@@ -71,7 +71,7 @@ Saldo, kwota wpłacona i suma należności. Przyciski „Zapłać online” i �
 
 ### Testy i egzaminy
 
-Otwiera zakładkę starego panelu kursanta w ramce portalu (`panel.php?tab=egzaminy`). Nie ma zrzutu, patrz uwaga 1.
+Otwiera zakładkę starego panelu kursanta w ramce portalu (`panel.php?tab=egzaminy`). Tylko przy pełnym panelu kursanta, patrz uwaga 1.
 
 ## Konto kursanta
 
@@ -83,7 +83,7 @@ Lista osób, które mogą zaglądać do konta kursanta: lekcje, frekwencja, rozl
 
 ### Ustawienia konta kursanta, Regulaminy, Zgłoś problem
 
-To zakładki starego panelu kursanta w ramce portalu (`panel.php?tab=ustawienia|regulaminy|problem`). Służą do zmiany hasła i zabezpieczeń logowania, akceptacji regulaminów i zgłoszenia problemu. Nie ma zrzutów, patrz uwaga 1.
+To zakładki starego panelu kursanta w ramce portalu (`panel.php?tab=ustawienia|regulaminy|problem`). Służą do zmiany hasła i zabezpieczeń logowania, akceptacji regulaminów i zgłoszenia problemu. Przy panelu uproszczonym zostają tylko Regulaminy, patrz uwaga 1.
 
 ## Ty
 
@@ -156,5 +156,5 @@ Otwarte zapisy i formularze na wydarzenia i zajęcia.
 
 ## Uwagi
 
-1. **Testy i egzaminy, Ustawienia konta kursanta, Regulaminy, Zgłoś problem.** Konta kursantów domyślnie mają uproszczony panel (`student_simple_mode`: tryb 1, gdy konto ani grupa nie mają innego). Uproszczony panel nie wpuszcza na te zakładki i odsyła na Lekcje. Menu portalu mimo to je pokazuje. Konto testowe ma uproszczony panel, więc zamiast tych zakładek pokazywało Lekcje i zrzutów nie ma. Do decyzji: ukryć te pozycje w menu dla kont w trybie uproszczonym albo wpuszczać na nie z portalu.
-2. Przy pierwszym wejściu do tych zakładek portal prosi o potwierdzenie logowania do konta kursanta, jeśli konto nie ma ustawionych zabezpieczeń logowania albo e-mail w kartotece nie zgadza się z e-mailem w portalu.
+1. **Tryb uproszczony panelu kursanta.** Konto ma tryb uproszczony, gdy ustawiono go na koncie albo gdy wszystkie grupy kursanta są uproszczone (SzK). Taki panel otwiera tylko Lekcje i Regulaminy. Od 5.12.2026 portal pokazuje mu w menu tylko Regulaminy, bez Testów i egzaminów, Ustawień konta kursanta i Zgłoś problem. Wejście w taką zakładkę z adresu prowadzi do „Mój kurs”. Konto testowe ma tryb uproszczony, dlatego tych zakładek nie ma na zrzutach.
+2. Przy pierwszym wejściu do zakładek panelu kursanta portal prosi o potwierdzenie logowania do konta kursanta, jeśli konto nie ma ustawionych zabezpieczeń logowania albo e-mail w kartotece nie zgadza się z e-mailem w portalu.

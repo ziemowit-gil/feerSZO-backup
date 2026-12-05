@@ -40,6 +40,22 @@ function portal_ti_billing_state(array $contact, int $client_id): string {
     return 'minor';
 }
 
+/**
+ * Czy panel kursanta otworzy zakładkę $tab dla konta $accountId. Konto w trybie uproszczonym (student_simple_mode > 0,
+ * domyślny) ma tylko część zakładek, pozostałe panel zamienia na Lekcje — portal takich pozycji nie pokazuje.
+ */
+function portal_ti_panel_tab_ok(int $accountId, string $tab): bool {
+    require_once dirname(__DIR__) . '/karty30/ti/kursant/auth.php';
+    if (student_simple_mode($accountId) === 0) return true;
+    return in_array($tab, student_simple_allowed($accountId, 'tabs'), true);
+}
+
+/** Czy choć jedno konto kursanta z listy otworzy zakładkę panelu. */
+function portal_ti_panel_tab_any(array $accounts, string $tab): bool {
+    foreach ($accounts as $a) if (portal_ti_panel_tab_ok((int)$a['id'], $tab)) return true;
+    return false;
+}
+
 /** Lekcja kursu, na który kursant jest aktywnie zapisany (albo null). */
 function portal_ti_own_session(int $client_id, int $session_id): ?array {
     return db_one("SELECT s.id, s.status, s.lesson_date, s.time_from, c.name AS course_name FROM k30_ti_sessions s

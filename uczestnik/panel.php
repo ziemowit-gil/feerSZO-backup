@@ -31,6 +31,12 @@ $byId = array_column($accounts, null, 'id');
 $aid = (int)($_GET['a'] ?? ($_SESSION['portal']['panel_acc'] ?? 0));
 $acc = $byId[$aid] ?? $accounts[0];
 $_SESSION['portal']['panel_acc'] = (int)$acc['id'];
+// Zakładka, której panel kursanta nie otworzy temu kontu (tryb uproszczony) → Mój kurs, zamiast Lekcji pod cudzym tytułem
+require_once __DIR__ . '/_ti.php';
+if (!portal_ti_panel_tab_ok((int)$acc['id'], $tab)) {
+    foreach ($accounts as $_o) if (portal_ti_panel_tab_ok((int)$_o['id'], $tab)) { header('Location: panel.php?tab=' . rawurlencode($tab) . '&a=' . (int)$_o['id']); exit; }
+    header('Location: kursant.php'); exit;
+}
 $title = PORTAL_PANEL_TABS[$tab];
 
 // Podgląd pracownika: bez logowania do panelu kursanta

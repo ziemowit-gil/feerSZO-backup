@@ -136,7 +136,9 @@ function student_require(): array {
         } catch (\Throwable $e) { error_log('regulaminy — bramka: ' . $e->getMessage()); }
     }
     // „Kursant uproszczony” widzi tylko terminy zajęć — każda inna strona panelu wraca do Moich lekcji
-    if (student_is_simple((int)$s['id']) && !in_array(basename((string)($_SERVER['SCRIPT_NAME'] ?? '')), student_simple_allowed((int)$s['id'], 'pages'), true)) {
+    // W ramce Portalu beneficjenta (uczestnik/panel.php, KUR_EMBED) skryptem jest panel.php — to index.php panelu, zakładki filtruje on sam
+    $_page = defined('KUR_EMBED') ? 'index.php' : basename((string)($_SERVER['SCRIPT_NAME'] ?? ''));
+    if (student_is_simple((int)$s['id']) && !in_array($_page, student_simple_allowed((int)$s['id'], 'pages'), true)) {
         header('Location: ' . tiPanelUrl('kursant') . 'index.php?tab=' . student_simple_home((int)$s['id']));
         exit;
     }
