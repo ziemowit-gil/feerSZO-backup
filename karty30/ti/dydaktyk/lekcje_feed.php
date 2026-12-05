@@ -31,7 +31,7 @@ $start = trim($_GET['start'] ?? '');
 $end   = trim($_GET['end']   ?? '');
 
 $course_names = [];
-if (count($course_ids) > 1) {
+if (true) {
     $ph = implode(',', array_fill(0, count($course_ids), '?'));
     foreach (db_all("SELECT id, name FROM k30_ti_courses WHERE id IN ($ph)", $course_ids) as $c) {
         $course_names[(int)$c['id']] = (string)$c['name'];
@@ -56,7 +56,9 @@ foreach ($course_ids as $cid) {
             'backgroundColor' => $st['bg'],
             'borderColor'     => $st['color'],
             'textColor'       => $st['color'],
-            'extendedProps'   => ['courseId' => $cid],
+            'extendedProps'   => ['courseId' => $cid, 'time' => $s['time_from'] ? substr((string)$s['time_from'], 0, 5) . '–' . substr((string)$s['time_to'], 0, 5) : '',
+                                  'statusLabel' => (string)$st['label'], 'statusColor' => (string)$st['color'], 'courseName' => $course_names[$cid] ?? '',
+                                  'topic' => trim((string)($s['topic'] ?? ''))],
         ];
     }
 }

@@ -30,8 +30,11 @@ function dydGroupPickerState(array $c): array
  * @param array $mineSet   [course_id => true] własne grupy kierownika (puste = bez przełącznika Moje/Wszystkie)
  * @param bool  $staff     kierownik / zastępca / admin — pokazuje kolumnę prowadzącego
  */
-function dydGroupPickerRender(array $courses, array $archived, array $mineSet, bool $staff, int $cur, string $tab): string
+function dydGroupPickerRender(array $courses, array $archived, array $mineSet, bool $staff, int $cur, string $tab, ?string $hrefBase = null): string
 {
+    $hrefOf = fn(int $id): string => $hrefBase !== null
+        ? $hrefBase . (str_contains($hrefBase, '?') ? '&' : '?') . 'course=' . $id
+        : 'index.php?course=' . $id . '&tab=' . $tab;
     $rows = [];
     $seen = [];
     foreach (array_merge($courses, $archived) as $c) {
@@ -61,7 +64,7 @@ function dydGroupPickerRender(array $courses, array $archived, array $mineSet, b
 <div class="dyd-cs">
   <?php $_cs_lbl = 'Grupa: ' . ($curRow ? $curRow['name'] : 'nie wybrano') . ' — zmień grupę'; ?>
   <button type="button" class="dyd-cs-btn dyd-cs-icon" aria-haspopup="dialog" aria-controls="dydGp" aria-expanded="false" title="<?= h($_cs_lbl) ?>">
-    <i class="bi bi-collection" aria-hidden="true"></i><i class="bi bi-chevron-down dyd-cs-chev" aria-hidden="true"></i>
+    <i class="bi bi-collection" aria-hidden="true"></i><span class="dyd-cs-name" style="display:none" aria-hidden="true"><?= h($curRow ? $curRow['name'] : 'Wybierz grupę') ?></span><i class="bi bi-chevron-down dyd-cs-chev" aria-hidden="true"></i>
     <span class="visually-hidden"><?= h($_cs_lbl) ?></span>
   </button>
   <dialog id="dydGp" class="dgp" aria-labelledby="dydGpTitle">
@@ -96,7 +99,7 @@ function dydGroupPickerRender(array $courses, array $archived, array $mineSet, b
           $who  = $staff ? ($r['mine'] && $split ? 'ja' : ($r['who'] !== '' ? $r['who'] : '—')) : ($r['co'] ? 'współprowadzę' : '');
           $srch = mb_strtolower($r['name'] . ' ' . $r['who']); ?>
       <li data-st="<?= $r['st'] ?>" data-mine="<?= $r['mine'] ? 1 : 0 ?>" data-search="<?= h($srch) ?>">
-        <a class="dgp-item<?= $act ? ' is-cur' : '' ?><?= $r['st'] !== 'active' ? ' is-off' : '' ?>" href="index.php?course=<?= $r['id'] ?>&amp;tab=<?= h($tab) ?>"<?= $act ? ' aria-current="page"' : '' ?>>
+        <a class="dgp-item<?= $act ? ' is-cur' : '' ?><?= $r['st'] !== 'active' ? ' is-off' : '' ?>" href="<?= h($hrefOf((int)$r['id'])) ?>"<?= $act ? ' aria-current="page"' : '' ?>>
           <i class="bi bi-<?= $act ? 'check2' : ($r['label'] === 'zamknięta' ? 'lock' : $stIcons[$r['st']]) ?> dgp-ico" aria-hidden="true"></i>
           <span class="dgp-name"><?= h($r['name']) ?><?= $act ? '<span class="visually-hidden"> (bieżąca grupa)</span>' : '' ?></span>
           <?php if ($who !== ''): ?><span class="dgp-who"><?= h($who) ?></span><?php endif; ?>

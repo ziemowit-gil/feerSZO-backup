@@ -10,21 +10,28 @@
 <style>
   .wiz-step { display:none; }
   .wiz-step.active { display:block; }
-  .wiz-sess-card {
-    border:2px solid var(--bs-border-color); border-radius:.6rem;
-    padding:.75rem 1rem; cursor:pointer; transition:border-color .12s,background .12s;
-    margin-bottom:.5rem;
-  }
-  .wiz-sess-card:hover { border-color:#2563eb; background:rgba(37,99,235,.05); }
-  .wiz-sess-card.selected { border-color:#2563eb; background:rgba(37,99,235,.08); }
-  .wiz-att-row {
-    display:flex; align-items:center; gap:.75rem;
-    padding:.5rem .25rem; border-bottom:1px solid var(--bs-border-color);
-  }
-  .wiz-att-row:last-child { border-bottom:none; }
-  .wiz-att-cb { width:1.3rem; height:1.3rem; cursor:pointer; flex-shrink:0; }
-  .wiz-att-cb:checked { accent-color:#16a34a; }
-  .wiz-att-row-present { background:rgba(22,163,74,.08); border-radius:.3rem; }
+  #dydWizardModal .modal-content { border:0; border-radius:14px; }
+  #dydWizardModal .modal-header { border-bottom:1px solid #E5E7EB; padding:1rem 1.25rem; }
+  #dydWizardModal .modal-title { font-weight:700; font-size:1.15rem; color:#1D1D1A; }
+  #dydWizardModal .modal-body { padding:1.25rem; }
+  #dydWizardModal .modal-footer { border-top:1px solid #E5E7EB; padding:.75rem 1.25rem; gap:.5rem; }
+  #dydWizardModal .btn { display:inline-flex; align-items:center; justify-content:center; gap:.35rem; }
+  .wiz-when { display:inline-flex; align-items:center; gap:.4rem; background:#EEF4FF; color:#0B3FA8; border-radius:999px; padding:.2rem .7rem; font-size:.85rem; font-weight:600; margin-top:.35rem; }
+  .wiz-when:empty { display:none; }
+  .wiz-box { background:#F8FAFC; border-radius:12px; padding:1rem; height:100%; }
+  .wiz-box-h { display:flex; align-items:center; justify-content:space-between; gap:.5rem; margin-bottom:.5rem; }
+  .wiz-box-h h3 { font-size:1rem; font-weight:700; margin:0; color:#1D1D1A; }
+  .wiz-cnt { font-weight:700; color:#166534; }
+  .wiz-sess-card { border:2px solid #E5E7EB; border-radius:12px; padding:.75rem 1rem; cursor:pointer; margin-bottom:.5rem; background:#fff; }
+  .wiz-sess-card:hover, .wiz-sess-card.selected { border-color:#1E6DFF; background:#EEF4FF; }
+  #wiz_att_list { display:flex; flex-direction:column; gap:.4rem; max-height:46vh; overflow:auto; }
+  .wiz-att-row { display:flex; align-items:center; gap:.65rem; padding:.55rem .75rem; border-radius:10px; background:#fff; border:1px solid #E5E7EB; }
+  .wiz-att-row label { cursor:pointer; flex-grow:1; margin:0; font-weight:500; }
+  .wiz-att-cb { width:1.3rem; height:1.3rem; cursor:pointer; flex-shrink:0; margin:0; }
+  .wiz-att-row-present { border-color:#86C9A0; background:#F0FAF3; }
+  .wiz-att-st { font-size:.8rem; font-weight:600; display:inline-flex; align-items:center; gap:.35rem; color:#8A1C1C; }
+  .wiz-att-st::before { content:""; width:.55rem; height:.55rem; border-radius:50%; background:currentColor; }
+  .wiz-att-row-present .wiz-att-st { color:#166534; }
 </style>
 
 <div class="modal fade" id="dydWizardModal" tabindex="-1" aria-labelledby="dydWizardTitle" aria-hidden="true" data-bs-backdrop="static">
@@ -38,10 +45,8 @@
 
         <div class="modal-header pb-2">
           <div class="flex-grow-1">
-            <h5 class="modal-title mb-0" id="dydWizardTitle">
-              <i class="bi bi-magic me-2 text-primary" aria-hidden="true"></i>Uzupełnij zajęcia
-            </h5>
-            <div class="text-body-secondary small mt-1" id="wiz_sess_label"></div>
+            <h2 class="modal-title mb-0" id="dydWizardTitle">Uzupełnij zajęcia</h2>
+            <div class="wiz-when" id="wiz_sess_label"></div>
           </div>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zamknij"></button>
         </div>
@@ -84,46 +89,45 @@
             </button>
             <?php endif; ?>
 
-            <div class="d-flex justify-content-between align-items-center mb-1">
-              <span class="fw-semibold small">
-                <i class="bi bi-people me-1 text-primary"></i>Obecność —
-                <span id="wiz_cnt">0</span>/<span id="wiz_tot">0</span> obecnych
-              </span>
-              <div class="d-flex gap-2">
-                <button type="button" class="btn btn-outline-success btn-sm py-0" onclick="wizAllPresent()">
-                  <i class="bi bi-check-all me-1"></i>Wszyscy
-                </button>
-                <button type="button" class="btn btn-outline-secondary btn-sm py-0" onclick="wizNone()">
-                  <i class="bi bi-square me-1"></i>Wyczyść
-                </button>
+            <div class="row g-3">
+              <div class="col-md-6">
+                <section class="wiz-box" aria-labelledby="wiz_att_h">
+                  <div class="wiz-box-h">
+                    <h3 id="wiz_att_h">Obecność</h3>
+                    <span class="small"><span class="wiz-cnt"><span id="wiz_cnt">0</span>/<span id="wiz_tot">0</span></span> obecnych</span>
+                  </div>
+                  <p class="text-body-secondary small mb-2" id="wiz_att_hint">Niezaznaczeni zostaną odnotowani jako nieobecni.</p>
+                  <div class="d-flex gap-2 mb-2">
+                    <button type="button" class="btn btn-sm btn-outline-dark flex-fill" onclick="wizAllPresent()"><i class="bi bi-check-all" aria-hidden="true"></i>Wszyscy obecni</button>
+                    <button type="button" class="btn btn-sm btn-outline-dark flex-fill" onclick="wizNone()"><i class="bi bi-x-lg" aria-hidden="true"></i>Nikt</button>
+                  </div>
+                  <div id="wiz_att_list" aria-live="polite">
+                    <div class="text-body-secondary small text-center py-3">Ładowanie listy kursantów…</div>
+                  </div>
+                </section>
               </div>
-            </div>
-            <p class="text-body-secondary small mb-2" id="wiz_att_hint">Niezaznaczeni zostaną odnotowani jako nieobecni.</p>
-
-            <div id="wiz_att_list" class="mb-3">
-              <div class="text-body-secondary small text-center py-3">
-                <i class="bi bi-hourglass-split me-1"></i>Ładowanie listy kursantów…
+              <div class="col-md-6">
+                <section class="wiz-box" aria-labelledby="wiz_topic_h">
+                  <div class="wiz-box-h"><h3 id="wiz_topic_h">Przebieg zajęć</h3></div>
+                  <div class="mb-3">
+                    <label for="wiz_topic" class="form-label fw-semibold">Temat lekcji</label>
+                    <input type="text" class="form-control" id="wiz_topic" name="topic"
+                           placeholder="np. Wprowadzenie do zmiennych" maxlength="300">
+                  </div>
+                  <div>
+                    <label for="wiz_notes" class="form-label fw-semibold">Notatki prowadzącego <span class="text-body-secondary fw-normal">(opcjonalne)</span></label>
+                    <textarea class="form-control" id="wiz_notes" name="notes" rows="5"
+                              placeholder="np. uwagi o przebiegu zajęć, materiały do uzupełnienia"></textarea>
+                  </div>
+                </section>
               </div>
-            </div>
-
-            <div class="mb-3">
-              <label for="wiz_topic" class="form-label fw-semibold">Temat lekcji</label>
-              <input type="text" class="form-control" id="wiz_topic" name="topic"
-                     placeholder="np. Wprowadzenie do zmiennych, Ćwiczenia z czytania…" maxlength="300">
-            </div>
-            <div class="mb-2">
-              <label for="wiz_notes" class="form-label fw-semibold">Notatki prowadzącego <span class="text-body-secondary fw-normal">(opcjonalne)</span></label>
-              <textarea class="form-control" id="wiz_notes" name="notes" rows="2"
-                        placeholder="np. Uwagi o przebiegu zajęć, materiały do uzupełnienia…"></textarea>
-            </div>
-
-            <div class="d-flex mt-2">
-              <button type="submit" class="btn btn-success ms-auto">
-                <i class="bi bi-check2-square me-1"></i>Zapisz zajęcia
-              </button>
             </div>
           </div>
         </div><!-- /modal-body -->
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-dark" data-bs-dismiss="modal">Anuluj</button>
+          <button type="submit" class="btn btn-success" id="wiz_submit"><i class="bi bi-check2-square" aria-hidden="true"></i>Zapisz zajęcia</button>
+        </div>
       </form>
     </div>
   </div>
@@ -207,8 +211,8 @@
       var checked = present ? 'checked' : '';
       html += '<div class="wiz-att-row' + (present ? ' wiz-att-row-present' : '') + '" id="wiz_row_' + a.id + '">' +
               '<input class="wiz-att-cb form-check-input" type="checkbox" name="attended[]" value="' + a.id + '" id="wiz_cb_' + a.id + '" ' + checked + ' onchange="wizAttChange()">' +
-              '<label for="wiz_cb_' + a.id + '" style="cursor:pointer;flex-grow:1;margin-bottom:0">' + escHtml(a.name) + '</label>' +
-              (present ? '<span class="badge bg-success-subtle text-success-emphasis border border-success-subtle small"><i class="bi bi-check2-circle me-1"></i>obecny</span>' : '') +
+              '<label for="wiz_cb_' + a.id + '">' + escHtml(a.name) + '</label>' +
+              '<span class="wiz-att-st" id="wiz_st_' + a.id + '">' + (present ? 'obecny' : 'nieobecny') + '</span>' +
               '</div>';
     });
     list.innerHTML = html;
@@ -224,8 +228,10 @@
     var cnt   = 0;
     boxes.forEach(function(cb) {
       var row = document.getElementById('wiz_row_' + cb.value);
+      var st = document.getElementById('wiz_st_' + cb.value);
       if (cb.checked) { cnt++; if (row) row.classList.add('wiz-att-row-present'); }
       else { if (row) row.classList.remove('wiz-att-row-present'); }
+      if (st) st.textContent = cb.checked ? 'obecny' : 'nieobecny';
     });
     var cntEl = document.getElementById('wiz_cnt'); if (cntEl) cntEl.textContent = cnt;
   };
@@ -249,6 +255,7 @@
     curStep = step;
     var to = document.getElementById('wiz_step' + curStep);
     if (to) to.classList.add('active');
+    var sb = document.getElementById('wiz_submit'); if (sb) sb.hidden = step !== 1;
 
     // Przy przejściu na ekran wypełniania — załaduj listę kursantów
     if (step === 1 && curSid) {

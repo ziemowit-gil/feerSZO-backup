@@ -217,3 +217,38 @@ body.dyd-portal #dyd-table-lekcje th:nth-child(4){width:96px!important}
 body.dyd-portal #dyd-table-lekcje th:nth-child(7){width:1%!important;white-space:nowrap}
 body.dyd-portal .lek-legend-grid>li{display:flex!important;flex-direction:column;align-items:flex-start;gap:.1rem}
 body.dyd-portal .lek-legend-grid>li>span:last-child{padding-left:1.05rem;color:#4B5563}
+
+/* Kalendarz lekcji: każda lekcja osobnym klockiem (pasek w kolorze statusu, godzina, grupa), bez zlewania się */
+body.dyd-portal #dydLekcjeCalendar .fc-daygrid-event{background:transparent!important;border:0!important;margin:0 3px 4px!important;white-space:normal}
+body.dyd-portal #dydLekcjeCalendar .fc-daygrid-event:hover{background:transparent!important}
+body.dyd-portal .lek-ev{border-left:4px solid var(--st);background:color-mix(in srgb,var(--st) 10%,#fff);border-radius:6px;padding:.2rem .4rem;line-height:1.2;color:#1D1D1A;overflow:hidden;width:100%}
+body.dyd-portal .lek-ev-t{font-weight:700;font-size:.78rem;white-space:nowrap}
+body.dyd-portal .lek-ev-g{font-size:.72rem;color:#374151;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.dyd-portal #dydLekcjeCalendar .fc-daygrid-day-frame{min-height:6.5rem}
+body.dyd-portal #dydLekcjeCalendar .fc-col-header-cell-cushion,body.dyd-portal #dydLekcjeCalendar .fc-daygrid-day-number{text-decoration:none;color:#1D1D1A}
+body.dyd-portal #dydLekcjeCalendar .fc-daygrid-more-link{font-size:.75rem;font-weight:600;color:#0B4FD9}
+
+/* Tabela lekcji bez przewijania w poziomie: godziny pod datą, forma pod statusem, temat się zawija */
+body.dyd-portal #dyd-table-lekcje .table-responsive{overflow-x:visible}
+body.dyd-portal #dyd-table-lekcje table{width:100%}
+body.dyd-portal #dyd-table-lekcje th:nth-child(2),body.dyd-portal #dyd-table-lekcje td.lek-c-time,
+body.dyd-portal #dyd-table-lekcje th:nth-child(4),body.dyd-portal #dyd-table-lekcje td.lek-c-forma{display:none}
+body.dyd-portal #dyd-table-lekcje th:nth-child(1){width:104px!important}
+body.dyd-portal #dyd-table-lekcje th:nth-child(3){width:190px!important}
+body.dyd-portal #dyd-table-lekcje th:nth-child(5){width:auto!important}
+body.dyd-portal #dyd-table-lekcje th:nth-child(6){width:84px!important;hyphens:none;word-break:normal;font-size:.8rem}
+body.dyd-portal #dyd-table-lekcje th:nth-child(7){width:1%!important}
+body.dyd-portal #dyd-table-lekcje td.lek-c-topic{word-break:break-word;hyphens:auto}
+body.dyd-portal #dyd-table-lekcje td.lek-c-act{width:auto;white-space:nowrap}
+body.dyd-portal .lek-in-time{display:block!important;white-space:nowrap;font-weight:600;color:#1D1D1A;font-size:.78rem}
+body.dyd-portal .lek-in-forma{display:flex!important;align-items:center;gap:.3rem;font-size:.76rem;color:#374151;margin-top:.15rem}
+
+/* Globalny przełącznik grupy w pasku górnym: nazwa bieżącej grupy na przycisku */
+body.dyd-portal .pu-top .dyd-cs-btn{display:inline-flex;align-items:center;gap:.45rem;min-height:44px;padding:.4rem .8rem;border:1px solid #D1D5DB;border-radius:10px;background:#fff;color:#1D1D1A;font-weight:600;max-width:15rem}
+body.dyd-portal .pu-top .dyd-cs-btn:hover{border-color:#1E6DFF;background:#EEF4FF}
+body.dyd-portal .pu-top .dyd-cs-name{display:inline!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.dyd-portal .pu-top .pu-brand{flex-shrink:1;min-width:0}
+body.dyd-portal .pu-top .pu-tools{flex-shrink:0}
+body.dyd-portal .pu-top .pu-brand span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+body.dyd-portal .pu-top .dyd-cs-btn{max-width:13rem}
+@media (max-width:1499.98px){body.dyd-portal .pu-tools:has(.dyd-cs-btn) .pu-user{display:none}}

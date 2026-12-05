@@ -333,6 +333,20 @@ if ($_sms_enabled && $cur_course) {
       firstDay: 1,
       buttonText: { today: 'Dziś' },
       headerToolbar: { left: 'prev,next today', center: 'title', right: '' },
+      displayEventTime: false,
+      eventDisplay: 'block',
+      dayMaxEvents: 3,
+      moreLinkText: function (n) { return '+ ' + n + ' więcej'; },
+      eventContent: function (arg) {
+        var p = arg.event.extendedProps || {}, box = document.createElement('div');
+        box.className = 'lek-ev';
+        box.style.setProperty('--st', p.statusColor || '#6B7280');
+        var t = document.createElement('div'); t.className = 'lek-ev-t'; t.textContent = p.time || 'cały dzień';
+        var g = document.createElement('div'); g.className = 'lek-ev-g'; g.textContent = p.courseName || p.statusLabel || '';
+        box.appendChild(t); box.appendChild(g);
+        box.title = [p.time, p.courseName, p.statusLabel, p.topic].filter(Boolean).join(' · ');
+        return { domNodes: [box] };
+      },
       events: function (fetchInfo, successCallback, failureCallback) {
         var s = fetchInfo.startStr.slice(0, 10), e = fetchInfo.endStr.slice(0, 10);
         fetch('lekcje_feed.php?course=<?= (int)$cur_course ?>&start=' + s + '&end=' + e)
@@ -637,6 +651,7 @@ if ($_sms_enabled && $cur_course) {
               <span class="fw-semibold"><?= date('d.m', $sdate) ?></span><span class="text-body-secondary">.<?= date('y', $sdate) ?></span>
             </a>
             <span class="text-body-secondary d-block" style="font-size:.72rem"><?= $dow ?><?php if ($is_today): ?> <span class="badge px-1 py-0" style="font-size:.52rem;background:#2563eb;color:#fff">dziś</span><?php endif; ?></span>
+            <?php if ($s['time_from']): ?><span class="lek-in-time" style="display:none"><?= h(substr((string)$s['time_from'],0,5)) ?><?= $s['time_to'] ? '–'.h(substr((string)$s['time_to'],0,5)) : '' ?></span><?php endif; ?>
           </td>
           <td class="lek-c-time" style="font-size:.82rem;white-space:nowrap">
             <?php if ($s['time_from']): ?>
@@ -645,6 +660,7 @@ if ($_sms_enabled && $cur_course) {
           </td>
           <td class="lek-c-status">
             <span class="lek-dot" style="--st:<?= h($st['color']) ?>"><?= h($st['label']) ?></span>
+            <?php $_lm1 = $_LEK_FORMS[(string)($s['lesson_method'] ?? '')] ?? null; if ($_lm1): ?><span class="lek-in-forma" style="display:none"><i class="bi bi-<?= $_lm1[0] ?>" style="color:<?= $_lm1[1] ?>" aria-hidden="true"></i><?= h($_lm1[2]) ?></span><?php endif; ?>
             <?php
               // Odznaki dodatkowe — jako ikony w jednej linii zamiast osobnych bloków,
               // żeby wiersz nie rozciągał się na kilka linii (pełny opis w title/tooltip).
@@ -987,7 +1003,11 @@ $_wiz_ext_data = [];
 foreach ($_ext_for_wiz as $_we) {
     $_watt = k30_ti_session_attendance((int)$_we['id']);
     $_wiz_ext_data[(int)$_we['id']] = [
-        'label'     => ($_we['time_from'] ? substr($_we['time_from'],0,5).'–'.substr($_we['time_to']??'',0,5).' · ' : '') . ($_we['course_name'] ?? ''),
+        'label'     => implode(' · ', array_filter([
+                           date('d.m.Y', strtotime((string)$_we['lesson_date'])),
+                           $_we['time_from'] ? substr($_we['time_from'],0,5).'–'.substr($_we['time_to']??'',0,5) : '',
+                           (string)($_we['course_name'] ?? ($course['name'] ?? '')),
+                       ])),
         'topic'     => (string)($_we['topic'] ?? ''),
         'status'    => (string)($_we['status'] ?? 'planned'),
         'attendees' => array_values(array_map(fn($a) => [

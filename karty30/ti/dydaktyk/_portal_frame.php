@@ -158,6 +158,7 @@ function dyd_pf_begin(array $me, string $title): void {
     global $KP_TITLE, $KP_TOPBAR, $KP_BODY_CLASS, $KP_SKIP_TAB_MEMORY;
     $KP_TITLE = $title . ' — Panel dydaktyka';
     $KP_TOPBAR = ['brand' => 'Panel dydaktyka', 'icon' => 'easel2', 'user' => (string)($me['name'] ?? ''), 'logout' => 'logout.php'];
+    $KP_TOPBAR['notifications'] = dyd_pf_group_picker((int)$me['user_id']);
     $KP_BODY_CLASS = 'dyd-usos ti-skin';
     $KP_SKIP_TAB_MEMORY = true;
     include dirname(__DIR__) . '/kursant/_layout_head.php';
@@ -171,15 +172,21 @@ function dyd_pf_end(): void {
     include dirname(__DIR__) . '/kursant/_layout_foot.php';
 }
 
-/** Wybór grupy (GET) — gdy prowadzący ma więcej niż jedną. */
+/** Globalny przełącznik grupy w pasku górnym (ten sam co w index.php), linki prowadzą na bieżącą stronę z ?course=. */
+function dyd_pf_group_picker(int $uid): string {
+    $courses = k30_ti_instructor_courses($uid, true);
+    if (count($courses) < 2) return '';
+    require_once dirname(__DIR__, 3) . '/modules/ti_dyd_group_picker/logic/dydGroupPicker.php';
+    $q = $_GET; unset($q['course']);
+    $base = basename((string)($_SERVER['SCRIPT_NAME'] ?? 'start.php')) . ($q ? '?' . http_build_query($q) : '');
+    $open = array_values(array_filter($courses, fn($c) => ($c['status'] ?? '') !== 'archived'));
+    $arch = array_values(array_filter($courses, fn($c) => ($c['status'] ?? '') === 'archived'));
+    return dydGroupPickerRender($open, $arch, [], false, (int)($_SESSION['dyd_course_' . $uid] ?? 0), '', $base);
+}
+
+/** Bieżąca grupa jest wybierana globalnie w pasku górnym; tu tylko informacja (lokalny wybór usunięty 2026-12-05). */
 function dyd_pf_course_form(array $courses, int $cur, string $page, array $keep = []): string {
-    if (count($courses) < 2) return $courses ? '<p class="pu-muted mb-3">Grupa: <strong>' . h($courses[0]['name']) . '</strong></p>' : '';
-    $o = '<form method="get" action="' . h($page) . '" class="pu-toolbar mb-3"><label class="fw-semibold" for="pf-course">Grupa</label>'
-       . '<select class="form-select" id="pf-course" name="course" style="max-width:26rem">';
-    foreach ($courses as $c) $o .= '<option value="' . (int)$c['id'] . '"' . ((int)$c['id'] === $cur ? ' selected' : '') . '>' . h($c['name']) . '</option>';
-    $o .= '</select>';
-    foreach ($keep as $k => $v) $o .= '<input type="hidden" name="' . h($k) . '" value="' . h((string)$v) . '">';
-    return $o . '<button class="btn btn-outline-dark">Pokaż</button></form>';
+    return '';
 }
 
 /** Pola ukryte formularza wysyłanego do index.php (CSRF, grupa, powrót na tę stronę). */

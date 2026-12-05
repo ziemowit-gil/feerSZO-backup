@@ -3585,7 +3585,7 @@ if ($cur_course && dyd_is_staff()) {
   </div>
   <?php endif; ?>
 
-  <?php if (defined('KURSANT_NEW_UI_ENABLED') && KURSANT_NEW_UI_ENABLED && defined('KURSANT_NEW_UI_URL')): ?>
+  <?php /* Baner „Testujemy nowy interfejs” wyłączony 2026-12-05: nowy panel (portal) jest jedynym widokiem. */ if (false): ?>
   <div class="alert alert-info d-flex align-items-start gap-2" role="status" id="dydNewUiBanner">
     <i class="bi bi-stars fs-5 mt-1 flex-shrink-0" aria-hidden="true"></i>
     <div class="flex-grow-1">

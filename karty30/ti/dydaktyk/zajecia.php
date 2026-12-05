@@ -9,7 +9,7 @@ require_once __DIR__ . '/_portal_frame.php';
 [$me, $uid, $courses, $cur] = dyd_pf_boot('lekcje');
 
 $view = in_array($_GET['w'] ?? '', ['nadchodzace', 'odbyte', 'odwolane', 'wszystkie'], true) ? $_GET['w'] : 'nadchodzace';
-$all  = (int)($_GET['course'] ?? -1) === 0;   // „Wszystkie moje grupy”
+$all  = !isset($_GET['course']) && !empty($_GET['all']);   // „Wszystkie moje grupy”; wybór grupy w pasku górnym je wyłącza
 $ids  = $all ? array_map(fn($c) => (int)$c['id'], $courses) : ($cur ? [$cur] : []);
 $rows = [];
 if ($ids) {
@@ -31,20 +31,19 @@ $rows = array_values(array_filter($rows, fn($r) => match ($view) {
 }));
 if ($view === 'odbyte' || $view === 'odwolane') $rows = array_reverse($rows);
 $hm = fn($t) => substr((string)$t, 0, 5);
-$q = fn(array $p) => 'zajecia.php?' . http_build_query($p + ['course' => $all ? 0 : $cur, 'w' => $view]);
+$q = fn(array $p) => 'zajecia.php?' . http_build_query($p + ($all ? ['all' => 1] : []) + ['w' => $view]);
 
 dyd_pf_begin($me, 'Moje zajęcia i plan');
 if (!$courses) { echo dyd_pf_no_courses(); dyd_pf_end(); exit; }
 ?>
-<form method="get" action="zajecia.php" class="pu-toolbar mb-2">
-  <label class="fw-semibold" for="pf-course">Grupa</label>
-  <select class="form-select" id="pf-course" name="course" style="max-width:26rem">
-    <option value="0"<?= $all ? ' selected' : '' ?>>Wszystkie moje grupy</option>
-    <?php foreach ($courses as $c): ?><option value="<?= (int)$c['id'] ?>"<?= !$all && (int)$c['id'] === $cur ? ' selected' : '' ?>><?= h($c['name']) ?></option><?php endforeach; ?>
-  </select>
-  <input type="hidden" name="w" value="<?= h($view) ?>">
-  <button class="btn btn-outline-dark">Pokaż</button>
-</form>
+<?php if (count($courses) > 1): ?>
+<div class="pu-toolbar mb-2">
+  <div class="pu-seg-tabs" role="group" aria-label="Których grup zajęcia pokazać">
+    <a href="<?= h('zajecia.php?' . http_build_query(['w' => $view])) ?>"<?= $all ? '' : ' aria-current="page"' ?>>Bieżąca grupa</a>
+    <a href="<?= h('zajecia.php?' . http_build_query(['all' => 1, 'w' => $view])) ?>"<?= $all ? ' aria-current="page"' : '' ?>>Wszystkie moje grupy</a>
+  </div>
+</div>
+<?php endif; ?>
 <div class="pu-toolbar">
   <div class="pu-seg-tabs" role="group" aria-label="Które zajęcia pokazać">
     <?php foreach (['nadchodzace' => 'Nadchodzące', 'odbyte' => 'Odbyte', 'odwolane' => 'Odwołane', 'wszystkie' => 'Wszystkie'] as $k => $l): ?>
