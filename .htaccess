@@ -200,6 +200,11 @@ RewriteRule ^login\.php$ /karty30/ti/login.php [QSA,L]
 RewriteCond %{HTTP_HOST} ^(ti|kurs)[^.]*\. [NC]
 RewriteRule ^konsultant(\.php)?/?$ /karty30/ti/konsultant.php [QSA,L]
 
+# Części SZO (CRM, administracja, EZD, Helpdesk) nie działają na ti*./kurs*. — linki zbudowane z APP_URL na tym hoście
+# (np. Ewidencja IS z panelu TI) przekierowujemy na szo.<domena> z tą samą ścieżką i parametrami (2026-12-05).
+RewriteCond %{HTTP_HOST} ^(?:ti|kurs)[^.]*\.(.+)$ [NC]
+RewriteRule ^(crm|admin|ezd|helpdesk)(/.*)?$ https://szo.%1/$1$2 [R=302,QSA,NE,L]
+
 # szo.* i pozostałe hosty systemu: /login.php, /login, /logowanie, /logout.php → formularz
 # w /auth/ (w korzeniu nie ma login.php — dawniej 404). crm./poczta./webmail. mają własne
 # reguły niżej; ti./kurs. — reguła wyżej. Przekierowanie (302), żeby formularz i jego

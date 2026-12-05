@@ -37,7 +37,8 @@ function crm_ewidencja_contact_for_account(int $account_id): ?int
 function crm_ewidencja_url(int $contact_id, int $account_id = 0, array $extra = []): string
 {
     $q = ['id' => $contact_id] + ($account_id ? ['ewid' => $account_id] : []) + array_filter($extra, fn($v) => $v !== null && $v !== '');
-    return rtrim(APP_URL, '/') . '/crm/contact/view.php?' . http_build_query($q) . '#cv-tab-ewidencja';
+    require_once __DIR__ . '/hostAliases.php';
+    return szo_main_url() . '/crm/contact/view.php?' . http_build_query($q) . '#cv-tab-ewidencja';
 }
 
 /** Parametry konta.php (?selected / ?guardian / ?authp, ptab, …) → adres w CRM, albo null, gdy kursant nie ma kontaktu. */

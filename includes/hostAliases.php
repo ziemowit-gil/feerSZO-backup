@@ -35,3 +35,17 @@ function host_alias_origin(string $kind): ?string {
         || strtolower($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
     return ($https ? 'https' : 'http') . '://' . $host;
 }
+
+/**
+ * Adres głównego SZO dla linków do CRM, administracji, EZD i Helpdesku. Na hostach ti*./kurs*. APP_URL wskazuje panel TI,
+ * gdzie tych części nie ma (404), więc pierwszą etykietę hosta zamieniamy na „szo” (ti.feer.org.pl → szo.feer.org.pl).
+ */
+function szo_main_url(?string $app = null): string {
+    $base = rtrim($app ?? (defined('APP_URL') ? APP_URL : ''), '/');
+    $p = parse_url($base);
+    $host = (string)($p['host'] ?? '');
+    if ($host !== '' && preg_match('/^(ti|kurs)[^.]*\.(.+)$/i', $host, $m)) {
+        return ($p['scheme'] ?? 'https') . '://szo.' . $m[2] . (isset($p['port']) ? ':' . $p['port'] : '');
+    }
+    return $base;
+}
