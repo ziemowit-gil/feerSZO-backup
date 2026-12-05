@@ -41,57 +41,65 @@ $KP_TITLE  = 'Moje zgłoszenia — Panel dydaktyka';
 $KP_TOPBAR = ['brand' => 'Panel dydaktyka', 'icon' => 'easel2', 'user' => (string)($me['name'] ?? ''), 'logout' => 'logout.php'];
 $KP_BODY_CLASS = 'dyd-usos ti-skin';
 include dirname(__DIR__) . '/kursant/_layout_head.php';
-$_skin_css = __DIR__ . '/../assets/ti_skin.css';
 ?>
-<link rel="stylesheet" href="../assets/ti_skin.css?v=<?= is_file($_skin_css) ? (int)filemtime($_skin_css) : 1 ?>">
 <main id="main" class="dyd-wrap">
 <?= flash_html() ?>
-<h1 class="h4 mb-2"><i class="bi bi-envelope-exclamation me-2 text-primary"></i>Moje zgłoszenia</h1>
-<p class="text-body-secondary small">Zgłoś niedostępność albo poproś o zmianę terminu lekcji. Kierownik dostaje powiadomienie, decyduje o zastępstwie lub przełożeniu, a Ty dostajesz odpowiedź e-mailem.</p>
-<div class="row g-3 mb-4">
-  <div class="col-lg-6"><div class="card border-0 shadow-sm h-100">
-    <div class="card-header fw-semibold bg-body-tertiary">Zgłoś niedostępność</div>
-    <form method="post" class="card-body row g-2"><input type="hidden" name="_token" value="<?= h(dyd_token()) ?>"><input type="hidden" name="_op" value="unavail">
-      <div class="col-6"><label class="form-label small mb-0" for="uf">Od</label><input type="date" class="form-control form-control-sm" id="uf" name="date_from" required min="<?= date('Y-m-d') ?>"></div>
-      <div class="col-6"><label class="form-label small mb-0" for="ut">Do</label><input type="date" class="form-control form-control-sm" id="ut" name="date_to" required min="<?= date('Y-m-d') ?>"></div>
-      <div class="col-6"><label class="form-label small mb-0" for="utf">Godzina od <span class="text-body-secondary">(opcjonalnie)</span></label><input type="time" class="form-control form-control-sm" id="utf" name="time_from" aria-describedby="uth"></div>
-      <div class="col-6"><label class="form-label small mb-0" for="utt">Godzina do</label><input type="time" class="form-control form-control-sm" id="utt" name="time_to" aria-describedby="uth"></div>
-      <div class="col-12"><div class="form-text mt-0" id="uth">Zostaw godziny puste, jeśli jesteś nieobecny/a przez cały dzień. Dla kilku dni okno godzin dotyczy każdego z nich.</div></div>
+<h1 class="h3 fw-bold mb-1">Moje zgłoszenia</h1>
+<p class="pu-muted mb-4">Zgłoś niedostępność albo poproś o zmianę terminu lekcji. Kierownik dostaje powiadomienie, decyduje o zastępstwie lub przełożeniu, a Ty dostajesz odpowiedź e-mailem.</p>
+<div class="row g-4 mb-4 align-items-start">
+  <section class="col-xl-6" aria-labelledby="mz-u-h"><div class="pu-card">
+    <h2 class="h5 fw-bold mb-3" id="mz-u-h"><i class="bi bi-calendar-x me-2" aria-hidden="true"></i>Zgłoś niedostępność</h2>
+    <form method="post" class="row g-3"><input type="hidden" name="_token" value="<?= h(dyd_token()) ?>"><input type="hidden" name="_op" value="unavail">
+      <div class="col-sm-6"><label class="form-label fw-semibold" for="uf">Od dnia</label><input type="date" class="form-control" id="uf" name="date_from" required min="<?= date('Y-m-d') ?>"></div>
+      <div class="col-sm-6"><label class="form-label fw-semibold" for="ut">Do dnia</label><input type="date" class="form-control" id="ut" name="date_to" required min="<?= date('Y-m-d') ?>"></div>
+      <div class="col-sm-6"><label class="form-label fw-semibold" for="utf">Od godziny <span class="fw-normal">(nieobowiązkowo)</span></label><input type="time" class="form-control" id="utf" name="time_from" aria-describedby="uth"></div>
+      <div class="col-sm-6"><label class="form-label fw-semibold" for="utt">Do godziny</label><input type="time" class="form-control" id="utt" name="time_to" aria-describedby="uth"></div>
+      <div class="col-12 form-text mt-1" id="uth">Bez godzin: nieobecność przez cały dzień. Przy kilku dniach godziny dotyczą każdego z nich.</div>
       <?php $my_groups = db_all("SELECT id, name FROM k30_ti_courses WHERE instructor_id=? AND status NOT IN ('cancelled','archived') ORDER BY name", [$uid]); ?>
       <?php if (count($my_groups) > 1): ?>
-      <fieldset class="col-12"><legend class="form-label small mb-0">Dotyczy grup</legend>
-        <?php foreach ($my_groups as $g): ?><div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="course_ids[]" value="<?= (int)$g['id'] ?>" id="ug<?= (int)$g['id'] ?>"><label class="form-check-label small" for="ug<?= (int)$g['id'] ?>"><?= h($g['name']) ?></label></div><?php endforeach; ?>
-        <div class="form-text mt-0">Bez zaznaczenia — wszystkie Twoje grupy.</div>
+      <fieldset class="col-12"><legend class="form-label fw-semibold fs-6 mb-1">Dotyczy grup</legend>
+        <div class="row row-cols-1 row-cols-sm-2 g-1">
+        <?php foreach ($my_groups as $g): ?><div class="col"><div class="form-check"><input class="form-check-input" type="checkbox" name="course_ids[]" value="<?= (int)$g['id'] ?>" id="ug<?= (int)$g['id'] ?>" aria-describedby="ugh"><label class="form-check-label" for="ug<?= (int)$g['id'] ?>"><?= h($g['name']) ?></label></div></div><?php endforeach; ?>
+        </div>
+        <div class="form-text" id="ugh">Nic nie zaznaczysz: zgłoszenie dotyczy wszystkich Twoich grup.</div>
       </fieldset>
       <?php endif; ?>
-      <div class="col-12"><label class="form-label small mb-0" for="ul">Rodzaj</label><select class="form-select form-select-sm" id="ul" name="leave_type"><?php foreach (TI_LEAVE_TYPES as $k => $l): ?><option value="<?= h($k) ?>"><?= h($l) ?></option><?php endforeach; ?></select></div>
-      <div class="col-12"><label class="form-label small mb-0" for="ur">Powód / uwagi</label><textarea class="form-control form-control-sm" id="ur" name="reason" rows="2" maxlength="500"></textarea></div>
-      <div class="col-12"><button class="btn btn-primary btn-sm">Wyślij do kierownika</button></div>
-    </form></div></div>
-  <div class="col-lg-6"><div class="card border-0 shadow-sm h-100">
-    <div class="card-header fw-semibold bg-body-tertiary">Wniosek o zmianę terminu lekcji</div>
-    <form method="post" class="card-body row g-2"><input type="hidden" name="_token" value="<?= h(dyd_token()) ?>"><input type="hidden" name="_op" value="resched">
-      <div class="col-12"><label class="form-label small mb-0" for="rs">Lekcja</label><select class="form-select form-select-sm" id="rs" name="session_id" required><option value="">—</option>
-        <?php foreach ($upcoming as $s): ?><option value="<?= (int)$s['id'] ?>"><?= h($s['lesson_date'] . ' ' . substr($s['time_from'], 0, 5) . '–' . substr($s['time_to'], 0, 5) . ' · ' . $s['course_name']) ?></option><?php endforeach; ?></select></div>
-      <div class="col-6"><label class="form-label small mb-0" for="rd">Nowa data</label><input type="date" class="form-control form-control-sm" id="rd" name="date" required min="<?= date('Y-m-d') ?>"></div>
-      <div class="col-3"><label class="form-label small mb-0" for="rf">Od</label><input type="time" class="form-control form-control-sm" id="rf" name="time_from" required></div>
-      <div class="col-3"><label class="form-label small mb-0" for="rt">Do</label><input type="time" class="form-control form-control-sm" id="rt" name="time_to" required></div>
-      <div class="col-12"><label class="form-label small mb-0" for="rr">Powód</label><textarea class="form-control form-control-sm" id="rr" name="reason" rows="2" maxlength="500"></textarea></div>
-      <div class="col-12"><button class="btn btn-primary btn-sm">Wyślij wniosek</button></div>
-    </form></div></div>
+      <div class="col-sm-6"><label class="form-label fw-semibold" for="ul">Rodzaj</label><select class="form-select" id="ul" name="leave_type"><?php foreach (TI_LEAVE_TYPES as $k => $l): ?><option value="<?= h($k) ?>"><?= h($l) ?></option><?php endforeach; ?></select></div>
+      <div class="col-12"><label class="form-label fw-semibold" for="ur">Powód, uwagi <span class="fw-normal">(nieobowiązkowo)</span></label><textarea class="form-control" id="ur" name="reason" rows="2" maxlength="500"></textarea></div>
+      <div class="col-12"><button class="btn btn-primary"><i class="bi bi-send me-1" aria-hidden="true"></i>Wyślij do kierownika</button></div>
+    </form></div></section>
+  <section class="col-xl-6" aria-labelledby="mz-r-h"><div class="pu-card">
+    <h2 class="h5 fw-bold mb-3" id="mz-r-h"><i class="bi bi-arrow-left-right me-2" aria-hidden="true"></i>Wniosek o zmianę terminu lekcji</h2>
+    <?php if (!$upcoming): ?>
+    <p class="mb-0">Nie masz zaplanowanych lekcji, których termin można zmienić.</p>
+    <?php else: ?>
+    <form method="post" class="row g-3"><input type="hidden" name="_token" value="<?= h(dyd_token()) ?>"><input type="hidden" name="_op" value="resched">
+      <div class="col-12"><label class="form-label fw-semibold" for="rs">Lekcja</label><select class="form-select" id="rs" name="session_id" required><option value="">Wybierz lekcję</option>
+        <?php foreach ($upcoming as $s): ?><option value="<?= (int)$s['id'] ?>"><?= h(date('d.m.Y', strtotime((string)$s['lesson_date'])) . ', ' . substr($s['time_from'], 0, 5) . '–' . substr($s['time_to'], 0, 5) . ' · ' . $s['course_name']) ?></option><?php endforeach; ?></select></div>
+      <div class="col-sm-6"><label class="form-label fw-semibold" for="rd">Nowa data</label><input type="date" class="form-control" id="rd" name="date" required min="<?= date('Y-m-d') ?>"></div>
+      <div class="col-6 col-sm-3"><label class="form-label fw-semibold" for="rf">Od</label><input type="time" class="form-control" id="rf" name="time_from" required></div>
+      <div class="col-6 col-sm-3"><label class="form-label fw-semibold" for="rt">Do</label><input type="time" class="form-control" id="rt" name="time_to" required></div>
+      <div class="col-12"><label class="form-label fw-semibold" for="rr">Powód <span class="fw-normal">(nieobowiązkowo)</span></label><textarea class="form-control" id="rr" name="reason" rows="2" maxlength="500"></textarea></div>
+      <div class="col-12"><button class="btn btn-primary"><i class="bi bi-send me-1" aria-hidden="true"></i>Wyślij wniosek</button></div>
+    </form>
+    <?php endif; ?>
+  </div></section>
 </div>
-<div class="card border-0 shadow-sm"><div class="card-header fw-semibold bg-body-tertiary">Historia zgłoszeń</div>
-<div class="table-responsive"><table class="table table-sm align-middle mb-0">
-  <thead class="table-light"><tr><th scope="col">Zgłoszono</th><th scope="col">Rodzaj</th><th scope="col">Szczegóły</th><th scope="col">Status</th><th scope="col">Uwagi kierownika</th><th></th></tr></thead><tbody>
-  <?php foreach ($mine as $r): ?><tr>
-    <td><?= h(substr((string)$r['created_at'], 0, 16)) ?></td>
-    <td><?= $r['type'] === 'reschedule' ? 'Zmiana terminu' : 'Niedostępność' ?></td>
-    <td><?php if ($r['type'] === 'reschedule'): ?><?= h($r['course_name'] . ': ' . $r['s_date']) ?> → <?= h($r['proposed_date'] . ' ' . $r['proposed_from'] . '–' . $r['proposed_to']) ?>
-      <?php else: ?><?= h($r['date_from'] . ' – ' . $r['date_to']) ?> · lekcji: <?= (int)$r['n_items'] ?><?= $r['status'] === 'approved' && (int)$r['n_open'] ? ' (do rozstrzygnięcia: ' . (int)$r['n_open'] . ')' : '' ?><?php endif; ?></td>
-    <td><span class="badge text-bg-<?= $badge[$r['status']] ?? 'secondary' ?>"><?= h(SC_REQ_STATUSES[$r['status']] ?? $r['status']) ?></span></td>
-    <td class="small"><?= h($r['decision_note']) ?></td>
-    <td class="text-end"><?php if ($r['status'] === 'pending'): ?><form method="post" class="d-inline"><input type="hidden" name="_token" value="<?= h(dyd_token()) ?>"><input type="hidden" name="_op" value="withdraw"><input type="hidden" name="id" value="<?= (int)$r['id'] ?>"><button class="btn btn-outline-secondary btn-sm py-0">Wycofaj</button></form><?php endif; ?></td>
-  </tr><?php endforeach; if (!$mine): ?><tr><td colspan="6" class="text-body-secondary p-3">Brak zgłoszeń.</td></tr><?php endif; ?>
-</tbody></table></div></div>
+<h2 class="h5 fw-bold">Historia zgłoszeń</h2>
+<?php if (!$mine): ?>
+<div class="pu-card"><p class="mb-0">Nie masz jeszcze zgłoszeń.</p></div>
+<?php else: foreach ($mine as $r): $st = (string)$r['status']; ?>
+<article class="pu-lcard <?= $st === 'pending' ? 'pu-l-wait' : ($st === 'approved' ? 'pu-l-done' : 'pu-l-off') ?>">
+  <div class="pu-lcard-main">
+    <div class="pu-lcard-date">Zgłoszono <?= h(date('d.m.Y H:i', strtotime((string)$r['created_at']))) ?>
+      <span class="badge text-bg-<?= $badge[$st] ?? 'secondary' ?> ms-1"><?= h(SC_REQ_STATUSES[$st] ?? $st) ?></span></div>
+    <h3 class="pu-lcard-title"><?= $r['type'] === 'reschedule' ? 'Zmiana terminu lekcji' : 'Niedostępność' ?></h3>
+    <div class="pu-lcard-meta"><?php if ($r['type'] === 'reschedule'): ?><?= h($r['course_name'] . ': ' . $r['s_date']) ?> → <?= h($r['proposed_date'] . ' ' . $r['proposed_from'] . '–' . $r['proposed_to']) ?>
+      <?php else: ?><?= h($r['date_from'] . ' – ' . $r['date_to']) ?> · lekcji: <?= (int)$r['n_items'] ?><?= $st === 'approved' && (int)$r['n_open'] ? ' (do rozstrzygnięcia: ' . (int)$r['n_open'] . ')' : '' ?><?php endif; ?></div>
+    <?php if (trim((string)$r['decision_note']) !== ''): ?><p class="mb-1"><strong>Uwagi kierownika:</strong> <?= h($r['decision_note']) ?></p><?php endif; ?>
+    <?php if ($st === 'pending'): ?><div class="pu-lcard-actions"><form method="post"><input type="hidden" name="_token" value="<?= h(dyd_token()) ?>"><input type="hidden" name="_op" value="withdraw"><input type="hidden" name="id" value="<?= (int)$r['id'] ?>"><button class="btn btn-outline-dark">Wycofaj zgłoszenie</button></form></div><?php endif; ?>
+  </div>
+</article>
+<?php endforeach; endif; ?>
 </main>
 <?php include dirname(__DIR__) . '/kursant/_layout_foot.php'; ?>

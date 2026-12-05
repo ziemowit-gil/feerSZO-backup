@@ -79,5 +79,8 @@ ok "porządkowanie: podgląd dla kierownika" "has porz.html 'Co się stanie' && 
 req porzadkuj.php '' porz_post.html portal '' '' 'confirm=1' 1
 ok "porządkowanie: POST bez błędów, przekierowanie na pulpit" "grep -q 'Location: index.php?tab=pulpit' $OUT/porz_post.html && ! grep -qE 'Fatal error|Warning:' $OUT/porz_post.html"
 
+req mojeZgloszenia.php '' mz.html
+ok "moje zgłoszenia: nowy wygląd (pu-card, bez ti_skin), bez błędów" "has mz.html 'class=\"pu-card\"' && has mz.html 'Zgłoś niedostępność' && ! has mz.html 'ti_skin.css' && ! grep -qE 'Fatal error|Warning:' $OUT/mz.html"
+
 echo "WYNIK: $((N-F))/$N OK$( ((F)) && echo ", błędów: $F")"
 [ -n "$KEEP" ] && echo $OUT || rm -rf $OUT
