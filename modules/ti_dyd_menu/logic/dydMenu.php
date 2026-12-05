@@ -128,6 +128,7 @@ function dydMenuSections(): array
         ]];
     } else {
         $start = [
+            ...(dydPortalOn() ? [$it('', 'Start — na skróty', 'start.php', 'grid-3x3-gap')] : []),
             $it('pulpit',          'Pulpit',            $gt('pulpit'),          'house'),
             $it('dostepnosc',      'Moja dostępność',   $gt('dostepnosc'),      'calendar-check', $nAvail),
             $it('',                'Moje protokoły',    'protokoly_moje.php',   'clipboard-check', $nProt, 'warning'),
