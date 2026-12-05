@@ -227,7 +227,10 @@ if ($_sms_enabled && $cur_course) {
     <span class="fw-semibold"><i class="bi bi-calendar-week me-2"></i>Lekcje</span>
     <?php if ($pending_cancel_total > 0): ?><span class="badge text-bg-warning"><i class="bi bi-hourglass-split me-1" aria-hidden="true"></i><?= $pending_cancel_total ?></span><?php endif; ?>
     <?php $_n_drafts = (int)(db_one("SELECT COUNT(*) AS n FROM k30_ti_sessions WHERE course_id=? AND status='draft' AND draft_id IS NULL", [(int)$cur_course])['n'] ?? 0); ?>
-    <div class="ms-auto d-flex align-items-center gap-2">
+    <button type="button" class="btn btn-primary btn-sm ms-auto text-nowrap order-1" data-bs-toggle="modal" data-bs-target="#addL">
+      <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Dodaj lekcję
+    </button>
+    <div class="w-100 d-flex align-items-center flex-wrap gap-2 lek-toolbar order-2">
       <?php if ($recurring_rules): ?>
       <button type="button" class="btn btn-outline-secondary btn-sm" id="lekRecurBtn" aria-expanded="false" aria-controls="lekRecur"
               title="Pokaż / schowaj zajęcia stałe (reguły powtarzania terminów)">
@@ -275,7 +278,7 @@ if ($_sms_enabled && $cur_course) {
           </li>
         </ul>
       </div>
-      <div class="btn-group btn-group-sm" role="group" aria-label="Widok lekcji">
+      <div class="btn-group btn-group-sm lek-views me-auto order-first" role="group" aria-label="Widok lekcji">
         <input type="radio" class="btn-check" name="lekWidok" id="lekWidokSek" value="sekcje" autocomplete="off" checked>
         <label class="btn btn-outline-primary" for="lekWidokSek"><i class="bi bi-list-nested me-1" aria-hidden="true"></i>Sekcje</label>
         <input type="radio" class="btn-check" name="lekWidok" id="lekWidokLista" value="lista" autocomplete="off">
@@ -285,12 +288,9 @@ if ($_sms_enabled && $cur_course) {
         <input type="radio" class="btn-check" name="lekWidok" id="lekWidokOs" value="os" autocomplete="off">
         <label class="btn btn-outline-primary" for="lekWidokOs"><i class="bi bi-card-list me-1" aria-hidden="true"></i>Oś czasu</label>
       </div>
-      <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addL">
-        <i class="bi bi-plus-lg me-1"></i>Dodaj lekcję
-      </button>
     </div>
     <?php if ($sessions): ?>
-    <div class="w-100 lek-filters" id="dyd-lekcje-filters" style="display:none" role="search" aria-label="Filtry lekcji">
+    <div class="w-100 lek-filters order-3" id="dyd-lekcje-filters" style="display:none" role="search" aria-label="Filtry lekcji">
       <div class="lek-f-search"><i class="bi bi-search" aria-hidden="true"></i>
       <input type="search" class="form-control form-control-sm" id="lek_search"
              placeholder="Szukaj: temat, status, prowadzący…" aria-label="Filtruj lekcje po tekście"></div>
@@ -701,16 +701,19 @@ if ($_sms_enabled && $cur_course) {
             <?php endif; ?>
           </td>
           <td class="lek-c-act">
-            <div class="d-flex justify-content-end align-items-center flex-wrap gap-1">
+            <?php $_needs_fill = (($is_past || $is_today) && $s['status'] === 'planned') || (in_array($s['status'], K30_TI_HELD_STATUSES, true) && empty($s['docs_complete'])); ?>
+            <div class="d-flex justify-content-end align-items-center flex-nowrap gap-1 lek-acts">
+              <?php if (!$_needs_fill): ?>
               <a href="index.php?course=<?= (int)$cur_course ?>&tab=lekcje&lesson=<?= (int)$s['id'] ?>" data-dyd-lesson="<?= (int)$s['id'] ?>"
                  class="btn btn-sm btn-outline-secondary py-0 px-2"
                  aria-label="Wejdź do lekcji <?= h(date('d.m.Y', $sdate)) ?>">
                 <i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i>Wejdź
               </a>
+              <?php endif; ?>
               <?php if ($_meet_url && $s['status'] !== 'cancelled' && ($s['lesson_method'] ?? '') !== 'stacjonarna'): // stacjonarne — bez linku do spotkania ?>
               <a href="<?= h($_meet_url) ?>" class="btn btn-sm btn-outline-primary py-0 px-2"
-                 target="_blank" rel="noopener noreferrer" aria-label="Otwórz spotkanie online (nowa karta)">
-                <i class="bi bi-camera-video-fill me-1" aria-hidden="true"></i>Spotkanie
+                 target="_blank" rel="noopener noreferrer" aria-label="Otwórz spotkanie online (nowa karta)" title="Spotkanie online">
+                <i class="bi bi-camera-video-fill" aria-hidden="true"></i>
               </a>
               <?php endif; ?>
               <?php if (($is_past || $is_today) && $s['status'] === 'planned'): ?>

@@ -171,3 +171,14 @@ html body.dyd-portal main .badge.bg-dark, html body.dyd-portal main .badge.text-
 html body.dyd-portal main .btn-group:not(.dropdown) { flex-wrap:wrap; gap:.35rem; }
 html body.dyd-portal main .btn-group:not(.dropdown) > .btn { white-space:nowrap; border-radius:8px !important; margin-left:0 !important; flex:0 0 auto; }
 html body.dyd-portal main .btn-group > .btn.active, html body.dyd-portal main .btn-group > .btn[aria-pressed="true"] { background:#1D1D1A !important; border-color:#1D1D1A !important; color:#fff !important; }
+
+/* Lekcje: pasek narzędzi w dwóch rzędach, przełącznik widoku w jednej linii, akcje wiersza w jednej linii */
+body.dyd-portal .lek-views{flex-wrap:nowrap!important;gap:0!important}
+body.dyd-portal .lek-toolbar .btn,body.dyd-portal .lek-acts .btn{white-space:nowrap}
+body.dyd-portal .lek-c-act{width:1%;white-space:nowrap}
+body.dyd-portal #dyd-lekcje-filters{gap:.5rem}
+@media (max-width:575.98px){body.dyd-portal .lek-views{width:100%;overflow-x:auto}}
+body.dyd-portal .lek-views>.btn{border-radius:0!important;margin-left:-1px}
+body.dyd-portal .lek-views>.btn:nth-child(2){border-radius:.5rem 0 0 .5rem!important;margin-left:0}
+body.dyd-portal .lek-views>.btn:last-child{border-radius:0 .5rem .5rem 0!important}
+body.dyd-portal .lek-views>.btn-check:checked+.btn{background:#1D1D1A!important;border-color:#1D1D1A!important;color:#fff!important}

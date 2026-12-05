@@ -52,9 +52,9 @@ include dirname(__DIR__) . '/kursant/_layout_head.php';
     <form method="post" class="row g-3"><input type="hidden" name="_token" value="<?= h(dyd_token()) ?>"><input type="hidden" name="_op" value="unavail">
       <div class="col-sm-6"><label class="form-label fw-semibold" for="uf">Od dnia</label><input type="date" class="form-control" id="uf" name="date_from" required min="<?= date('Y-m-d') ?>"></div>
       <div class="col-sm-6"><label class="form-label fw-semibold" for="ut">Do dnia</label><input type="date" class="form-control" id="ut" name="date_to" required min="<?= date('Y-m-d') ?>"></div>
-      <div class="col-sm-6"><label class="form-label fw-semibold" for="utf">Od godziny <span class="fw-normal">(nieobowiązkowo)</span></label><input type="time" class="form-control" id="utf" name="time_from" aria-describedby="uth"></div>
+      <div class="col-sm-6"><label class="form-label fw-semibold" for="utf">Od godziny</label><input type="time" class="form-control" id="utf" name="time_from" aria-describedby="uth"></div>
       <div class="col-sm-6"><label class="form-label fw-semibold" for="utt">Do godziny</label><input type="time" class="form-control" id="utt" name="time_to" aria-describedby="uth"></div>
-      <div class="col-12 form-text mt-1" id="uth">Bez godzin: nieobecność przez cały dzień. Przy kilku dniach godziny dotyczą każdego z nich.</div>
+      <div class="col-12 form-text mt-1" id="uth">Godziny są nieobowiązkowe. Bez nich: nieobecność przez cały dzień. Przy kilku dniach godziny dotyczą każdego z nich.</div>
       <?php $my_groups = db_all("SELECT id, name FROM k30_ti_courses WHERE instructor_id=? AND status NOT IN ('cancelled','archived') ORDER BY name", [$uid]); ?>
       <?php if (count($my_groups) > 1): ?>
       <fieldset class="col-12"><legend class="form-label fw-semibold fs-6 mb-1">Dotyczy grup</legend>
