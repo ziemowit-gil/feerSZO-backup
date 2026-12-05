@@ -6,22 +6,24 @@ P=$PWD/cli/test_dyd_portal_cgi.php
 OUT=$(mktemp -d)
 N=0; F=0
 ok() { N=$((N+1)); if eval "$2"; then echo "OK   $1"; else F=$((F+1)); echo "FAIL $1"; fi }
-# req <plik> <query> <wynik> [układ] [?menu=]
+# req <plik> <query> <wynik> [układ] [?menu=] [grupa testowa] [POST]
 req() {
   local E="REDIRECT_STATUS=200 GATEWAY_INTERFACE=CGI/1.1 SCRIPT_FILENAME=$PWD/karty30/ti/dydaktyk/$1 SCRIPT_NAME=/karty30/ti/dydaktyk/$1 REQUEST_METHOD=GET QUERY_STRING=$2"
-  env ${=E} DYD_T_LAYOUT=${4:-portal} DYD_T_MENU=$5 DYD_T_COURSE=$6 php-cgi -d auto_prepend_file=$P -d display_errors=1 > $OUT/$3 2>&1
+  env ${=E} DYD_T_LAYOUT=${4:-portal} DYD_T_MENU=$5 DYD_T_COURSE=$6 DYD_T_POST=$7 php-cgi -d auto_prepend_file=$P -d display_errors=1 > $OUT/$3 2>&1
 }
 has() { grep -qF -- "$2" $OUT/$1 }
 
 # Start w widoku portal
 req start.php '' start.html
 ok "start: wygląd portalu (dyd_portal.css, bez Metro)" "has start.html 'dyd_portal.css' && ! has start.html 'ti_metro_dyd.css'"
-ok "start: klasa body dyd-portal i menu boczne" "has start.html 'dyd-portal' && has start.html 'id=\"dydSide\"'"
+ok "start: klasa body dyd-portal i menu boczne" "has start.html 'dyd-portal' && has start.html 'id=\"pu-menu\"' && has start.html 'class=\"pu-side\"'"
 ok "start: pasek z nazwą „Panel prowadzącego”" "has start.html 'Panel prowadzącego'"
 ok "start: dzisiejsza lekcja z linkiem do zajęć zdalnych" "has start.html 'Dziś prowadzisz zajęcia' && has start.html 'https://meet.example.invalid/test'"
 ok "start: kafelki „Na skróty” (obecność, oceny, zadania, materiały, wiadomości)" "has start.html 'Na skróty' && has start.html 'Lista obecności' && has start.html 'index.php?tab=oceny' && has start.html 'index.php?tab=zadania' && has start.html 'index.php?tab=materialy' && has start.html 'index.php?tab=wiadomosci'"
 ok "start: najbliższe zajęcia i moje grupy" "has start.html 'Temat lekcji za tydzień' && has start.html 'Moje grupy'"
-ok "start: pozycja „Start — na skróty” bieżąca w menu" "grep -q 'href=\"start.php\" class=\"active\" aria-current=\"page\"' $OUT/start.html"
+ok "start: ramka jak Portal beneficjenta (pasek pu-top, Ułatwienia dostępu, stopka)" "has start.html 'class=\"pu-top\"' && has start.html 'Ułatwienia dostępu' && has start.html 'class=\"pu-foot\"' && has start.html '.pu-lcard'"
+ok "start: menu z własnymi stronami portalu (zajęcia, komunikaty)" "has start.html 'href=\"zajecia.php\"' && has start.html 'href=\"komunikaty.php\"'"
+ok "start: pozycja Start bieżąca w menu" "grep -q 'href=\"start.php\" aria-current=\"page\"' $OUT/start.html"
 ok "start: przełącznik wyglądu w menu użytkownika" "has start.html 'Wygląd panelu' && has start.html 'menu=top' && has start.html 'menu=portal'"
 ok "start: bez błędów PHP" "! grep -qE 'Fatal error|Warning:|Parse error' $OUT/start.html"
 ok "start: ROLLBACK po żądaniu" "has start.html 'rollback=tak'"
@@ -36,9 +38,31 @@ for T in lekcje oceny zadania materialy nieobecnosci uczestnicy plan wiadomosci 
   ok "zakładka $T: ta sama treść w wyglądzie portalu, bez błędów" "has tab-$T.html 'dyd_portal.css' && has tab-$T.html '<main id=\"main\"' && ! grep -qE 'Fatal error|Warning:|Parse error' $OUT/tab-$T.html && has tab-$T.html 'rollback=tak'"
 done
 ok "zakładka lekcje: lekcje grupy testowej (ta sama treść co w starym panelu)" "has tab-lekcje.html 'Temat dzisiejszej lekcji testowej'"
-ok "zakładka oceny: bieżąca pozycja menu" "grep -q 'class=\"active\" aria-current=\"page\"' $OUT/tab-oceny.html"
+ok "zakładka oceny: bieżąca pozycja menu" "grep -q 'href=\"index.php?[^\"]*tab=oceny[^\"]*\" aria-current=\"page\"' $OUT/tab-oceny.html"
 req protokoly_moje.php '' prot.html
 ok "strona samodzielna (Moje protokoły) w wyglądzie portalu" "has prot.html 'dyd_portal.css' && ! grep -qE 'Fatal error|Warning:' $OUT/prot.html"
+
+# Własne strony portalu
+for S in zajecia obecnosc oceny materialy komunikaty; do
+  req $S.php '' p-$S.html portal '' 1
+  ok "strona $S.php: wygląd portalu, bez błędów, ROLLBACK" "has p-$S.html 'class=\"pu-top\"' && has p-$S.html 'id=\"pu-h1\"' && ! grep -qE 'Fatal error|Warning:|Notice:|Parse error|Deprecated:' $OUT/p-$S.html && has p-$S.html 'rollback=tak'"
+done
+ok "zajecia: dzisiejsza lekcja z „Dołącz” i „Obecność”" "has p-zajecia.html 'Temat dzisiejszej lekcji testowej' && has p-zajecia.html 'https://meet.example.invalid/test' && has p-zajecia.html 'obecnosc.php?course='"
+ok "zajecia: przełącznik Nadchodzące/Odbyte z aria-current" "grep -q 'w=nadchodzace[^\"]*\" aria-current=\"page\"' $OUT/p-zajecia.html"
+ok "obecnosc: lista z kursantem testowym i formularz do index.php" "has p-obecnosc.html 'Kursant Testowy Portalu' && has p-obecnosc.html 'value=\"save_attendance\"' && has p-obecnosc.html 'name=\"_ret\"'"
+ok "oceny: formularz oceny z kursantem testowym" "has p-oceny.html 'Wystaw ocenę' && has p-oceny.html 'Kursant Testowy Portalu' && has p-oceny.html 'value=\"grade_save\"'"
+ok "materialy: formularz dodania materiału" "has p-materialy.html 'Dodaj materiał' && has p-materialy.html 'value=\"save_material\"'"
+ok "komunikaty: bez kont kursantów nie ma formularza wysyłki" "has p-komunikaty.html 'nie ma kursantów z kontem' && has p-komunikaty.html 'Wysłane komunikaty'"
+req obecnosc.php '' p-obecnosc-old.html top '' 1
+ok "obecnosc.php w widoku klasycznym → zakładka lekcje" "grep -qi '^Location: index.php?tab=lekcje' $OUT/p-obecnosc-old.html"
+
+# Zapis z własnych stron przez index.php (te same handlery) i powrót przez _ret
+req index.php '' post-att.html portal '' '' '_op=save_attendance&course_id={CID}&session_id={SID}&attended[]={CLIENT}&_tab=lekcje&_ret=obecnosc.php?course={CID}%26lesson={SID}'
+ok "POST obecność: zapis w bazie i powrót na obecnosc.php" "has post-att.html 'att=1' && grep -qi '^Location: obecnosc.php?course=' $OUT/post-att.html && has post-att.html 'rollback=tak'"
+req index.php '' post-gr.html portal '' '' '_op=grade_save&course_id={CID}&client_id={CLIENT}&category=inne&value_text=5&weight=1&_ret=oceny.php?course={CID}'
+ok "POST ocena: zapis w bazie i powrót na oceny.php" "has post-gr.html 'grades=1' && grep -qi '^Location: oceny.php?course=' $OUT/post-gr.html && has post-gr.html 'rollback=tak'"
+req index.php '' post-bad.html portal '' '' '_op=grade_save&course_id={CID}&client_id={CLIENT}&category=inne&value_text=5&_ret=https://zly.example/'
+ok "POST z obcym _ret: zwykły powrót do panelu" "! grep -qi '^Location: https://zly' $OUT/post-bad.html && grep -qi '^Location: index.php' $OUT/post-bad.html"
 
 # Stary panel bez zmian
 req index.php 'tab=lekcje' old.html top
@@ -50,5 +74,5 @@ ok "przełącznik ?menu=portal zapisuje wybór i włącza nowy widok" "has sw.ht
 req index.php 'tab=pulpit' sw2.html portal top
 ok "przełącznik ?menu=top wraca do widoku klasycznego" "has sw2.html 'pref=top' && ! has sw2.html 'dyd_portal.css'"
 
-echo "WYNIK: $((N-F))/$N OK${F:+, błędów: $F}"
-rm -rf $OUT
+echo "WYNIK: $((N-F))/$N OK$( ((F)) && echo ", błędów: $F")"
+[ -n "$KEEP" ] && echo $OUT || rm -rf $OUT
