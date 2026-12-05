@@ -201,3 +201,19 @@ body.dyd-portal .btn{text-align:center;justify-content:center}
 /* Pulpit: kolumny „Dziś” i „Do zrobienia” jedna pod drugą na całą szerokość (treść obok menu jest za wąska na dwie) */
 body.dyd-portal .dyd-pulpit-cols>[class*="col-"]{flex:0 0 100%;max-width:100%}
 body.dyd-portal .dyd-pulpit-cols .card{border:1px solid #D9DEE7;border-radius:12px;box-shadow:none}
+
+/* Czytelnie (2026-12-05): napisy na przyciskach wyśrodkowane, status lekcji jako kropka + tekst, akcje w jednym rzędzie */
+body.dyd-portal .btn:not(.dropdown-item){display:inline-flex;align-items:center;justify-content:center;gap:.35rem;text-align:center;vertical-align:middle}
+body.dyd-portal .btn:not(.dropdown-item)>.bi{margin:0!important}
+body.dyd-portal .lek-dot{display:inline-flex;align-items:center;gap:.4rem;font-size:.85rem;font-weight:600;color:#1D1D1A;white-space:nowrap}
+body.dyd-portal .lek-dot::before{content:"";width:.65rem;height:.65rem;border-radius:50%;background:var(--st);flex:0 0 auto}
+body.dyd-portal .lek-acts{flex-wrap:nowrap!important;gap:.35rem!important}
+body.dyd-portal .lek-acts .btn{min-height:2rem;padding:.25rem .6rem!important}
+body.dyd-portal .lek-toolbar{gap:.5rem!important}
+body.dyd-portal .lek-toolbar .btn{min-height:2.1rem}
+body.dyd-portal #dyd-table-lekcje td.lek-c-topic{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;max-width:none!important}
+body.dyd-portal #dyd-table-lekcje th:nth-child(3){width:118px!important}
+body.dyd-portal #dyd-table-lekcje th:nth-child(4){width:96px!important}
+body.dyd-portal #dyd-table-lekcje th:nth-child(7){width:1%!important;white-space:nowrap}
+body.dyd-portal .lek-legend-grid>li{display:flex!important;flex-direction:column;align-items:flex-start;gap:.1rem}
+body.dyd-portal .lek-legend-grid>li>span:last-child{padding-left:1.05rem;color:#4B5563}

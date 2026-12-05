@@ -644,7 +644,7 @@ if ($_sms_enabled && $cur_course) {
             <?php else: ?><span class="text-body-tertiary">—</span><?php endif; ?>
           </td>
           <td class="lek-c-status">
-            <span class="badge dyd-st<?= ($_lek_sec_st[$_sec] ?? '') === $s['status'] ? ' lek-st-expected' : '' ?>" style="--st:<?= h($st['color']) ?>;background:<?= h($st['bg']) ?>;color:<?= h($st['color']) ?>;border:1px solid <?= h($st['color']) ?>44;font-size:.68rem"><?= h($st['label']) ?></span>
+            <span class="lek-dot" style="--st:<?= h($st['color']) ?>"><?= h($st['label']) ?></span>
             <?php
               // Odznaki dodatkowe — jako ikony w jednej linii zamiast osobnych bloków,
               // żeby wiersz nie rozciągał się na kilka linii (pełny opis w title/tooltip).
@@ -734,7 +734,7 @@ if ($_sms_enabled && $cur_course) {
                 <button class="btn btn-sm btn-outline-secondary py-0 px-2"
                         data-bs-toggle="dropdown" aria-expanded="false"
                         aria-label="Więcej akcji dla lekcji <?= h(date('d.m.Y', $sdate)) ?>">
-                  Więcej <i class="bi bi-caret-down-fill" style="font-size:.6rem" aria-hidden="true"></i>
+                  <i class="bi bi-three-dots" aria-hidden="true"></i>
                 </button>
                 <ul class="dropdown-menu dropdown-menu-end">
                   <?php if ($s['status'] !== 'remote_material'): ?>
@@ -852,7 +852,7 @@ if ($_sms_enabled && $cur_course) {
     <div class="lek-legend-in">
       <ul class="lek-legend-grid" aria-label="Statusy lekcji">
         <?php foreach ($STATUS as $_sk => $_sv): ?>
-        <li><span class="badge dyd-st" style="--st:<?= h($_sv['color']) ?>;background:<?= h($_sv['bg']) ?>;color:<?= h($_sv['color']) ?>;border:1px solid <?= h($_sv['color']) ?>44"><?= h($_sv['label']) ?></span>
+        <li><span class="lek-dot" style="--st:<?= h($_sv['color']) ?>"><?= h($_sv['label']) ?></span>
           <span><?= h($_sdesc[$_sk] ?? '') ?></span></li>
         <?php endforeach; ?>
       </ul>
