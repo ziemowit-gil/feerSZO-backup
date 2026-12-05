@@ -487,6 +487,28 @@ function ti_admin_msg_send(int $userId, string $userName, string $subject, strin
     return $id;
 }
 
+/**
+ * Kierownik → wielu prowadzących (2026-12-05): każdy dostaje wiadomość w wątku „Kierownik” (to_admin_id=-1) w swoich
+ * Wiadomościach jako wpis kierownictwa (body puste, treść w reply_body) i e-mail. Zwraca liczbę adresatów.
+ */
+function ti_admin_msg_broadcast_to_instructors(array $userIds, string $subject, string $body, string $byName): int {
+    ti_admin_msg_migrate();
+    $clean = ti_msg_sanitize_html($body);
+    $n = 0;
+    foreach (array_unique(array_map('intval', $userIds)) as $id) {
+        $u = db_one("SELECT id, name FROM users WHERE id=?", [$id]);
+        if (!$u) continue;
+        $msgId = db_insert('k30_ti_admin_msgs', [
+            'user_id' => $id, 'user_name' => (string)$u['name'], 'to_admin_id' => -1, 'subject' => $subject, 'body' => '',
+            'is_read' => 1, 'reply_body' => $clean, 'reply_by' => $byName, 'instructor_seen' => 0,
+        ]);
+        db()->prepare("UPDATE k30_ti_admin_msgs SET replied_at=datetime('now'), read_at=datetime('now') WHERE id=?")->execute([$msgId]);
+        _ti_admin_msg_notify_instructor(['user_id' => $id, 'subject' => $subject, 'broadcast' => true], $clean, $byName);
+        $n++;
+    }
+    return $n;
+}
+
 function ti_admin_msg_reply(int $msgId, string $replyBody, string $replyBy): void {
     ti_admin_msg_migrate();
     try {
@@ -597,11 +619,12 @@ function _ti_admin_msg_notify_instructor(array $msg, string $replyBody, string $
         $org     = defined('ORG_NAME') ? ORG_NAME : 'Panel TI';
         $preview = mb_substr(trim(strip_tags($replyBody)), 0, 300);
         $html    = '<p>Drogi/a ' . htmlspecialchars((string)($user['name'] ?? ''), ENT_QUOTES) . ',</p>'
-                 . '<p>Kierownictwo odpowiedziało na Twoją wiadomość:</p>'
+                 . (!empty($msg['broadcast']) ? '<p>Kierownictwo wysłało wiadomość do prowadzących' . (($msg['subject'] ?? '') !== '' ? ': <strong>' . htmlspecialchars((string)$msg['subject'], ENT_QUOTES) . '</strong>' : '') . '</p>' : '<p>Kierownictwo odpowiedziało na Twoją wiadomość:</p>')
                  . '<blockquote style="border-left:3px solid #16a34a;padding-left:1em;color:#444">' . nl2br(htmlspecialchars($preview, ENT_QUOTES)) . '</blockquote>'
-                 . '<p>Odpowiedź: <strong>' . htmlspecialchars($replyBy, ENT_QUOTES) . '</strong></p>'
+                 . '<p>' . (!empty($msg['broadcast']) ? 'Od' : 'Odpowiedź') . ': <strong>' . htmlspecialchars($replyBy, ENT_QUOTES) . '</strong></p>'
                  . '<p>Pozdrawiamy,<br>' . htmlspecialchars($org, ENT_QUOTES) . '</p>';
-        try { mail_queue_add($email, (string)($user['name'] ?? ''), "{$org}: odpowiedź na Twoją wiadomość", $html, '', 'ti_admin_msg'); } catch (\Throwable $e) {}
+        $mailSubj = !empty($msg['broadcast']) ? "{$org}: wiadomość od kierownictwa" : "{$org}: odpowiedź na Twoją wiadomość";
+        try { mail_queue_add($email, (string)($user['name'] ?? ''), $mailSubj, $html, '', 'ti_admin_msg'); } catch (\Throwable $e) {}
     } catch (\Throwable $e) {}
 }
 

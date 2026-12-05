@@ -245,6 +245,7 @@ $_has_active = $dyd_thread_is_admin || !empty($dyd_msg_student);
         ?>
         <li>
           <article>
+            <?php $amFromStaff = trim(strip_tags((string)$am['body'])) === ''; if (!$amFromStaff): ?>
             <header class="d-flex align-items-baseline gap-2 mb-1" style="font-size:.78rem">
               <span class="fw-semibold"><?= h($am['user_name']) ?></span>
               <span class="text-muted">prowadzący</span>
@@ -254,12 +255,13 @@ $_has_active = $dyd_thread_is_admin || !empty($dyd_msg_student);
             <div class="border rounded-2 p-2 border-primary border-opacity-25 bg-primary bg-opacity-10"
                  style="font-size:.875rem"><?= ti_msg_render($am['body']) ?></div>
             <?= ti_msg_render_attachments((int)$am['id'], 'admin', 'msg_attachment.php') ?>
+            <?php endif; ?>
             <?php if ($am['reply_body']): ?>
             <div class="mt-2 border rounded-2 p-2 border-success border-opacity-25 bg-success bg-opacity-10"
                  style="font-size:.875rem;white-space:pre-wrap">
               <div class="d-flex align-items-baseline gap-2 mb-1" style="font-size:.78rem">
                 <span class="fw-semibold"><?= h($am['reply_by'] ?: 'Kierownictwo') ?></span>
-                <span class="text-muted">odpowiedź</span>
+                <span class="text-muted"><?= $amFromStaff ? 'wiadomość' . ($am['subject'] ? ' · ' . h($am['subject']) : '') : 'odpowiedź' ?></span>
                 <time class="text-muted ms-auto"><?= h($amRepliedTs) ?></time>
               </div>
               <?= ti_msg_render($am['reply_body']) ?>

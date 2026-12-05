@@ -20,10 +20,35 @@ function dyd_pf_group_accounts(int $courseId): array {
          WHERE COALESCE(a.is_active,1)=1 ORDER BY name", [$courseId]);
 }
 
+/** Aktywni prowadzący (kierownik → wszyscy): konto aktywne, prowadzi otwartą grupę, bez prowadzących zastępczych (wakat/DUU). */
+function dyd_pf_active_instructors(int $exceptUid): array {
+    return db_all(
+        "SELECT DISTINCT u.id, u.name FROM users u JOIN k30_ti_courses c ON c.instructor_id=u.id
+          WHERE COALESCE(u.is_active,1)=1 AND COALESCE(u.ti_placeholder_instructor,'')='' AND u.id<>?
+            AND COALESCE(c.status,'') NOT IN ('cancelled','archived') AND (c.closed_at IS NULL OR c.closed_at='')
+          ORDER BY u.name COLLATE NOCASE", [$exceptUid]);
+}
+$isStaff = dyd_is_staff();
+$errI = '';
+if ($isStaff && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['_target'] ?? '') === 'instructors') {
+    dyd_token_check();
+    $sI = trim((string)($_POST['subject'] ?? '')); $bI = trim((string)($_POST['body'] ?? ''));
+    $ins = dyd_pf_active_instructors($uid);
+    if ($sI === '' || $bI === '') $errI = 'Wpisz temat i treść wiadomości.';
+    elseif (empty($_POST['confirm'])) $errI = 'Zaznacz potwierdzenie, że wiadomość ma trafić do wszystkich prowadzących.';
+    elseif (!$ins) $errI = 'Nie ma aktywnych prowadzących.';
+    else {
+        $n = ti_admin_msg_broadcast_to_instructors(array_column($ins, 'id'), mb_substr($sI, 0, 200), nl2br(h($bI)), (string)($me['name'] ?? 'Kierownik'));
+        if (function_exists('audit_log')) audit_log('ti.instructors_message', ['recipients' => $n, 'subject' => $sI], $uid ?: null);
+        flash_set('success', 'Wiadomość wysłana do ' . $n . ' ' . ($n === 1 ? 'prowadzącego' : 'prowadzących') . '.');
+        header('Location: komunikaty.php'); exit;
+    }
+}
+
 $err = '';
 $subject = trim((string)($_POST['subject'] ?? ''));
 $body = trim((string)($_POST['body'] ?? ''));
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['_target'] ?? '') !== 'instructors') {
     dyd_token_check();
     $cid = (int)($_POST['course_id'] ?? 0);
     $ownIds = array_map(fn($c) => (int)$c['id'], $courses);
@@ -55,6 +80,28 @@ if ($cur && $acc) {
 }
 
 dyd_pf_begin($me, 'Komunikaty do grupy');
+if ($isStaff): $insAll = dyd_pf_active_instructors($uid); ?>
+<details class="pu-card mb-4"<?= $errI !== '' ? ' open' : '' ?>>
+  <summary class="h5 fw-bold mb-0"><i class="bi bi-people me-2" aria-hidden="true"></i>Wiadomość do wszystkich prowadzących (<?= count($insAll) ?>)</summary>
+  <?php if ($errI !== ''): ?><div class="alert alert-danger mt-3" role="alert"><?= h($errI) ?></div><?php endif; ?>
+  <p class="pu-muted mt-3">Każdy prowadzący aktywnej grupy dostanie wiadomość w Wiadomościach (rozmowa z kierownikiem) i e-mailem. Odpowiedzi przyjdą do kierownictwa jak zwykłe wiadomości od prowadzących.</p>
+  <?php if ($insAll): ?>
+  <form method="post" action="komunikaty.php">
+    <input type="hidden" name="_token" value="<?= h(dyd_token()) ?>">
+    <input type="hidden" name="_target" value="instructors">
+    <div class="mb-3"><label class="form-label fw-semibold" for="pf-i-s">Temat</label>
+      <input class="form-control" id="pf-i-s" name="subject" required maxlength="200" value="<?= $errI !== '' ? h($_POST['subject'] ?? '') : '' ?>"></div>
+    <div class="mb-3"><label class="form-label fw-semibold" for="pf-i-b">Treść</label>
+      <textarea class="form-control" id="pf-i-b" name="body" rows="5" required><?= $errI !== '' ? h($_POST['body'] ?? '') : '' ?></textarea></div>
+    <details class="mb-3"><summary>Kto dostanie wiadomość (<?= count($insAll) ?>)</summary>
+      <ul class="mt-2 mb-0"><?php foreach ($insAll as $a): ?><li><?= h($a['name']) ?></li><?php endforeach; ?></ul></details>
+    <div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="confirm" value="1" id="pf-i-c" required>
+      <label class="form-check-label" for="pf-i-c">Wyślij do wszystkich prowadzących (<?= count($insAll) ?>)</label></div>
+    <button class="btn btn-primary"><i class="bi bi-send me-1" aria-hidden="true"></i>Wyślij do prowadzących</button>
+  </form>
+  <?php else: ?><p class="mb-0">Nie ma aktywnych prowadzących.</p><?php endif; ?>
+</details>
+<?php endif;
 if (!$courses) { echo dyd_pf_no_courses(); dyd_pf_end(); exit; }
 echo dyd_pf_course_form($courses, $cur, 'komunikaty.php');
 if ($err !== ''): ?><div class="alert alert-danger" role="alert"><?= h($err) ?></div><?php endif; ?>

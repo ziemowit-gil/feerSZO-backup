@@ -82,5 +82,12 @@ ok "porządkowanie: POST bez błędów, przekierowanie na pulpit" "grep -q 'Loca
 req mojeZgloszenia.php '' mz.html
 ok "moje zgłoszenia: nowy wygląd (pu-card, bez ti_skin), bez błędów" "has mz.html 'class=\"pu-card\"' && has mz.html 'Zgłoś niedostępność' && ! has mz.html 'ti_skin.css' && ! grep -qE 'Fatal error|Warning:' $OUT/mz.html"
 
+req komunikaty.php '' kom_k.html portal '' '' '' 1
+ok "komunikaty: kierownik ma wiadomość do wszystkich prowadzących" "has kom_k.html 'Wiadomość do wszystkich prowadzących' && ! grep -qE 'Fatal error|Warning:' $OUT/kom_k.html"
+req komunikaty.php '' kom_d.html
+ok "komunikaty: prowadzący nie widzi wysyłki do prowadzących" "! has kom_d.html 'Wiadomość do wszystkich prowadzących'"
+req komunikaty.php '' kom_post.html portal '' '' '_target=instructors&subject=Test&body=Tresc&confirm=1' 1
+ok "komunikaty: wysyłka do prowadzących bez błędów" "grep -q 'Location: komunikaty.php' $OUT/kom_post.html && ! grep -qE 'Fatal error|Warning:' $OUT/kom_post.html"
+
 echo "WYNIK: $((N-F))/$N OK$( ((F)) && echo ", błędów: $F")"
 [ -n "$KEEP" ] && echo $OUT || rm -rf $OUT
