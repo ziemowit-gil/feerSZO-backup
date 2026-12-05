@@ -304,13 +304,13 @@ final class TiLogin
      */
     public static function completeStaff(string $email, string $pass): ?string
     {
-        if ($pass === '') return null;   // adresy @feer.org.pl też (hasło do SZO); administratorów odcina account_is_office_only niżej
+        if ($pass === '') return null;   // adresy @feer.org.pl też (hasło do SZO); administratorzy też (od 2026-12-05)
         $u = db_one("SELECT * FROM users WHERE email = ? AND is_active = 1", [trim($email)]);
         if (!$u || empty($u['password']) || !password_verify($pass, (string)$u['password'])) {
             if (!$u) password_verify($pass, self::DUMMY_HASH);
             return null;
         }
-        if (account_is_office_only($u)) return null;   // administracja/koordynatorzy — tylko Microsoft 365
+        // 2026-12-05: administratorzy też hasłem (wcześniej tylko Microsoft 365); TOTP w panelu dalej obowiązkowe
         if (!empty($u['locked_until']) && strtotime((string)$u['locked_until']) > time()) return null;
         $profile = dyd_profile_from_user($u);
         if (!$profile) return null;

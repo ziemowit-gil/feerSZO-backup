@@ -43,7 +43,7 @@ $ERR = [
     6 => 'Logowanie jednokrotne jest teraz niedostępne. Spróbuj za chwilę.',
     7 => 'Nie znaleźliśmy konta dla tego logowania jednokrotnego. Napisz do kierownika albo do Helpdesku IT.',
     8 => 'To konto nie ma dostępu do panelu dydaktyka. Napisz do kierownika.',
-    9 => 'Konto administratora loguje się przez Microsoft 365.',
+    9 => 'Konto administratora: wpisz hasło do SZO albo zaloguj się przez Microsoft 365.',
 ];
 $ec     = (int)($_GET['e'] ?? 0);
 $error  = $ec > 0 ? ($ERR[$ec] ?? TiLogin::ERROR) : null;
@@ -132,11 +132,13 @@ if ($smsOn && $_SERVER['REQUEST_METHOD'] === 'POST' && (isset($_POST['kod']) || 
                     try { return crm_portal_email_login_handoff($e); } catch (\Throwable $x) { return null; }
                  })($login))) {
         $go($pu);
-    } elseif (TiLogin::isOfficeLogin($login) && (TiLoginSms::isOfficeAdmin($login) || (!$smsOn && $pass === ''))) {
+    } elseif (TiLogin::isOfficeLogin($login) && $pass === '' && (TiLoginSms::isOfficeAdmin($login) || !$smsOn)) {
         // Administratorzy (konta „tylko Microsoft 365”) — zawsze logowanie Microsoft. Pozostali z adresem @feer.org.pl:
         // hasło do SZO (niżej, completeStaff), a bez hasła kod SMS (prowadzący z umową) albo Microsoft 365, gdy SMS wyłączone.
         // Polecenie 2026-11-15 „zrób też logowanie hasłem”: logowanie jednokrotne nie działało na ti.feer.org.pl.
         // 2026-12-03: administratorzy logują się do TI przez logowanie jednokrotne (SSO), gdy jest włączone.
+        // 2026-12-05 „wyłącz logowanie adminów przez Microsoft tylko”: administrator z hasłem loguje się hasłem do SZO
+        // (completeStaff niżej, potem obowiązkowe TOTP); bez hasła — jak dotąd logowanie jednokrotne / Microsoft 365.
         $go(TiLogin::ssoEnabled() && TiLogin::ssoUrl() ? TiLogin::ssoUrl() : TiLogin::officeUrl());
     } elseif (TiLogin::throttled($login)) {
         $error = TiLogin::ERROR_THROTTLE;
