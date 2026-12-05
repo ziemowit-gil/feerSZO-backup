@@ -25,7 +25,7 @@ ok "start: najbliższe zajęcia i moje grupy" "has start.html 'Temat lekcji za t
 ok "start: ramka jak Portal beneficjenta (pasek pu-top, Ułatwienia dostępu, stopka)" "has start.html 'class=\"pu-top\"' && has start.html 'Ułatwienia dostępu' && has start.html 'class=\"pu-foot\"' && has start.html '.pu-lcard'"
 ok "start: menu z własnymi stronami portalu (zajęcia, komunikaty)" "has start.html 'href=\"zajecia.php\"' && has start.html 'href=\"komunikaty.php\"'"
 ok "start: pozycja Start bieżąca w menu" "grep -q 'href=\"start.php\" aria-current=\"page\"' $OUT/start.html"
-ok "start: przełącznik wyglądu w menu użytkownika" "has start.html 'Wygląd panelu' && has start.html 'menu=top' && has start.html 'menu=portal'"
+ok "start: bez przełącznika wyglądu (widok klasyczny usunięty)" "! has start.html 'Wygląd panelu' && ! has start.html 'menu=top'"
 ok "start: bez błędów PHP" "! grep -qE 'Fatal error|Warning:|Parse error' $OUT/start.html"
 ok "start: ROLLBACK po żądaniu" "has start.html 'rollback=tak'"
 
@@ -54,8 +54,6 @@ ok "obecnosc: lista z kursantem testowym i formularz do index.php" "has p-obecno
 ok "oceny: formularz oceny z kursantem testowym" "has p-oceny.html 'Wystaw ocenę' && has p-oceny.html 'Kursant Testowy Portalu' && has p-oceny.html 'value=\"grade_save\"'"
 ok "materialy: formularz dodania materiału" "has p-materialy.html 'Dodaj materiał' && has p-materialy.html 'value=\"save_material\"'"
 ok "komunikaty: bez kont kursantów nie ma formularza wysyłki" "has p-komunikaty.html 'nie ma kursantów z kontem' && has p-komunikaty.html 'Wysłane komunikaty'"
-req obecnosc.php '' p-obecnosc-old.html top '' 1
-ok "obecnosc.php w widoku klasycznym → zakładka lekcje" "grep -qi '^Location: index.php?tab=lekcje' $OUT/p-obecnosc-old.html"
 
 # Zapis z własnych stron przez index.php (te same handlery) i powrót przez _ret
 req index.php '' post-att.html portal '' '' '_op=save_attendance&course_id={CID}&session_id={SID}&attended[]={CLIENT}&_tab=lekcje&_ret=obecnosc.php?course={CID}%26lesson={SID}'
@@ -65,15 +63,13 @@ ok "POST ocena: zapis w bazie i powrót na oceny.php" "has post-gr.html 'grades=
 req index.php '' post-bad.html portal '' '' '_op=grade_save&course_id={CID}&client_id={CLIENT}&category=inne&value_text=5&_ret=https://zly.example/'
 ok "POST z obcym _ret: zwykły powrót do panelu" "! grep -qi '^Location: https://zly' $OUT/post-bad.html && grep -qi '^Location: index.php' $OUT/post-bad.html"
 
-# Stary panel bez zmian
-req index.php 'tab=lekcje' old.html top
-ok "widok klasyczny: bez arkusza portalu, z Metro" "! has old.html 'dyd_portal.css' && has old.html 'ti_metro_dyd.css'"
+# Widok klasyczny usunięty: zapisany wybór „top” i ?menu=top nic nie zmieniają
+req index.php 'tab=lekcje' old.html top '' 1
+ok "zapisany widok klasyczny → i tak portal, bez Metro" "has old.html 'dyd_portal.css' && ! has old.html 'ti_metro_dyd.css'"
 req start.php '' oldstart.html top
-ok "widok klasyczny: start.php → Pulpit" "grep -qi '^Location: index.php?tab=pulpit' $OUT/oldstart.html"
-req index.php 'tab=pulpit' sw.html top portal
-ok "przełącznik ?menu=portal zapisuje wybór i włącza nowy widok" "has sw.html 'pref=portal' && has sw.html 'dyd_portal.css'"
-req index.php 'tab=pulpit' sw2.html portal top
-ok "przełącznik ?menu=top wraca do widoku klasycznego" "has sw2.html 'pref=top' && ! has sw2.html 'dyd_portal.css'"
+ok "start.php przy zapisanym widoku klasycznym → strona Start" "has oldstart.html 'Na skróty' && ! grep -qi '^Location:' $OUT/oldstart.html"
+req index.php 'tab=pulpit' sw.html portal top
+ok "?menu=top nie przełącza na widok klasyczny" "has sw.html 'dyd_portal.css'"
 
 echo "WYNIK: $((N-F))/$N OK$( ((F)) && echo ", błędów: $F")"
 [ -n "$KEEP" ] && echo $OUT || rm -rf $OUT

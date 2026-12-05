@@ -28,22 +28,13 @@ function dydPortalOn(): bool
 }
 
 /**
- * Układ menu panelu: 'top' (domyślnie — górny pasek sekcji, bez menu bocznego), 'side' (stałe menu boczne) albo
- * 'portal' (2026-12-05: nowy widok — te same ekrany 1:1 i to samo menu boczne, ale w wyglądzie Portalu beneficjenta
- * z uczestnik/: biały pasek, menu w białej karcie, karty pu-card, Montserrat; start z kafelkami „Na skróty” w start.php).
- * Kolejność: wybór osoby (preferencja dyd_menu_layout; ustawia ją odwiedzenie dowolnej strony panelu z ?menu=top|side|portal),
- * potem ustawienie globalne settings.dyd_menu_layout, na końcu 'top'.
+ * Układ panelu: od 2026-12-05 („usuń klasyczny”) zawsze 'portal' — nowy widok w wyglądzie Portalu beneficjenta
+ * (uczestnik/), bez skórki Metro. Klasyczne widoki 'top' i 'side' oraz przełącznik ?menu=… zostały usunięte;
+ * zapisane preferencje dyd_menu_layout i settings.dyd_menu_layout nie mają już znaczenia.
  */
 function dydMenuLayout(int $uid = 0): string
 {
-    static $memo = [];
-    if (isset($memo[$uid])) return $memo[$uid];
-    $q = $_GET['menu'] ?? '';
-    if ($uid && in_array($q, DYD_MENU_LAYOUTS, true) && function_exists('dyd_pref_set')) { try { dyd_pref_set($uid, 'dyd_menu_layout', $q); } catch (\Throwable $e) {} return $memo[$uid] = $q; }
-    $v = '';
-    if ($uid && function_exists('dyd_pref')) { try { $v = (string)dyd_pref($uid, 'dyd_menu_layout'); } catch (\Throwable $e) {} }
-    if (!in_array($v, DYD_MENU_LAYOUTS, true)) { try { $v = (string)(db_one("SELECT value FROM settings WHERE key_='dyd_menu_layout'")['value'] ?? ''); } catch (\Throwable $e) {} }
-    return $memo[$uid] = (in_array($v, DYD_MENU_LAYOUTS, true) ? $v : 'portal');   // 2026-12-05: widok „portal” domyślny; ustawienie settings.dyd_menu_layout i wybór osoby mają pierwszeństwo
+    return 'portal';
 }
 
 /** Wołane z _layout_head.php: włącza menu dla zalogowanego w panelu dydaktyka w skórce ti-skin. Zwraca klasę dla <body>. */

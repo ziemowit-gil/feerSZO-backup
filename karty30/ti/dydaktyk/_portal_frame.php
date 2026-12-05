@@ -115,7 +115,6 @@ function dyd_pf_footer(string $version = ''): void {
 </div></div>
 <footer class="pu-foot"><div class="pu-wrap">
   <p class="mb-1">Coś nie działa albo czegoś tu brakuje? Napisz do kierownika instytucji albo zgłoś problem w menu „Moje konto”.</p>
-  <p class="mb-0">Wygląd panelu zmienisz w menu „Moje konto” → „Wygląd panelu”.</p>
   <?= $version ?>
 </div></footer>
 <?= portal_ui_js_menu() ?>
