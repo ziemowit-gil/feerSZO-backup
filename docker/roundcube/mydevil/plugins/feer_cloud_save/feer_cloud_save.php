@@ -50,8 +50,9 @@ class feer_cloud_save extends rcube_plugin
             }
         }
 
-        // Okno pisania: „Z chmury” (dołącz plik z chmury FEER)
-        if ($rc->action === 'compose') {
+        // Okno pisania: „Z chmury” (dołącz plik z chmury FEER). Wyłączane przez
+        // feer_cloud_compose_button = false, gdy „Z chmury” daje wtyczka seafile_links.
+        if ($rc->action === 'compose' && $rc->config->get('feer_cloud_compose_button', true)) {
             $this->add_button([
                 'command'  => 'plugin.feer_cloud_attach',
                 'type'     => 'link',
