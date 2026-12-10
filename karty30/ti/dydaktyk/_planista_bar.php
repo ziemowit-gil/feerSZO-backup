@@ -15,6 +15,7 @@ $_pl_defs = [
     ['Nowe terminy po odwołaniu',     'nowyTermin.php',        'calendar-plus',   $_pl_rebook, 'warning', 'Planowanie'],
     ['Generator ciągów zajęć',        'generatorCiagow.php',   'magic',           0, '', 'Planowanie'],
     ['Raporty planisty',              'raportyPlanisty.php',   'bar-chart-line',  0, '', 'Planowanie'],
+    ['Liczba dostępnych godzin',      'kadraLimity.php#godziny', 'hourglass-split', 0, '', 'Planowanie'],
     ['Limity i kwalifikacje kadry',   'kadraLimity.php',       'person-gear',     0, '', 'Kadra i zasoby'],
     ['Urlopy prowadzących',           'urlopy.php',            'airplane',        0, '', 'Kadra i zasoby'],
     ['Noclegi kadry',                 'noclegi.php',           'moon-stars',      0, '', 'Kadra i zasoby'],

@@ -247,3 +247,32 @@ function sc_report_quarter_free(int $year): array {
     usort($rows, fn($a, $b) => strcmp($a['name'], $b['name']));
     return $rows;
 }
+
+/** Link do godzin osoby: ['token','enabled',...] albo null. */
+function sc_hours_link(int $iid): ?array {
+    ti_sched_migrate();
+    return db_one("SELECT * FROM k30_sc_hours_links WHERE instructor_id=?", [$iid]) ?: null;
+}
+
+/** Tworzy albo odnawia (nowy adres) link do godzin osoby; zwraca token. */
+function sc_hours_link_issue(int $iid, int $by): string {
+    ti_sched_migrate();
+    $t = bin2hex(random_bytes(20));
+    db_exec("INSERT INTO k30_sc_hours_links (instructor_id,token,enabled,created_by,created_at) VALUES (?,?,1,?,datetime('now'))
+             ON CONFLICT(instructor_id) DO UPDATE SET token=excluded.token, enabled=1, created_by=excluded.created_by, created_at=datetime('now')", [$iid, $t, $by]);
+    return $t;
+}
+
+/** Osoba po tokenie z włączonego linku (0 = brak). */
+function sc_hours_link_resolve(string $token): int {
+    if (!preg_match('/^[a-f0-9]{40}$/', $token)) return 0;
+    ti_sched_migrate();
+    $r = db_one("SELECT instructor_id FROM k30_sc_hours_links WHERE token=? AND enabled=1", [$token]);
+    if (!$r) return 0;
+    db_exec("UPDATE k30_sc_hours_links SET last_seen_at=datetime('now') WHERE token=?", [$token]);
+    return (int)$r['instructor_id'];
+}
+
+function sc_hours_link_url(string $token): string {
+    return rtrim((string)APP_URL, '/') . '/karty30/ti/godzinyLink.php?t=' . $token;
+}

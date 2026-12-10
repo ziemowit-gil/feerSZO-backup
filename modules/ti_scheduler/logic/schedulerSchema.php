@@ -50,6 +50,15 @@ function ti_sched_migrate(): void {
         updated_at    DATETIME DEFAULT CURRENT_TIMESTAMP,
         UNIQUE(instructor_id, year, quarter)
     )");
+    // Tajny link do własnych godzin (dla osób bez dostępu do panelu): godzinyLink.php?t=<token>.
+    $pdo->exec("CREATE TABLE IF NOT EXISTS k30_sc_hours_links (
+        instructor_id INTEGER PRIMARY KEY,
+        token         TEXT    NOT NULL UNIQUE,
+        enabled       INTEGER NOT NULL DEFAULT 1,
+        created_by    INTEGER,
+        created_at    DATETIME DEFAULT CURRENT_TIMESTAMP,
+        last_seen_at  DATETIME
+    )");
     // Kwalifikacje trenera: rodzaj zajęć albo ścieżka technologiczna, opcjonalna data ważności.
     $pdo->exec("CREATE TABLE IF NOT EXISTS k30_sc_qualifications (
         id            INTEGER PRIMARY KEY AUTOINCREMENT,
