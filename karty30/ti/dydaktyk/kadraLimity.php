@@ -5,12 +5,10 @@
  * Trzy sekcje: (1) limity godzin trenera (dzień / tydzień / miesiąc / ciąg zajęć,
  * opcjonalnie „twarde"), (2) kwalifikacje trenerów, (3) wymagania — które rodzaje
  * zajęć / ścieżki mogą prowadzić tylko trenerzy z kwalifikacją. Egzekwuje to
- * sc_validate() (planista, przesuwanie lekcji). Do tego liczba dostępnych godzin konsultanta
- * w kwartałach roku (GET y, domyślnie 2027) z wyliczeniem godzin zaplanowanych i wolnych.
+ * sc_validate() (planista, przesuwanie lekcji). Pula godzin: kadraGodziny.php.
  */
 require_once __DIR__ . '/auth.php';
 require_once dirname(__DIR__, 3) . '/modules/ti_scheduler/logic/schedulerValidator.php';
-require_once dirname(__DIR__, 3) . '/modules/ti_scheduler/logic/schedulerReports.php';
 
 $me = dyd_require();
 if (!dyd_is_staff()) { header('Location: index.php'); exit; }
@@ -40,28 +38,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             pl_audit('sc_limits', $iid, 'save', [], $_POST, $uid);
             flash_set('success', 'Zapisano limity trenera.');
         }
-    } elseif ($op === 'quarters') {
-        $iid = (int)($_POST['instructor_id'] ?? 0);
-        if ($iid) {
-            for ($q = 1; $q <= 4; $q++) {
-                $raw = trim((string)($_POST['q' . $q] ?? ''));
-                if ($raw === '') { db_exec("DELETE FROM k30_sc_quarter_hours WHERE instructor_id=? AND year=? AND quarter=?", [$iid, $year, $q]); continue; }
-                db_exec("INSERT INTO k30_sc_quarter_hours (instructor_id,year,quarter,avail_min,updated_by,updated_at) VALUES (?,?,?,?,?,datetime('now'))
-                         ON CONFLICT(instructor_id,year,quarter) DO UPDATE SET avail_min=excluded.avail_min, updated_by=excluded.updated_by, updated_at=datetime('now')",
-                    [$iid, $year, $q, $to_min($raw), $uid]);
-            }
-            pl_audit('sc_quarter_hours', $iid, 'save', [], $_POST, $uid);
-            flash_set('success', 'Zapisano liczbę dostępnych godzin na ' . $year . ' r.');
-        }
-        header('Location: kadraLimity.php?y=' . $year . '#godziny'); exit;
-    } elseif ($op === 'hlink_new' || $op === 'hlink_off') {
-        $iid = (int)($_POST['instructor_id'] ?? 0);
-        if ($iid) {
-            if ($op === 'hlink_new') { sc_hours_link_issue($iid, $uid); flash_set('success', 'Utworzono link do godzin. Skopiuj go i wyślij tej osobie.'); }
-            else { db_exec("UPDATE k30_sc_hours_links SET enabled=0 WHERE instructor_id=?", [$iid]); flash_set('success', 'Wyłączono link do godzin.'); }
-            pl_audit('sc_hours_link', $iid, $op, [], [], $uid);
-        }
-        header('Location: kadraLimity.php?y=' . $year . '#godziny'); exit;
     } elseif ($op === 'qual_add') {
         $iid = (int)($_POST['instructor_id'] ?? 0); $kind = (string)($_POST['ref_kind'] ?? ''); $ref = (int)($_POST['ref_id'] ?? 0);
         $vt = (string)($_POST['valid_to'] ?? '');
@@ -92,14 +68,10 @@ $instructors = db_all(
          OR u.id IN (SELECT user_id FROM k30_ti_panel_roles)
          OR u.id IN (SELECT instructor_id FROM k30_sc_instructor_limits)
          OR u.id IN (SELECT instructor_id FROM k30_sc_qualifications)
-         OR u.id IN (SELECT instructor_id FROM k30_sc_quarter_hours)
       ORDER BY u.name");
 $limits = []; foreach (db_all("SELECT * FROM k30_sc_instructor_limits") as $l) $limits[(int)$l['instructor_id']] = $l;
 $quals = db_all("SELECT q.*, u.name AS uname FROM k30_sc_qualifications q JOIN users u ON u.id=q.instructor_id ORDER BY u.name, q.ref_kind");
 $req = []; foreach (db_all("SELECT ref_kind, ref_id FROM k30_sc_requirements") as $r) $req[$r['ref_kind'] . ':' . $r['ref_id']] = true;
-$qmap = sc_quarter_hours_map($year);
-$hlinks = []; foreach (db_all("SELECT * FROM k30_sc_hours_links") as $l) $hlinks[(int)$l['instructor_id']] = $l;
-$qfree = []; foreach (sc_report_quarter_free($year) as $r) $qfree[$r['instructor_id']] = $r;
 $hf = fn(int $m) => $m ? rtrim(rtrim(number_format($m / 60, 2, '.', ''), '0'), '.') : '';
 
 $KP_TITLE  = 'Limity i kwalifikacje kadry — Panel dydaktyka';
@@ -139,46 +111,10 @@ $_skin_css = __DIR__ . '/../assets/ti_skin.css';
     </tbody></table></div>
 </div>
 
-<div class="card border-0 shadow-sm mb-4" id="godziny">
-  <div class="card-header fw-semibold bg-body-tertiary d-flex flex-wrap align-items-center gap-2">
-    <span><i class="bi bi-hourglass-split me-1"></i>Liczba dostępnych godzin — <?= $year ?></span>
-    <span class="btn-group btn-group-sm ms-auto">
-      <a class="btn btn-outline-secondary" href="?y=<?= $year - 1 ?>#godziny" aria-label="Rok <?= $year - 1 ?>"><i class="bi bi-chevron-left"></i></a>
-      <span class="btn btn-outline-secondary disabled text-body fw-semibold"><?= $year ?></span>
-      <a class="btn btn-outline-secondary" href="?y=<?= $year + 1 ?>#godziny" aria-label="Rok <?= $year + 1 ?>"><i class="bi bi-chevron-right"></i></a>
-    </span>
-    <a class="btn btn-outline-primary btn-sm" href="raportyPlanistyExport.php?r=free&amp;ym=<?= $year ?>-01&amp;fmt=pdf" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf me-1"></i>PDF: lista godzin</a>
-    <a class="btn btn-outline-primary btn-sm" href="raportyPlanistyExport.php?r=freesum&amp;ym=<?= $year ?>-01&amp;fmt=pdf" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf me-1"></i>PDF: podsumowanie osób</a>
-    <a class="btn btn-outline-secondary btn-sm" href="raportyPlanisty.php?y=<?= $year ?>#wolne"><i class="bi bi-bar-chart-line me-1"></i>Raporty</a>
-  </div>
-  <div class="card-body small text-body-secondary pb-0">Ile godzin konsultant ma do dyspozycji w każdym kwartale. Pod polem: zaplanowane godziny / wolne godziny (lekcje zaplanowane i odbyte). Puste pole = brak puli. Osobom bez dostępu do panelu można wysłać link: pokazuje tylko ich godziny i PDF, bez logowania.</div>
-  <div class="table-responsive"><table class="table table-sm align-middle mb-0">
-    <thead class="table-light"><tr><th scope="col">Konsultant</th><?php foreach (['I', 'II', 'III', 'IV'] as $qn): ?><th scope="col"><?= $qn ?> kw. (h)</th><?php endforeach; ?><th scope="col">Rok: dostępne / wolne</th><th></th><th scope="col">Link bez logowania</th></tr></thead>
-    <tbody>
-    <?php foreach ($instructors as $u): $iid = (int)$u['id']; $fq = 'qf' . $iid; $fr = $qfree[$iid] ?? null; ?>
-      <tr>
-        <td class="fw-semibold"><?= h($u['name']) ?></td>
-        <?php for ($q = 1; $q <= 4; $q++): $x = $fr['q'][$q] ?? ['avail' => 0, 'planned' => 0, 'free' => 0]; $has = isset($qmap[$iid][$q]); ?>
-        <td>
-          <input form="<?= $fq ?>" name="q<?= $q ?>" id="<?= $fq ?>_<?= $q ?>" class="form-control form-control-sm" style="width:6rem" inputmode="decimal" value="<?= h($has ? ($hf((int)$qmap[$iid][$q]) ?: '0') : '') ?>" aria-label="<?= h($u['name']) ?>: dostępne godziny, kwartał <?= $q ?>" aria-describedby="<?= $fq ?>_<?= $q ?>d">
-          <div id="<?= $fq ?>_<?= $q ?>d" class="small <?= $has && $x['free'] < 0 ? 'text-danger fw-semibold' : 'text-body-secondary' ?>">zapl. <?= h($hf($x['planned']) ?: '0') ?><?= $has ? ' · wolne ' . h(($x['free'] < 0 ? '-' : '') . ($hf(abs($x['free'])) ?: '0')) : '' ?></div>
-        </td>
-        <?php endfor; ?>
-        <td class="small"><?= $fr && $fr['has_avail'] ? h($hf($fr['avail']) ?: '0') . ' / <span class="' . ($fr['free'] < 0 ? 'text-danger fw-semibold' : '') . '">' . h(($fr['free'] < 0 ? '-' : '') . ($hf(abs($fr['free'])) ?: '0')) . '</span>' : '—' ?></td>
-        <td><form id="<?= $fq ?>" method="post" action="kadraLimity.php?y=<?= $year ?>"><?= csrf_field() ?><input type="hidden" name="_op" value="quarters"><input type="hidden" name="year" value="<?= $year ?>"><input type="hidden" name="instructor_id" value="<?= $iid ?>"><button class="btn btn-primary btn-sm">Zapisz</button></form>
-          <?php if ($fr): ?><a class="btn btn-outline-secondary btn-sm mt-1" href="raportyPlanistyExport.php?r=freesum&amp;ym=<?= $year ?>-01&amp;iid=<?= $iid ?>&amp;fmt=pdf" target="_blank" rel="noopener" aria-label="PDF z liczbą godzin: <?= h($u['name']) ?>"><i class="bi bi-file-earmark-pdf"></i> PDF</a><?php endif; ?></td>
-        <td style="min-width:16rem"><?php $hl = $hlinks[$iid] ?? null; $hon = $hl && (int)$hl['enabled'] === 1; ?>
-          <?php if ($hon): $hurl = sc_hours_link_url((string)$hl['token']); ?>
-          <div class="input-group input-group-sm"><input class="form-control" readonly value="<?= h($hurl) ?>" id="hl<?= $iid ?>" aria-label="Link do godzin: <?= h($u['name']) ?>" onfocus="this.select()">
-            <button type="button" class="btn btn-outline-secondary" data-hl-copy="hl<?= $iid ?>" aria-label="Kopiuj link: <?= h($u['name']) ?>"><i class="bi bi-clipboard"></i></button></div>
-          <?php endif; ?>
-          <div class="d-flex gap-1 mt-1">
-            <form method="post" action="kadraLimity.php?y=<?= $year ?>" <?= $hon ? 'onsubmit="return confirm(\'Wygenerować nowy adres? Stary link przestanie działać.\')"' : '' ?>><?= csrf_field() ?><input type="hidden" name="_op" value="hlink_new"><input type="hidden" name="year" value="<?= $year ?>"><input type="hidden" name="instructor_id" value="<?= $iid ?>"><button class="btn btn-outline-primary btn-sm py-0"><?= $hon ? 'Nowy adres' : 'Utwórz link' ?></button></form>
-            <?php if ($hon): ?><form method="post" action="kadraLimity.php?y=<?= $year ?>"><?= csrf_field() ?><input type="hidden" name="_op" value="hlink_off"><input type="hidden" name="year" value="<?= $year ?>"><input type="hidden" name="instructor_id" value="<?= $iid ?>"><button class="btn btn-outline-danger btn-sm py-0">Wyłącz</button></form><?php endif; ?>
-          </div></td>
-      </tr>
-    <?php endforeach; if (!$instructors): ?><tr><td colspan="8" class="text-body-secondary p-3">Brak konsultantów.</td></tr><?php endif; ?>
-    </tbody></table></div>
+<div class="alert alert-light border d-flex flex-wrap align-items-center gap-2 mb-4" id="godziny">
+  <i class="bi bi-hourglass-split text-primary" aria-hidden="true"></i>
+  <span>Pula godzin konsultantów i szkoleniowców (miesiące, kwartały, półrocza, rok), linki i wysyłka są na osobnej stronie.</span>
+  <a class="btn btn-primary btn-sm ms-auto" href="kadraGodziny.php?y=<?= $year ?>">Liczba dostępnych godzin</a>
 </div>
 
 <div class="row g-3">
@@ -228,12 +164,6 @@ $_skin_css = __DIR__ . '/../assets/ti_skin.css';
   const k = document.getElementById('qk'), r = document.getElementById('qr');
   const fill = () => { r.innerHTML = (refs[k.value] || []).map(x => '<option value="' + x.id + '">' + x.name.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])) + '</option>').join(''); };
   k.addEventListener('change', fill); fill();
-  document.addEventListener('click', e => {
-    const b = e.target.closest('[data-hl-copy]'); if (!b) return;
-    const i = document.getElementById(b.dataset.hlCopy); i.select();
-    (navigator.clipboard ? navigator.clipboard.writeText(i.value) : Promise.reject()).catch(() => document.execCommand('copy'));
-    b.innerHTML = '<i class="bi bi-check2"></i>'; setTimeout(() => { b.innerHTML = '<i class="bi bi-clipboard"></i>'; }, 1500);
-  });
 })();
 </script>
 <?php include dirname(__DIR__) . '/kursant/_layout_foot.php'; ?>

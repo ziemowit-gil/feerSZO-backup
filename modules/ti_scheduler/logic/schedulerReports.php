@@ -188,58 +188,88 @@ function sc_report_week_load(int $weeks = 8): array {
     return ['weeks' => $ws, 'rows' => array_values($by)];
 }
 
-/** Granice kwartału: ['YYYY-MM-DD', 'YYYY-MM-DD']. */
-function sc_quarter_range(int $year, int $q): array {
-    $m = ($q - 1) * 3 + 1;
-    $from = sprintf('%04d-%02d-01', $year, $m);
-    return [$from, date('Y-m-t', strtotime(sprintf('%04d-%02d-01', $year, $m + 2)))];
-}
+/** Podziały roku dla puli godzin: miesiące, kwartały, półrocza, rok. */
+const SC_GRAN = ['m' => 'Miesiące', 'q' => 'Kwartały', 'h' => 'Półrocza', 'y' => 'Rok'];
 
-/** Zapisane dostępne godziny konsultantów w roku: [instructor_id => [1..4 => minuty]]. */
-function sc_quarter_hours_map(int $year): array {
-    ti_sched_migrate();
+function sc_gran(string $g): string { return isset(SC_GRAN[$g]) ? $g : 'q'; }
+
+/** Okresy roku dla podziału: [nr => ['label' => ..., 'short' => ..., 'months' => [..]]]. */
+function sc_gran_periods(string $g): array {
+    $MN = [1 => 'Styczeń', 'Luty', 'Marzec', 'Kwiecień', 'Maj', 'Czerwiec', 'Lipiec', 'Sierpień', 'Wrzesień', 'Październik', 'Listopad', 'Grudzień'];
+    $R = [1 => 'I', 'II', 'III', 'IV'];
     $out = [];
-    foreach (db_all("SELECT instructor_id, quarter, avail_min FROM k30_sc_quarter_hours WHERE year=?", [$year]) as $r)
-        $out[(int)$r['instructor_id']][(int)$r['quarter']] = (int)$r['avail_min'];
+    if ($g === 'm') foreach ($MN as $m => $n) $out[$m] = ['label' => $n, 'short' => mb_substr($n, 0, 3), 'months' => [$m]];
+    elseif ($g === 'h') { $out[1] = ['label' => 'I półrocze', 'short' => 'I półr.', 'months' => range(1, 6)]; $out[2] = ['label' => 'II półrocze', 'short' => 'II półr.', 'months' => range(7, 12)]; }
+    elseif ($g === 'y') $out[1] = ['label' => 'Cały rok', 'short' => 'Rok', 'months' => range(1, 12)];
+    else for ($q = 1; $q <= 4; $q++) $out[$q] = ['label' => $R[$q] . ' kwartał', 'short' => $R[$q] . ' kw.', 'months' => range(($q - 1) * 3 + 1, $q * 3)];
     return $out;
 }
 
+/** Zapisana pula godzin w roku: [instructor_id => [miesiąc => minuty]]. */
+function sc_month_hours_map(int $year): array {
+    ti_sched_migrate();
+    $out = [];
+    foreach (db_all("SELECT instructor_id, month, avail_min FROM k30_sc_month_hours WHERE year=?", [$year]) as $r)
+        $out[(int)$r['instructor_id']][(int)$r['month']] = (int)$r['avail_min'];
+    return $out;
+}
+
+/** Zapis puli godzin okresu: rozkłada minuty równo na miesiące okresu; null = usuń pulę okresu. */
+function sc_month_hours_save(int $iid, int $year, array $months, ?int $min, int $by): void {
+    ti_sched_migrate();
+    if ($min === null) {
+        db_exec("DELETE FROM k30_sc_month_hours WHERE instructor_id=? AND year=? AND month IN (" . implode(',', array_map('intval', $months)) . ")", [$iid, $year]);
+        return;
+    }
+    foreach (sc_split_min($min, count($months)) as $i => $v)
+        db_exec("INSERT INTO k30_sc_month_hours (instructor_id,year,month,avail_min,updated_by,updated_at) VALUES (?,?,?,?,?,datetime('now'))
+                 ON CONFLICT(instructor_id,year,month) DO UPDATE SET avail_min=excluded.avail_min, updated_by=excluded.updated_by, updated_at=datetime('now')",
+            [$iid, $year, (int)$months[$i], $v, $by]);
+}
+
 /**
- * Wolne godziny konsultantów w kwartałach roku: dostępne (k30_sc_quarter_hours) minus zaplanowane i odbyte lekcje oraz konsultacje (k30_consultations).
- * Uwzględnia konsultantów z zapisaną pulą godzin albo z lekcjami w danym roku.
- * @return list<array{instructor_id:int,name:string,q:array<int,array{avail:int,planned:int,held:int,free:int}>,avail:int,planned:int,free:int,has_avail:bool}>
+ * Wolne godziny konsultantów w roku w podziale $g (m|q|h|y): pula (k30_sc_month_hours) minus lekcje
+ * zaplanowane i odbyte oraz konsultacje (k30_consultations). Osoby z pulą albo z zajęciami w roku.
+ * @return list<array{instructor_id:int,name:string,p:array<int,array{label:string,short:string,avail:int,planned:int,held:int,cons:int,free:int,has:bool}>,avail:int,planned:int,held:int,cons:int,free:int,has_avail:bool}>
  */
-function sc_report_quarter_free(int $year): array {
-    $map = sc_quarter_hours_map($year);
+function sc_report_period_free(int $year, string $g = 'q'): array {
+    $g = sc_gran($g);
+    $map = sc_month_hours_map($year);
+    $range = [sprintf('%04d-01-01', $year), sprintf('%04d-12-31', $year)];
     $used = [];
     foreach (db_all(
-        "SELECT COALESCE(s.instructor_id,c.instructor_id) AS iid, CAST(((CAST(strftime('%m', s.lesson_date) AS INTEGER) + 2) / 3) AS INTEGER) AS q,
+        "SELECT COALESCE(s.instructor_id,c.instructor_id) AS iid, CAST(strftime('%m', s.lesson_date) AS INTEGER) AS m,
                 SUM(CASE WHEN s.status='held' THEN " . SC_REP_DUR . " ELSE 0 END) AS held, SUM(" . SC_REP_DUR . ") AS total
            FROM k30_ti_sessions s JOIN k30_ti_courses c ON c.id=s.course_id
           WHERE s.lesson_date BETWEEN ? AND ? AND s.draft_id IS NULL AND COALESCE(s.instructor_id,c.instructor_id) IS NOT NULL
             AND s.status IN ('planned','reserved','held','individual_change','remote_material')
-          GROUP BY iid, q", [sprintf('%04d-01-01', $year), sprintf('%04d-12-31', $year)]) as $r)
-        $used[(int)$r['iid']][(int)$r['q']] = ['planned' => (int)$r['total'], 'held' => (int)$r['held']];
-    // Konsultacje (karty konsultacji K30) liczą się do godzin konsultanta
+          GROUP BY iid, m", $range) as $r)
+        $used[(int)$r['iid']][(int)$r['m']] = ['planned' => (int)$r['total'], 'held' => (int)$r['held'], 'cons' => 0];
     foreach (db_all(
-        "SELECT consultant_id AS iid, CAST(((CAST(strftime('%m', consultation_datetime) AS INTEGER) + 2) / 3) AS INTEGER) AS q, SUM(COALESCE(duration_minutes,0)) AS m
+        "SELECT consultant_id AS iid, CAST(strftime('%m', consultation_datetime) AS INTEGER) AS m, SUM(COALESCE(duration_minutes,0)) AS mins
            FROM k30_consultations WHERE consultant_id IS NOT NULL AND status!='cancelled' AND date(consultation_datetime) BETWEEN ? AND ?
-          GROUP BY iid, q", [sprintf('%04d-01-01', $year), sprintf('%04d-12-31', $year)]) as $r) {
-        $u = &$used[(int)$r['iid']][(int)$r['q']];
-        $u['planned'] = (int)($u['planned'] ?? 0) + (int)$r['m']; $u['held'] = (int)($u['held'] ?? 0); $u['cons'] = (int)$r['m'];
+          GROUP BY iid, m", $range) as $r) {
+        $u = &$used[(int)$r['iid']][(int)$r['m']];
+        $u = ['planned' => (int)($u['planned'] ?? 0) + (int)$r['mins'], 'held' => (int)($u['held'] ?? 0), 'cons' => (int)$r['mins']];
         unset($u);
     }
     $ids = array_unique(array_merge(array_keys($map), array_keys($used)));
     if (!$ids) return [];
     $names = [];
     foreach (db_all("SELECT id, name FROM users WHERE id IN (" . implode(',', array_map('intval', $ids)) . ")") as $u) $names[(int)$u['id']] = (string)$u['name'];
+    $periods = sc_gran_periods($g);
     $rows = [];
     foreach ($ids as $iid) {
-        $row = ['instructor_id' => $iid, 'name' => $names[$iid] ?? ('#' . $iid), 'q' => [], 'avail' => 0, 'planned' => 0, 'free' => 0, 'has_avail' => isset($map[$iid])];
-        for ($q = 1; $q <= 4; $q++) {
-            $a = (int)($map[$iid][$q] ?? 0); $p = (int)($used[$iid][$q]['planned'] ?? 0);
-            $row['q'][$q] = ['avail' => $a, 'planned' => $p, 'held' => (int)($used[$iid][$q]['held'] ?? 0), 'cons' => (int)($used[$iid][$q]['cons'] ?? 0), 'free' => $a - $p];
-            $row['avail'] += $a; $row['planned'] += $p;
+        $row = ['instructor_id' => $iid, 'name' => $names[$iid] ?? ('#' . $iid), 'p' => [], 'avail' => 0, 'planned' => 0, 'held' => 0, 'cons' => 0, 'free' => 0, 'has_avail' => isset($map[$iid])];
+        foreach ($periods as $k => $per) {
+            $x = ['label' => $per['label'], 'short' => $per['short'], 'avail' => 0, 'planned' => 0, 'held' => 0, 'cons' => 0, 'free' => 0, 'has' => false];
+            foreach ($per['months'] as $m) {
+                if (isset($map[$iid][$m])) { $x['has'] = true; $x['avail'] += $map[$iid][$m]; }
+                foreach (['planned', 'held', 'cons'] as $f) $x[$f] += (int)($used[$iid][$m][$f] ?? 0);
+            }
+            $x['free'] = $x['avail'] - $x['planned'];
+            $row['p'][$k] = $x;
+            foreach (['avail', 'planned', 'held', 'cons'] as $f) $row[$f] += $x[$f];
         }
         $row['free'] = $row['avail'] - $row['planned'];
         $rows[] = $row;

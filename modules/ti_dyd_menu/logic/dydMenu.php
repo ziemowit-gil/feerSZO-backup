@@ -276,7 +276,7 @@ function dydMenuSections(): array
         $it('', 'Nowe terminy po odwołaniu', 'nowyTermin.php',   'calendar-plus', $nRebook, 'warning'),
         $it('', 'Generator ciągów zajęć', 'generatorCiagow.php', 'magic'),
         $it('', 'Raporty planisty',       'raportyPlanisty.php', 'bar-chart-line'),
-        $it('', 'Liczba dostępnych godzin', 'kadraLimity.php#godziny', 'hourglass-split'),
+        $it('', 'Liczba dostępnych godzin', 'kadraGodziny.php', 'hourglass-split'),
         $it('', 'Sale / lokalizacje',     'sale.php',            'geo-alt'),
         $it('', 'Formularze rezerwacji sal', 'saleFormularz.php', 'file-earmark-text'),
         $it('', 'Okresy nauczania',       'okresy.php',          'calendar-range'),

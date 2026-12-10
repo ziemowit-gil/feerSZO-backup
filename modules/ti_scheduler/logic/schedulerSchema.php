@@ -50,6 +50,24 @@ function ti_sched_migrate(): void {
         updated_at    DATETIME DEFAULT CURRENT_TIMESTAMP,
         UNIQUE(instructor_id, year, quarter)
     )");
+    // Pula godzin konsultanta per miesiąc (podstawa; kwartał / półrocze / rok to sumy miesięcy).
+    $pdo->exec("CREATE TABLE IF NOT EXISTS k30_sc_month_hours (
+        instructor_id INTEGER NOT NULL,
+        year          INTEGER NOT NULL,
+        month         INTEGER NOT NULL,
+        avail_min     INTEGER NOT NULL DEFAULT 0,
+        updated_by    INTEGER,
+        updated_at    DATETIME DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY(instructor_id, year, month)
+    )");
+    // Jednorazowo: kwartały (k30_sc_quarter_hours) rozkładamy na miesiące, potem kasujemy wiersze kwartalne.
+    foreach ($pdo->query("SELECT instructor_id, year, quarter, avail_min, updated_by FROM k30_sc_quarter_hours")->fetchAll(\PDO::FETCH_ASSOC) as $r) {
+        $m0 = ((int)$r['quarter'] - 1) * 3 + 1;
+        foreach (sc_split_min((int)$r['avail_min'], 3) as $i => $v)
+            $pdo->prepare("INSERT OR IGNORE INTO k30_sc_month_hours (instructor_id,year,month,avail_min,updated_by) VALUES (?,?,?,?,?)")
+                ->execute([(int)$r['instructor_id'], (int)$r['year'], $m0 + $i, $v, $r['updated_by']]);
+    }
+    $pdo->exec("DELETE FROM k30_sc_quarter_hours");
     // Tajny link do własnych godzin (dla osób bez dostępu do panelu): godzinyLink.php?t=<token>.
     $pdo->exec("CREATE TABLE IF NOT EXISTS k30_sc_hours_links (
         instructor_id INTEGER PRIMARY KEY,
@@ -172,4 +190,11 @@ function ti_sched_migrate(): void {
             ('Weekendowy (zjazdy Sb–Nd)','6,7','09:00','17:00',45,10,'13:00',45,180,1),
             ('Wieczorowy (Pn–Pt)','1,2,3,4,5','17:00','21:00',45,10,'',0,135,1)");
     }
+}
+
+/** Dzieli minuty na $n części całkowitych (reszta trafia do pierwszych części), suma = $total. */
+function sc_split_min(int $total, int $n): array {
+    $b = intdiv($total, $n); $r = $total - $b * $n; $out = [];
+    for ($i = 0; $i < $n; $i++) $out[] = $b + ($i < $r ? 1 : 0);
+    return $out;
 }

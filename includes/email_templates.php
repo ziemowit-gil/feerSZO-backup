@@ -513,6 +513,22 @@ HTML;
 </p>
 HTML;
 
+    $ti_hours_link_body = <<<'HTML'
+<p>Dzień dobry{{greeting}},</p>
+<p>Pod tym adresem sprawdzisz swoją liczbę dostępnych godzin w {{year}} r.: ile godzin masz do dyspozycji, ile jest już zaplanowanych i ile zostało wolnych. Nie trzeba się logować, a dane są zawsze aktualne. Na stronie możesz też pobrać PDF.</p>
+<div style="margin:20px 0;text-align:center">
+  <a href="{{url}}" style="background:#1E6DFF;color:#fff;padding:11px 26px;border-radius:8px;text-decoration:none;display:inline-block;font-weight:600">
+    Zobacz moje godziny
+  </a>
+</div>
+<p style="font-size:.9em;color:#475569;word-break:break-all">Adres: <a href="{{url}}">{{url}}</a></p>
+{{note_block}}
+<p>Prosimy nie przekazywać tego adresu innym osobom.</p>
+<p style="font-size:.8em;color:#6c757d;margin-top:20px;padding-top:12px;border-top:1px solid #dee2e6">
+  Wiadomość z systemu {{org}}.
+</p>
+HTML;
+
     $ti_license_guardian_body = <<<'HTML'
 <p>Dzień dobry{{greeting}},</p>
 <p><strong>{{student}}</strong> ma nową licencję na program. Oto najważniejsze informacje:</p>
@@ -1492,6 +1508,23 @@ HTML,
                 'url'        => ['label' => 'Publiczny adres planu',             'sample' => $base . '/karty30/ti/dydaktyk/planPubliczny.php?g=abc123def456ghi789jkl012'],
                 'note_block' => ['label' => 'Dodatkowa uwaga od kierownika (HTML lub pusty)', 'sample' => '<p style="background:#fffbeb;border-left:4px solid #f59e0b;padding:8px 12px">Plan może się jeszcze zmienić do 15 października.</p>'],
                 'student_block' => ['label' => 'Dla opiekuna: akapit „Dotyczy kursanta …” (HTML lub pusty)', 'sample' => '<p>Dotyczy kursanta: <strong>Anna Nowak</strong>. Ten sam link znajdziesz też w panelu rodzica, w zakładce „Harmonogram”.</p>'],
+            ],
+        ],
+
+        'ti_hours_link' => [
+            'label'       => 'TI: link do liczby dostępnych godzin',
+            'group'       => 'TI — Zajęcia',
+            'icon'        => 'bi-hourglass-split',
+            'auto'        => false,
+            'description' => 'Wysyłane ręcznie z planisty (Liczba dostępnych godzin) do konsultanta lub szkoleniowca — adres strony z jego pulą godzin, zaplanowanymi i wolnymi godzinami, bez logowania.',
+            'subject'     => '{{org}}: Twoja liczba dostępnych godzin w {{year}} r.',
+            'body'        => $ti_hours_link_body,
+            'vars'        => [
+                'org'        => ['label' => 'Nazwa organizacji',                 'sample' => 'Dydaktyka TI'],
+                'greeting'   => ['label' => 'Zwrot (spacja + imię albo puste)',   'sample' => ' Anna'],
+                'year'       => ['label' => 'Rok',                               'sample' => '2027'],
+                'url'        => ['label' => 'Adres strony z godzinami',          'sample' => $base . '/karty30/ti/godzinyLink.php?t=abc123'],
+                'note_block' => ['label' => 'Dodatkowa uwaga od kierownika (HTML lub pusty)', 'sample' => ''],
             ],
         ],
 

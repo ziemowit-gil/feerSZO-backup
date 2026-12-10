@@ -168,7 +168,7 @@ if (dyd_is_staff()) {
             $_it('', 'Nowe terminy po odwołaniu',    'nowyTermin.php', $_rb_open, 'warning'),
             $_it('', 'Generator ciągów zajęć',       'generatorCiagow.php'),
             $_it('', 'Raporty planisty',             'raportyPlanisty.php'),
-            $_it('', 'Liczba dostępnych godzin',     'kadraLimity.php#godziny'),
+            $_it('', 'Liczba dostępnych godzin',     'kadraGodziny.php'),
             $_it('', 'Limity i kwalifikacje kadry',  'kadraLimity.php'),
             $_it('', 'Urlopy prowadzących',          'urlopy.php'),
             $_it('', 'Dostępności prowadzących',     'dostepnosci.php'),

@@ -6,6 +6,7 @@
  */
 require_once __DIR__ . '/auth.php';
 require_once dirname(__DIR__, 3) . '/modules/ti_scheduler/logic/schedulerExport.php';
+require_once dirname(__DIR__, 3) . '/modules/ti_scheduler/ui/hoursTable.php';
 
 $me = dyd_require();
 if (!dyd_is_staff()) { header('Location: index.php'); exit; }
@@ -15,9 +16,9 @@ $att = sc_report_attendance($ym); $rooms = sc_report_rooms($ym); $pay = sc_repor
 $tot = sc_report_totals($pay); $missing = sc_rooms_missing_count($ym);
 $weeksN = max(2, min(26, (int)($_GET['weeks'] ?? 8))); $cyc = sc_report_cycles(); $wl = sc_report_week_load($weeksN);
 $fy = (int)($_GET['y'] ?? max(2027, (int)date('Y'))); if ($fy < 2020 || $fy > 2100) $fy = max(2027, (int)date('Y'));
-$qf = sc_report_quarter_free($fy);
-$exp = function (string $k) use ($ym, $weeksN, $fy): string {
-    $q = 'raportyPlanistyExport.php?r=' . $k . '&ym=' . urlencode(in_array($k, ['free', 'freesum'], true) ? $fy . '-01' : $ym) . '&weeks=' . $weeksN;
+$fg = sc_gran((string)($_GET['g'] ?? 'q')); $qf = sc_report_period_free($fy, $fg); $fper = sc_gran_periods($fg);
+$exp = function (string $k) use ($ym, $weeksN, $fy, $fg): string {
+    $q = 'raportyPlanistyExport.php?r=' . $k . '&ym=' . urlencode(in_array($k, ['free', 'freesum'], true) ? $fy . '-01' : $ym) . '&weeks=' . $weeksN . '&g=' . $fg;
     return '<span class="ms-auto btn-group btn-group-sm"><a class="btn btn-outline-secondary py-0" href="' . $q . '&fmt=pdf" target="_blank" rel="noopener">PDF</a><a class="btn btn-outline-secondary py-0" href="' . $q . '&fmt=docx">Word</a><a class="btn btn-outline-secondary py-0" href="' . $q . '&fmt=csv">CSV</a><a class="btn btn-outline-secondary py-0" href="' . $q . '&fmt=html" target="_blank" rel="noopener" title="Wersja tekstowa bez tabel — dla czytników ekranu">Tekst</a><a class="btn btn-outline-secondary py-0" href="' . $q . '&fmt=txt" title="Plik TXT bez tabel">TXT</a></span>';
 };
 
@@ -90,15 +91,16 @@ $_skin_css = __DIR__ . '/../assets/ti_skin.css';
   <div class="card-footer small text-body-secondary">Godziny odbyte i zaplanowane w tygodniach od poniedziałku; czerwone pole = ponad limit tygodniowy trenera.</div></div>
 
 <div class="card border-0 shadow-sm mb-4" id="wolne"><div class="card-header fw-semibold bg-body-tertiary d-flex flex-wrap align-items-center gap-2"><span><i class="bi bi-hourglass-split me-1"></i>Wolne godziny konsultantów — <?= $fy ?></span>
-  <span class="btn-group btn-group-sm"><a class="btn btn-outline-secondary py-0" href="?ym=<?= h($ym) ?>&weeks=<?= $weeksN ?>&y=<?= $fy - 1 ?>#wolne" aria-label="Rok <?= $fy - 1 ?>"><i class="bi bi-chevron-left"></i></a><a class="btn btn-outline-secondary py-0" href="?ym=<?= h($ym) ?>&weeks=<?= $weeksN ?>&y=<?= $fy + 1 ?>#wolne" aria-label="Rok <?= $fy + 1 ?>"><i class="bi bi-chevron-right"></i></a></span>
-  <a class="btn btn-outline-secondary btn-sm py-0" href="kadraLimity.php?y=<?= $fy ?>#godziny">Ustaw dostępne godziny</a>
+  <span class="btn-group btn-group-sm"><a class="btn btn-outline-secondary py-0" href="?ym=<?= h($ym) ?>&weeks=<?= $weeksN ?>&y=<?= $fy - 1 ?>&g=<?= h($fg) ?>#wolne" aria-label="Rok <?= $fy - 1 ?>"><i class="bi bi-chevron-left"></i></a><a class="btn btn-outline-secondary py-0" href="?ym=<?= h($ym) ?>&weeks=<?= $weeksN ?>&y=<?= $fy + 1 ?>&g=<?= h($fg) ?>#wolne" aria-label="Rok <?= $fy + 1 ?>"><i class="bi bi-chevron-right"></i></a></span>
+  <?= sc_gran_switch_html(fn($k) => '?ym=' . $ym . '&weeks=' . $weeksN . '&y=' . $fy . '&g=' . $k . '#wolne', $fg) ?>
+  <a class="btn btn-outline-secondary btn-sm py-0" href="kadraGodziny.php?y=<?= $fy ?>&amp;g=<?= h($fg) ?>">Ustaw dostępne godziny</a>
   <span class="small ms-auto">Lista:</span><?= str_replace('ms-auto ', '', $exp('free')) ?><span class="small">Podsumowanie osób:</span><?= str_replace('ms-auto ', '', $exp('freesum')) ?></div>
 <div class="table-responsive"><table class="table table-sm align-middle mb-0">
-  <thead class="table-light"><tr><th scope="col">Konsultant</th><?php foreach (['I', 'II', 'III', 'IV'] as $qn): ?><th scope="col" class="text-end"><?= $qn ?> kw.<br><span class="fw-normal small">dost. / zapl. / wolne</span></th><?php endforeach; ?><th scope="col" class="text-end">Rok: wolne</th></tr></thead><tbody>
+  <thead class="table-light"><tr><th scope="col">Konsultant</th><?php foreach ($fper as $per): ?><th scope="col" class="text-end"><?= h($per['short']) ?><br><span class="fw-normal small">dost. / zapl. / wolne</span></th><?php endforeach; ?><th scope="col" class="text-end">Rok: wolne</th></tr></thead><tbody>
   <?php $fh = fn(int $m) => ($m < 0 ? '-' : '') . rtrim(rtrim(number_format(abs($m) / 60, 1, ',', ''), '0'), ','); foreach ($qf as $r): ?><tr><td><?= h($r['name']) ?></td>
-    <?php for ($q = 1; $q <= 4; $q++): $x = $r['q'][$q]; ?><td class="text-end <?= $x['avail'] && $x['free'] < 0 ? 'table-danger' : '' ?>"><?= $x['avail'] ? h($fh($x['avail'])) . ' / ' . h($fh($x['planned'])) . ' / <b>' . h($fh($x['free'])) . '</b>' : '<span class="text-body-secondary">brak puli' . ($x['planned'] ? ' · zapl. ' . h($fh($x['planned'])) : '') . '</span>' ?></td><?php endfor; ?>
+    <?php foreach ($r['p'] as $x): ?><td class="text-end <?= $x['has'] && $x['free'] < 0 ? 'table-danger' : '' ?>"><?= $x['has'] ? h($fh($x['avail'])) . ' / ' . h($fh($x['planned'])) . ' / <b>' . h($fh($x['free'])) . '</b>' : '<span class="text-body-secondary">brak puli' . ($x['planned'] ? ' · zapl. ' . h($fh($x['planned'])) : '') . '</span>' ?></td><?php endforeach; ?>
     <td class="text-end fw-semibold <?= $r['has_avail'] && $r['free'] < 0 ? 'text-danger' : '' ?>"><?= $r['has_avail'] ? h($fh($r['free'])) . ' h' : '—' ?></td></tr>
-  <?php endforeach; if (!$qf): ?><tr><td colspan="6" class="p-3 text-body-secondary">Brak puli godzin i lekcji w <?= $fy ?> r.</td></tr><?php endif; ?></tbody></table></div>
+  <?php endforeach; if (!$qf): ?><tr><td colspan="<?= count($fper) + 2 ?>" class="p-3 text-body-secondary">Brak puli godzin i lekcji w <?= $fy ?> r.</td></tr><?php endif; ?></tbody></table></div>
   <div class="card-footer small text-body-secondary">Wolne = dostępne godziny kwartału minus lekcje zaplanowane i odbyte. Czerwone pole = zaplanowano ponad pulę. Podsumowanie osób to osobna tabela dla każdego konsultanta (kwartały, odbyte, wykorzystanie).</div></div>
 
 <div class="card border-0 shadow-sm"><div class="card-header fw-semibold bg-body-tertiary d-flex"><span><i class="bi bi-people me-1"></i>Planowana frekwencja grup</span><?= $exp('att') ?></div>

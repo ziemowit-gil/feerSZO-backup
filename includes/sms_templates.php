@@ -346,6 +346,19 @@ function sms_tpl_registry(): array
                 'org'   => ['label' => 'Nazwa organizacji', 'sample' => 'Dydaktyka TI'],
             ],
         ],
+        'ti_hours_link' => [
+            'label'       => 'Link do liczby dostępnych godzin',
+            'group'       => 'TI — Zajęcia',
+            'icon'        => 'bi-hourglass-split',
+            'auto'        => false,
+            'description' => 'Wysyłane ręcznie z planisty (Liczba dostępnych godzin) do konsultanta lub szkoleniowca — adres strony z jego godzinami, bez logowania.',
+            'message'     => '{{org}}: Twoje dostepne i wolne godziny w {{year}} r.: {{url}} (bez logowania).',
+            'vars'        => [
+                'year' => ['label' => 'Rok', 'sample' => '2027'],
+                'url'  => ['label' => 'Adres strony z godzinami', 'sample' => 'https://szo.example.pl/karty30/ti/godzinyLink.php?t=abc123'],
+                'org'  => ['label' => 'Nazwa organizacji', 'sample' => 'Dydaktyka TI'],
+            ],
+        ],
         'ti_payment_reminder' => [
             'label'       => 'Brak wpłaty za zajęcia (przypomnienie)',
             'group'       => 'TI — Zajęcia',

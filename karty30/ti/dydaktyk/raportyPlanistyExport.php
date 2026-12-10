@@ -1,7 +1,7 @@
 <?php
 /**
  * karty30/ti/dydaktyk/raportyPlanistyExport.php — PDF / DOCX / CSV raportów planisty (kierownik).
- * GET: r=pay|rooms|att|cyc|week|free|freesum, ym=YYYY-MM (free/freesum: liczy się rok), weeks (dla week), fmt=pdf|docx|csv.
+ * GET: r=pay|rooms|att|cyc|week|free|freesum, ym=YYYY-MM (free/freesum: liczy się rok; g=m|q|h|y podział, iid=osoba), weeks (dla week), fmt=pdf|docx|csv.
  */
 require_once __DIR__ . '/auth.php';
 require_once dirname(__DIR__, 3) . '/modules/ti_scheduler/logic/schedulerExport.php';
@@ -18,8 +18,9 @@ if (!dyd_is_staff()) {
 $ym = sc_ym((string)($_GET['ym'] ?? date('Y-m'))); $weeks = (int)($_GET['weeks'] ?? 8);
 $fmt = in_array($_GET['fmt'] ?? 'pdf', ['pdf', 'docx', 'csv', 'html', 'txt'], true) ? $_GET['fmt'] : 'pdf';
 $iid = (int)($_GET['iid'] ?? 0);
-$ds = sc_report_dataset($key, $ym, $weeks, $iid); $by = (string)($me['name'] ?? '');
-if ($key === 'free' || $key === 'freesum') $ym = substr($ym, 0, 4) . ($iid ? '_' . $iid : '');
+$gran = sc_gran((string)($_GET['g'] ?? 'q'));
+$ds = sc_report_dataset($key, $ym, $weeks, $iid, $gran); $by = (string)($me['name'] ?? '');
+if ($key === 'free' || $key === 'freesum') $ym = substr($ym, 0, 4) . '_' . $gran . ($iid ? '_' . $iid : '');
 ti_print_log_add('planista_' . $key . '_' . $fmt, $ds['title'] . ' — ' . $ym, 0, 0, ['ym' => $ym], $me);
 if ($fmt === 'html' || $fmt === 'txt') { sc_export_text_send($ds, $by, $fmt, 'raport_' . $key . '_' . $ym); exit; }
 if ($fmt === 'csv') { sc_export_csv($ds, 'raport_' . $key . '_' . $ym); exit; }

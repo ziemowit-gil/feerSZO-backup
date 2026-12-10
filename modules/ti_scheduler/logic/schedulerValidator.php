@@ -145,6 +145,18 @@ function sc_validate(array $p): array {
                 if (!empty($lim['hard'])) $add_h('LIMIT_' . $v['code'], $v['msg'], true); else $add_s('LIMIT_' . $v['code'], $v['msg']);
             }
         }
+        // Pula godzin (Liczba dostępnych godzin) — ostrzeżenie, gdy lekcja wychodzi ponad pulę miesiąca
+        try {
+            $ts = strtotime($date);
+            $pool = db_one("SELECT avail_min FROM k30_sc_month_hours WHERE instructor_id=? AND year=? AND month=?", [$iid, (int)date('Y', $ts), (int)date('n', $ts)]);
+            if ($pool) {
+                $from = date('Y-m-01', $ts); $to = date('Y-m-t', $ts);
+                $cons = (int)(db_one("SELECT COALESCE(SUM(duration_minutes),0) AS m FROM k30_consultations WHERE consultant_id=? AND status!='cancelled' AND date(consultation_datetime) BETWEEN ? AND ?", [$iid, $from, $to])['m'] ?? 0);
+                $m = sc_instructor_minutes($iid, $from, $to, $skip) + $cons + $dur;
+                if ($m > (int)$pool['avail_min'])
+                    $add_s('POOL_MONTH', sprintf('Ponad pulę godzin osoby w tym miesiącu: %s h z %s h dostępnych.', number_format($m / 60, 1, ',', ''), number_format((int)$pool['avail_min'] / 60, 1, ',', '')));
+            }
+        } catch (\Throwable $e) { error_log('sc_validate pool: ' . $e->getMessage()); }
     }
 
     // Grupa nie może mieć dwóch zajęć naraz
