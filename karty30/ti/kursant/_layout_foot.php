@@ -7,6 +7,65 @@
 <?php endif; ?>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>window.bootstrap || document.write('<script src="<?= h(APP_URL) ?>/karty30/ti/assets/vendor/bootstrap-5.3.3.bundle.min.js"><\/script>');</script>
+<?php if (!empty($_SESSION['dyd_user']) || str_contains((string)($_SERVER['SCRIPT_NAME'] ?? ''), '/dydaktyk/')): ?>
+<div class="modal fade" id="ti-druk-modal" tabindex="-1" aria-labelledby="ti-druk-h" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+    <div class="modal-header"><h2 class="modal-title h5" id="ti-druk-h">Jaki to wydruk?</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zamknij"></button></div>
+    <div class="modal-body">
+      <p class="mb-2">Wybierz, czy PDF ma być tylko podglądem, czy dokumentem formalnym.</p>
+      <div class="d-grid gap-2">
+        <button type="button" class="btn btn-outline-secondary text-start" data-druk="podglad"><strong>Tylko podgląd</strong><br><span class="small">Bez rejestracji i bez kodów QR. Na każdej stronie pasek „PODGLĄD”.</span></button>
+        <button type="button" class="btn btn-primary text-start" data-druk="formalny"><strong>Dokument formalny</strong><br><span class="small">Wpis w rejestrze dokumentów, kody QR i kreskowy, wpis w rejestrze wydruków.</span></button>
+      </div>
+      <div class="form-check mt-3"><input class="form-check-input" type="checkbox" id="ti-druk-remember"><label class="form-check-label small" for="ti-druk-remember">Zapamiętaj wybór do końca sesji</label></div>
+    </div>
+  </div></div>
+</div>
+<script>
+// Pytanie przy PDF z TI: podgląd czy dokument formalny (includes/ti_print_mode.php) — dokleja druk=podglad|formalny.
+(function(){
+  var RX = /(pdf\.php|_pdf\.php|Pdf\.php)(\?|#|$)|[?&](fmt|format)=pdf(&|#|$)|[?&]pdf=1(&|#|$)/i;
+  var KEY = 'ti_druk_mode', pending = null;
+  var withMode = function (url, mode) { var u = new URL(url, location.href); u.searchParams.set('druk', mode); return u.toString(); };
+  var go = function (p, mode) {
+    if (p.kind === 'a') { var u = withMode(p.el.href, mode); if (p.el.target === '_blank') window.open(u, '_blank', 'noopener'); else location.href = u; }
+    else { var f = p.el, i = f.querySelector('input[name=druk]') || f.appendChild(Object.assign(document.createElement('input'), {type: 'hidden', name: 'druk'})); i.value = mode; f.dataset.tiDrukOk = '1';
+      if (p.sub && p.sub.name) { var h = f.querySelector('input[data-ti-sub]') || f.appendChild(Object.assign(document.createElement('input'), {type: 'hidden'})); h.setAttribute('data-ti-sub', '1'); h.name = p.sub.name; h.value = p.sub.value; }
+      f.submit(); setTimeout(function(){ delete f.dataset.tiDrukOk; }, 500); }
+  };
+  var ask = function (p) {
+    var saved = null; try { saved = sessionStorage.getItem(KEY); } catch (e) {}
+    if (saved) { go(p, saved); return; }
+    var m = document.getElementById('ti-druk-modal');
+    if (!m || !window.bootstrap) { go(p, confirm('Dokument formalny (rejestr, kody QR)?\nAnuluj = tylko podgląd.') ? 'formalny' : 'podglad'); return; }
+    pending = p; bootstrap.Modal.getOrCreateInstance(m).show();
+  };
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('#ti-druk-modal [data-druk]');
+    if (b) {
+      var mode = b.getAttribute('data-druk');
+      try { if (document.getElementById('ti-druk-remember').checked) sessionStorage.setItem(KEY, mode); } catch (x) {}
+      bootstrap.Modal.getInstance(document.getElementById('ti-druk-modal')).hide();
+      if (pending) { var p = pending; pending = null; go(p, mode); }
+      return;
+    }
+    var a = e.target.closest('a[href]');
+    if (!a || e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey || a.hasAttribute('data-no-druk')) return;
+    if (!RX.test(a.getAttribute('href')) || /[?&]druk=/.test(a.href)) return;
+    e.preventDefault(); ask({kind: 'a', el: a});
+  }, true);
+  document.addEventListener('submit', function (e) {
+    var f = e.target, sub = e.submitter || null;
+    if (f.dataset.tiDrukOk || f.hasAttribute('data-no-druk') || f.querySelector('input[name=druk]')) return;
+    var action = f.getAttribute('action') || location.pathname;
+    var isPdf = RX.test(action) || (sub && /^(fmt|format)$/.test(sub.name || '') && /pdf/i.test(sub.value || ''))
+             || [].some.call(f.querySelectorAll('input[name=fmt],select[name=fmt],input[name=format]'), function (i) { return /pdf/i.test(i.value) && (i.type !== 'radio' || i.checked); });
+    if (!isPdf) return;
+    e.preventDefault(); ask({kind: 'form', el: f, sub: sub});
+  }, true);
+})();
+</script>
+<?php endif; ?>
 <script>
 // Baner „zmieniliśmy wygląd" (motyw Metro) — odrzucenie zapamiętane na stałe.
 (function(){

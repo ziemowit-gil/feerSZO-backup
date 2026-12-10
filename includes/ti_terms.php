@@ -409,6 +409,8 @@ function ti_term_save(string $type, string $title, string $body_html, int $is_ac
  * null, gdy kodów nie da się zbudować (błąd nigdy nie blokuje generowania dokumentu).
  */
 function ti_pdf_print_codes(string $kind, string $ref, string $title, string $open_path = ''): ?array {
+    require_once __DIR__ . '/ti_print_mode.php';
+    if (ti_print_is_preview()) return null;   // podgląd: bez wpisu w rejestrze dokumentów i bez kodów
     try {
         require_once dirname(__DIR__) . '/modules/doc_registry/lib/DocRegistry.php';
         return DocRegistry::printCodes($kind, $ref, $title, $open_path);

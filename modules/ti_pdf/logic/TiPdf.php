@@ -25,6 +25,7 @@
  * Kursywy DejaVu nie ma w projekcie — styl I jest pomijany (zostaje B/U).
  */
 require_once dirname(__DIR__, 3) . '/includes/fpdf/fpdf.php';
+require_once dirname(__DIR__, 3) . '/includes/ti_print_mode.php';
 
 class TiPdf extends FPDF
 {
@@ -144,8 +145,27 @@ class TiPdf extends FPDF
         return $out !== false ? $out : $s;
     }
 
+    /** Podgląd (?druk=podglad): pasek „PODGLĄD” u góry każdej strony — dokument nieformalny, bez rejestru. */
+    private function tiPreviewBand(): void
+    {
+        if (!ti_print_is_preview()) return;
+        $keep = [$this->FontFamily, $this->FontStyle, $this->FontSizePt, $this->x, $this->y, $this->AutoPageBreak, $this->bMargin];
+        $this->SetAutoPageBreak(false);
+        parent::SetFillColor(162, 0, 37);
+        $this->Rect(0, 0, $this->GetPageWidth(), 5, 'F');
+        $this->SetXY(0, 0.4);
+        $this->SetFont('DejaVu', 'B', 7.5);
+        parent::SetTextColor(255, 255, 255);
+        parent::Cell($this->GetPageWidth(), 4.2, self::pl('PODGLĄD — dokument nieformalny, niezarejestrowany, bez mocy dokumentu · ' . date('d.m.Y H:i')), 0, 0, 'C');
+        parent::SetTextColor(0, 0, 0);
+        if ($keep[0] !== '') parent::SetFont($keep[0], $keep[1], $keep[2]);
+        $this->SetAutoPageBreak($keep[5], $keep[6]);
+        $this->x = $keep[3]; $this->y = $keep[4];
+    }
+
     public function Footer()
     {
+        $this->tiPreviewBand();
         if (!$this->tiFooter) return;
         $keepFont = [$this->FontFamily, $this->FontStyle, $this->FontSizePt];
         $this->SetY(-10);

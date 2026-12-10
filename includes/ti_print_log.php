@@ -32,6 +32,8 @@ function ti_print_log_migrate(): void {
 function ti_print_log_add(string $type, string $label, int $course_id = 0, int $client_id = 0,
                            array $params = [], ?array $actor = null): void {
     ti_print_log_migrate();
+    require_once __DIR__ . '/ti_print_mode.php';
+    if (($pm = ti_print_mode()) !== '') { $params['druk'] = $pm === 'preview' ? 'podglad' : 'formalny'; if ($pm === 'preview') $label = '[podgląd] ' . $label; }
     try {
         db_insert('k30_ti_print_log', [
             'type'              => $type,
