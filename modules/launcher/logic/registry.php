@@ -105,6 +105,14 @@ function launcherCatalog(): array {
              try { return !empty(db_one("SELECT k30_consultant FROM users WHERE id=?", [(int)(current_user()['id'] ?? 0)])['k30_consultant']); }
              catch (\Throwable $e) { return false; }
          }, 'match'=>['/karty30/ti/dydaktyk']],
+        // Moje godziny (panel dydaktyka): pula godzin na kwartały z planisty, zaplanowane i wolne + PDF. Widoczność jak Panel dydaktyka.
+        ['key'=>'moje_godziny', 'sec'=>'Dydaktyka',        'label'=>'Moje godziny',   'desc'=>'Dostępne i wolne godziny',
+         'icon'=>'bi-hourglass-split',    'mc'=>'#303f9f','mb'=>'#eef0fb','url'=>"$app/karty30/ti/dydaktyk/office_enter.php?next=godziny.php",
+         'check'=>function () {
+             if (can_read('karty30')) return true;
+             try { return !empty(db_one("SELECT k30_consultant FROM users WHERE id=?", [(int)(current_user()['id'] ?? 0)])['k30_consultant']); }
+             catch (\Throwable $e) { return false; }
+         }, 'match'=>['/karty30/ti/dydaktyk/godziny']],
         // Analityka TI (modules/analytics) — ekrany w panelu dydaktyka; kafelek tylko dla admina, zarządu i osób z uprawnieniem „analityka”.
         ['key'=>'analityka',  'sec'=>'Dydaktyka',          'label'=>'Analityka TI',   'desc'=>'KPI i raporty zarządcze',
          'icon'=>'bi-speedometer2',       'mc'=>'#0369a1','mb'=>'#f0f9ff','url'=>"$app/karty30/ti/dydaktyk/office_enter.php?next=analityka.php",
