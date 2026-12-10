@@ -9,7 +9,8 @@ require_once __DIR__ . '/schedulerScenarios.php';
 require_once dirname(__DIR__, 2) . '/ti_pdf/logic/exportName.php';
 
 const SC_REPORTS = ['pay' => 'Prognoza wynagrodzeń trenerów', 'rooms' => 'Wykorzystanie sal', 'att' => 'Planowana frekwencja grup',
-                    'cyc' => 'Cykle zajęć grup', 'week' => 'Obciążenie godzinowe trenerów wg tygodni'];
+                    'cyc' => 'Cykle zajęć grup', 'week' => 'Obciążenie godzinowe trenerów wg tygodni',
+                    'free' => 'Lista wolnych godzin konsultantów (kwartały)', 'freesum' => 'Podsumowanie godzin konsultantów (kwartały)'];
 
 /** @return array{title:string,subtitle:string,headers:list<string>,rows:list<list<string>>,w:list<float>,num:list<int>} */
 function sc_report_dataset(string $key, string $ym, int $weeks = 8): array {
@@ -45,6 +46,36 @@ function sc_report_dataset(string $key, string $ym, int $weeks = 8): array {
         $widths = array_merge([3.4], array_fill(0, count($d['weeks']), 1), [1.2]);
         return ['title' => SC_REPORTS['week'], 'subtitle' => 'Tygodnie od ' . date('d.m.Y', strtotime($d['weeks'][0])) . ' (godziny; „!” = ponad limit tygodniowy trenera)',
             'headers' => $heads, 'rows' => $rows, 'w' => $widths, 'num' => range(1, count($d['weeks']) + 1)];
+    }
+    if ($key === 'free' || $key === 'freesum') {
+        $year = (int)substr($ym, 0, 4); $d = sc_report_quarter_free($year);
+        $hs = fn(int $m) => ($m < 0 ? '-' : '') . $h1(abs($m));
+        $sub = "Rok $year · dostępne = pula godzin konsultanta w kwartale (Limity i kwalifikacje kadry), zaplanowane = lekcje zaplanowane i odbyte, wolne = dostępne − zaplanowane (minus = ponad pulę)";
+        if ($key === 'free') {
+            $rows = [];
+            foreach ($d as $r) {
+                $row = [$r['name']];
+                for ($q = 1; $q <= 4; $q++) $row[] = $r['q'][$q]['avail'] ? $hs($r['q'][$q]['free']) : ($r['q'][$q]['planned'] ? 'brak puli, zapl. ' . $h1($r['q'][$q]['planned']) : '—');
+                $row[] = $r['has_avail'] ? $h1($r['avail']) : '—'; $row[] = $h1($r['planned']); $row[] = $r['has_avail'] ? $hs($r['free']) : '—';
+                $rows[] = $row;
+            }
+            return ['title' => SC_REPORTS['free'], 'subtitle' => $sub . ' · w kolumnach kwartałów: wolne godziny',
+                'headers' => ['Konsultant', 'I kw.', 'II kw.', 'III kw.', 'IV kw.', 'Dostępne (rok)', 'Zaplanowane (rok)', 'Wolne (rok)'], 'rows' => $rows,
+                'w' => [4, 1.4, 1.4, 1.4, 1.4, 1.8, 1.9, 1.6], 'num' => [1, 2, 3, 4, 5, 6, 7]];
+        }
+        $sections = []; $all = [];
+        $qn = [1 => 'I kwartał', 2 => 'II kwartał', 3 => 'III kwartał', 4 => 'IV kwartał'];
+        foreach ($d as $r) {
+            $rows = [];
+            for ($q = 1; $q <= 4; $q++) {
+                $x = $r['q'][$q];
+                $rows[] = [$qn[$q], $x['avail'] ? $h1($x['avail']) : '—', $h1($x['planned']), $h1($x['held']), $x['avail'] ? $hs($x['free']) : '—', $x['avail'] ? $n2($x['planned'] / $x['avail'] * 100) . '%' : '—'];
+            }
+            $rows[] = ['Rok razem', $r['has_avail'] ? $h1($r['avail']) : '—', $h1($r['planned']), $h1(array_sum(array_column($r['q'], 'held'))), $r['has_avail'] ? $hs($r['free']) : '—', $r['avail'] ? $n2($r['planned'] / $r['avail'] * 100) . '%' : '—'];
+            $sections[] = ['title' => $r['name'], 'rows' => $rows]; $all = array_merge($all, $rows);
+        }
+        return ['title' => SC_REPORTS['freesum'], 'subtitle' => $sub, 'headers' => ['Kwartał', 'Dostępne (h)', 'Zaplanowane (h)', 'w tym odbyte (h)', 'Wolne (h)', 'Wykorzystanie'],
+            'rows' => $all, 'sections' => $sections, 'w' => [2.4, 1.8, 1.9, 1.9, 1.6, 1.7], 'num' => [1, 2, 3, 4, 5]];
     }
     return ['title' => 'Raport', 'subtitle' => '', 'headers' => [], 'rows' => [], 'w' => [], 'num' => []];
 }

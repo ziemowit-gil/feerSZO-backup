@@ -39,6 +39,17 @@ function ti_sched_migrate(): void {
         updated_by          INTEGER,
         updated_at          DATETIME DEFAULT CURRENT_TIMESTAMP
     )");
+    // Liczba dostępnych godzin konsultanta w kwartale (planowanie rocznej puli godzin).
+    $pdo->exec("CREATE TABLE IF NOT EXISTS k30_sc_quarter_hours (
+        id            INTEGER PRIMARY KEY AUTOINCREMENT,
+        instructor_id INTEGER NOT NULL,
+        year          INTEGER NOT NULL,
+        quarter       INTEGER NOT NULL,
+        avail_min     INTEGER NOT NULL DEFAULT 0,
+        updated_by    INTEGER,
+        updated_at    DATETIME DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(instructor_id, year, quarter)
+    )");
     // Kwalifikacje trenera: rodzaj zajęć albo ścieżka technologiczna, opcjonalna data ważności.
     $pdo->exec("CREATE TABLE IF NOT EXISTS k30_sc_qualifications (
         id            INTEGER PRIMARY KEY AUTOINCREMENT,

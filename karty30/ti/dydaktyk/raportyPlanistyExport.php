@@ -1,7 +1,7 @@
 <?php
 /**
  * karty30/ti/dydaktyk/raportyPlanistyExport.php — PDF / DOCX / CSV raportów planisty (kierownik).
- * GET: r=pay|rooms|att|cyc|week, ym=YYYY-MM, weeks (dla week), fmt=pdf|docx|csv.
+ * GET: r=pay|rooms|att|cyc|week|free|freesum, ym=YYYY-MM (free/freesum: liczy się rok), weeks (dla week), fmt=pdf|docx|csv.
  */
 require_once __DIR__ . '/auth.php';
 require_once dirname(__DIR__, 3) . '/modules/ti_scheduler/logic/schedulerExport.php';
@@ -14,6 +14,7 @@ $key = (string)($_GET['r'] ?? ''); if (!isset(SC_REPORTS[$key])) { http_response
 $ym = sc_ym((string)($_GET['ym'] ?? date('Y-m'))); $weeks = (int)($_GET['weeks'] ?? 8);
 $fmt = in_array($_GET['fmt'] ?? 'pdf', ['pdf', 'docx', 'csv', 'html', 'txt'], true) ? $_GET['fmt'] : 'pdf';
 $ds = sc_report_dataset($key, $ym, $weeks); $by = (string)($me['name'] ?? '');
+if ($key === 'free' || $key === 'freesum') $ym = substr($ym, 0, 4);
 ti_print_log_add('planista_' . $key . '_' . $fmt, $ds['title'] . ' — ' . $ym, 0, 0, ['ym' => $ym], $me);
 if ($fmt === 'html' || $fmt === 'txt') { sc_export_text_send($ds, $by, $fmt, 'raport_' . $key . '_' . $ym); exit; }
 if ($fmt === 'csv') { sc_export_csv($ds, 'raport_' . $key . '_' . $ym); exit; }
