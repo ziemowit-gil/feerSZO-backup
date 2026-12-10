@@ -138,7 +138,9 @@ $_skin_css = __DIR__ . '/../assets/ti_skin.css';
       <span class="btn btn-outline-secondary disabled text-body fw-semibold"><?= $year ?></span>
       <a class="btn btn-outline-secondary" href="?y=<?= $year + 1 ?>#godziny" aria-label="Rok <?= $year + 1 ?>"><i class="bi bi-chevron-right"></i></a>
     </span>
-    <a class="btn btn-outline-secondary btn-sm" href="raportyPlanisty.php?y=<?= $year ?>#wolne"><i class="bi bi-bar-chart-line me-1"></i>Wolne godziny i raporty</a>
+    <a class="btn btn-outline-primary btn-sm" href="raportyPlanistyExport.php?r=free&amp;ym=<?= $year ?>-01&amp;fmt=pdf" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf me-1"></i>PDF: lista godzin</a>
+    <a class="btn btn-outline-primary btn-sm" href="raportyPlanistyExport.php?r=freesum&amp;ym=<?= $year ?>-01&amp;fmt=pdf" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf me-1"></i>PDF: podsumowanie osób</a>
+    <a class="btn btn-outline-secondary btn-sm" href="raportyPlanisty.php?y=<?= $year ?>#wolne"><i class="bi bi-bar-chart-line me-1"></i>Raporty</a>
   </div>
   <div class="card-body small text-body-secondary pb-0">Ile godzin konsultant ma do dyspozycji w każdym kwartale. Pod polem: zaplanowane godziny / wolne godziny (lekcje zaplanowane i odbyte). Puste pole = brak puli.</div>
   <div class="table-responsive"><table class="table table-sm align-middle mb-0">
@@ -154,7 +156,8 @@ $_skin_css = __DIR__ . '/../assets/ti_skin.css';
         </td>
         <?php endfor; ?>
         <td class="small"><?= $fr && $fr['has_avail'] ? h($hf($fr['avail']) ?: '0') . ' / <span class="' . ($fr['free'] < 0 ? 'text-danger fw-semibold' : '') . '">' . h(($fr['free'] < 0 ? '-' : '') . ($hf(abs($fr['free'])) ?: '0')) . '</span>' : '—' ?></td>
-        <td><form id="<?= $fq ?>" method="post" action="kadraLimity.php?y=<?= $year ?>"><?= csrf_field() ?><input type="hidden" name="_op" value="quarters"><input type="hidden" name="year" value="<?= $year ?>"><input type="hidden" name="instructor_id" value="<?= $iid ?>"><button class="btn btn-primary btn-sm">Zapisz</button></form></td>
+        <td><form id="<?= $fq ?>" method="post" action="kadraLimity.php?y=<?= $year ?>"><?= csrf_field() ?><input type="hidden" name="_op" value="quarters"><input type="hidden" name="year" value="<?= $year ?>"><input type="hidden" name="instructor_id" value="<?= $iid ?>"><button class="btn btn-primary btn-sm">Zapisz</button></form>
+          <?php if ($fr): ?><a class="btn btn-outline-secondary btn-sm mt-1" href="raportyPlanistyExport.php?r=freesum&amp;ym=<?= $year ?>-01&amp;iid=<?= $iid ?>&amp;fmt=pdf" target="_blank" rel="noopener" aria-label="PDF z liczbą godzin: <?= h($u['name']) ?>"><i class="bi bi-file-earmark-pdf"></i> PDF</a><?php endif; ?></td>
       </tr>
     <?php endforeach; if (!$instructors): ?><tr><td colspan="7" class="text-body-secondary p-3">Brak konsultantów.</td></tr><?php endif; ?>
     </tbody></table></div>

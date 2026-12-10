@@ -13,7 +13,7 @@ const SC_REPORTS = ['pay' => 'Prognoza wynagrodzeń trenerów', 'rooms' => 'Wyko
                     'free' => 'Lista wolnych godzin konsultantów (kwartały)', 'freesum' => 'Podsumowanie godzin konsultantów (kwartały)'];
 
 /** @return array{title:string,subtitle:string,headers:list<string>,rows:list<list<string>>,w:list<float>,num:list<int>} */
-function sc_report_dataset(string $key, string $ym, int $weeks = 8): array {
+function sc_report_dataset(string $key, string $ym, int $weeks = 8, int $iid = 0): array {
     $ym = sc_ym($ym);
     $n2 = fn($x) => number_format((float)$x, 2, ',', '');
     $h1 = fn(int $m) => number_format($m / 60, 1, ',', '');
@@ -49,6 +49,7 @@ function sc_report_dataset(string $key, string $ym, int $weeks = 8): array {
     }
     if ($key === 'free' || $key === 'freesum') {
         $year = (int)substr($ym, 0, 4); $d = sc_report_quarter_free($year);
+        if ($iid) $d = array_values(array_filter($d, fn($r) => $r['instructor_id'] === $iid));
         $hs = fn(int $m) => ($m < 0 ? '-' : '') . $h1(abs($m));
         $sub = "Rok $year · dostępne = pula godzin konsultanta w kwartale (Limity i kwalifikacje kadry), zaplanowane = lekcje zaplanowane i odbyte, wolne = dostępne − zaplanowane (minus = ponad pulę)";
         if ($key === 'free') {
@@ -74,7 +75,7 @@ function sc_report_dataset(string $key, string $ym, int $weeks = 8): array {
             $rows[] = ['Rok razem', $r['has_avail'] ? $h1($r['avail']) : '—', $h1($r['planned']), $h1(array_sum(array_column($r['q'], 'held'))), $r['has_avail'] ? $hs($r['free']) : '—', $r['avail'] ? $n2($r['planned'] / $r['avail'] * 100) . '%' : '—'];
             $sections[] = ['title' => $r['name'], 'rows' => $rows]; $all = array_merge($all, $rows);
         }
-        return ['title' => SC_REPORTS['freesum'], 'subtitle' => $sub, 'headers' => ['Kwartał', 'Dostępne (h)', 'Zaplanowane (h)', 'w tym odbyte (h)', 'Wolne (h)', 'Wykorzystanie'],
+        return ['title' => $iid && $d ? 'Liczba godzin — ' . $d[0]['name'] : SC_REPORTS['freesum'], 'subtitle' => $sub, 'headers' => ['Kwartał', 'Dostępne (h)', 'Zaplanowane (h)', 'w tym odbyte (h)', 'Wolne (h)', 'Wykorzystanie'],
             'rows' => $all, 'sections' => $sections, 'w' => [2.4, 1.8, 1.9, 1.9, 1.6, 1.7], 'num' => [1, 2, 3, 4, 5]];
     }
     return ['title' => 'Raport', 'subtitle' => '', 'headers' => [], 'rows' => [], 'w' => [], 'num' => []];

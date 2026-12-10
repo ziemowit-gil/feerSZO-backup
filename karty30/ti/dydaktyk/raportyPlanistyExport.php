@@ -13,8 +13,9 @@ ti_sched_migrate();
 $key = (string)($_GET['r'] ?? ''); if (!isset(SC_REPORTS[$key])) { http_response_code(400); exit('Nieznany raport.'); }
 $ym = sc_ym((string)($_GET['ym'] ?? date('Y-m'))); $weeks = (int)($_GET['weeks'] ?? 8);
 $fmt = in_array($_GET['fmt'] ?? 'pdf', ['pdf', 'docx', 'csv', 'html', 'txt'], true) ? $_GET['fmt'] : 'pdf';
-$ds = sc_report_dataset($key, $ym, $weeks); $by = (string)($me['name'] ?? '');
-if ($key === 'free' || $key === 'freesum') $ym = substr($ym, 0, 4);
+$iid = (int)($_GET['iid'] ?? 0);
+$ds = sc_report_dataset($key, $ym, $weeks, $iid); $by = (string)($me['name'] ?? '');
+if ($key === 'free' || $key === 'freesum') $ym = substr($ym, 0, 4) . ($iid ? '_' . $iid : '');
 ti_print_log_add('planista_' . $key . '_' . $fmt, $ds['title'] . ' — ' . $ym, 0, 0, ['ym' => $ym], $me);
 if ($fmt === 'html' || $fmt === 'txt') { sc_export_text_send($ds, $by, $fmt, 'raport_' . $key . '_' . $ym); exit; }
 if ($fmt === 'csv') { sc_export_csv($ds, 'raport_' . $key . '_' . $ym); exit; }
