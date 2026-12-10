@@ -8,9 +8,13 @@ require_once dirname(__DIR__, 3) . '/modules/ti_scheduler/logic/schedulerExport.
 require_once dirname(__DIR__, 3) . '/includes/ti_print_log.php';
 
 $me = dyd_require();
-if (!dyd_is_staff()) { http_response_code(403); exit('Raporty planisty drukuje kierownik.'); }
 ti_sched_migrate();
 $key = (string)($_GET['r'] ?? ''); if (!isset(SC_REPORTS[$key])) { http_response_code(400); exit('Nieznany raport.'); }
+// Konsultant / szkoleniowiec: tylko własne podsumowanie godzin (freesum z iid = własne konto)
+if (!dyd_is_staff()) {
+    if ($key !== 'freesum') { http_response_code(403); exit('Raporty planisty drukuje kierownik.'); }
+    $_GET['iid'] = (string)(int)$me['user_id'];
+}
 $ym = sc_ym((string)($_GET['ym'] ?? date('Y-m'))); $weeks = (int)($_GET['weeks'] ?? 8);
 $fmt = in_array($_GET['fmt'] ?? 'pdf', ['pdf', 'docx', 'csv', 'html', 'txt'], true) ? $_GET['fmt'] : 'pdf';
 $iid = (int)($_GET['iid'] ?? 0);

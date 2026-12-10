@@ -205,7 +205,7 @@ function sc_quarter_hours_map(int $year): array {
 }
 
 /**
- * Wolne godziny konsultantów w kwartałach roku: dostępne (k30_sc_quarter_hours) minus zaplanowane i odbyte lekcje.
+ * Wolne godziny konsultantów w kwartałach roku: dostępne (k30_sc_quarter_hours) minus zaplanowane i odbyte lekcje oraz konsultacje (k30_consultations).
  * Uwzględnia konsultantów z zapisaną pulą godzin albo z lekcjami w danym roku.
  * @return list<array{instructor_id:int,name:string,q:array<int,array{avail:int,planned:int,held:int,free:int}>,avail:int,planned:int,free:int,has_avail:bool}>
  */
@@ -220,6 +220,15 @@ function sc_report_quarter_free(int $year): array {
             AND s.status IN ('planned','reserved','held','individual_change','remote_material')
           GROUP BY iid, q", [sprintf('%04d-01-01', $year), sprintf('%04d-12-31', $year)]) as $r)
         $used[(int)$r['iid']][(int)$r['q']] = ['planned' => (int)$r['total'], 'held' => (int)$r['held']];
+    // Konsultacje (karty konsultacji K30) liczą się do godzin konsultanta
+    foreach (db_all(
+        "SELECT consultant_id AS iid, CAST(((CAST(strftime('%m', consultation_datetime) AS INTEGER) + 2) / 3) AS INTEGER) AS q, SUM(COALESCE(duration_minutes,0)) AS m
+           FROM k30_consultations WHERE consultant_id IS NOT NULL AND status!='cancelled' AND date(consultation_datetime) BETWEEN ? AND ?
+          GROUP BY iid, q", [sprintf('%04d-01-01', $year), sprintf('%04d-12-31', $year)]) as $r) {
+        $u = &$used[(int)$r['iid']][(int)$r['q']];
+        $u['planned'] = (int)($u['planned'] ?? 0) + (int)$r['m']; $u['held'] = (int)($u['held'] ?? 0); $u['cons'] = (int)$r['m'];
+        unset($u);
+    }
     $ids = array_unique(array_merge(array_keys($map), array_keys($used)));
     if (!$ids) return [];
     $names = [];
@@ -229,7 +238,7 @@ function sc_report_quarter_free(int $year): array {
         $row = ['instructor_id' => $iid, 'name' => $names[$iid] ?? ('#' . $iid), 'q' => [], 'avail' => 0, 'planned' => 0, 'free' => 0, 'has_avail' => isset($map[$iid])];
         for ($q = 1; $q <= 4; $q++) {
             $a = (int)($map[$iid][$q] ?? 0); $p = (int)($used[$iid][$q]['planned'] ?? 0);
-            $row['q'][$q] = ['avail' => $a, 'planned' => $p, 'held' => (int)($used[$iid][$q]['held'] ?? 0), 'free' => $a - $p];
+            $row['q'][$q] = ['avail' => $a, 'planned' => $p, 'held' => (int)($used[$iid][$q]['held'] ?? 0), 'cons' => (int)($used[$iid][$q]['cons'] ?? 0), 'free' => $a - $p];
             $row['avail'] += $a; $row['planned'] += $p;
         }
         $row['free'] = $row['avail'] - $row['planned'];

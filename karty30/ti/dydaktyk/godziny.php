@@ -6,10 +6,12 @@
  * Okres: miesiąc (?m=YYYY-MM) albo zakres (?from&to). Zestawienia: ?r=<klucz> z TiHoursInsights::REPORTS.
  * Widok tabeli + widok listy zdań (czytniki ekranu), eksport CSV/XLSX przez godzinyEksport.php (POST).
  * Logika: modules/ti_hours_insights/logic/hoursInsights.php (tylko odczyt).
+ * Karta „Liczba dostępnych godzin” (?y=, domyślnie 2027): pula z planisty (k30_sc_quarter_hours), zaplanowane i wolne + PDF.
  */
 require_once __DIR__ . '/auth.php';
 require_once dirname(__DIR__, 3) . '/modules/ti_hours_insights/logic/hoursInsights.php';
 require_once dirname(__DIR__, 3) . '/modules/analytics/logic/analyticsExport.php';
+require_once dirname(__DIR__, 3) . '/modules/ti_scheduler/logic/schedulerReports.php';
 
 $me  = dyd_require();
 $uid = (int)$me['user_id'];
@@ -30,6 +32,11 @@ if ($staff) {
     elseif ($want === 0 && !in_array($uid, array_map(fn($x) => (int)$x['id'], $instructors), true) && $instructors) $who = (int)$instructors[0]['id'];
 }
 $whoName = $who === $uid ? (string)($me['name'] ?? '') : (string)(db_one("SELECT name FROM users WHERE id=?", [$who])['name'] ?? '');
+
+$qy = (int)($_GET['y'] ?? max(2027, (int)date('Y'))); if ($qy < 2020 || $qy > 2100) $qy = max(2027, (int)date('Y'));
+$qrow = null;
+try { foreach (sc_report_quarter_free($qy) as $_r) if ($_r['instructor_id'] === $who) $qrow = $_r; } catch (\Throwable $e) { error_log('godziny/kwartały: ' . $e->getMessage()); }
+$qh = fn(int $m) => ($m < 0 ? '-' : '') . (rtrim(rtrim(number_format(abs($m) / 60, 1, ',', ''), '0'), ',') ?: '0');
 
 $err = '';
 try { $ds = TiHoursInsights::dataset($key, $who, $range); }
@@ -75,6 +82,32 @@ $_skin_css = __DIR__ . '/../assets/ti_skin.css';
   <span class="text-body-secondary small"><?= h($whoName) ?> · <?= h($range['label']) ?></span>
 </div>
 <?= flash_html() ?>
+
+<section class="card border-0 shadow-sm mb-3" aria-labelledby="gh-q-h">
+  <div class="card-header bg-body-tertiary d-flex flex-wrap align-items-center gap-2">
+    <h2 class="h6 mb-0 fw-bold" id="gh-q-h"><i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>Liczba dostępnych godzin — <?= $qy ?></h2>
+    <span class="btn-group btn-group-sm gh-actions">
+      <a class="btn btn-outline-secondary py-0" href="<?= h($q(['y' => $qy - 1])) ?>" aria-label="Rok <?= $qy - 1 ?>">‹</a>
+      <a class="btn btn-outline-secondary py-0" href="<?= h($q(['y' => $qy + 1])) ?>" aria-label="Rok <?= $qy + 1 ?>">›</a>
+    </span>
+    <?php if ($qrow): ?><a class="btn btn-sm btn-outline-primary ms-auto gh-actions" href="raportyPlanistyExport.php?r=freesum&amp;ym=<?= $qy ?>-01&amp;iid=<?= $who ?>&amp;fmt=pdf" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>PDF z liczbą godzin</a><?php endif; ?>
+  </div>
+  <?php if (!$qrow || !$qrow['has_avail']): ?>
+  <div class="card-body small text-body-secondary">Kierownik nie ustalił jeszcze puli godzin na <?= $qy ?> r.<?= $qrow ? ' Zaplanowane w tym roku: ' . h($qh($qrow['planned'])) . ' h.' : '' ?></div>
+  <?php else: ?>
+  <div class="table-responsive"><table class="table table-sm align-middle mb-0 gh-table">
+    <caption class="visually-hidden">Dostępne, zaplanowane i wolne godziny w kwartałach <?= $qy ?> r.</caption>
+    <thead class="table-light"><tr><th scope="col">Kwartał</th><th scope="col" class="num">Dostępne</th><th scope="col" class="num">Zaplanowane</th><th scope="col" class="num">w tym konsultacje</th><th scope="col" class="num">Wolne</th></tr></thead>
+    <tbody>
+    <?php foreach ([1 => 'I kwartał', 2 => 'II kwartał', 3 => 'III kwartał', 4 => 'IV kwartał'] as $qi => $qn): $x = $qrow['q'][$qi]; ?>
+      <tr><th scope="row" class="fw-normal"><?= $qn ?></th><td class="num"><?= $x['avail'] ? h($qh($x['avail'])) . ' h' : '—' ?></td><td class="num"><?= h($qh($x['planned'])) ?> h</td><td class="num"><?= h($qh($x['cons'])) ?> h</td>
+        <td class="num <?= $x['avail'] && $x['free'] < 0 ? 'text-danger fw-bold' : 'fw-semibold' ?>"><?= $x['avail'] ? h($qh($x['free'])) . ' h' . ($x['free'] < 0 ? ' (ponad pulę)' : '') : '—' ?></td></tr>
+    <?php endforeach; ?>
+      <tr class="gh-total"><th scope="row">Rok razem</th><td class="num"><?= h($qh($qrow['avail'])) ?> h</td><td class="num"><?= h($qh($qrow['planned'])) ?> h</td><td class="num"><?= h($qh(array_sum(array_column($qrow['q'], 'cons')))) ?> h</td><td class="num <?= $qrow['free'] < 0 ? 'text-danger' : '' ?>"><?= h($qh($qrow['free'])) ?> h</td></tr>
+    </tbody></table></div>
+  <div class="card-footer small text-body-secondary">Zaplanowane = lekcje zaplanowane i odbyte oraz konsultacje. Wolne = dostępne minus zaplanowane.</div>
+  <?php endif; ?>
+</section>
 
 <form method="get" class="gh-filters row g-2 align-items-end mb-3" role="search" aria-label="Okres i prowadzący">
   <input type="hidden" name="r" value="<?= h($key) ?>">
