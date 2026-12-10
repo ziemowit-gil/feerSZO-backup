@@ -90,7 +90,8 @@ $_skin_css = __DIR__ . '/../assets/ti_skin.css';
       <a class="btn btn-outline-secondary py-0" href="<?= h($q(['y' => $qy - 1])) ?>" aria-label="Rok <?= $qy - 1 ?>">‹</a>
       <a class="btn btn-outline-secondary py-0" href="<?= h($q(['y' => $qy + 1])) ?>" aria-label="Rok <?= $qy + 1 ?>">›</a>
     </span>
-    <?php if ($qrow): ?><a class="btn btn-sm btn-outline-primary ms-auto gh-actions" href="raportyPlanistyExport.php?r=freesum&amp;ym=<?= $qy ?>-01&amp;iid=<?= $who ?>&amp;fmt=pdf" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>PDF z liczbą godzin</a><?php endif; ?>
+    <?php if ($staff): ?><a class="btn btn-sm btn-primary ms-auto gh-actions" href="kadraLimity.php?y=<?= $qy ?>#godziny"><i class="bi bi-pencil me-1" aria-hidden="true"></i>Ustaw pulę godzin</a><?php endif; ?>
+    <?php if ($qrow): ?><a class="btn btn-sm btn-outline-primary <?= $staff ? '' : 'ms-auto ' ?>gh-actions" href="raportyPlanistyExport.php?r=freesum&amp;ym=<?= $qy ?>-01&amp;iid=<?= $who ?>&amp;fmt=pdf" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>PDF z liczbą godzin</a><?php endif; ?>
   </div>
   <?php if (!$qrow || !$qrow['has_avail']): ?>
   <div class="card-body small text-body-secondary">Kierownik nie ustalił jeszcze puli godzin na <?= $qy ?> r.<?= $qrow ? ' Zaplanowane w tym roku: ' . h($qh($qrow['planned'])) . ' h.' : '' ?></div>
