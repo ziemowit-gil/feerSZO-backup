@@ -448,6 +448,42 @@ function rodo_status_badge(string $status): string {
 }
 
 // ── Auto-cofnięcie przy zamkniętych umowach ───────────────────────────────────
+/**
+ * Cofa aktywne upoważnienia osób, których konto w SZO zostało dezaktywowane (users.is_active = 0).
+ * Osobę z umowy łączy się z kontem po e-mailu / loginie M365 / identyfikatorze Microsoft.
+ * Cofa tylko, gdy znaleziono co najmniej jedno konto i żadne z nich nie jest aktywne
+ * (wolontariusz bez konta w SZO zostaje bez zmian). Zwraca listę cofniętych [id, numer, osoba].
+ */
+function rodo_revoke_for_inactive_users(bool $dry = false): array {
+    $done = [];
+    $rows = db_all("SELECT id, number, person_name, contract_type, contract_id FROM rodo_authorizations WHERE status = 'aktywne' AND contract_id IS NOT NULL");
+    foreach ($rows as $a) {
+        $m = RODO_CONTRACT_TYPES[$a['contract_type']] ?? null;
+        if (!$m || !$m['table']) continue;
+        try { $c = db_one("SELECT * FROM {$m['table']} WHERE id = ?", [(int)$a['contract_id']]); } catch (\Throwable $e) { continue; }
+        if (!$c) continue;
+        $keys = array_values(array_unique(array_filter([strtolower(trim((string)($c['email'] ?? ''))), strtolower(trim((string)($c['m365_login'] ?? '')))])));
+        $mid = trim((string)($c['m365_user_id'] ?? ''));
+        if (!$keys && $mid === '') continue;
+        $w = []; $p = [];
+        if ($keys) { $ph = implode(',', array_fill(0, count($keys), '?')); $w[] = "LOWER(email) IN ($ph)"; $w[] = "LOWER(COALESCE(m365_login,'')) IN ($ph)"; array_push($p, ...$keys, ...$keys); }
+        if ($mid !== '') { $w[] = 'microsoft_id = ?'; $p[] = $mid; }
+        $users = db_all("SELECT id, name, is_active FROM users WHERE (" . implode(' OR ', $w) . ") AND merged_into_id IS NULL", $p);
+        if (!$users || array_filter($users, fn($u) => (int)$u['is_active'] === 1)) continue;
+        $done[] = ['id' => (int)$a['id'], 'number' => $a['number'], 'osoba' => $a['person_name'], 'konta' => array_column($users, 'id')];
+        if ($dry) continue;
+        db()->prepare("UPDATE rodo_authorizations SET status = 'cofnięte', updated_at = ? WHERE id = ? AND status = 'aktywne'")->execute([date('Y-m-d H:i:s'), (int)$a['id']]);
+        db_insert('rodo_revocations', ['authorization_id' => (int)$a['id'], 'revoked_by_id' => null, 'revoked_by_name' => 'System (automatycznie)',
+            'reason' => 'Konto w SZO dezaktywowane (id ' . implode(', ', array_column($users, 'id')) . ') — upoważnienie cofnięte automatycznie']);
+        if (function_exists('audit_log')) audit_log('rodo.authorization.auto_revoke', ['id' => (int)$a['id'], 'users' => array_column($users, 'id')]);
+        try {
+            require_once dirname(__DIR__) . '/modules/rodo_register/lib/AuditLogger.php';
+            AuditLogger::log('revoke', 'rodo_authorizations', (int)$a['id'], 'status', null, ['powod' => 'konto dezaktywowane', 'users' => array_column($users, 'id')]);
+        } catch (\Throwable $e) { error_log('[rodo] dziennik cofnięcia: ' . $e->getMessage()); }
+    }
+    return $done;
+}
+
 function rodo_auto_expire(): void {
     try {
         // Upoważnienia z datą końcową (m.in. „bez umowy”) — wygasają po upływie terminu
@@ -475,5 +511,6 @@ function rodo_auto_expire(): void {
                     ->execute([date('Y-m-d H:i:s'), $a['id']]);
             }
         }
-    } catch (\Throwable $e) {}
+        rodo_revoke_for_inactive_users();
+    } catch (\Throwable $e) { error_log('[rodo] auto_expire: ' . $e->getMessage()); }
 }

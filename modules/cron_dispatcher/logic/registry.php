@@ -432,6 +432,10 @@ function cron_dispatcher_registry(): array
             'file'     => $cronDir . '/agents/dhosting_suspend.php',
             'interval' => 3600,         // co godzinę — skrzynki pocztowe zawieszane 2 dni po wygaśnięciu umowy (bez powiadomienia); dhosting_contract_suspend=0 wyłącza
         ],
+        'rodo_authorizations' => [
+            'file'     => $cronDir . '/agents/rodoAuthorizations.php',
+            'interval' => 3600,         // co godzinę — wygaszanie upoważnień RODO po końcu umowy i cofanie po dezaktywacji konta w SZO
+        ],
         'warden' => [
             'file'     => $cronDir . '/agents/warden.php',
             'interval' => 86400,        // raz na dobę — AccountWarden („Mietek”): ostrzeżenia i blokada kont bez logowania (Logto + SZO); wyłącznik w panelu /modules/warden/router.php
