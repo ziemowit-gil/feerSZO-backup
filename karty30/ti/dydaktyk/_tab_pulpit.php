@@ -312,7 +312,7 @@ $_wk_label = date('j.m', strtotime($dash_week_from)) . '–' . date('j.m.Y', str
           $canc = (string)$_s['status'] === 'cancelled';
           $now  = !$done && !$canc && $tf !== '—' && $tf <= $_now && ($tt === '' || $tt >= $_now);
           $curl = 'index.php?course=' . (int)$_s['course_id'] . '&tab=lekcje';
-          $meet = trim((string)($_s['meeting_url'] ?: ($_s['default_meeting_url'] ?? '')));
+          $meet = ti_bbb_staff_link(trim((string)($_s['meeting_url'] ?: ($_s['default_meeting_url'] ?? ''))));
           $att  = $_att_by_session[(int)$_s['id']] ?? [];
         ?>
         <tr<?= $now ? ' class="table-warning"' : '' ?>>

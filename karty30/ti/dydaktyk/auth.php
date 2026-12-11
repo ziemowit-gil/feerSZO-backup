@@ -22,6 +22,7 @@ require_once dirname(dirname(dirname(__DIR__))) . '/includes/ti_blackout.php';
 require_once dirname(dirname(dirname(__DIR__))) . '/modules/dyd_totp_exempt/logic/dydTotpExempt.php';
 require_once dirname(dirname(dirname(__DIR__))) . '/modules/analytics/logic/analyticsManager.php';   // dostęp do Analityki TI (dyd_can_analytics)
 require_once __DIR__ . '/_nav.php';
+require_once dirname(dirname(dirname(__DIR__))) . '/modules/ti_bbb/lib/TiBbb.php';   // BigBlueButton: ti_bbb_staff_link() dla linków zajęć w panelu
 
 /**
  * Plan cykliczny (zakładka „cykliczne”, Planer IT: _tab_cykliczne.php +

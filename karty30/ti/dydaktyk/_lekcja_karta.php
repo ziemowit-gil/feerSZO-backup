@@ -19,11 +19,11 @@ if ($open_ses):
     $_o_date  = strtotime((string)$open_ses['lesson_date']);
     $_o_att   = k30_ti_session_attendance($open_id);
     $_o_curr  = function_exists('k30_ti_session_curriculum_items') ? k30_ti_session_curriculum_items($open_id) : [];
-    $_o_meet  = trim((string)($open_ses['meeting_url'] ?: ($open_ses['default_meeting_url'] ?? '')));
+    $_o_meet  = ti_bbb_staff_link(trim((string)($open_ses['meeting_url'] ?: ($open_ses['default_meeting_url'] ?? ''))));
     $_o_mat   = trim((string)($open_ses['material_url'] ?? ''));
     $_o_past  = (string)$open_ses['lesson_date'] <= date('Y-m-d');
     $_o_min   = (int)($open_ses['duration_min'] ?? 0);
-    $_o_method = ['stacjonarna'=>'stacjonarne','zdalna_zoom'=>'zdalne — Zoom','zdalna_inne'=>'zdalne — inne'][(string)($open_ses['lesson_method'] ?? '')] ?? '';
+    $_o_method = ['stacjonarna'=>'stacjonarne','zdalna_zoom'=>'zdalne — Zoom','zdalna_bbb'=>'zdalne — BigBlueButton','zdalna_inne'=>'zdalne — inne'][(string)($open_ses['lesson_method'] ?? '')] ?? '';
     $_o_active = array_values(array_filter($_o_att, fn($a) => empty($a['cancelled']) && empty($a['cancel_pending'])));
     $_o_instr_id = (int)($open_ses['instructor_id'] ?? 0);
     $_o_instr_name = '';

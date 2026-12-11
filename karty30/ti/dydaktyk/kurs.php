@@ -17,6 +17,7 @@ if (!dyd_is_staff()) { header('Location: index.php'); exit; }   // ekran kierown
 $uid      = (int)$me['user_id'];
 $dyd_name = (string)($me['name'] ?? '');
 karty30_migrate();
+TiBbb::migrate();   // BigBlueButton: platforma grupy (modules/ti_bbb)
 
 /** Synchronizuje alternative_hosts Zoom dla kursu i wszystkich zapisów. */
 function _dyd_zoom_sync_alt_hosts(int $course_id, array $course): void {
@@ -239,11 +240,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!isset($types[$new]) || $new === $old) { flash_set('warning', 'Wybierz inny typ kursu.'); header('Location: kurs.php?id=' . $id); exit; }
         db()->prepare("UPDATE k30_ti_courses SET class_type=? WHERE id=?")->execute([$new, $id]);
         $fm = (string)($_POST['fill_method'] ?? ''); $filled = 0;
-        if ($new === 'hybrid' && in_array($fm, ['stacjonarna', 'zdalna_zoom', 'zdalna_inne'], true)) {
+        if ($new === 'hybrid' && in_array($fm, ['stacjonarna', 'zdalna_zoom', 'zdalna_bbb', 'zdalna_inne'], true)) {
             // Tylko przyszłe, nieodbyte lekcje bez metody — lekcje odbyte i rozliczone zostają nietknięte
             $st = db()->prepare("UPDATE k30_ti_sessions SET lesson_method=?, updated_at=datetime('now')
                                   WHERE course_id=? AND lesson_method='' AND lesson_date>=? AND status IN ('planned','reserved','draft')");
             $st->execute([$fm, $id, date('Y-m-d')]); $filled = $st->rowCount();
+            if ($fm === 'zdalna_bbb' && $filled) {   // BigBlueButton: lekcje dostają link stałego pokoju grupy (modules/ti_bbb)
+                require_once dirname(__DIR__, 3) . '/modules/ti_bbb/lib/TiBbb.php';
+                db()->prepare("UPDATE k30_ti_sessions SET meeting_url=? WHERE course_id=? AND lesson_method='zdalna_bbb' AND meeting_url='' AND lesson_date>=?")
+                    ->execute([TiBbb::ensureRoom($id), $id, date('Y-m-d')]);
+            }
         }
         ti_course_log($id, 'convert_type', $types[$old] . ' → ' . $types[$new] . ($filled ? " (ustawiono metodę w $filled przyszłych lekcjach)" : ''), $uid, $dyd_name);
         flash_set('success', 'Typ kursu zmieniony: ' . $types[$old] . ' → ' . $types[$new] . '.' . ($filled ? " Ustawiono metodę w $filled przyszłych lekcjach." : ''));
@@ -578,7 +584,7 @@ $_skin_css = __DIR__ . '/../assets/ti_skin.css';
 
 <?= flash_html() ?>
 
-<?php if (zoom_enabled()): ?>
+<?php if (zoom_enabled() && ($course['online_platform'] ?? 'zoom') !== 'bbb'): ?>
 <div class="card mb-3" id="zoom">
   <div class="card-body py-2 px-3 d-flex align-items-center gap-3 flex-wrap">
     <span class="fw-semibold text-nowrap"><i class="bi bi-camera-video-fill text-primary me-1" aria-hidden="true"></i>Zoom — link kursu</span>
@@ -614,6 +620,25 @@ $_skin_css = __DIR__ . '/../assets/ti_skin.css';
     </div>
   </div>
 </div>
+<?php endif; ?>
+
+<?php if (TiBbb::enabled() || ($course['online_platform'] ?? 'zoom') === 'bbb'):
+  $_pl = (string)($course['online_platform'] ?? 'zoom') === 'bbb' ? 'bbb' : 'zoom';
+  $_pl_other = $_pl === 'bbb' ? 'zoom' : 'bbb'; ?>
+<section class="card mb-3" id="platforma" aria-labelledby="platforma-h">
+  <div class="card-body py-2 px-3 d-flex align-items-center gap-3 flex-wrap">
+    <h2 class="h6 fw-semibold text-nowrap mb-0" id="platforma-h"><i class="bi bi-display text-primary me-1" aria-hidden="true"></i>Platforma zajęć online</h2>
+    <span class="badge text-bg-<?= $_pl === 'bbb' ? 'info' : 'primary' ?>"><?= h(TiBbb::platformLabel($_pl)) ?></span>
+    <?php if ($_pl === 'bbb' && !empty($course['bbb_join_key'])): ?>
+      <span class="small">Link dla kursantów: <span class="font-monospace text-break"><?= h(TiBbb::joinLink((string)$course['bbb_join_key'])) ?></span></span>
+      <a class="btn btn-sm btn-outline-primary" href="<?= h(TiBbb::staffJoinLink((string)$course['bbb_join_key'])) ?>" target="_blank" rel="noopener">
+        <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>Otwórz pokój jako prowadzący<span class="visually-hidden"> (nowa karta)</span></a>
+      <?php if (!empty($course['zoom_join_url'])): ?><span class="small text-body-secondary">Zachowany link Zoom: <span class="font-monospace"><?= h($course['zoom_join_url']) ?></span></span><?php endif; ?>
+    <?php endif; ?>
+    <a class="btn btn-sm btn-outline-secondary ms-auto" href="bbb.php?_route=/grupa/<?= (int)$id ?>/platforma&amp;na=<?= $_pl_other ?>">
+      <i class="bi bi-arrow-left-right me-1" aria-hidden="true"></i>Przenieś grupę na <?= h(TiBbb::platformLabel($_pl_other)) ?></a>
+  </div>
+</section>
 <?php endif; ?>
 
 <div class="card mb-4" id="coinstructors">
@@ -1161,6 +1186,7 @@ $_ct_enr = (int)(db_one("SELECT COUNT(*) AS n FROM k30_ti_enrollments WHERE cour
             <option value="">nie zmieniaj — uzupełnię ręcznie</option>
             <option value="stacjonarna">ustaw: stacjonarna</option>
             <option value="zdalna_zoom">ustaw: zdalna — Zoom</option>
+            <option value="zdalna_bbb">ustaw: zdalna — BigBlueButton</option>
             <option value="zdalna_inne">ustaw: zdalna — inne</option>
           </select>
         </div>

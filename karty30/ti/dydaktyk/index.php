@@ -748,9 +748,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $notes = trim($_POST['notes'] ?? '');
         $hw    = !empty($_POST['has_homework']) ? 1 : 0;
         $spr   = !empty($_POST['self_prep_remote']) ? 1 : 0;
-        $lm    = in_array($_POST['lesson_method'] ?? '', ['stacjonarna','zdalna_zoom','zdalna_inne'], true) ? $_POST['lesson_method'] : '';
+        $lm    = in_array($_POST['lesson_method'] ?? '', ['stacjonarna','zdalna_zoom','zdalna_bbb','zdalna_inne'], true) ? $_POST['lesson_method'] : '';
         $dflag = in_array($_POST['date_flag'] ?? '', ['tentative','change_possible'], true) ? $_POST['date_flag'] : '';
-        $meet_url = in_array($lm, ['zdalna_zoom','zdalna_inne'], true) ? trim($_POST['meeting_url'] ?? '') : '';
+        $meet_url = in_array($lm, ['zdalna_zoom','zdalna_bbb','zdalna_inne'], true) ? trim($_POST['meeting_url'] ?? '') : '';
         $room_id = max(0, (int)($_POST['room_id'] ?? 0));
         // Rezerwacja: termin trzymany naprawdę (te same blokady Zoom/sali/dostępności
         // co zwykła lekcja — patrz sprawdzenia niżej), ale niewidoczny dla kursanta
@@ -768,9 +768,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 flash_set('info', 'Kurs hybrydowy: termin, godziny i metodę lekcji zmienia kierownik — pozostałe zmiany zapisano.');
             }
             $date = (string)$_old_l['lesson_date']; $tf = (string)$_old_l['time_from']; $tt = (string)$_old_l['time_to']; $lm = (string)$_old_l['lesson_method'];
-            $meet_url = in_array($lm, ['zdalna_zoom', 'zdalna_inne'], true) ? trim($_POST['meeting_url'] ?? '') : '';
+            $meet_url = in_array($lm, ['zdalna_zoom', 'zdalna_bbb', 'zdalna_inne'], true) ? trim($_POST['meeting_url'] ?? '') : '';
         }
-        if (in_array($lm, ['zdalna_zoom', 'zdalna_inne'], true) && $room_id) { $room_id = 0; flash_set('info', 'Lekcja zdalna nie ma sali — usunięto wybraną salę.'); }
+        if (in_array($lm, ['zdalna_zoom', 'zdalna_bbb', 'zdalna_inne'], true) && $room_id) { $room_id = 0; flash_set('info', 'Lekcja zdalna nie ma sali — usunięto wybraną salę.'); }
+        if ($lm === 'zdalna_bbb' && $meet_url === '' && $_cid_h) {   // BigBlueButton: stały pokój grupy (modules/ti_bbb)
+            require_once dirname(__DIR__, 3) . '/modules/ti_bbb/lib/TiBbb.php';
+            $meet_url = TiBbb::ensureRoom($_cid_h);
+        }
         if ($_cid_h && !$is_draft && ti_course_is_hybrid($_cid_h)) {
             if ($lm === '') { flash_set('danger', 'Kurs hybrydowy: wybierz metodę lekcji (stacjonarna / zdalna) — od niej zależy stawka.'); header('Location: ' . dyd_back($course_id, 'lekcje')); exit; }
             if ($lm === 'stacjonarna' && !$room_id && !$is_reservation) { flash_set('danger', 'Lekcja stacjonarna wymaga sali. Wybierz salę albo zapisz termin jako rezerwację (do czasu ustalenia sali).'); header('Location: ' . dyd_back($course_id, 'lekcje')); exit; }
@@ -1018,8 +1022,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $tf    = trim($_POST['time_from'] ?? '');
         $tt    = trim($_POST['time_to'] ?? '');
         $topic = trim($_POST['topic'] ?? '');
-        $ser_lm       = in_array($_POST['lesson_method'] ?? '', ['stacjonarna','zdalna_zoom','zdalna_inne'], true) ? $_POST['lesson_method'] : '';
-        $ser_meet_url = in_array($ser_lm, ['zdalna_zoom','zdalna_inne'], true) ? trim($_POST['meeting_url'] ?? '') : '';
+        $ser_lm       = in_array($_POST['lesson_method'] ?? '', ['stacjonarna','zdalna_zoom','zdalna_bbb','zdalna_inne'], true) ? $_POST['lesson_method'] : '';
+        $ser_meet_url = in_array($ser_lm, ['zdalna_zoom','zdalna_bbb','zdalna_inne'], true) ? trim($_POST['meeting_url'] ?? '') : '';
         $ser_room_id  = max(0, (int)($_POST['room_id'] ?? 0));
         $ser_dflag    = in_array($_POST['date_flag'] ?? '', ['tentative','change_possible'], true) ? $_POST['date_flag'] : '';
         $ser_reservation = !empty($_POST['is_reservation']);
@@ -1027,7 +1031,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // Kurs hybrydowy: metoda obowiązkowa, stacjonarna wymaga sali (lub rezerwacji), zdalna bez sali
         require_once dirname(dirname(dirname(__DIR__))) . '/modules/ti_scheduler/logic/schedulerValidator.php';
         $_scid = (int)($_POST['course_id'] ?? 0);
-        if (in_array($ser_lm, ['zdalna_zoom', 'zdalna_inne'], true) && $ser_room_id) { $ser_room_id = 0; flash_set('info', 'Lekcje zdalne nie mają sali — usunięto wybraną salę.'); }
+        if (in_array($ser_lm, ['zdalna_zoom', 'zdalna_bbb', 'zdalna_inne'], true) && $ser_room_id) { $ser_room_id = 0; flash_set('info', 'Lekcje zdalne nie mają sali — usunięto wybraną salę.'); }
+        if ($ser_lm === 'zdalna_bbb' && $ser_meet_url === '' && $_scid) {   // BigBlueButton: stały pokój grupy (modules/ti_bbb)
+            require_once dirname(__DIR__, 3) . '/modules/ti_bbb/lib/TiBbb.php';
+            $ser_meet_url = TiBbb::ensureRoom($_scid);
+        }
         if ($_scid && !$ser_draft && ti_course_is_hybrid($_scid)) {
             if ($ser_lm === '') { flash_set('danger', 'Kurs hybrydowy: wybierz metodę lekcji dla całej serii — od niej zależy stawka.'); header('Location: ' . dyd_back($_scid, 'lekcje')); exit; }
             if ($ser_lm === 'stacjonarna' && !$ser_room_id && !$ser_reservation) { flash_set('danger', 'Seria stacjonarna wymaga sali. Wybierz salę albo zapisz serię jako rezerwację terminów.'); header('Location: ' . dyd_back($_scid, 'lekcje')); exit; }
@@ -2354,14 +2362,15 @@ $lessonFormHtml = function(?array $r, string $pfx) use ($cur_course, $course) {
         <div class="col-12 col-md-6 col-xl-4">
           <section class="dyd-tile p-3 mb-3">
             <h6 class="text-uppercase text-body-secondary small fw-bold mb-3"><i class="bi bi-geo-alt me-1" aria-hidden="true"></i>Forma i miejsce</h6>
-      <?php $_lm_val = $r['lesson_method'] ?? ''; $_lm_zdalna = in_array($_lm_val, ['zdalna_zoom','zdalna_inne'], true); ?>
+      <?php $_lm_val = $r['lesson_method'] ?? ''; $_lm_zdalna = in_array($_lm_val, ['zdalna_zoom','zdalna_bbb','zdalna_inne'], true); ?>
       <div class="mb-2">
         <label class="form-label" for="<?= $pfx ?>_method">Metoda lekcji</label>
         <select class="form-select" id="<?= $pfx ?>_method" name="lesson_method"<?= $_hyb_lock ? ' disabled aria-disabled="true"' : '' ?>
-                onchange="(function(v){var w=document.getElementById('<?= $pfx ?>_meeturl_wrap');w.style.display=(v==='zdalna_zoom'||v==='zdalna_inne')?'':'none';})(this.value)">
+                onchange="(function(v){var w=document.getElementById('<?= $pfx ?>_meeturl_wrap');w.style.display=(v==='zdalna_zoom'||v==='zdalna_bbb'||v==='zdalna_inne')?'':'none';})(this.value)">
           <option value="" <?= $_lm_val===''?'selected':'' ?>>— nie wybrano —</option>
           <option value="stacjonarna" <?= $_lm_val==='stacjonarna'?'selected':'' ?>>Stacjonarna</option>
           <option value="zdalna_zoom" <?= $_lm_val==='zdalna_zoom'?'selected':'' ?>>Zdalna — Zoom</option>
+          <option value="zdalna_bbb" <?= $_lm_val==='zdalna_bbb'?'selected':'' ?>>Zdalna — BigBlueButton</option>
           <option value="zdalna_inne" <?= $_lm_val==='zdalna_inne'?'selected':'' ?>>Zdalna — Inne</option>
         </select>
       </div>

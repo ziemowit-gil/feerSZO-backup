@@ -58,7 +58,7 @@ if ($_sms_enabled && $cur_course) {
     <li class="list-group-item py-1">
       <div class="form-check"><input class="form-check-input" type="checkbox" id="apprAll"><label class="form-check-label small" for="apprAll">Zaznacz wszystkie</label></div>
     </li>
-    <?php foreach ($_appr_drafts as $_d): $_ts = (string)$_d['lesson_date'] !== '' ? strtotime((string)$_d['lesson_date']) : 0; $_online = in_array((string)$_d['lesson_method'], ['zdalna_zoom','zdalna_inne'], true); ?>
+    <?php foreach ($_appr_drafts as $_d): $_ts = (string)$_d['lesson_date'] !== '' ? strtotime((string)$_d['lesson_date']) : 0; $_online = in_array((string)$_d['lesson_method'], ['zdalna_zoom','zdalna_bbb','zdalna_inne'], true); ?>
     <li class="list-group-item py-1 d-flex align-items-center gap-2">
       <div class="form-check">
         <input class="form-check-input appr-chk" type="checkbox" value="<?= (int)$_d['id'] ?>" id="apprC<?= (int)$_d['id'] ?>">
@@ -153,7 +153,7 @@ if ($_sms_enabled && $cur_course) {
         <div class="col-6 col-md-3"><label class="form-label small" for="mmFrom">Od dnia</label><input class="form-control form-control-sm" type="date" id="mmFrom" name="from" value="<?= date('Y-m-d') ?>"></div>
         <div class="col-6 col-md-3"><label class="form-label small" for="mmTo">Do dnia</label><input class="form-control form-control-sm" type="date" id="mmTo" name="to" value="<?= date('Y-m-d', strtotime('+90 days')) ?>"></div>
         <div class="col-6 col-md-3"><label class="form-label small" for="mmOm">Obecna forma</label>
-          <select class="form-select form-select-sm" id="mmOm" name="only_method"><option value="any">dowolna</option><option value="none">nie wybrano</option><option value="stacjonarna">stacjonarna</option><option value="zdalna_zoom">zdalna — Zoom</option><option value="zdalna_inne">zdalna — inna</option></select></div>
+          <select class="form-select form-select-sm" id="mmOm" name="only_method"><option value="any">dowolna</option><option value="none">nie wybrano</option><option value="stacjonarna">stacjonarna</option><option value="zdalna_zoom">zdalna — Zoom</option><option value="zdalna_bbb">zdalna — BigBlueButton</option><option value="zdalna_inne">zdalna — inna</option></select></div>
         <div class="col-6 col-md-3"><label class="form-label small" for="mmOs">Obecny typ terminu</label>
           <select class="form-select form-select-sm" id="mmOs" name="only_status"><option value="any">dowolny</option><option value="draft">wersja robocza</option><option value="reserved">rezerwacja</option><option value="planned">zaplanowana</option></select></div>
       </div>
@@ -596,6 +596,7 @@ if ($_sms_enabled && $cur_course) {
         // Forma zajęć: [ikona, kolor, nazwa] — ta sama mapa w kolumnie „Forma” i legendzie.
         $_LEK_FORMS = ['stacjonarna' => ['geo-alt-fill', '#065F46', 'Stacjonarnie'],
                        'zdalna_zoom' => ['camera-video-fill', '#1D4ED8', 'Zdalnie — Zoom'],
+                       'zdalna_bbb'  => ['camera-video', '#1D4ED8', 'Zdalnie — BigBlueButton'],
                        'zdalna_inne' => ['display', '#6B21A8', 'Zdalnie — inne']];
         // Sale (skrót, gdy jest) — dopisek przy formie stacjonarnej.
         $_lek_rooms = [];
@@ -632,7 +633,7 @@ if ($_sms_enabled && $cur_course) {
           $att_total  = (int)$s['total_count'];
           $att_present= (int)$s['attended_count'];
           $_mat_url   = trim((string)($s['material_url'] ?? ''));
-          $_meet_url  = trim((string)($s['meeting_url'] ?: ($s['default_meeting_url'] ?? '')));
+          $_meet_url  = ti_bbb_staff_link(trim((string)($s['meeting_url'] ?: ($s['default_meeting_url'] ?? ''))));
         ?>
         <?php
           // Sekcja w widoku „Sekcje”: odwołane / do uzupełnienia (minione zaplanowane
@@ -730,6 +731,12 @@ if ($_sms_enabled && $cur_course) {
               <a href="<?= h($_meet_url) ?>" class="btn btn-sm btn-outline-primary py-0 px-2"
                  target="_blank" rel="noopener noreferrer" aria-label="Otwórz spotkanie online (nowa karta)" title="Spotkanie online">
                 <i class="bi bi-camera-video-fill" aria-hidden="true"></i>
+              </a>
+              <?php endif; ?>
+              <?php if (!$is_past && $s['status'] !== 'cancelled' && in_array((string)($s['lesson_method'] ?? ''), ['zdalna_zoom', 'zdalna_bbb'], true) && TiBbb::enabled()): $_to_bbb = $s['lesson_method'] === 'zdalna_zoom'; ?>
+              <a href="bbb.php?_route=/lekcja/<?= (int)$s['id'] ?>/platforma&amp;na=<?= $_to_bbb ? 'bbb' : 'zoom' ?>" class="btn btn-sm btn-outline-secondary py-0 px-2"
+                 aria-label="Przenieś lekcję <?= h(date('d.m.Y', $sdate)) ?> na <?= $_to_bbb ? 'BigBlueButton' : 'Zoom' ?>" title="Przenieś na <?= $_to_bbb ? 'BigBlueButton' : 'Zoom' ?>">
+                <i class="bi bi-arrow-left-right" aria-hidden="true"></i><span class="small ms-1"><?= $_to_bbb ? 'BBB' : 'Zoom' ?></span>
               </a>
               <?php endif; ?>
               <?php if (($is_past || $is_today) && $s['status'] === 'planned'): ?>
@@ -1178,10 +1185,11 @@ foreach ($_ext_for_wiz as $_we) {
         <div class="mb-2">
           <label class="form-label" for="series_method">Metoda lekcji</label>
           <select class="form-select" id="series_method" name="lesson_method"
-                  onchange="(function(v){var w=document.getElementById('series_meeturl_wrap');w.style.display=(v==='zdalna_zoom'||v==='zdalna_inne')?'':'none';})(this.value)">
+                  onchange="(function(v){var w=document.getElementById('series_meeturl_wrap');w.style.display=(v==='zdalna_zoom'||v==='zdalna_bbb'||v==='zdalna_inne')?'':'none';})(this.value)">
             <option value="">— nie wybrano —</option>
             <option value="stacjonarna">Stacjonarna</option>
             <option value="zdalna_zoom">Zdalna — Zoom</option>
+            <option value="zdalna_bbb">Zdalna — BigBlueButton</option>
             <option value="zdalna_inne">Zdalna — Inne</option>
           </select>
         </div>

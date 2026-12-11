@@ -97,7 +97,7 @@ include dirname(__DIR__) . '/kursant/_layout_head.php';
     <h2 class="dyd-pt-today-h" id="dyd-pt-today-h"><i class="bi bi-broadcast" aria-hidden="true"></i>Dziś prowadzisz zajęcia</h2>
     <ul class="list-unstyled mb-0">
     <?php foreach ($todayRows as $r):
-      $link = (string)$r['lesson_method'] === 'stacjonarna' ? '' : (trim((string)$r['meeting_url']) ?: trim((string)$r['course_url']));
+      $link = (string)$r['lesson_method'] === 'stacjonarna' ? '' : ti_bbb_staff_link(trim((string)$r['meeting_url']) ?: trim((string)$r['course_url']));
       if (!preg_match('~^https?://~i', $link)) $link = '';
       $lbl = $r['course_name'] . ($span($r) !== '' ? ', ' . $span($r) : ''); ?>
       <li class="dyd-pt-today-row">

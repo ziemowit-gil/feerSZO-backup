@@ -68,7 +68,7 @@ foreach ($rows as $r):
 <?php endif;
     $off = $isOff($r); $done = $isDone($r); $isToday = $r['lesson_date'] === $today;
     [$cls, $st, $stc] = $off ? ['pu-l-off', 'Odwołane', 'pu-st-off'] : ($done ? ['pu-l-done', 'Odbyte', 'pu-st-done'] : ($isToday ? ['', 'Dziś', 'pu-st-wait'] : ['', 'Zaplanowane', 'pu-st-plan']));
-    $link = (string)$r['lesson_method'] === 'stacjonarna' ? '' : (trim((string)$r['meeting_url']) ?: trim((string)$r['course_url']));
+    $link = (string)$r['lesson_method'] === 'stacjonarna' ? '' : ti_bbb_staff_link(trim((string)$r['meeting_url']) ?: trim((string)$r['course_url']));
     if (!preg_match('~^https?://~i', $link)) $link = '';
     $span = $hm($r['time_from']) !== '' ? $hm($r['time_from']) . ($hm($r['time_to']) !== '' ? '–' . $hm($r['time_to']) : '') : '';
     $lbl = $r['course_name'] . ', ' . date('d.m', $ts); ?>

@@ -121,7 +121,7 @@ function ti_appr_warnings(int $course_id, array $sessions, array $recipients, ar
 
 /** Czy lekcja odbywa się online (Zoom lub inny kanał zdalny). */
 function ti_appr_is_online(array $s): bool {
-    return in_array((string)($s['lesson_method'] ?? ''), ['zdalna_zoom', 'zdalna_inne'], true);
+    return in_array((string)($s['lesson_method'] ?? ''), ['zdalna_zoom', 'zdalna_bbb', 'zdalna_inne'], true);
 }
 
 /** Link do spotkania: z lekcji, a gdy pusty — domyślny link kursu. */
@@ -310,7 +310,7 @@ function ti_appr_approve(int $course_id, array $ids, bool $send_mail, int $uid):
 
 /* ── Masowa zmiana wszystkich parametrów terminu ──────────────────────────── */
 
-const TI_MM_METHODS = ['' => '— bez formy —', 'stacjonarna' => 'Stacjonarna', 'zdalna_zoom' => 'Zdalna — Zoom', 'zdalna_inne' => 'Zdalna — inna (link własny)'];
+const TI_MM_METHODS = ['' => '— bez formy —', 'stacjonarna' => 'Stacjonarna', 'zdalna_zoom' => 'Zdalna — Zoom', 'zdalna_bbb' => 'Zdalna — BigBlueButton', 'zdalna_inne' => 'Zdalna — inna (link własny)'];
 const TI_MM_STATUSES = ['draft' => 'Wersja robocza', 'reserved' => 'Rezerwacja', 'planned' => 'Zaplanowana'];
 /** Pola do zmiany: nazwa pola formularza (chg_<nazwa> = „zmień to pole"). */
 const TI_MM_FIELDS = ['status', 'lesson_method', 'meeting_url', 'room_id', 'time_from', 'time_to', 'shift_days',
@@ -369,9 +369,14 @@ function ti_mm_parse_changes(array $in, bool $is_staff): array {
 function ti_mm_new_values(array $s, array $ch): array {
     $n = $s;
     foreach (['status', 'lesson_method', 'topic', 'notes', 'date_flag', 'has_homework', 'self_prep_remote'] as $k) if (array_key_exists($k, $ch)) $n[$k] = $ch[$k];
-    $online = fn($m) => in_array($m, ['zdalna_zoom', 'zdalna_inne'], true);
+    $online = fn($m) => in_array($m, ['zdalna_zoom', 'zdalna_bbb', 'zdalna_inne'], true);
     if (array_key_exists('lesson_method', $ch) && !$online($ch['lesson_method'])) $n['meeting_url'] = '';
     if (array_key_exists('meeting_url', $ch) && $online((string)$n['lesson_method'])) $n['meeting_url'] = $ch['meeting_url'];
+    if ((string)$n['lesson_method'] === 'zdalna_bbb' && (array_key_exists('lesson_method', $ch) || array_key_exists('meeting_url', $ch))
+        && trim((string)$n['meeting_url']) === '' && (int)($n['course_id'] ?? 0)) {   // BigBlueButton: stały pokój grupy (modules/ti_bbb)
+        require_once dirname(__DIR__, 3) . '/modules/ti_bbb/lib/TiBbb.php';
+        $n['meeting_url'] = TiBbb::ensureRoom((int)$n['course_id']);
+    }
     if (array_key_exists('room_id', $ch)) $n['room_id'] = $ch['room_id'] ?: null;
     if (!empty($ch['time_from'])) $n['time_from'] = $ch['time_from'];
     if (!empty($ch['time_to']))   $n['time_to']   = $ch['time_to'];

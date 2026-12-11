@@ -2609,6 +2609,7 @@ const K30_TI_COURSE_LOG_ACTIONS = [
     'restore_session' => ['label' => 'Przywrócono lekcję',     'icon' => 'arrow-counterclockwise', 'color' => 'success'],
     'cancel_error'    => ['label' => 'Odwołano z powodu błędu', 'icon' => 'x-octagon',        'color' => 'danger'],
     'enroll'       => ['label' => 'Zapisano uczestnika',       'icon' => 'person-plus',       'color' => 'success'],
+    'platform'     => ['label' => 'Zmieniono platformę online', 'icon' => 'camera-video',     'color' => 'info'],
 ];
 
 function ti_course_log_migrate(): void {
@@ -4287,6 +4288,7 @@ function k30_ti_calendar_ics(int $client_id, string $cal_name = 'Lekcje TI'): st
         $lm_label = match($lm) {
             'stacjonarna' => 'Stacjonarna',
             'zdalna_zoom' => 'Zdalna — Zoom',
+            'zdalna_bbb'  => 'Zdalna — BigBlueButton',
             'zdalna_inne' => 'Zdalna — Inne',
             default       => '',
         };
@@ -4438,6 +4440,7 @@ function k30_ti_instructor_calendar_ics(int $user_id, string $cal_name = 'Lekcje
         $lm_label_d = match($lm_d) {
             'stacjonarna' => 'Stacjonarna',
             'zdalna_zoom' => 'Zdalna — Zoom',
+            'zdalna_bbb'  => 'Zdalna — BigBlueButton',
             'zdalna_inne' => 'Zdalna — Inne',
             default       => '',
         };
@@ -7400,7 +7403,12 @@ function ti_course_instructor_id(int $course_id): int {
  */
 function ti_lesson_uses_zoom(int $course_id, string $lesson_method, ?string $course_zoom_meeting_id = null): bool {
     if ($lesson_method === 'zdalna_zoom') return true;
-    if ($lesson_method !== '')            return false;   // stacjonarna / zdalna_inne
+    if ($lesson_method !== '')            return false;   // stacjonarna / zdalna_inne / zdalna_bbb
+    if ($course_id) {   // grupa przeniesiona na BigBlueButton (modules/ti_bbb) — lekcje bez metody nie zajmują Zooma
+        try {
+            if ((string)(db_one("SELECT online_platform FROM k30_ti_courses WHERE id=?", [$course_id])['online_platform'] ?? 'zoom') === 'bbb') return false;
+        } catch (\Throwable $e) {}
+    }
     if ($course_zoom_meeting_id === null) {
         if (!$course_id) return false;
         try {
