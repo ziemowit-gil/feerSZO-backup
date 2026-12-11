@@ -149,10 +149,15 @@ final class RodoRegisterController
         foreach (['nazwa', 'zakres', 'kraj', 'transfer_podstawa', 'uwagi'] as $k) $d[$k] = trim((string)($_POST[$k] ?? ''));
         $d['umowa_status'] = in_array($_POST['umowa_status'] ?? '', ['brak', 'w_toku', 'podpisana', 'nie_dotyczy'], true) ? $_POST['umowa_status'] : 'brak';
         $d['umowa_data'] = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_POST['umowa_data'] ?? '')) ? $_POST['umowa_data'] : null;
+        $d['umowa_do'] = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_POST['umowa_do'] ?? '')) ? $_POST['umowa_do'] : null;
+        $d['poza_eog'] = empty($_POST['poza_eog']) ? 0 : 1;
+        $d['transfer_mech'] = $d['poza_eog'] && isset(RODO_TRANSFER_MECH[$_POST['transfer_mech'] ?? '']) ? $_POST['transfer_mech'] : '';
         if ($d['nazwa'] === '') { flash_set('warning', 'Nazwa jest wymagana.'); return $this->back('rodo.processors'); }
+        if ($d['umowa_do'] && $d['umowa_data'] && $d['umowa_do'] < $d['umowa_data']) { flash_set('warning', 'Data końca umowy nie może być wcześniejsza niż data zawarcia.'); return $this->back('rodo.processors'); }
         if ($id) db_update('rodo_processors', $d, $id); else db_insert('rodo_processors', $d);
         audit_log('rodo.processor.save', ['id' => $id, 'nazwa' => $d['nazwa']]);
-        flash_set('success', 'Zapisano podmiot przetwarzający.');
+        flash_set($d['poza_eog'] && $d['transfer_mech'] === '' && $d['transfer_podstawa'] === '' ? 'warning' : 'success',
+            $d['poza_eog'] && $d['transfer_mech'] === '' && $d['transfer_podstawa'] === '' ? 'Zapisano „' . $d['nazwa'] . '”, ale transfer poza EOG nie ma wskazanej podstawy (rozdz. V RODO).' : 'Zapisano podmiot przetwarzający.');
         return $this->back('rodo.processors');
     }
 

@@ -12,6 +12,11 @@ $tile = fn(string $l, $v, string $cls = '') => '<div class="col-6 col-md-3"><div
   <?= $tile('Zbiory wymagające DPIA', $d['dpia_wymagane']) ?>
   <?= $tile('Podmioty bez umowy powierzenia', $d['podmioty_bez_umowy'], $d['podmioty_bez_umowy'] ? 'text-warning' : '') ?>
 </div>
+<?php if (!empty($d['podmioty_alerty'])): ?>
+<div class="alert alert-warning" role="status"><strong>Podmioty przetwarzające wymagają uwagi:</strong>
+  <ul class="mb-1"><?php foreach ($d['podmioty_alerty'] as $a): ?><li><?= h($a['p']['nazwa']) ?> — <?= h($a['msg']) ?></li><?php endforeach; ?></ul>
+  <a href="<?= h(route('rodo.processors')) ?>">Przejdź do podmiotów</a></div>
+<?php endif; ?>
 <?php if (!$d['klucz_osobny']): ?>
 <div class="alert alert-warning"><strong>Szyfrowanie używa awaryjnie APP_KEY.</strong> Ustaw osobny klucz: <code>php cli/fieldCrypto.php keygen</code> i wklej wynik do <code>config.local.php</code> — zmiana APP_KEY nie unieważni wtedy zaszyfrowanych danych.</div>
 <?php endif; ?>

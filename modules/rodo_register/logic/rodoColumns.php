@@ -32,6 +32,7 @@ const RODO_REPORT_COLS = [
     'podmioty' => [
         'nazwa' => ['Podmiot', true], 'zakres' => ['Zakres powierzenia', true], 'kraj' => ['Kraj', true], 'transfer_podstawa' => ['Podstawa transferu', true],
         'umowa_status' => ['Umowa powierzenia', true], 'umowa_data' => ['Data umowy', true],
+        'umowa_do' => ['Obowiązuje do', false], 'umowa_stan' => ['Stan umowy', false], 'poza_eog' => ['Transfer poza EOG', false], 'transfer_mech' => ['Mechanizm transferu', false],
     ],
     'naruszenia' => [
         'id' => ['Nr', true], 'wykryto_at' => ['Stwierdzono', true], 'opis' => ['Opis naruszenia', true], 'kategorie_danych' => ['Kategorie danych / osób', true],
@@ -93,7 +94,10 @@ function rodoColText(string $typ, string $k, array $r): string {
         },
         'podmioty' => match ($k) {
             'umowa_status' => ['brak' => 'brak umowy', 'w_toku' => 'w toku', 'podpisana' => 'podpisana', 'nie_dotyczy' => 'nie dotyczy (odrębny administrator)'][$r['umowa_status'] ?? ''] ?? $s($r['umowa_status'] ?? ''),
-            'transfer_podstawa', 'umowa_data' => $s($r[$k] ?? '') ?: '—',
+            'transfer_podstawa', 'umowa_data', 'umowa_do' => $s($r[$k] ?? '') ?: '—',
+            'umowa_stan' => rodoDpaState($r)[1],
+            'poza_eog'   => $tak($r['poza_eog'] ?? 0),
+            'transfer_mech' => ($r['transfer_mech'] ?? '') === '' ? '—' : (RODO_TRANSFER_MECH[$r['transfer_mech']] ?? $r['transfer_mech']),
             default => $s($r[$k] ?? ''),
         },
         'naruszenia' => match ($k) {
@@ -156,7 +160,7 @@ function rodoReportFilters(string $typ): array {
     ];
     return match ($typ) {
         'czynnosci', 'zbiory' => $act,
-        'podmioty'   => ['umowa_status' => ['Umowa powierzenia', ['brak' => 'brak umowy', 'w_toku' => 'w toku', 'podpisana' => 'podpisana', 'nie_dotyczy' => 'nie dotyczy']]],
+        'podmioty'   => ['poza_eog' => ['Transfer poza EOG', $tn], 'umowa_status' => ['Umowa powierzenia', ['brak' => 'brak umowy', 'w_toku' => 'w toku', 'podpisana' => 'podpisana', 'nie_dotyczy' => 'nie dotyczy']]],
         'naruszenia' => ['near_miss' => ['Bliska wpadka', $tn], 'status' => ['Status', $st(RODO_BREACH_STATUS)], 'ryzyko' => ['Ryzyko', ['nieoceniono' => 'nieocenione', 'nieprawdopodobne' => 'nieprawdopodobne', 'ryzyko' => 'ryzyko', 'wysokie' => 'wysokie']]],
         'wnioski'    => ['status' => ['Status', $st(RODO_REQUEST_STATUS)], 'typ' => ['Rodzaj wniosku', RODO_REQUEST_TYPES]],
         'ryzyko'     => ['poziom' => ['Poziom ryzyka', ['krytyczne' => 'bardzo wysokie', 'wysokie' => 'wysokie', 'srednie' => 'średnie', 'niskie' => 'niskie', 'brak' => 'nieocenione']], 'szczegolne' => ['Dane szczególnych kategorii', $tn]],

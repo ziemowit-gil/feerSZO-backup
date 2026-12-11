@@ -20,6 +20,7 @@ require_once dirname(__DIR__, 2) . '/field_crypto/lib/fieldCrypto.php';
 require_once dirname(__DIR__, 2) . '/field_crypto/logic/fcColumns.php';
 require_once __DIR__ . '/rodoRisk.php';
 require_once __DIR__ . '/rodoBreach.php';
+require_once __DIR__ . '/rodoProcessors.php';
 require_once dirname(__DIR__, 2) . '/audit_logs/logic/audit_logs.php';
 
 const RODO_REQUEST_TYPES = [
@@ -101,8 +102,10 @@ function rodoMigrate(): void {
     require_once __DIR__ . '/rodoRisk.php';
     rodoRiskMigrate($db);
     rodoBreachMigrate($db);
+    rodoProcessorsMigrate($db);
     rodoSeed();
     rodoSeedToms();
+    rodoProcessorsInitEog();
 }
 
 const RODO_FORMY = [
@@ -675,6 +678,7 @@ function rodoDashboard(): array {
         'czynnosci_szkic' => (int)db_one("SELECT COUNT(*) c FROM rodo_activities WHERE status = 'szkic'")['c'],
         'dpia_wymagane' => (int)db_one("SELECT COUNT(*) c FROM rodo_activities WHERE dpia = 'wymagane'")['c'],
         'podmioty_bez_umowy' => (int)db_one("SELECT COUNT(*) c FROM rodo_processors WHERE umowa_status = 'brak'")['c'],
+        'podmioty_alerty' => rodoProcessorAlerts(),
         'klucz_osobny' => fcHasDedicatedKey(),
     ];
 }
