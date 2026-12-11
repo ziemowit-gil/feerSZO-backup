@@ -2967,4 +2967,15 @@ return [
                 'attributes' => ['kolor' => $color], 'sort_order' => 45, 'is_active' => true]));
         },
     ],
+
+    // Pomoc IT, „Mój login”: artykuł „System Tożsamości” po uproszczeniu menu i z panelem samoobsługi konta IAM (polecenie 2026-12-11:
+    // „napisz dokumentację do nowej Tożsamości i wrzuć na /uslugi-it”). Nadpisuje treść artykułu z itPortalTozsamoscSeed.php.
+    '2026-12_it_portal_tozsamosc_v2' => [
+        'desc' => 'Portal Usług IT, „Mój login”: System Tożsamości po uproszczeniu, panel konta IAM',
+        'run'  => static function () use ($ROOT): void {
+            require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
+            require_once $ROOT . '/modules/it_portal/lib/itPortalTozsamoscSeed.php';
+            itPortalTozsamoscApply(ITP_SZO_URL);
+        },
+    ],
 ];
