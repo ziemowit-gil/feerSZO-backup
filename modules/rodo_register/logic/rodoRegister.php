@@ -114,6 +114,7 @@ function rodoSeed(): void {
         }
     }
     rodoBackfillForma();
+    rodoDropMicrosoft();
     // Środki bezpieczeństwa: wpisy z pierwotnym tekstem (nieedytowane) dostają aktualny opis z listą szyfrowanych pól
     foreach (rodoDefaultActivities() as $a) {
         db_exec("UPDATE rodo_activities SET srodki = ?, updated_at = CURRENT_TIMESTAMP WHERE zbior = ? AND srodki = ?", [$a['srodki'], $a['zbior'], RODO_SRODKI_V1]);
@@ -145,18 +146,18 @@ function rodoDefaultActivities(): array {
         'srodki' => RODO_SRODKI_BAZA,
     ];
     $list = [
-        $m('Konta użytkowników i uwierzytelnianie', 'Zapewnienie dostępu do systemu i jego bezpieczeństwa', '6.1.b, 6.1.f', 'Pracownicy, współpracownicy, wolontariusze, administratorzy', 'Imię, nazwisko, e-mail, telefon, hash hasła, TOTP/WebAuthn, adres IP, zdjęcie', 0, 'Microsoft 365, dostawcy SMS', 'Czas posiadania konta + 12 mies. (logi)', 'users, login_log, user_sessions, webauthn_credentials'),
-        $m('Umowy cywilnoprawne i kadry', 'Zawarcie i rozliczenie umów, obowiązki podatkowe i ubezpieczeniowe', '6.1.b, 6.1.c', 'Zleceniobiorcy, wykonawcy, pracownicy, wolontariusze', 'Imię, nazwisko, PESEL, adres, seria i nr dowodu, rachunek bankowy, wynagrodzenie, US', 0, 'ZUS, urząd skarbowy, banki, SharePoint, DocuSign/Autenti', 'Wg przepisów (ZUS/podatki — do 5 lat od końca roku; dokumentacja pracownicza 10 lat)', 'umowy_*, persons, zlecenie_*, timesheets'),
+        $m('Konta użytkowników i uwierzytelnianie', 'Zapewnienie dostępu do systemu i jego bezpieczeństwa', '6.1.b, 6.1.f', 'Pracownicy, współpracownicy, wolontariusze, administratorzy', 'Imię, nazwisko, e-mail, telefon, hash hasła, TOTP/WebAuthn, adres IP, zdjęcie', 0, 'Dostawcy SMS, hosting', 'Czas posiadania konta + 12 mies. (logi)', 'users, login_log, user_sessions, webauthn_credentials'),
+        $m('Umowy cywilnoprawne i kadry', 'Zawarcie i rozliczenie umów, obowiązki podatkowe i ubezpieczeniowe', '6.1.b, 6.1.c', 'Zleceniobiorcy, wykonawcy, pracownicy, wolontariusze', 'Imię, nazwisko, PESEL, adres, seria i nr dowodu, rachunek bankowy, wynagrodzenie, US', 0, 'ZUS, urząd skarbowy, banki, Nextcloud (chmura FEER), DocuSign/Autenti', 'Wg przepisów (ZUS/podatki — do 5 lat od końca roku; dokumentacja pracownicza 10 lat)', 'umowy_*, persons, zlecenie_*, timesheets'),
         $m('Wolontariat — nabór, onboarding, RPTS', 'Organizacja wolontariatu, ochrona małoletnich', '6.1.b, 6.1.c, 9.2.b', 'Kandydaci i wolontariusze (także małoletni), opiekunowie', 'Dane identyfikacyjne, PESEL, rachunek, RPTS (dane o karalności), skierowania na badania', 1, 'Placówki, w których wolontariusz działa', 'Do końca współpracy + okres przedawnienia roszczeń', 'onboarding_volunteers, volunteer_applications, skierowania_badania', 'wymagane'),
         $m('Rekrutacja', 'Przeprowadzenie naboru na stanowiska', '6.1.a, 6.1.b', 'Kandydaci do pracy', 'Imię, nazwisko, e-mail, telefon, CV i treść zgłoszenia', 0, '—', 'Do zakończenia naboru; z odrębnej zgody — do 12 mies.', 'rekr_*'),
-        $m('TI — uczestnicy szkoleń', 'Realizacja szkoleń, rozliczenia, e-dziennik', '6.1.b, 6.1.c, 9.2.a, 9.2.h', 'Uczestnicy (w tym małoletni, z niepełnosprawnością wzroku), rodzice, osoby upoważnione', 'Dane kontaktowe, PESEL/data urodzenia, profil dostępności (zdrowie), frekwencja, oceny, płatności', 1, 'Zoom, Stripe/PayU/P24, Microsoft 365, SerwerSMS', 'Dokumentacja szkoleń wg wymogów finansującego; płatności 5 lat', 'k30_*, ti_nabor_*', 'wymagane'),
-        $m('TI — kadra dydaktyczna', 'Organizacja zajęć i wynagradzanie prowadzących', '6.1.b', 'Prowadzący, konsultanci', 'Dane kontaktowe, kalendarze, stawki, urlopy', 0, 'Zoom, Microsoft 365', 'Czas współpracy + 5 lat', 'k30_ti_instructor_*, ti_consultant_*'),
+        $m('TI — uczestnicy szkoleń', 'Realizacja szkoleń, rozliczenia, e-dziennik', '6.1.b, 6.1.c, 9.2.a, 9.2.h', 'Uczestnicy (w tym małoletni, z niepełnosprawnością wzroku), rodzice, osoby upoważnione', 'Dane kontaktowe, PESEL/data urodzenia, profil dostępności (zdrowie), frekwencja, oceny, płatności', 1, 'Zoom, Stripe/PayU/P24, SerwerSMS', 'Dokumentacja szkoleń wg wymogów finansującego; płatności 5 lat', 'k30_*, ti_nabor_*', 'wymagane'),
+        $m('TI — kadra dydaktyczna', 'Organizacja zajęć i wynagradzanie prowadzących', '6.1.b', 'Prowadzący, konsultanci', 'Dane kontaktowe, kalendarze, stawki, urlopy', 0, 'Zoom', 'Czas współpracy + 5 lat', 'k30_ti_instructor_*, ti_consultant_*'),
         $m('Licencje', 'Obsługa licencji i operacji licencyjnych', '6.1.b, 6.1.c', 'Licencjodawcy, posiadacze licencji, wnioskodawcy', 'E-mail, telefon, adres, IP podpisu', 0, 'Dostawcy licencji', 'Czas licencji + 5 lat', 'licenses, license_*'),
-        $m('CRM', 'Relacje z kontrahentami, beneficjentami i darczyńcami, komunikacja', '6.1.a, 6.1.f', 'Kontakty, osoby kontaktowe, beneficjenci, darczyńcy', 'Imię, nazwisko, PESEL, adres, e-mail, telefon, historia kontaktów, zgody, IP', 0, 'Microsoft 365, dostawcy SMS', 'Reguły retencji CRM (includes/crm_retention.php)', 'crm_*'),
+        $m('CRM', 'Relacje z kontrahentami, beneficjentami i darczyńcami, komunikacja', '6.1.a, 6.1.f', 'Kontakty, osoby kontaktowe, beneficjenci, darczyńcy', 'Imię, nazwisko, PESEL, adres, e-mail, telefon, historia kontaktów, zgody, IP', 0, 'Poczta (dhosting.pl), dostawcy SMS', 'Reguły retencji CRM (includes/crm_retention.php)', 'crm_*'),
         $m('Darowizny', 'Przyjmowanie i dokumentowanie darowizn, PIT', '6.1.c', 'Darczyńcy', 'Imię, nazwisko, adres, PESEL, NIP, rachunek', 0, 'Urząd skarbowy', '5 lat od końca roku podatkowego', 'donations'),
         $m('Księgowość, EdEK, KDOK, faktury, płatności', 'Prowadzenie ksiąg, rozliczenia, płatności', '6.1.b, 6.1.c', 'Kontrahenci-osoby, odbiorcy faktur, płatnicy', 'NIP, rachunki, e-mail, kwoty, dokumenty księgowe', 0, 'Fakturownia, KSeF, Comarch Betterfly, banki, Stripe, PayU, P24', '5 lat od końca roku obrotowego', 'edok_*, kdok_*, invoices, us_przelewy'),
         $m('EZD — dokumentacja i korespondencja', 'Obieg dokumentów i korespondencji', '6.1.c, 6.1.e', 'Nadawcy i adresaci pism, strony spraw', 'Dane adresowe, treść pism', 0, 'Postivo, e-Doręczenia', 'Wg JRWA (kategoria archiwalna)', 'ezd_*, correspondence'),
-        $m('Poczta, kalendarz i zadania', 'Komunikacja i organizacja pracy', '6.1.b, 6.1.f', 'Pracownicy, korespondenci', 'Adresy e-mail, treść wiadomości, zadania', 0, 'Microsoft 365, TidyCal, Nozbe', 'Wg reguł skrzynki; kolejka poczty 12 mies.', 'poczta*, mail_queue, tasks*'),
+        $m('Poczta, kalendarz i zadania', 'Komunikacja i organizacja pracy', '6.1.b, 6.1.f', 'Pracownicy, korespondenci', 'Adresy e-mail, treść wiadomości, zadania', 0, 'Poczta (dhosting.pl), TidyCal, Nozbe', 'Wg reguł skrzynki; kolejka poczty 12 mies.', 'poczta*, mail_queue, tasks*'),
         $m('Helpdesk IT i kontrola IT', 'Obsługa zgłoszeń, bezpieczeństwo IT', '6.1.b, 6.1.f', 'Zgłaszający, operatorzy', 'E-mail, telefon, opis zgłoszenia', 0, 'Redmine', '36 mies. od zamknięcia', 'helpdesk_*, it_control, it_service_passwords'),
         $m('Wydarzenia, komunikaty, wsparcie OU', 'Rejestracja na wydarzenia i obsługa wsparcia', '6.1.a, 6.1.b', 'Uczestnicy wydarzeń, odbiorcy', 'Imię, e-mail, telefon, opis problemu', 0, '—', '12 mies. od wydarzenia', 'ev_*, announcements, szo_assistance_requests'),
         $m('Rejestry RODO', 'Wykazanie zgodności (rozliczalność)', '6.1.c', 'Osoby upoważnione, wnioskodawcy, osoby, których dane usunięto', 'PESEL, IP, daty zgód, treść wniosków (szyfrowane)', 0, 'UODO', 'Czas przetwarzania + 6 lat (rozliczalność)', 'rodo_*, gdpr_clauses'),
@@ -169,13 +170,13 @@ function rodoDefaultActivities(): array {
         $m('Certyfikaty X.509 (SzoCert)', 'Logowanie certyfikatem i podpisy lokalne', '6.1.b, 6.1.f', 'Użytkownicy, kontrahenci', 'Imię, nazwisko, e-mail, numer seryjny i odcisk certyfikatu', 0, '—', 'Okres ważności certyfikatu + 5 lat', 'certificates, certs, auth/x509'),
         $m('Portal Kontrahenta (EdEK)', 'Akceptacja dokumentów księgowych przez kontrahentów', '6.1.b, 6.1.c', 'Kontrahenci i ich przedstawiciele', 'NIP, e-mail, hasło (hash), historia akceptacji, IP', 0, '—', 'Czas współpracy + 5 lat', 'portal_kontrahenta, edok_kontrahent_accounts'),
         $m('Konsultacje TI', 'Karty konsultacji i rezerwacje', '6.1.b', 'Uczestnicy konsultacji, konsultanci', 'Imię, kontakt, opis problemu, termin', 0, 'Zoom', 'Wg zasad projektu finansującego', 'szo_consultation_cards, ti_bookings', 'wymagane'),
-        $m('Obiegi i zadania', 'Obieg dokumentów i zadań wewnętrznych', '6.1.f', 'Pracownicy, współpracownicy', 'Imię, nazwisko, e-mail, treść zadań i komentarzy, pliki', 0, 'Microsoft 365, Nozbe (import)', 'Czas trwania zadania + 24 mies.', 'obiegi, tasks, task_*'),
-        $m('Kopie zapasowe', 'Zapewnienie ciągłości działania i odtwarzania danych', '6.1.c, 6.1.f', 'Wszystkie osoby w systemie', 'Pełna kopia bazy i plików (wszystkie kategorie danych)', 1, 'SharePoint (Microsoft 365), hosting', 'Rotacja kopii; usunięcie osoby wygasa z kopii wg cyklu rotacji', 'cron/agents/backup, sp_backup_full', 'wymagane'),
+        $m('Obiegi i zadania', 'Obieg dokumentów i zadań wewnętrznych', '6.1.f', 'Pracownicy, współpracownicy', 'Imię, nazwisko, e-mail, treść zadań i komentarzy, pliki', 0, 'Nextcloud (chmura FEER), Nozbe (import)', 'Czas trwania zadania + 24 mies.', 'obiegi, tasks, task_*'),
+        $m('Kopie zapasowe', 'Zapewnienie ciągłości działania i odtwarzania danych', '6.1.c, 6.1.f', 'Wszystkie osoby w systemie', 'Pełna kopia bazy i plików (wszystkie kategorie danych)', 1, 'Hosting, kopia zdalna (SFTP)', 'Rotacja kopii; usunięcie osoby wygasa z kopii wg cyklu rotacji', 'cron/agents/backup, backup_remote', 'wymagane'),
         $m('Dokumentacja papierowa i archiwum zakładowe', 'Przechowywanie oryginałów umów, zgód i dokumentów podpisanych odręcznie', '6.1.b, 6.1.c', 'Zleceniobiorcy, wolontariusze, uczestnicy, rodzice, kontrahenci', 'Oryginały umów, zgód, oświadczeń, skierowań, protokołów (PESEL, adres, dowód, dane o zdrowiu)', 1, 'Archiwum zewnętrzne (jeśli dotyczy)', 'Wg JRWA i przepisów (5–10 lat; dokumentacja pracownicza 10 lat)', 'ezd (Koszulki/Segregatory), ezd_archiwum', 'wymagane'),
     ];
     // Forma zbioru i miejsce przechowywania: domyślnie elektroniczna; papier tylko tam, gdzie system sam tworzy lub wymaga oryginałów.
     $forma = [
-        'Umowy cywilnoprawne i kadry' => ['mieszana', 'Baza SZO + SharePoint + teczki papierowe w archiwum zakładowym'],
+        'Umowy cywilnoprawne i kadry' => ['mieszana', 'Baza SZO + Nextcloud (chmura FEER) + teczki papierowe w archiwum zakładowym'],
         'Wolontariat — nabór, onboarding, RPTS' => ['mieszana', 'Baza SZO + oryginały zgód i zaświadczeń w teczkach'],
         'TI — uczestnicy szkoleń' => ['mieszana', 'Baza SZO + dokumenty podpisane odręcznie (protokoły, zgody)'],
         'Darowizny' => ['mieszana', 'Baza SZO + potwierdzenia papierowe'],
@@ -183,7 +184,7 @@ function rodoDefaultActivities(): array {
         'Rekrutacja' => ['mieszana', 'Baza SZO + dokumenty aplikacyjne (e-mail, papier)'],
         'Pełnomocnictwa i upoważnienia' => ['mieszana', 'Baza SZO + oryginały pełnomocnictw'],
         'Dokumentacja papierowa i archiwum zakładowe' => ['papierowa', 'Archiwum zakładowe / szafy zamykane — wpisać lokalizację'],
-        'Kopie zapasowe' => ['elektroniczna', 'SharePoint (Microsoft 365) i serwer hostingu'],
+        'Kopie zapasowe' => ['elektroniczna', 'Serwer hostingu i kopia zdalna (SFTP/rsync)'],
     ];
     foreach ($list as &$a) {
         [$a['forma'], $a['lokalizacja']] = $forma[$a['zbior']] ?? ['elektroniczna', 'Baza danych SZO (hosting)'];
@@ -210,6 +211,37 @@ const RODO_SZYFROWANIE = [
     'Helpdesk IT i kontrola IT' => 'hasła wydane do usług IT',
 ];
 
+/**
+ * Odejście od Microsoft 365 / SharePoint (2026-12): wpisy z pierwotnym tekstem (nieedytowane) dostają nowy; domyślny wpis
+ * podmiotu Microsoft (bez umowy i uwag) znika, dhosting.pl dochodzi, jeśli go brak. Zmienione ręcznie wartości zostają.
+ */
+const RODO_BEZ_M365 = [
+    ['Konta użytkowników i uwierzytelnianie', 'odbiorcy', 'Microsoft 365, dostawcy SMS'],
+    ['Umowy cywilnoprawne i kadry', 'odbiorcy', 'ZUS, urząd skarbowy, banki, SharePoint, DocuSign/Autenti'],
+    ['Umowy cywilnoprawne i kadry', 'lokalizacja', 'Baza SZO + SharePoint + teczki papierowe w archiwum zakładowym'],
+    ['TI — uczestnicy szkoleń', 'odbiorcy', 'Zoom, Stripe/PayU/P24, Microsoft 365, SerwerSMS'],
+    ['TI — kadra dydaktyczna', 'odbiorcy', 'Zoom, Microsoft 365'],
+    ['CRM', 'odbiorcy', 'Microsoft 365, dostawcy SMS'],
+    ['Poczta, kalendarz i zadania', 'odbiorcy', 'Microsoft 365, TidyCal, Nozbe'],
+    ['Obiegi i zadania', 'odbiorcy', 'Microsoft 365, Nozbe (import)'],
+    ['Kopie zapasowe', 'odbiorcy', 'SharePoint (Microsoft 365), hosting'],
+    ['Kopie zapasowe', 'lokalizacja', 'SharePoint (Microsoft 365) i serwer hostingu'],
+    ['Kopie zapasowe', 'moduly', 'cron/agents/backup, sp_backup_full'],
+];
+
+function rodoDropMicrosoft(): void {
+    $def = [];
+    foreach (rodoDefaultActivities() as $a) $def[$a['zbior']] = $a;
+    foreach (RODO_BEZ_M365 as [$zbior, $pole, $stare]) {
+        if (!isset($def[$zbior][$pole])) continue;
+        db_exec("UPDATE rodo_activities SET $pole = ?, updated_at = CURRENT_TIMESTAMP WHERE zbior = ? AND $pole = ?", [$def[$zbior][$pole], $zbior, $stare]);
+    }
+    db_exec("DELETE FROM rodo_processors WHERE nazwa = 'Microsoft (Microsoft 365, Graph, SharePoint, Azure)' AND umowa_status = 'brak' AND uwagi = ''");
+    if (!db_one("SELECT 1 FROM rodo_processors WHERE nazwa LIKE 'dhosting%'")) {
+        db_insert('rodo_processors', ['nazwa' => 'dhosting.pl (dPoczta)', 'zakres' => 'Poczta e-mail', 'kraj' => 'PL', 'transfer_podstawa' => '']);
+    }
+}
+
 /** Uzupełnia formę i lokalizację w wpisach z pierwszej wersji (tylko puste wartości domyślne — bez nadpisywania edycji). */
 function rodoBackfillForma(): void {
     foreach (rodoDefaultActivities() as $a) {
@@ -219,7 +251,7 @@ function rodoBackfillForma(): void {
 
 function rodoDefaultProcessors(): array {
     return [
-        ['Microsoft (Microsoft 365, Graph, SharePoint, Azure)', 'Konta, poczta, pliki, hosting maszyn VLAB', 'EOG/USA', 'DPA Microsoft + EU Data Boundary / SCC'],
+        ['dhosting.pl (dPoczta)', 'Poczta e-mail', 'PL', ''],
         ['Fakturownia', 'Wystawianie faktur', 'PL/EOG', ''],
         ['Comarch (Betterfly)', 'Faktury CRM / TI', 'PL/EOG', ''],
         ['Krajowy System e-Faktur (KSeF)', 'E-faktury', 'PL', 'Organ państwowy — odrębny administrator'],
