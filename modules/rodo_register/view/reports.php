@@ -7,6 +7,11 @@ require_once dirname(__DIR__) . '/logic/rodoColumns.php';
 $wzory = $wzory ?? [];
 ?>
 <p class="text-muted">Przed każdym wydrukiem i pobraniem system pyta, czy to dokument do EZD (z kodem QR i kreskowym) czy do użytku wewnętrznego (bez kodów). Każdy raport można otworzyć jako stronę do wydruku (A4) albo pobrać jako <strong>plik PDF</strong>; rejestr czynności, wykaz zbiorów, wykaz podmiotów i rejestr lokalizacji także jako <strong>plik Word</strong> do edycji. Raport wniosków nie zawiera danych wnioskodawców — tylko numer, rodzaj, terminy i status.</p>
+<form method="post" action="<?= h(route('rodo.audit.package')) ?>" class="card card-body mb-3" style="max-width:52rem" aria-labelledby="pk-h"><?= csrf_field() ?>
+  <h2 class="h6 mb-1" id="pk-h"><i class="bi bi-file-earmark-zip" aria-hidden="true"></i> Paczka audytowa dla zarządu</h2>
+  <p class="small text-muted mb-2" id="pk-d">Jeden plik ZIP: podsumowanie stanu ochrony danych (wskaźniki, naruszenia i wnioski z 12 miesięcy, akceptacje polityki, integralność dziennika), wszystkie raporty w PDF i CSV, rejestr czynności w Word oraz spis plików z sumami SHA-256. Generowanie trwa do minuty; wydanie paczki jest zapisywane w dzienniku RODO.</p>
+  <div><button class="btn btn-sm btn-primary" type="submit" aria-describedby="pk-d">Pobierz paczkę ZIP</button></div>
+</form>
 <div class="list-group" style="max-width:52rem">
 <?php foreach ($reports as $k => $t): ?>
   <div class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">

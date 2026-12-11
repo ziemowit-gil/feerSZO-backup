@@ -529,6 +529,16 @@ final class RodoRegisterController
         if ($cel === null) return $this->askPurpose($typ, (string)$data['tytul'], 'PDF', 'rodo.report.pdf');
         require_once __DIR__ . '/rodoColumns.php';
         $kol = $data['kol'];
+        $mpdf = $this->pdfDoc($typ, $data, $cel);
+        audit_log('rodo.report.pdf', ['typ' => $typ, 'cel' => $cel, 'kol' => $kol]);
+        $mpdf->Output('rodo-' . $typ . '-' . date('Y-m-d') . '.pdf', !empty($_GET['inline']) ? \Mpdf\Output\Destination::INLINE : \Mpdf\Output\Destination::DOWNLOAD);
+        return null;
+    }
+
+    /** Dokument mPDF raportu (do pobrania albo do paczki audytowej). */
+    private function pdfDoc(string $typ, array $data, string $cel): \Mpdf\Mpdf {
+        require_once __DIR__ . '/rodoColumns.php';
+        $kol = $data['kol'];
         $html = Router::view(self::VIEW . 'print.php', $data + ['pdf' => true, 'cel' => $cel, 'kol' => $kol]);
         require_once dirname(__DIR__, 3) . '/vendor/autoload.php';
         $tmp = rtrim(defined('UPLOAD_DIR') ? UPLOAD_DIR : sys_get_temp_dir(), '/') . '/mpdf_tmp';
@@ -544,8 +554,69 @@ final class RodoRegisterController
             . '<td>' . h(trim($data['org'] . ' · ' . $data['tytul'] . ' · stan na ' . $data['kiedy'])) . '</td>'
             . '<td style="text-align:right;width:12%">{PAGENO} / {nbpg}</td></tr></table>');
         $mpdf->WriteHTML($html);
-        audit_log('rodo.report.pdf', ['typ' => $typ, 'cel' => $cel, 'kol' => $kol]);
-        $mpdf->Output('rodo-' . $typ . '-' . date('Y-m-d') . '.pdf', !empty($_GET['inline']) ? \Mpdf\Output\Destination::INLINE : \Mpdf\Output\Destination::DOWNLOAD);
+        return $mpdf;
+    }
+
+    /**
+     * Paczka audytowa dla zarządu (ZIP): podsumowanie stanu ochrony danych, wszystkie raporty w PDF (domyślne kolumny,
+     * bez filtrów), CSV, rejestr czynności w Word, spis plików z SHA-256. Bez danych osób, których dane dotyczą —
+     * raporty pokazują to, co ich zwykłe wydruki (wnioski bez wnioskodawców). Wydanie paczki w niezmiennym dzienniku RODO.
+     */
+    public function auditPackage(): ?string {
+        rodoMigrate();
+        if (!class_exists('ZipArchive')) { flash_set('danger', 'Na serwerze brak rozszerzenia ZIP.'); return $this->back('rodo.reports'); }
+        @set_time_limit(300);
+        require_once __DIR__ . '/rodoColumns.php';
+        require_once __DIR__ . '/rodoDocx.php';
+        $saveGet = $_GET; $_GET = [];   // raporty bez filtrów i wzorów
+        $dir = rtrim(defined('UPLOAD_DIR') ? UPLOAD_DIR : sys_get_temp_dir(), '/') . '/rodo_paczka_' . bin2hex(random_bytes(6));
+        @mkdir($dir, 0700, true);
+        $files = []; $bledy = [];
+        $add = function (string $name, string $body) use ($dir, &$files) { file_put_contents("$dir/$name", $body); $files[$name] = hash('sha256', $body); };
+        try {
+            $add('01-podsumowanie.html', Router::view(self::VIEW . 'auditSummary.php', ['s' => rodoAuditSummary(), 'org' => defined('ORG_NAME') ? ORG_NAME : '', 'kto' => (string)(current_user()['name'] ?? ''), 'kiedy' => date('Y-m-d H:i')]));
+            $nr = 2;
+            foreach (array_keys(self::REPORTS) as $typ) {
+                $p = sprintf('%02d', $nr++);
+                try {
+                    $data = $this->reportData($typ);
+                    if (!$data) continue;
+                    $add("$p-$typ.pdf", $this->pdfDoc($typ, $data, 'wew')->Output('', \Mpdf\Output\Destination::STRING_RETURN));
+                    if (isset(RODO_REPORT_COLS[$typ]) && isset($data['rows'])) {
+                        $o = fopen('php://temp', 'w+'); fwrite($o, "\xEF\xBB\xBF");
+                        fputcsv($o, array_map(fn($k) => RODO_REPORT_COLS[$typ][$k][0], $data['kol']), ';', '"', '\\');
+                        foreach ($data['rows'] as $r) fputcsv($o, array_map(fn($k) => rodoColText($typ, $k, $r), $data['kol']), ';', '"', '\\');
+                        rewind($o); $add("$p-$typ.csv", stream_get_contents($o)); fclose($o);
+                    }
+                    if ($typ === 'czynnosci') { $f = rodoReportDocx($data); $add("$p-$typ.docx", (string)file_get_contents($f)); @unlink($f); }
+                } catch (\Throwable $e) { $bledy[] = $typ . ': ' . $e->getMessage(); error_log('[rodo] paczka ' . $typ . ': ' . $e->getMessage()); }
+            }
+            $man = "Paczka audytowa RODO — " . (defined('ORG_NAME') ? ORG_NAME : '') . "\nWygenerowano: " . date('Y-m-d H:i:s') . ' przez ' . (current_user()['name'] ?? '') . "\n\nSHA-256  plik\n";
+            foreach ($files as $n => $h) $man .= "$h  $n\n";
+            if ($bledy) $man .= "\nNie udało się wygenerować:\n- " . implode("\n- ", $bledy) . "\n";
+            $add('00-spis-plikow.txt', $man);
+            $zipName = 'paczka-audytowa-rodo-' . date('Y-m-d') . '.zip';
+            $zipPath = "$dir/$zipName";
+            $z = new \ZipArchive();
+            $z->open($zipPath, \ZipArchive::CREATE | \ZipArchive::OVERWRITE);
+            ksort($files);
+            foreach (array_keys($files) as $n) $z->addFile("$dir/$n", $n);
+            $z->close();
+            $zipSha = hash_file('sha256', $zipPath);
+            require_once dirname(__DIR__) . '/lib/AuditLogger.php';
+            AuditLogger::log('audit_package', 'rodo', null, '', null, ['plikow' => count($files), 'sha256_zip' => $zipSha, 'bledy' => count($bledy)]);
+            audit_log('rodo.audit_package', ['plikow' => count($files)]);
+            $_GET = $saveGet;
+            header('Content-Type: application/zip');
+            header('Content-Disposition: attachment; filename="' . $zipName . '"');
+            header('Content-Length: ' . filesize($zipPath));
+            header('Cache-Control: private, no-store');
+            readfile($zipPath);
+        } finally {
+            $_GET = $saveGet;
+            foreach (glob("$dir/*") ?: [] as $f) @unlink($f);
+            @rmdir($dir);
+        }
         return null;
     }
 

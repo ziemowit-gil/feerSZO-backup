@@ -117,3 +117,42 @@ function rodoRetentionCron(): array {
     }
     return $out;
 }
+
+/** Wskaźniki do podsumowania paczki audytowej (ostatnie 12 miesięcy). */
+function rodoAuditSummary(): array {
+    $od = date('Y-m-d', strtotime('-12 months'));
+    $one = function (string $sql, array $p = []) { try { return (int)(db_one($sql, $p)['c'] ?? 0); } catch (\Throwable $e) { return 0; } };
+    $s = ['od' => $od, 'pulpit' => rodoDashboard()];
+    $s['czynnosci'] = $one("SELECT COUNT(*) c FROM rodo_activities");
+    $s['czynnosci_szczegolne'] = $one("SELECT COUNT(*) c FROM rodo_activities WHERE szczegolne = 1");
+    $risk = rodoRiskRows();
+    $s['ryzyko_ocenione'] = count(array_filter($risk, fn($r) => !empty($r['ryzyko_p']) && !empty($r['ryzyko_s'])));
+    $s['ryzyko_wysokie'] = count(array_filter($risk, fn($r) => !empty($r['ryzyko_p']) && !empty($r['ryzyko_s']) && (int)$r['ryzyko_p'] * (int)$r['ryzyko_s'] >= 15));
+    $s['toms'] = $one("SELECT COUNT(*) c FROM rodo_toms");
+    $s['naruszenia'] = $one("SELECT COUNT(*) c FROM rodo_breaches WHERE wykryto_at >= ? AND COALESCE(near_miss,0) = 0", [$od]);
+    $s['naruszenia_uodo'] = $one("SELECT COUNT(*) c FROM rodo_breaches WHERE wykryto_at >= ? AND zgloszono_uodo_at IS NOT NULL", [$od]);
+    $s['bliskie_wpadki'] = $one("SELECT COUNT(*) c FROM rodo_breaches WHERE wykryto_at >= ? AND near_miss = 1", [$od]);
+    $s['naruszenia_po_terminie'] = count(array_filter(array_map('rodoBreachDecode', db_all("SELECT * FROM rodo_breaches WHERE wykryto_at >= ?", [$od])), fn($b) => !empty($b['uodo_po_terminie'])));
+    $s['wnioski'] = $one("SELECT COUNT(*) c FROM rodo_requests WHERE created_at >= ?", [$od]);
+    $s['wnioski_zamkniete'] = $one("SELECT COUNT(*) c FROM rodo_requests WHERE created_at >= ? AND status IN ('zrealizowane','odmowa')", [$od]);
+    $s['podmioty'] = $one("SELECT COUNT(*) c FROM rodo_processors");
+    $s['podmioty_poza_eog'] = $one("SELECT COUNT(*) c FROM rodo_processors WHERE poza_eog = 1");
+    $s['upowaznienia'] = $one("SELECT COUNT(*) c FROM rodo_authorizations WHERE status = 'aktywne'");
+    $s['retencja_wykonan'] = $one("SELECT COUNT(*) c FROM rodo_retention_runs WHERE at >= ?", [$od]);
+    $s['retencja_wierszy'] = $one("SELECT COALESCE(SUM(liczba),0) c FROM rodo_retention_runs WHERE at >= ?", [$od]);
+    $s['blokady'] = $one("SELECT COUNT(*) c FROM rodo_legal_holds WHERE zdjeto_at IS NULL");
+    $s['retencja_auto'] = rodoRetentionAutoOn();
+    $s['polityka'] = null;
+    try {
+        require_once dirname(__DIR__) . '/lib/SecurityPolicy.php';
+        SecurityPolicy::migrate();
+        if ($p = SecurityPolicy::current()) { $st = SecurityPolicy::stats($p); $s['polityka'] = ['wersja' => $p['wersja'] ?? '', 'wymagane' => $st['wymagane'], 'ok' => count($st['ok'])]; }
+    } catch (\Throwable $e) {}
+    try {
+        require_once dirname(__DIR__) . '/lib/AuditLogger.php';
+        $s['dziennik'] = AuditLogger::verify();
+        $s['dlp'] = AuditLogger::search(['action' => 'dlp_mail', 'from' => $od], 1)['total'];
+        $s['skany_zniszczone'] = AuditLogger::search(['action' => 'shred', 'from' => $od], 1)['total'];
+    } catch (\Throwable $e) { $s['dziennik'] = ['ok' => false, 'rows' => 0, 'broken_at' => null]; $s['dlp'] = 0; $s['skany_zniszczone'] = 0; }
+    return $s;
+}
