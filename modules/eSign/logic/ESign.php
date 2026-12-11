@@ -531,7 +531,7 @@ final class ESign
         $m->AddPageByArray(['sheet-size' => 'A4', 'orientation' => 'P', 'margin-left' => 16, 'margin-right' => 16, 'margin-top' => 14, 'margin-bottom' => 22, 'margin-footer' => 6]);
         // kody rejestru tylko na kartach (stopkę mPDF pisze przy zamknięciu strony, więc ustawiona po AddPage nie trafia na strony oryginału)
         require_once dirname(__DIR__, 2) . '/doc_registry/lib/MpdfCodesFooter.php';
-        MpdfCodesFooter::apply($m, DocRegistry::printCodes('esign', (string)$e['public_code'], 'Podpis w formie dokumentowej: ' . $e['title'], '/podpis/panel/' . (int)$e['id']),
+        MpdfCodesFooter::apply($m, DocPurpose::with('ezd', fn() => DocRegistry::printCodes('esign', (string)$e['public_code'], 'Podpis w formie dokumentowej: ' . $e['title'], '/podpis/panel/' . (int)$e['id'])),
             'Certyfikat podpisów · nr ' . $e['public_code']);
         $m->WriteHTML(self::evidenceHtml($e, $signers, $n, $sealed));
         $m->AddPage();

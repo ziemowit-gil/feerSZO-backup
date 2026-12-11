@@ -15,6 +15,8 @@ declare(strict_types=1);
  *           echo DocRegistry::badge($row);                        // numer + kod + QR w interfejsie
  * Nowy system plików = wpis w DocRegistry::SOURCES + jedno wywołanie assign() po zapisie pliku.
  */
+require_once __DIR__ . '/DocPurpose.php';
+
 final class DocRegistry
 {
     /**
@@ -497,6 +499,7 @@ final class DocRegistry
      */
     public static function footerCodes(string $type, int $id): ?array
     {
+        if (DocPurpose::get() === 'wew') return null;   // wydruk do użytku wewnętrznego — bez kodów (pytanie: DocPurpose)
         try {
             $row = self::assign($type, $id);
             if (!$row) return null;
@@ -513,6 +516,7 @@ final class DocRegistry
      */
     public static function printCodes(string $kind, string $ref, string $title, string $openPath = ''): ?array
     {
+        if (DocPurpose::get() === 'wew') return null;   // bez kodów i bez wpisu w doc_prints
         try {
             self::migrate();
             $kind = mb_substr($kind, 0, 40); $ref = mb_substr($ref, 0, 120);

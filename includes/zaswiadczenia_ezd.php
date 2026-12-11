@@ -315,7 +315,7 @@ function ezd_zas_codes_footer(string $kind, string $ref, string $title, string $
     $codes = '';
     try {
         require_once dirname(__DIR__) . '/modules/doc_registry/lib/DocRegistry.php';
-        $f = DocRegistry::printCodes($kind, $ref, $title, $open_path);
+        $f = DocPurpose::with('ezd', fn() => DocRegistry::printCodes($kind, $ref, $title, $open_path));   // zaświadczenie w EZD — zawsze z kodami
         if ($f) {
             $img = fn(?string $png, string $st) => $png ? '<img src="data:image/png;base64,' . base64_encode($png) . '" style="' . $st . '">' : '';
             $codes = '<table style="width:100%;border-collapse:collapse;font-size:6.5pt;color:#555"><tr>'

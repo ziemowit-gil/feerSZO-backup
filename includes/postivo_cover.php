@@ -60,7 +60,7 @@ function postivo_build_cover_pdf(string|array $original_pdf_paths, array $cover)
     try {
         require_once dirname(__DIR__) . '/modules/doc_registry/lib/DocRegistry.php';
         $c_ref = substr(sha1(($cover['sygnatura'] ?? '') . '|' . ($cover['doc_title'] ?? '') . '|' . ($cover['recipient'] ?? '')), 0, 20);
-        $c = DocRegistry::printCodes('postivo_cover', $c_ref, 'Strona tytułowa wysyłki Postivo ' . ($cover['sygnatura'] ?? ''), '');
+        $c = DocPurpose::with('ezd', fn() => DocRegistry::printCodes('postivo_cover', $c_ref, 'Strona tytułowa wysyłki Postivo ' . ($cover['sygnatura'] ?? ''), ''));   // wysyłka — zawsze z kodami
         if ($c) {
             $c_img = fn(?string $png, string $st) => $png ? '<img src="data:image/png;base64,' . base64_encode($png) . '" style="' . $st . '">' : '';
             $codes_html = '<div class="codes"><table style="width:100%;border-collapse:collapse;font-size:6.5pt;color:#555"><tr>'

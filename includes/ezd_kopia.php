@@ -578,7 +578,7 @@ function ezd_kopia_cert_html(array $meta, int $user_id, bool $manual = false): s
 function _ezd_kopia_codes_html(string $kind, string $ref, string $title, string $open_path = ''): string {
     try {
         require_once dirname(__DIR__) . '/modules/doc_registry/lib/DocRegistry.php';
-        $f = DocRegistry::printCodes($kind, $ref, $title, $open_path);
+        $f = DocPurpose::with('ezd', fn() => DocRegistry::printCodes($kind, $ref, $title, $open_path));   // kopia trafia do EZD — zawsze z kodami
         if (!$f) return '';
         $img = fn(?string $png, string $st) => $png ? '<img src="data:image/png;base64,' . base64_encode($png) . '" style="' . $st . '">' : '';
         return '<table style="width:100%;border-collapse:collapse;margin-top:14pt;font-size:6.5pt;color:#555"><tr>'

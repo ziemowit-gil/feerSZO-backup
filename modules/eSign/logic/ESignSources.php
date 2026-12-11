@@ -26,7 +26,7 @@ final class ESignSources
                              'margin_left' => 20, 'margin_right' => 20, 'margin_top' => 18, 'margin_bottom' => 24, 'margin_footer' => 6]);
         $m->SetTitle($title);
         require_once dirname(__DIR__, 2) . '/doc_registry/lib/MpdfCodesFooter.php';   // kody rejestru dokumentu generatora (te same co w DOCX i druku)
-        MpdfCodesFooter::apply($m, DocRegistry::footerCodes('gen_doc', $docId), $title);
+        MpdfCodesFooter::apply($m, DocPurpose::with('ezd', fn() => DocRegistry::footerCodes('gen_doc', $docId)), $title);   // dokument do podpisu — zawsze z kodami
         // bez ramki „kartki” z podglądu ekranowego; mPDF nie zna flexa — ustępy numerowane jako wcięcie wiszące
         $css = preg_replace('/\.dg-page\{[^}]*\}/', '.dg-page{}', DocGenEngine::css())
              . '.dg-mp{margin:0 0 6pt 20pt;text-indent:-20pt;text-align:justify}.dg-mps{margin:0 0 6pt 42pt;text-indent:-20pt;text-align:justify}';
