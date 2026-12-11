@@ -16,5 +16,5 @@ git -c user.name=feer -c user.email=it@feer.org.pl commit -qam "feer: SDK 1.0.0-
 npm install --ignore-scripts --no-audit --no-fund --loglevel=error && npm run build
 tar czf "$W/dist.tgz" -C dist .
 scp -q "$W/dist.tgz" vps:rtt-dist.tgz
-ssh vps 'D=/var/www/bigbluebutton-default/assets/plugins/RttMonitor; sudo mkdir -p $D && sudo rm -rf $D/* && sudo tar xzf ~/rtt-dist.tgz -C $D && sudo chown -R root:root $D && sudo chmod -R a+rX $D && rm ~/rtt-dist.tgz'
+ssh vps 'D=/var/www/bigbluebutton-default/assets/plugins/RttMonitor; sudo mkdir -p $D && sudo tar xzf ~/rtt-dist.tgz -C $D && sudo chown -R root:root $D && sudo chmod -R a+rX $D && rm ~/rtt-dist.tgz'
 rm -rf "$W"; echo "OK: https://bbb.feer.org.pl/plugins/RttMonitor/manifest.json"
