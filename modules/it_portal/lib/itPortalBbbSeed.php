@@ -8,8 +8,11 @@
  * „Spróbuj ponownie”, link nieaktualny; BbbController: wejście prowadzącego jako moderator, konwersja z podglądem i potwierdzeniem;
  * TiBbb: stały pokój grupy, bez nagrywania, powrót na Zoom przywraca poprzedni link, osobne e-maile do kursanta, opiekuna i prowadzącego),
  * karty30/ti/dydaktyk/kurs.php (karta „Platforma zajęć online”), _tab_lekcje.php (przycisk przeniesienia przy lekcji).
- * Używa migracja '2026-12_it_portal_bbb'.
+ * Używa migracja '2026-12_it_portal_bbb'; zrzuty ekranu i artykuły „Skróty klawiszowe” oraz „Greenlight” — migracja '2026-12_it_portal_bbb_zrzuty'
+ * (polecenie 2026-12-11 „przygotuj ze screenami instrukcje”, „skróty klawiszowe dla czytników”). Zrzuty w lib/img/bbb-*.jpg
+ * (bbb.feer.org.pl, testowe spotkanie, przeglądarka bez okna); skróty odczytane z okna Ustawienia → Keyboard shortcuts (BBB 4.0.7).
  */
+require_once __DIR__ . '/itPortalCloudSeed.php';
 
 function itPortalBbbApply(string $app): array {
     require_once dirname(__DIR__) . '/logic/itPortal.php';
@@ -57,7 +60,9 @@ function itPortalBbbArticles(string $app): array {
     $dyd     = $app . '/karty30/ti/dydaktyk/index.php';
     $lekcje  = $dyd . '?tab=lekcje';
     $hd      = $app . '/helpdesk/new.php';
-    $step    = static fn(string $t, string $h): array => ['title' => $t, 'html' => $h, 'images' => []];
+    $step    = static fn(string $t, string $h, array $img = []): array => ['title' => $t, 'html' => $h, 'images' => $img];
+    $shot    = static fn(string $f, string $alt, string $cap = ''): array => itPortalCloudShot($f, $alt, $cap);
+    $u       = $app . '/uslugi-it/uslugi/bigbluebutton/';
 
     return [
         'dolaczanie' => ['Jak dołączyć do zajęć w BBB',
@@ -67,10 +72,16 @@ function itPortalBbbArticles(string $app): array {
                 . '<p>Grupa ma jeden stały link do wszystkich zajęć. Możesz go zapisać w zakładkach przeglądarki.</p>'],
             ['type' => 'wizard', 'title' => 'Dołączanie krok po kroku', 'intro' => '<p>Wejdź kilka minut przed zajęciami. Przydadzą się słuchawki z mikrofonem.</p>', 'steps' => [
                 $step('Otwórz link do zajęć', '<p>Kliknij link przy lekcji w panelu kursanta albo w e-mailu. Otworzy się strona z nazwą grupy.</p>'),
-                $step('Wpisz imię i nazwisko', '<p>Tak zobaczą Cię prowadzący i inni uczestnicy. Potem kliknij „Dołącz”.</p>'),
-                $step('Zaczekaj na prowadzącego', '<p>Jeśli zobaczysz komunikat „Prowadzący jeszcze nie rozpoczął zajęć”, odczekaj chwilę i kliknij „Spróbuj ponownie”. Wpisane imię zostaje.</p>'),
-                $step('Włącz dźwięk', '<p>BBB zapyta, jak chcesz dołączyć do dźwięku. Wybierz mikrofon, jeśli chcesz mówić, albo samo słuchanie. '
-                    . 'Przeglądarka zapyta o dostęp do mikrofonu i kamery. Zezwól na niego, inaczej nikt Cię nie usłyszy.</p>'),
+                $step('Wpisz imię i nazwisko', '<p>Tak zobaczą Cię prowadzący i inni uczestnicy. Potem kliknij „Dołącz”.</p>',
+                    $shot('bbb-01-wejscie.jpg', 'Strona Zajęcia online z nazwą grupy, polem Imię i nazwisko i niebieskim przyciskiem Dołącz')),
+                $step('Zaczekaj na prowadzącego', '<p>Jeśli zobaczysz komunikat „Prowadzący jeszcze nie rozpoczął zajęć”, odczekaj chwilę i kliknij „Spróbuj ponownie”. Wpisane imię zostaje.</p>',
+                    $shot('bbb-02-czekaj.jpg', 'Żółta ramka z napisem Prowadzący jeszcze nie rozpoczął zajęć i przycisk Spróbuj ponownie')),
+                $step('Włącz dźwięk', '<p>Przeglądarka zapyta o dostęp do mikrofonu i kamery. Zezwól na niego, inaczej nikt Cię nie usłyszy. '
+                    . 'Potem BBB pokaże okno „Wybierz ustawienia dźwięku”. Sprawdź, czy wybrany jest właściwy mikrofon i głośniki, i kliknij „Dołącz dźwięk”.</p>',
+                    $shot('bbb-03-audio.jpg', 'Okno Wybierz ustawienia dźwięku: listy Mikrofon i Głośniki, pasek Głośność, przyciski Cancel i Dołącz dźwięk')),
+                $step('Jesteś na zajęciach', '<p>Na dole ekranu są przyciski mikrofonu, kamery, udostępniania ekranu, reakcji i podniesienia ręki. '
+                    . 'Po lewej otwierasz listę uczestników i czat. Czerwony przycisk w prawym górnym rogu to wyjście z zajęć.</p>',
+                    $shot('bbb-04-sala.jpg', 'Sala zajęć BBB: po lewej pasek z ikonami i panel Wiadomości, w środku prezentacja, na dole przyciski mikrofonu, kamery, ekranu, reakcji i ręki, w prawym górnym rogu czerwony przycisk wyjścia')),
             ]],
             ['type' => 'text', 'html' => '<h2>Telefon i tablet</h2>'
                 . '<p>BBB działa też w przeglądarce telefonu. Na Androidzie użyj Chrome, na iPhonie i iPadzie Safari. Wygodniej jest jednak na komputerze, zwłaszcza gdy prowadzący pokazuje ekran.</p>'
@@ -79,7 +90,8 @@ function itPortalBbbArticles(string $app): array {
                 . '<li>Strona mówi, że link jest nieaktualny: otwórz zajęcia z panelu kursanta, bo grupa mogła dostać nowy link.</li>'
                 . '<li>Obraz się zacina: wyłącz kamerę i zamknij inne karty z filmami. Dźwięk zwykle działa dalej.</li>'
                 . '<li>Najlepiej działa Chrome, Edge albo Firefox w aktualnej wersji.</li></ul>'
-                . '<p>Gdy nic nie pomaga, napisz do prowadzącego albo przez zakładkę Pomoc w panelu kursanta.</p>'],
+                . '<p>Gdy nic nie pomaga, napisz do prowadzącego albo przez zakładkę Pomoc w panelu kursanta.</p>'
+                . '<p>Korzystasz z czytnika ekranu albo samej klawiatury? Zajrzyj do artykułu <a href="' . $u . 'skroty-klawiszowe">Skróty klawiszowe i czytniki ekranu w BBB</a>.</p>'],
         ], true],
 
         'prowadzenie' => ['Jak poprowadzić zajęcia w BBB',
@@ -99,6 +111,58 @@ function itPortalBbbArticles(string $app): array {
                 . '<li>Po zajęciach zakończ spotkanie z menu BBB. Wtedy pokój zamyka się dla wszystkich.</li>'
                 . '<li>Obecność wpisujesz w panelu dydaktyka tak samo jak przy Zoomie.</li></ul>'
                 . '<p>Kierownik otworzy pokój także z karty grupy, przyciskiem „Otwórz pokój jako prowadzący”.</p>'],
+        ], false],
+
+        'skroty-klawiszowe' => ['Skróty klawiszowe i czytniki ekranu w BBB',
+            'bbb, bigbluebutton, skróty klawiszowe, skrót, klawiatura, czytnik ekranu, nvda, jaws, voiceover, niewidomy, słabowidzący, dostępność, wcag, accesskey, wycisz, mikrofon, podnieś rękę, czat', [
+            ['type' => 'text', 'html' => '<p>BBB da się obsłużyć samą klawiaturą i z czytnikiem ekranu, na przykład NVDA, JAWS albo VoiceOver. '
+                . 'Przyciski mają opisy, a najważniejsze funkcje mają skróty klawiszowe.</p>'
+                . '<p>Pełną listę skrótów zobaczysz w BBB: kliknij koło zębate w lewym dolnym rogu (Ustawienia) i wybierz „Keyboard shortcuts”. '
+                . 'Lista ma trzy części: Ogólne, Prezentacja i Wspólna tablica.</p>'],
+            ...$shot('bbb-05-skroty.jpg', 'Okno Ustawienia, zakładka Keyboard shortcuts, część Ogólne: tabela Funkcja i Skrót, na przykład Dołącz dźwięk Control + Option + J',
+                'Lista skrótów na komputerze Mac. Na Windowsie zamiast Control + Option naciskasz Alt.'),
+            ['type' => 'text', 'html' => '<h2>Jak naciskać skróty</h2>'
+                . '<p>Każdy skrót to klawisz modyfikujący i litera. Modyfikator zależy od systemu i przeglądarki:</p><ul>'
+                . '<li>Windows, Chrome albo Edge: Alt i litera, na przykład Alt+M.</li>'
+                . '<li>Windows, Firefox: Alt, Shift i litera, na przykład Alt+Shift+M.</li>'
+                . '<li>Mac, każda przeglądarka: Control, Option i litera, na przykład Control+Option+M.</li></ul>'
+                . '<h2>Najważniejsze skróty</h2><ul>'
+                . '<li>M: wyciszenie i włączenie mikrofonu.</li>'
+                . '<li>J: dołączenie do dźwięku.</li>'
+                . '<li>L: odłączenie dźwięku.</li>'
+                . '<li>R: podniesienie i opuszczenie ręki.</li>'
+                . '<li>U: lista uczestników.</li>'
+                . '<li>P: czat publiczny (lista uczestników musi być otwarta).</li>'
+                . '<li>H: ukrycie czatu prywatnego, G: zamknięcie czatu prywatnego.</li>'
+                . '<li>A: menu akcji.</li>'
+                . '<li>O: ustawienia.</li>'
+                . '<li>X: menu wyjścia z zajęć.</li></ul>'
+                . '<p>Podczas prezentacji prowadzący przechodzi do następnego slajdu strzałką w prawo, a do poprzedniego strzałką w lewo.</p>'],
+            ['type' => 'text', 'html' => '<h2>Wskazówki dla czytnika ekranu</h2><ul>'
+                . '<li>Na stronie dołączania jest jedno pole „Imię i nazwisko” i przycisk „Dołącz”. Strona nie wymaga logowania.</li>'
+                . '<li>W NVDA i JAWS skróty BBB działają też w trybie przeglądania. Jeśli któryś nie reaguje, przełącz czytnik w tryb formularza (NVDA+Spacja) i spróbuj ponownie.</li>'
+                . '<li>Klawiszem Tab przechodzisz między przyciskami na dole ekranu: mikrofon, kamera, udostępnianie ekranu, reakcje i ręka. Czytnik odczyta stan przycisku, na przykład czy mikrofon jest wyciszony.</li>'
+                . '<li>Nowe wiadomości na czacie BBB ogłasza jako powiadomienia. Czat otworzysz skrótem P.</li>'
+                . '<li>Treść slajdów czytnik odczyta między znacznikami „Początek zawartości slajdu” i „Koniec zawartości slajdu”, jeśli prezentacja ma tekst (PDF z tekstem, nie skan).</li>'
+                . '<li>W Ustawieniach, w zakładce Aplikacja, powiększysz czcionkę przyciskami „Zwiększ rozmiar czcionki” i „Zmniejsz rozmiar czcionki”.</li></ul>'
+                . '<p>Prowadzący: jeśli w grupie jest osoba z czytnikiem ekranu, wgrywaj prezentacje jako PDF z tekstem i czytaj na głos to, co pokazujesz na tablicy.</p>'],
+        ], false],
+
+        'greenlight' => ['Moje sale BBB (Greenlight) dla prowadzących',
+            'bbb, bigbluebutton, greenlight, moje sale, własna sala, pokój, spotkanie, prowadzący, logowanie, feer sso, logto, zatwierdzenie konta, konsultacje, zebranie', [
+            ['type' => 'text', 'html' => '<p>Zajęcia grup prowadzisz z panelu dydaktyka. Gdy potrzebujesz własnej sali, na przykład na konsultacje albo zebranie, użyj Greenlight pod adresem '
+                . '<a href="https://bbb.feer.org.pl/">bbb.feer.org.pl</a>. Link „Moje sale BBB (Greenlight)” jest też w menu panelu dydaktyka, w części Zasoby.</p>'],
+            ['type' => 'wizard', 'title' => 'Pierwsze logowanie', 'intro' => '', 'steps' => [
+                $step('Otwórz bbb.feer.org.pl', '<p>Kliknij przycisk w prawym górnym rogu. Przy pierwszej wizycie nazywa się „Zarejestruj się”, potem „Zaloguj się”. Obie drogi prowadzą do logowania FEER SSO.</p>',
+                    $shot('bbb-07-greenlight.jpg', 'Strona startowa Greenlight: logo BigBlueButton, napis Witaj w BigBlueButton i przycisk w prawym górnym rogu')),
+                $step('Zaloguj się kontem FEER', '<p>Otworzy się logowanie FEER SSO. Wpisz ten sam e-mail i hasło, którymi logujesz się do chmury plików.</p>'),
+                $step('Poczekaj na zatwierdzenie', '<p>Konta prowadzących TI zatwierdzają się same w ciągu kilku minut. Inne konta zatwierdza administrator. '
+                    . 'Gdy po godzinie nadal nie masz dostępu, <a href="' . $hd . '">zgłoś to w Helpdesku</a>.</p>'),
+            ]],
+            ['type' => 'text', 'html' => '<h2>Własna sala</h2>'
+                . '<p>Po zalogowaniu kliknij „+ Nowy Pokój”, wpisz nazwę i kliknij „Utwórz Pokój”. Potem otwórz pokój i kliknij „Rozpocznij Spotkanie”. Link do sali skopiujesz z karty pokoju i wyślesz uczestnikom. '
+                . 'Uczestnicy nie potrzebują konta.</p>'
+                . '<p>Sal z Greenlight nie używaj do zajęć grup TI. Obecność z BBB liczy się tylko w pokojach grup otwieranych z panelu dydaktyka.</p>'],
         ], false],
 
         'zmiana-platformy' => ['Przeniesienie zajęć z Zooma do BBB i z powrotem',

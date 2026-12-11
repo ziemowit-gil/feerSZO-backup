@@ -3009,4 +3009,25 @@ return [
             itPortalBbbApply(ITP_SZO_URL);
         },
     ],
+
+    // Portal Usług IT: zrzuty ekranu w artykułach BBB + „Skróty klawiszowe i czytniki ekranu” + „Moje sale BBB (Greenlight)” — polecenie 2026-12-11.
+    '2026-12_it_portal_bbb_zrzuty' => [
+        'desc' => 'Portal Usług IT: BBB ze zrzutami, skróty klawiszowe, Greenlight',
+        'run'  => static function () use ($ROOT): void {
+            require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
+            require_once $ROOT . '/modules/it_portal/lib/itPortalBbbSeed.php';
+            itPortalBbbApply(ITP_SZO_URL);
+        },
+    ],
+
+    // Portal Usług IT: usługa „Pomoc zdalna (RustDesk)” — serwer rd.feer.org.pl (VPS BBB), polecenie 2026-12-11.
+    // modules/it_portal/lib/itPortalRustdeskSeed.php.
+    '2026-12_it_portal_rustdesk' => [
+        'desc' => 'Portal Usług IT: usługa Pomoc zdalna (RustDesk)',
+        'run'  => static function () use ($ROOT): void {
+            require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
+            require_once $ROOT . '/modules/it_portal/lib/itPortalRustdeskSeed.php';
+            itPortalRustdeskApply(ITP_SZO_URL);
+        },
+    ],
 ];
