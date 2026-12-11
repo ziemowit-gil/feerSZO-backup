@@ -436,6 +436,11 @@ function cron_dispatcher_registry(): array
             'file'     => $cronDir . '/agents/rodoAuthorizations.php',
             'interval' => 3600,         // co godzinę — upoważnienia RODO (wygaszanie, cofanie po dezaktywacji konta) i historia zgód
         ],
+        'rodo_retention' => [
+            'file'     => $cronDir . '/agents/rodoRetention.php',
+            'interval' => 86400,        // raz na dobę — retencja RODO (tylko reguły z „auto”, gdy włączony wyłącznik w Obsłudze RODO → Retencja)
+            'schedule' => [2, 5],       // w nocy
+        ],
         'warden' => [
             'file'     => $cronDir . '/agents/warden.php',
             'interval' => 86400,        // raz na dobę — AccountWarden („Mietek”): ostrzeżenia i blokada kont bez logowania (Logto + SZO); wyłącznik w panelu /modules/warden/router.php

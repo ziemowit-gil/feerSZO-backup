@@ -21,6 +21,7 @@ require_once dirname(__DIR__, 2) . '/field_crypto/logic/fcColumns.php';
 require_once __DIR__ . '/rodoRisk.php';
 require_once __DIR__ . '/rodoBreach.php';
 require_once __DIR__ . '/rodoProcessors.php';
+require_once __DIR__ . '/rodoRetention.php';
 require_once dirname(__DIR__, 2) . '/audit_logs/logic/audit_logs.php';
 
 const RODO_REQUEST_TYPES = [
@@ -103,6 +104,7 @@ function rodoMigrate(): void {
     rodoRiskMigrate($db);
     rodoBreachMigrate($db);
     rodoProcessorsMigrate($db);
+    rodoRetentionMigrate($db);
     rodoSeed();
     rodoSeedToms();
     rodoProcessorsInitEog();
@@ -495,14 +497,10 @@ function rodoErase(array $req, ?int $uid): array {
         foreach (rodoFindSubject(rodoSubjectOf($req)) as $f) {
             $e = $map[$f['table']];
             if ($e['erasable'] === null) continue;
-            $cols = rodoTableCols($e['table']);
-            $set = []; $p = [];
-            foreach ($e['erasable'] as $c) if (in_array($c, $cols, true)) { $set[] = "`{$c}` = ''"; }
-            foreach ($e['names'] as $c) if (in_array($c, $cols, true)) { $set[] = "`{$c}` = ?"; $p[] = '[usunięto]'; }
-            if (!$set) continue;
-            $ids = array_map('intval', $f['ids']);
-            db_exec("UPDATE `{$e['table']}` SET " . implode(', ', $set) . " WHERE id IN (" . implode(',', $ids) . ")", $p);
-            $done[$e['zbior']] = count($ids);
+            // rekordy z blokadą prawną (np. toczące się roszczenie) zostają
+            $held = array_flip(rodoHeldIds($e['table']));
+            $ids = array_values(array_filter(array_map('intval', $f['ids']), fn($i) => !isset($held[$i])));
+            if (rodoAnonymizeRows($e['table'], $ids) > 0) $done[$e['zbior']] = count($ids);
         }
         db()->commit();
     } catch (\Throwable $ex) { db()->rollBack(); throw $ex; }
@@ -555,7 +553,7 @@ function rodoRetentionReport(): array {
     $out = [];
     foreach (db_all("SELECT * FROM rodo_retention_rules WHERE aktywna = 1 ORDER BY zbior") as $r) {
         $cols = rodoTableCols($r['tabela']);
-        $row = $r + ['kandydatow' => null, 'razem' => null, 'blad' => ''];
+        $row = $r + ['kandydatow' => null, 'razem' => null, 'blad' => '', 'blokad' => count(rodoHeldIds($r['tabela'])), 'dozwolone' => rodoRetentionAllowed($r['tabela'])];
         if (!in_array($r['kolumna_daty'], $cols, true)) { $row['blad'] = 'brak tabeli lub kolumny daty'; $out[] = $row; continue; }
         $limit = date('Y-m-d H:i:s', strtotime("-{$r['miesiecy']} months"));
         $row['razem'] = (int)db_one("SELECT COUNT(*) c FROM `{$r['tabela']}`")['c'];

@@ -62,6 +62,11 @@ $r->group(['rodo.access'], function (Router $r) use ($C) {
     $r->post('/naruszenia/{id}/dzialania', [$C, 'breachAction'])->name('rodo.breach.action');
     $r->get('/retencja',              [$C, 'retention'])->name('rodo.retention');
     $r->post('/retencja',             [$C, 'retentionSave'])->name('rodo.retention.save');
+    $r->post('/retencja/auto',        [$C, 'retentionAuto'])->name('rodo.retention.auto');
+    $r->post('/retencja/blokady',     [$C, 'holdAdd'])->name('rodo.hold.add');
+    $r->post('/retencja/blokady/{id}/zdejmij', [$C, 'holdRelease'])->name('rodo.hold.release');
+    $r->post('/retencja/{id}',        [$C, 'retentionRule'])->name('rodo.retention.rule');
+    $r->post('/retencja/{id}/wykonaj', [$C, 'retentionRun'])->name('rodo.retention.run');
 });
 
 $r->dispatch();

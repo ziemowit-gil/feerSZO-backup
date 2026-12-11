@@ -591,7 +591,71 @@ final class RodoRegisterController
     // ── retencja ──
     public function retention(): string {
         rodoMigrate();
-        return Router::view(self::VIEW . 'retention.php', ['rows' => rodoRetentionReport()]);
+        $holds = db_all("SELECT h.*, u.name AS autor FROM rodo_legal_holds h LEFT JOIN users u ON u.id = h.created_by WHERE h.zdjeto_at IS NULL ORDER BY h.id DESC");
+        $runs = db_all("SELECT r.*, u.name AS kto FROM rodo_retention_runs r LEFT JOIN users u ON u.id = r.user_id ORDER BY r.id DESC LIMIT 30");
+        $paper = [];
+        try { require_once dirname(__DIR__, 3) . '/includes/ezd_archiwum.php'; $paper = ezd_teczki_do_brakowania(); } catch (\Throwable $e) { error_log('[rodo] segregatory do brakowania: ' . $e->getMessage()); }
+        return Router::view(self::VIEW . 'retention.php', ['rows' => rodoRetentionReport(), 'auto' => rodoRetentionAutoOn(), 'holds' => $holds, 'runs' => $runs, 'paper' => $paper]);
+    }
+
+    /** Ustawienia jednej reguły: okres, akcja, automat, aktywna. */
+    public function retentionRule(int $id): ?string {
+        rodoMigrate();
+        $r = db_one("SELECT * FROM rodo_retention_rules WHERE id = ?", [$id]);
+        if (!$r) { http_response_code(404); return 'Nie ma takiej reguły.'; }
+        $akcja = in_array($_POST['akcja'] ?? '', rodoRetentionAllowed($r['tabela']), true) ? $_POST['akcja'] : 'raport';
+        $d = ['miesiecy' => max(1, min(1200, (int)($_POST['miesiecy'] ?? $r['miesiecy']))), 'akcja' => $akcja, 'auto' => $akcja !== 'raport' && !empty($_POST['auto']) ? 1 : 0, 'aktywna' => empty($_POST['wylacz']) ? 1 : 0];
+        db_update('rodo_retention_rules', $d, $id);
+        audit_log('rodo.retention.rule', ['id' => $id, 'tabela' => $r['tabela']] + $d);
+        flash_set('success', 'Zapisano regułę „' . $r['zbior'] . '”.');
+        return $this->back('rodo.retention');
+    }
+
+    public function retentionRun(int $id): ?string {
+        rodoMigrate();
+        $r = db_one("SELECT * FROM rodo_retention_rules WHERE id = ? AND aktywna = 1", [$id]);
+        if (!$r) { http_response_code(404); return 'Nie ma takiej reguły.'; }
+        if (($_POST['potwierdz'] ?? '') !== 'TAK') { flash_set('warning', 'Wpisz TAK, aby potwierdzić — operacji nie można cofnąć.'); return $this->back('rodo.retention'); }
+        try {
+            [$n, $skip, $msg] = rodoRetentionExecute($r, 'reczny', $this->uid());
+            flash_set($msg === '' ? 'success' : 'warning', $msg ?: ($r['akcja'] === 'anonimizuj' ? 'Zanonimizowano' : 'Usunięto') . ' wierszy: ' . $n . ($skip ? ' (pominięto z blokadą prawną: ' . $skip . ')' : '') . '.');
+        } catch (\Throwable $e) { flash_set('danger', 'Nie udało się: ' . $e->getMessage()); }
+        return $this->back('rodo.retention');
+    }
+
+    public function retentionAuto(): ?string {
+        rodoMigrate();
+        $on = !empty($_POST['auto']) ? '1' : '0';
+        db_exec("INSERT OR REPLACE INTO settings (key_, value) VALUES ('rodo_retention_auto', ?)", [$on]);
+        audit_log('rodo.retention.auto', ['on' => $on]);
+        flash_set('success', $on === '1' ? 'Automatyczna retencja włączona (raz na dobę, tylko reguły z zaznaczonym „auto”).' : 'Automatyczna retencja wyłączona.');
+        return $this->back('rodo.retention');
+    }
+
+    public function holdAdd(): ?string {
+        rodoMigrate();
+        $t = preg_replace('/[^a-z0-9_]/i', '', (string)($_POST['tabela'] ?? ''));
+        $rid = (int)($_POST['row_id'] ?? 0); $powod = trim((string)($_POST['powod'] ?? ''));
+        $do = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_POST['do_dnia'] ?? '')) ? $_POST['do_dnia'] : null;
+        if ($t === '' || !rodoTableCols($t) || $rid <= 0 || $powod === '') { flash_set('warning', 'Podaj istniejącą tabelę, numer rekordu i powód blokady.'); return $this->back('rodo.retention'); }
+        if (!db_one("SELECT 1 FROM `$t` WHERE id = ?", [$rid])) { flash_set('warning', 'W tabeli ' . $t . ' nie ma rekordu nr ' . $rid . '.'); return $this->back('rodo.retention'); }
+        $id = db_insert('rodo_legal_holds', ['tabela' => $t, 'row_id' => $rid, 'powod' => mb_substr($powod, 0, 500), 'do_dnia' => $do, 'created_by' => $this->uid()]);
+        require_once dirname(__DIR__) . '/lib/AuditLogger.php';
+        AuditLogger::log('legal_hold', $t, $rid, '', null, ['powod' => mb_substr($powod, 0, 200), 'do' => $do]);
+        flash_set('success', 'Rekord ' . $t . ' #' . $rid . ' objęty blokadą — retencja i anonimizacja go pominą.');
+        return $this->back('rodo.retention');
+    }
+
+    public function holdRelease(int $id): ?string {
+        rodoMigrate();
+        $h = db_one("SELECT * FROM rodo_legal_holds WHERE id = ? AND zdjeto_at IS NULL", [$id]);
+        if ($h) {
+            db_exec("UPDATE rodo_legal_holds SET zdjeto_at = ?, zdjal = ? WHERE id = ?", [date('Y-m-d H:i:s'), $this->uid(), $id]);
+            require_once dirname(__DIR__) . '/lib/AuditLogger.php';
+            AuditLogger::log('legal_hold_release', $h['tabela'], (int)$h['row_id']);
+            flash_set('success', 'Zdjęto blokadę z ' . $h['tabela'] . ' #' . $h['row_id'] . '.');
+        }
+        return $this->back('rodo.retention');
     }
 
     public function retentionSave(): ?string {
