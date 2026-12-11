@@ -151,11 +151,10 @@ $ssoErr = function (string $k) use (&$ssoData): void {
         <span class="small">Dodano <?= h(SsoSelfService::date($m['createdAt'] ?? null)) ?><?= !empty($m['lastUsedAt']) ? ', użyto ' . h(SsoSelfService::date($m['lastUsedAt'])) : '' ?><?= isset($m['remainCodes']) ? ', zostało kodów: ' . (int)$m['remainCodes'] : '' ?></span>
         <details class="mt-1">
           <summary class="ma-link" style="min-height:0">Usuń<span class="visually-hidden"> metodę: <?= h(SsoSelfService::MFA_LABELS[$mt] ?? $mt) ?></span></summary>
-          <form method="post" action="<?= h($ssoPost) ?>" class="d-flex flex-wrap gap-2 align-items-end mt-2" style="max-width:30rem">
+          <form method="post" action="<?= h($ssoPost) ?>" class="mt-2">
             <?= $ssoHidden('mfa_delete', (string)$m['id']) ?>
-            <div style="flex:1 1 14rem"><label for="ssoDelP<?= $i ?>" class="form-label small">Potwierdź hasłem logowania jednokrotnego</label>
-              <input type="password" id="ssoDelP<?= $i ?>" name="password" class="form-control" required autocomplete="current-password"></div>
-            <button type="submit" class="tz-btn tz-btn--danger tz-btn--sm">Usuń metodę</button>
+            <p class="small mb-2">Po usunięciu ta metoda przestanie działać przy logowaniu.</p>
+            <button type="submit" class="tz-btn tz-btn--danger tz-btn--sm">Tak, usuń metodę</button>
           </form>
         </details>
       </dd></div>
@@ -190,12 +189,10 @@ $ssoErr = function (string $k) use (&$ssoData): void {
       <?php endif; ?>
       <details>
         <summary class="tz-btn tz-btn--ghost" style="list-style:none"><i class="bi bi-list-ol" aria-hidden="true"></i>Nowe kody zapasowe</summary>
-        <form method="post" action="<?= h($ssoPost) ?>" class="d-flex flex-wrap gap-2 align-items-end mt-2" style="max-width:30rem">
+        <form method="post" action="<?= h($ssoPost) ?>" class="mt-2">
           <?= $ssoHidden('backup') ?>
-          <div style="flex:1 1 14rem"><label for="ssoBkP" class="form-label small">Potwierdź hasłem logowania jednokrotnego</label>
-            <input type="password" id="ssoBkP" name="password" class="form-control" required autocomplete="current-password" aria-describedby="ssoBkH"></div>
+          <p class="small mb-2">Stare kody zapasowe przestaną działać.</p>
           <button type="submit" class="tz-btn tz-btn--sm">Utwórz kody</button>
-          <p id="ssoBkH" class="form-text w-100 mb-0">Stare kody zapasowe przestaną działać.</p>
         </form>
       </details>
     </div>
@@ -206,12 +203,16 @@ $ssoErr = function (string $k) use (&$ssoData): void {
       <template x-if="!supported">
         <p class="small mb-0" role="status">Ta przeglądarka nie obsługuje kluczy dostępu. Otwórz tę stronę w Chrome, Edge albo Safari.</p>
       </template>
-      <form x-show="supported" x-cloak @submit.prevent="add" class="d-flex flex-wrap gap-2 align-items-end" style="max-width:36rem">
+      <form x-show="supported && step === 1" x-cloak @submit.prevent="sendCode" class="d-flex flex-wrap gap-2 align-items-end" style="max-width:36rem">
         <div style="flex:1 1 12rem"><label for="ssoPkName" class="form-label small">Nazwa klucza</label>
           <input type="text" id="ssoPkName" class="form-control" maxlength="64" x-model="name" placeholder="np. Laptop służbowy" autocomplete="off"></div>
-        <div style="flex:1 1 12rem"><label for="ssoPkP" class="form-label small">Hasło logowania jednokrotnego</label>
-          <input type="password" id="ssoPkP" class="form-control" required x-model="pwd" autocomplete="current-password" :aria-invalid="err ? 'true' : null" aria-describedby="ssoPkMsg"></div>
-        <button type="submit" class="tz-btn" :disabled="busy"><i class="bi bi-fingerprint" aria-hidden="true"></i><span x-text="busy ? 'Czekam na klucz…' : 'Dodaj klucz dostępu'"></span></button>
+        <button type="submit" class="tz-btn" :disabled="busy"><i class="bi bi-fingerprint" aria-hidden="true"></i>Dodaj klucz dostępu</button>
+      </form>
+      <form x-show="supported && step === 2" x-cloak @submit.prevent="add" class="d-flex flex-wrap gap-2 align-items-end" style="max-width:36rem">
+        <div><label for="ssoPkCode" class="form-label small">Kod z e-maila wysłanego na <span x-text="email"></span></label>
+          <input type="text" id="ssoPkCode" x-ref="code" class="form-control" required x-model="code" inputmode="numeric" maxlength="8" autocomplete="one-time-code" style="max-width:10rem" :aria-invalid="err ? 'true' : null" aria-describedby="ssoPkMsg"></div>
+        <button type="submit" class="tz-btn" :disabled="busy"><span x-text="busy ? 'Czekam na klucz…' : 'Dalej'"></span></button>
+        <button type="button" class="tz-btn tz-btn--subtle tz-btn--sm" @click="reset()">Anuluj</button>
       </form>
       <p id="ssoPkMsg" class="small mt-2 mb-0" :class="err && 'text-danger'" aria-live="polite" x-text="msg"></p>
       <p class="small mb-0" x-show="fallback" x-cloak>Możesz też dodać klucz na <a href="<?= h($ssoAcUrl) ?>" target="_blank" rel="noopener">stronie logowania jednokrotnego<span class="visually-hidden"> (nowa karta)</span></a>.</p>
@@ -228,18 +229,29 @@ $ssoErr = function (string $k) use (&$ssoData): void {
         };
         return {
           supported: !!(window.PublicKeyCredential && navigator.credentials && navigator.credentials.create),
-          name: '', pwd: '', busy: false, msg: '', err: false, fallback: false,
+          name: '', code: '', email: '', step: 1, busy: false, msg: '', err: false, fallback: false,
           fail: function (m) { this.busy = false; this.err = true; this.msg = m; this.fallback = true; },
+          reset: function () { post({ op: 'pk_cancel' }).catch(function () {}); this.step = 1; this.code = ''; this.msg = ''; this.err = false; this.busy = false; },
+          sendCode: function () {
+            var self = this;
+            self.busy = true; self.err = false; self.fallback = false; self.msg = 'Wysyłam kod…';
+            post({ op: 'pk_code' }).then(function (j) {
+              if (!j.ok) return self.fail(j.error);
+              self.busy = false; self.email = j.email; self.step = 2;
+              self.msg = 'Wysłaliśmy kod na ' + j.email + '. Wpisz go i kliknij Dalej.';
+              self.$nextTick(function () { self.$refs.code.focus(); });
+            }).catch(function () { self.fail('Nie udało się wysłać kodu. Spróbuj ponownie.'); });
+          },
           add: function () {
             var self = this;
-            self.busy = true; self.err = false; self.fallback = false; self.msg = 'Sprawdzam hasło…';
-            post({ op: 'pk_start', password: self.pwd }).then(function (j) {
+            self.busy = true; self.err = false; self.fallback = false; self.msg = 'Sprawdzam kod…';
+            post({ op: 'pk_start', code: self.code }).then(function (j) {
               if (!j.ok) throw { user: j.error };
               var o = j.options;
               o.challenge = b64(o.challenge);
               o.user.id = b64(o.user.id);
               (o.excludeCredentials || []).forEach(function (c) { c.id = b64(c.id); });
-              self.pwd = ''; self.msg = 'Potwierdź klucz w okienku przeglądarki.';
+              self.msg = 'Potwierdź klucz w okienku przeglądarki.';
               return navigator.credentials.create({ publicKey: o });
             }).then(function (c) {
               var r = c.response;
@@ -250,10 +262,12 @@ $ssoErr = function (string $k) use (&$ssoData): void {
               self.msg = 'Zapisuję klucz…';
               return post({ op: 'pk_finish', name: self.name, credential: JSON.stringify(cred) });
             }).then(function (j) {
-              if (!j.ok) throw { user: j.error };
+              if (!j.ok) throw { user: j.error, restart: true };
               location.hash = 'sso'; location.reload();
             }).catch(function (e) {
+              if (e && e.user && !e.restart && self.step === 2 && /kod/i.test(e.user) && !/od nowa/i.test(e.user)) { self.busy = false; self.err = true; self.msg = e.user; return; }   // zły kod: można poprawić
               post({ op: 'pk_cancel' }).catch(function () {});
+              self.step = 1; self.code = '';
               if (e && e.user) return self.fail(e.user);
               if (e && e.name === 'NotAllowedError') return self.fail('Anulowano albo minął czas na potwierdzenie klucza. Spróbuj ponownie.');
               if (e && e.name === 'InvalidStateError') return self.fail('Ten klucz jest już dodany do Twojego konta.');

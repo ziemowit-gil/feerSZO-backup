@@ -11,8 +11,8 @@ declare(strict_types=1);
  *   Zmiany:  imię i nazwisko (PATCH /api/users/{id}), aplikacja uwierzytelniająca (sekret generuje SZO, zapis dopiero
  *            po poprawnym kodzie), kody zapasowe (pokazane raz), usunięcie metody weryfikacji, wylogowanie sesji,
  *            odebranie dostępu aplikacji, usunięcie zaufanego urządzenia.
- *   Zabezpieczenie: kody zapasowe i usunięcie metody weryfikacji wymagają hasła logowania jednokrotnego
- *            (POST /password/verify), najwyżej 5 błędnych prób na 15 minut w sesji.
+ *   Zabezpieczenie: wystarczy zalogowanie do SZO (polecenie 2026-12-11 „nie wymagaj hasła”). Klucz dostępu Logto zapisuje
+ *            dopiero po kodzie e-mailem (Account API wymaga weryfikacji tożsamości). verifyPassword() zostaje nieużywane.
  *
  * Polecenie 2026-12-11: „Zrób self service logto panel w SZO, w ramach Tożsamości, którą uprość”.
  */
@@ -178,26 +178,57 @@ final class SsoSelfService
     // ── Klucz dostępu (WebAuthn) przez Account API ──────────────────────────────────────────
     //
     // Management API nie rejestruje kluczy, więc SZO działa w imieniu osoby: token przez podszycie (POST /api/subject-tokens)
-    // i wymianę tokenu w aplikacji SZO (grant token-exchange, w Logto „allowTokenExchange”), potem /api/verifications/password
-    // (rekord weryfikacji = nagłówek logto-verification-id), /api/verifications/web-authn/registration (opcje dla przeglądarki),
+    // i wymianę tokenu w aplikacji SZO (grant token-exchange, w Logto „allowTokenExchange”), potem kod e-mailem
+    // /api/verifications/verification-code (+ /verify; rekord weryfikacji = nagłówek logto-verification-id), /api/verifications/web-authn/registration (opcje dla przeglądarki),
     // .../registration/verify i POST /api/my-account/mfa-verifications {type: WebAuthn}. Przeglądarka tworzy klucz na stronie SZO
     // dla rpId Logto, więc Account Center musi mieć adres SZO w webauthnRelatedOrigins (Logto podaje go w /.well-known/webauthn).
     // Konfigurację Logto sprawdza i ustawia passkeySetup() (przycisk administratora i CLI).
 
     private const PK_TTL = 600;
 
-    /** Opcje rejestracji klucza dla navigator.credentials.create() (po sprawdzeniu hasła). */
-    public static function passkeyStart(string $id, string $password): array
+    /**
+     * Krok 1: kod e-mailem na adres konta (Logto wysyła go sam). Potwierdzenie kodem zastępuje hasło (polecenie 2026-12-11
+     * „nie wymagaj hasła”; Account API bez rekordu weryfikacji tożsamości nie zapisze klucza). Zwraca zamaskowany adres.
+     */
+    public static function passkeyCode(string $id): string
     {
-        self::verifyPassword($id, $password);   // limit błędnych prób jak przy innych zmianach
+        $email = (string)(SsoConfig::logto()->request('GET', '/api/users/' . rawurlencode($id))['primaryEmail'] ?? '');
+        if ($email === '') throw new \RuntimeException('Twoje konto logowania jednokrotnego nie ma adresu e-mail. Napisz do Helpdesku IT.');
         $token = self::userToken($id);
-        $v1 = (string)(self::account('POST', '/api/verifications/password', $token, ['password' => $password])['verificationRecordId'] ?? '');
-        if ($v1 === '') throw new \RuntimeException('Logowanie jednokrotne nie potwierdziło hasła. Spróbuj ponownie.');
-        $reg = self::account('POST', '/api/verifications/web-authn/registration', $token, [], $v1);
+        $idf = ['type' => 'email', 'value' => $email];
+        $rec = (string)(self::account('POST', '/api/verifications/verification-code', $token, ['identifier' => $idf])['verificationRecordId'] ?? '');
+        if ($rec === '') throw new \RuntimeException('Nie udało się wysłać kodu. Spróbuj za chwilę.');
+        $_SESSION['sso_self_pk'] = ['id' => $id, 'token' => $token, 'idf' => $idf, 'rec' => $rec, 'tries' => 0, 'ts' => time()];
+        return self::maskEmail($email);
+    }
+
+    /** Krok 2: kod z e-maila → opcje rejestracji klucza dla navigator.credentials.create(). */
+    public static function passkeyStart(string $id, string $code): array
+    {
+        $pk = $_SESSION['sso_self_pk'] ?? null;
+        if (!is_array($pk) || $pk['id'] !== $id || empty($pk['rec']) || $pk['ts'] < time() - self::PK_TTL) throw new \RuntimeException('Minęło za dużo czasu. Zacznij dodawanie klucza od nowa.');
+        $code = preg_replace('/\D/', '', $code);
+        if (strlen($code) < 4) throw new \RuntimeException('Wpisz kod z e-maila.');
+        try {
+            $v1 = (string)(self::account('POST', '/api/verifications/verification-code/verify', $pk['token'],
+                ['identifier' => $pk['idf'], 'verificationId' => $pk['rec'], 'code' => $code])['verificationRecordId'] ?? '');
+        } catch (\RuntimeException $e) {
+            $_SESSION['sso_self_pk']['tries'] = ++$pk['tries'];
+            if ($pk['tries'] >= 5) { unset($_SESSION['sso_self_pk']); throw new \RuntimeException('Za dużo błędnych kodów. Zacznij od nowa, wyślemy nowy kod.'); }
+            throw new \RuntimeException('Kod się nie zgadza albo wygasł. Sprawdź e-mail i wpisz najnowszy kod.');
+        }
+        if ($v1 === '') throw new \RuntimeException('Logowanie jednokrotne nie potwierdziło kodu. Spróbuj ponownie.');
+        $reg = self::account('POST', '/api/verifications/web-authn/registration', $pk['token'], [], $v1);
         $v2 = (string)($reg['verificationRecordId'] ?? '');
         if ($v2 === '' || empty($reg['registrationOptions'])) throw new \RuntimeException('Logowanie jednokrotne nie przygotowało rejestracji klucza.');
-        $_SESSION['sso_self_pk'] = ['id' => $id, 'token' => $token, 'v1' => $v1, 'v2' => $v2, 'ts' => time()];
+        $_SESSION['sso_self_pk'] = ['id' => $id, 'token' => $pk['token'], 'v1' => $v1, 'v2' => $v2, 'ts' => time()];
         return (array)$reg['registrationOptions'];
+    }
+
+    private static function maskEmail(string $e): string
+    {
+        [$l, $d] = array_pad(explode('@', $e, 2), 2, '');
+        return mb_substr($l, 0, 1) . str_repeat('•', max(2, min(6, mb_strlen($l) - 1))) . '@' . $d;
     }
 
     /** Zapis klucza: odpowiedź przeglądarki (PublicKeyCredential w JSON, pola base64url) i nazwa urządzenia. */
@@ -205,7 +236,7 @@ final class SsoSelfService
     {
         $pk = $_SESSION['sso_self_pk'] ?? null;
         unset($_SESSION['sso_self_pk']);
-        if (!is_array($pk) || $pk['id'] !== $id || $pk['ts'] < time() - self::PK_TTL) throw new \RuntimeException('Minęło za dużo czasu. Zacznij dodawanie klucza od nowa.');
+        if (!is_array($pk) || $pk['id'] !== $id || empty($pk['v2']) || $pk['ts'] < time() - self::PK_TTL) throw new \RuntimeException('Minęło za dużo czasu. Zacznij dodawanie klucza od nowa.');
         $payload['type'] = 'WebAuthn';
         $payload['clientExtensionResults'] = (object)($payload['clientExtensionResults'] ?? []);   // JSON: {} zamiast []
         $v2 = (string)(self::account('POST', '/api/verifications/web-authn/registration/verify', $pk['token'],

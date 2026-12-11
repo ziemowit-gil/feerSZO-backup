@@ -747,12 +747,10 @@ final class SsoController
                 'totp_cancel'   => (SsoSelfService::totpCancel() ?? ''),
                 'totp_confirm'  => (SsoSelfService::totpConfirm($id, (string)($_POST['code'] ?? '')) ?? 'Dodaliśmy aplikację uwierzytelniającą. Przy logowaniu poda Ci kod.'),
                 'backup'        => (function () use ($id) {
-                                       SsoSelfService::verifyPassword($id, (string)($_POST['password'] ?? ''));
                                        $_SESSION['sso_self_codes'] = SsoSelfService::backupCodes($id);
                                        return 'Masz nowe kody zapasowe. Zapisz je teraz, bo więcej ich nie pokażemy.';
                                    })(),
                 'mfa_delete'    => (function () use ($id, $ref) {
-                                       SsoSelfService::verifyPassword($id, (string)($_POST['password'] ?? ''));
                                        SsoSelfService::mfaDelete($id, $ref);
                                        return 'Usunęliśmy metodę weryfikacji.';
                                    })(),
@@ -771,14 +769,16 @@ final class SsoController
         return $this->flashGlobal($back, 'success', $msg);
     }
 
-    /** Klucz dostępu: odpowiedzi JSON dla skryptu w userSection.php (pk_start → opcje, pk_finish → zapis, pk_cancel). */
+    /** Klucz dostępu: odpowiedzi JSON dla skryptu w userSection.php (pk_code → kod e-mailem, pk_start → opcje, pk_finish → zapis, pk_cancel). */
     private function selfPasskey(string $id, string $op, int $uid): ?string
     {
         header('Content-Type: application/json; charset=utf-8');
         header('Cache-Control: no-store');
         try {
-            if ($op === 'pk_start') {
-                $out = ['ok' => true, 'options' => SsoSelfService::passkeyStart($id, (string)($_POST['password'] ?? ''))];
+            if ($op === 'pk_code') {
+                $out = ['ok' => true, 'email' => SsoSelfService::passkeyCode($id)];
+            } elseif ($op === 'pk_start') {
+                $out = ['ok' => true, 'options' => SsoSelfService::passkeyStart($id, (string)($_POST['code'] ?? ''))];
             } elseif ($op === 'pk_finish') {
                 $cred = json_decode((string)($_POST['credential'] ?? ''), true);
                 if (!is_array($cred) || empty($cred['id']) || empty($cred['response'])) throw new \RuntimeException('Przeglądarka nie zwróciła klucza.');
