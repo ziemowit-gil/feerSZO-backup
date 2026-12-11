@@ -30,7 +30,7 @@ function itPortalTozsamoscApply(string $app): string {
         if (!in_array((int)$r['id'], $related, true)) $related[] = (int)$r['id'];
     }
     itPortalArticleSave(['title' => $title, 'slug' => $slug, 'category_id' => $catId,
-        'keywords' => 'konto iam, aplikacja uwierzytelniająca, authenticator, kody zapasowe, zalogowane urządzenia, zaufane urządzenia, aplikacje z dostępem, odbierz dostęp, wyloguj, entra, entra id, azure active directory, azure ad, microsoft entra, identyfikator obiektu entra id, system tożsamości, tożsamość, tozsamosc, moje konto, dane konta, uid, identyfikator sieciowy, zabezpieczenia, hasło, telefon do sms, weryfikacja dwuskładnikowa, mfa, 2fa, klucz bezpieczeństwa, passkey, urządzenia i logowania, to nie ja, wyloguj wszędzie, usługi, logowanie jednokrotne, kod ika, rodo, moje dane, rejestr czynności',
+        'keywords' => 'klucz dostępu, passkey, odcisk palca, face id, windows hello, klucz usb, konto iam, aplikacja uwierzytelniająca, authenticator, kody zapasowe, zalogowane urządzenia, zaufane urządzenia, aplikacje z dostępem, odbierz dostęp, wyloguj, entra, entra id, azure active directory, azure ad, microsoft entra, identyfikator obiektu entra id, system tożsamości, tożsamość, tozsamosc, moje konto, dane konta, uid, identyfikator sieciowy, zabezpieczenia, hasło, telefon do sms, weryfikacja dwuskładnikowa, mfa, 2fa, klucz bezpieczeństwa, passkey, urządzenia i logowania, to nie ja, wyloguj wszędzie, usługi, logowanie jednokrotne, kod ika, rodo, moje dane, rejestr czynności',
         'blocks' => json_encode(itPortalTozsamoscBlocks($app), JSON_UNESCAPED_UNICODE), 'is_published' => 1, 'is_pinned' => 1, 'sort_order' => 3,
         'related' => $related], $old ? (int)$old['id'] : 0);
     return "moj-login/{$slug} — {$title} (" . ($old ? 'nadpisany' : 'utworzony') . ')';
@@ -73,7 +73,7 @@ function itPortalTozsamoscBlocks(string $app): array {
             . 'Wszystko, co dotyczy tego konta, zmienisz w SZO, w sekcji <a href="' . $s('sso') . '">Logowanie jednokrotne</a>. Nie musisz otwierać osobnej strony z ustawieniami konta.</p><ul>'
             . '<li>Konto: login, imię i nazwisko widoczne w aplikacjach, data ustawienia hasła i ostatniego logowania, konto w chmurze plików. Imię i nazwisko poprawisz od razu w polu i klikniesz „Zapisz”.</li>'
             . '<li>Hasło: nowe hasło do konta IAM. Zmienia się też w chmurze plików. Hasła do poczty i do SZO zostają bez zmian.</li>'
-            . '<li>Weryfikacja dwuetapowa: lista Twoich metod z datą dodania i ostatniego użycia. Możesz dodać aplikację uwierzytelniającą, utworzyć kody zapasowe i usunąć metodę, której już nie używasz.</li>'
+            . '<li>Weryfikacja dwuetapowa: lista Twoich metod z datą dodania i ostatniego użycia. Możesz dodać aplikację uwierzytelniającą albo klucz dostępu, utworzyć kody zapasowe i usunąć metodę, której już nie używasz.</li>'
             . '<li>Gdzie jesteś zalogowany: aktywne logowania z datą i aplikacjami. Przyciskiem „Wyloguj” zamkniesz logowanie, którego nie rozpoznajesz. Niżej są zaufane urządzenia, na których nie pytamy o drugi składnik.</li>'
             . '<li>Aplikacje z dostępem do konta: aplikacje, którym pozwoliłeś korzystać z konta. „Odbierz dostęp” sprawi, że przy następnym wejściu aplikacja zapyta o zgodę.</li></ul>'],
 
@@ -84,9 +84,13 @@ function itPortalTozsamoscBlocks(string $app): array {
         ]],
 
         ['type' => 'callout', 'kind' => 'important', 'html' => '<p>Utwórz też kody zapasowe. Przydadzą się, gdy zgubisz telefon. Pokażemy je tylko raz, więc zapisz je albo wydrukuj i trzymaj w bezpiecznym miejscu. '
-            . 'Nowe kody zapasowe i usunięcie metody weryfikacji potwierdzasz hasłem konta IAM. Po pięciu błędnych hasłach trzeba odczekać 15 minut.</p>'],
+            . 'Nowe kody zapasowe, nowy klucz dostępu i usunięcie metody weryfikacji potwierdzasz hasłem konta IAM. Po pięciu błędnych hasłach trzeba odczekać 15 minut.</p>'],
 
-        ['type' => 'text', 'html' => '<p>Klucz dostępu, czyli logowanie odciskiem palca, Face ID albo kluczem USB, dodasz na stronie logowania jednokrotnego. Wymaga potwierdzenia w przeglądarce, więc SZO tego nie zrobi. Odnośnik jest w tej samej sekcji.</p>'],
+        ['type' => 'wizard', 'title' => 'Klucz dostępu do konta IAM', 'intro' => '<p>Klucz dostępu to logowanie odciskiem palca, Face ID, kodem PIN komputera albo kluczem USB. Działa też jako drugi składnik. Potrzebujesz przeglądarki Chrome, Edge albo Safari.</p>', 'steps' => [
+            ['title' => 'Wpisz dane', 'html' => '<p>W sekcji <a href="' . $s('sso') . '">Logowanie jednokrotne</a>, pod weryfikacją dwuetapową, wpisz nazwę klucza, na przykład „Laptop służbowy”, i hasło konta IAM.</p>', 'images' => []],
+            ['title' => 'Potwierdź w przeglądarce', 'html' => '<p>Kliknij „Dodaj klucz dostępu”. Przeglądarka otworzy okienko. Dotknij czytnika palca, spójrz w kamerę, wpisz PIN komputera albo włóż klucz USB.</p>', 'images' => []],
+            ['title' => 'Gotowe', 'html' => '<p>Klucz pojawi się na liście metod weryfikacji. Jeśli przeglądarka nie pozwoli dodać klucza, użyj odnośnika do strony logowania jednokrotnego pod przyciskiem.</p>', 'images' => []],
+        ]],
 
         ['type' => 'text', 'html' => '<h2>Urządzenia i logowania</h2>'
             . '<p>Sekcja pokazuje ostatnie logowania do SZO i zapamiętane urządzenia. Jeśli nie rozpoznajesz jakiegoś logowania, kliknij „To nie ja”. Wylogujemy wtedy wszystkie inne urządzenia, a zgłoszenie potwierdzimy e-mailem. Potem zmień hasło. '

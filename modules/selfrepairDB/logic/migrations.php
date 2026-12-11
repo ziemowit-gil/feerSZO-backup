@@ -2978,4 +2978,14 @@ return [
             itPortalTozsamoscApply(ITP_SZO_URL);
         },
     ],
+
+    // Pomoc IT: „System Tożsamości” z dodawaniem klucza dostępu w panelu konta IAM (polecenie 2026-12-11 „dodaj w panelu dodawanie klucza dostępu”).
+    '2026-12_it_portal_tozsamosc_passkey' => [
+        'desc' => 'Portal Usług IT, „Mój login”: System Tożsamości, klucz dostępu do konta IAM',
+        'run'  => static function () use ($ROOT): void {
+            require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
+            require_once $ROOT . '/modules/it_portal/lib/itPortalTozsamoscSeed.php';
+            itPortalTozsamoscApply(ITP_SZO_URL);
+        },
+    ],
 ];
