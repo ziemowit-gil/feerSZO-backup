@@ -3030,6 +3030,16 @@ return [
         },
     ],
 
+    // Portal Usług IT: BBB — czytnik ekranu uczestnika w artykule dla prowadzących, link do instalatora BlackHole — polecenie 2026-12-11.
+    '2026-12_it_portal_bbb_czytnik_uczestnika' => [
+        'desc' => 'Portal Usług IT: BBB, czytnik ekranu uczestnika (prowadzący) i instalator BlackHole',
+        'run'  => static function () use ($ROOT): void {
+            require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
+            require_once $ROOT . '/modules/it_portal/lib/itPortalBbbSeed.php';
+            itPortalBbbApply(ITP_SZO_URL);
+        },
+    ],
+
     // Portal Usług IT: usługa „Pomoc zdalna (RustDesk)” — serwer rd.feer.org.pl (VPS BBB), polecenie 2026-12-11.
     // modules/it_portal/lib/itPortalRustdeskSeed.php.
     '2026-12_it_portal_rustdesk' => [

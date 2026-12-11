@@ -95,7 +95,7 @@ function itPortalBbbArticles(string $app): array {
         ], true],
 
         'prowadzenie' => ['Jak poprowadzić zajęcia w BBB',
-            'bbb, bigbluebutton, prowadzący, moderator, rozpocznij zajęcia, otwórz pokój, panel dydaktyka, zajęcia online, link, pokój grupy, nagrywanie, zakończ spotkanie', [
+            'bbb, bigbluebutton, prowadzący, moderator, rozpocznij zajęcia, otwórz pokój, panel dydaktyka, zajęcia online, link, pokój grupy, nagrywanie, zakończ spotkanie, czytnik ekranu, nvda, voiceover, prelegent, wyznacz na prelegenta, dźwięk systemu', [
             ['type' => 'text', 'html' => '<p>Każda grupa w BBB ma stały pokój. Kursanci wchodzą do niego z linku przy lekcji, a Ty otwierasz go z panelu dydaktyka. '
                 . 'Dopóki nie wejdziesz, kursanci widzą prośbę, żeby chwilę poczekać.</p>'],
             ['type' => 'wizard', 'title' => 'Rozpoczęcie zajęć', 'intro' => '', 'steps' => [
@@ -111,6 +111,16 @@ function itPortalBbbArticles(string $app): array {
                 . '<li>Po zajęciach zakończ spotkanie z menu BBB. Wtedy pokój zamyka się dla wszystkich.</li>'
                 . '<li>Obecność wpisujesz w panelu dydaktyka tak samo jak przy Zoomie.</li></ul>'
                 . '<p>Kierownik otworzy pokój także z karty grupy, przyciskiem „Otwórz pokój jako prowadzący”.</p>'],
+            ['type' => 'text', 'html' => '<h2>Gdy chcesz słyszeć czytnik ekranu uczestnika</h2>'
+                . '<p>Na przykład na lekcji obsługi NVDA albo VoiceOver. BBB przenosi głos z mikrofonu, a nie dźwięki z komputera uczestnika. '
+                . 'Mowę czytnika usłyszysz tylko wtedy, gdy uczestnik ustawi to u siebie. Wyślij mu przed zajęciami link do artykułu '
+                . '<a href="' . $u . 'dzwiek-czytnika">Jak sprawić, żeby uczestnicy słyszeli Twój czytnik ekranu</a>.</p>'
+                . '<p>To, co robisz Ty, zależy od komputera uczestnika:</p><ul>'
+                . '<li>Windows: uczestnik udostępnia cały ekran z dźwiękiem systemu, więc potrzebuje roli prelegenta. Na liście uczestników kliknij jego nazwisko i wybierz „Wyznacz na prelegenta”. '
+                . 'Usłyszysz wtedy wszystkie dźwięki z jego komputera, nie tylko czytnik. Po pokazie wyznacz na prelegenta z powrotem siebie.</li>'
+                . '<li>Mac: uczestnik ustawia u siebie wirtualny kabel BlackHole, a mowa czytnika idzie razem z jego mikrofonem. Ty nic nie zmieniasz, wystarczy, że uczestnik ma włączony mikrofon.</li>'
+                . '<li>Bez ustawień: uczestnik zdejmuje słuchawki i mówi przy głośnikach. Czytnik będzie słychać cicho i niewyraźnie, ale na krótki pokaz wystarczy.</li></ul>'
+                . '<p>Najlepiej sprawdźcie to razem kilka minut przed zajęciami.</p>'],
         ], false],
 
         'skroty-klawiszowe' => ['Skróty klawiszowe i czytniki ekranu w BBB',
@@ -159,7 +169,7 @@ function itPortalBbbArticles(string $app): array {
                 . 'Na krótki pokaz to wystarczy, na całe zajęcia lepszy jest sposób 2 albo 3.</p>'],
             ['type' => 'text', 'html' => '<h2>Sposób 2. Windows: udostępnij ekran z dźwiękiem systemu</h2>'
                 . '<p>Ten sposób działa w Chrome i Edge na Windowsie. Uczestnicy słyszą wtedy wszystko, co gra komputer, także NVDA albo JAWS.</p><ol>'
-                . '<li>W BBB kliknij przycisk „Udostępnij ekran” na dolnym pasku. Udostępniać może prezenter, więc prowadzący najpierw daje Ci prawa prezentera.</li>'
+                . '<li>W BBB kliknij przycisk „Udostępnij ekran” na dolnym pasku. Udostępniać ekran może tylko prelegent. Jeśli nie widzisz tego przycisku, poproś prowadzącego, żeby wyznaczył Cię na prelegenta.</li>'
                 . '<li>W oknie przeglądarki wybierz kartę „Cały ekran”.</li>'
                 . '<li>Zaznacz pole „Udostępnij też dźwięk systemu” w lewym dolnym rogu okna.</li>'
                 . '<li>Kliknij „Udostępnij”.</li></ol>'
@@ -169,7 +179,8 @@ function itPortalBbbArticles(string $app): array {
             ['type' => 'text', 'html' => '<h2>Sposób 3. Mac: wirtualny kabel audio BlackHole</h2>'
                 . '<p>BlackHole to bezpłatny program, który tworzy wirtualne urządzenie dźwiękowe. Kierujesz do niego mowę VoiceOver, a BBB bierze ją jako część mikrofonu. '
                 . 'Instalację na komputerze służbowym uzgodnij z IT przez Helpdesk.</p><ol>'
-                . '<li>Zainstaluj BlackHole 2ch ze strony existential.audio/blackhole i uruchom ponownie komputer.</li>'
+                . '<li>Pobierz instalator <a href="https://existential.audio/downloads/BlackHole2ch-0.7.1.pkg">BlackHole 2ch (wersja 0.7.1, plik .pkg, 100 KB)</a> ze strony autora. '
+                . 'Otwórz pobrany plik i przejdź przez kolejne kroki instalatora. Gdy system poprosi o hasło, wpisz hasło do swojego Maca. Potem uruchom ponownie komputer.</li>'
                 . '<li>Otwórz program „Konfiguracja audio MIDI” (znajdziesz go w Spotlight). Kliknij plus w lewym dolnym rogu i wybierz „Utwórz urządzenie z wieloma wyjściami”. '
                 . 'Zaznacz w nim swoje słuchawki i BlackHole 2ch.</li>'
                 . '<li>W Ustawieniach systemowych, w części Dźwięk, ustaw to urządzenie z wieloma wyjściami jako wyjście. VoiceOver słyszysz dalej w słuchawkach, a jego kopia trafia do BlackHole.</li>'
