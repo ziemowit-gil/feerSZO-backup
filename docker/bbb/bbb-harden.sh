@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Utwardzenie świeżego VPS (Ubuntu) przed instalacją BigBlueButton 3.0.
+# Utwardzenie świeżego VPS przed instalacją BigBlueButton: 4.0 na Ubuntu 24.04, 3.0 na 22.04.
 # Użycie (na serwerze, jako root):
 #   sudo bash bbb-harden.sh -s bbb.feer.org.pl -e admin@feer.org.pl [-u ubuntu] [-a 1.2.3.4,5.6.7.8] [-y]
 #   -s  FQDN serwera BBB (rekord A musi wskazywać na ten serwer)
@@ -7,7 +7,7 @@
 #   -u  użytkownik SSH, który zostaje (domyślnie: ubuntu)
 #   -a  lista IP/podsieci, z których wolno SSH (domyślnie: z każdego, z limitem)
 #   -y  bez pytania o potwierdzenie
-#   -f  pomiń kontrolę wersji Ubuntu (BBB 3.0 wymaga 22.04)
+#   -f  pomiń kontrolę wersji Ubuntu
 set -euo pipefail
 
 FQDN="" EMAIL="" SSH_USER="ubuntu" SSH_ALLOW="" ASSUME_YES=0 FORCE_OS=0
@@ -35,18 +35,21 @@ id "$SSH_USER" &>/dev/null || die "Brak użytkownika $SSH_USER."
 log "Kontrola wstępna"
 . /etc/os-release
 echo "System: $PRETTY_NAME"
-if [[ "${VERSION_CODENAME:-}" != "jammy" ]]; then
-  [[ $FORCE_OS -eq 1 ]] && warn "BBB 3.0 wspiera tylko Ubuntu 22.04 (jammy), a jest $VERSION_CODENAME. Kontynuuję (-f)." \
-    || die "BBB 3.0 wymaga Ubuntu 22.04 (jammy), a jest $VERSION_CODENAME. Przeinstaluj VPS na 22.04 albo użyj -f."
-fi
+case "${VERSION_CODENAME:-}" in
+  noble) BBB_VER="noble-400"; BBB_BRANCH="v4.0.x-release" ;;
+  jammy) BBB_VER="jammy-300"; BBB_BRANCH="v3.0.x-release" ;;
+  *) [[ $FORCE_OS -eq 1 ]] || die "BBB wymaga Ubuntu 24.04 (4.0) albo 22.04 (3.0), a jest $VERSION_CODENAME. Użyj -f, żeby pominąć."
+     warn "Nieobsługiwany system $VERSION_CODENAME, kontynuuję (-f)."; BBB_VER="noble-400"; BBB_BRANCH="v4.0.x-release" ;;
+esac
+echo "Docelowa wersja BBB: $BBB_VER"
 [[ "$(uname -m)" == "x86_64" ]] || die "BBB wymaga x86_64."
 
 CPUS=$(nproc); MEM_GB=$(( $(awk '/MemTotal/{print $2}' /proc/meminfo) / 1024 / 1024 ))
 DISK_GB=$(df -BG --output=avail / | tail -1 | tr -dc 0-9)
 echo "CPU: $CPUS, RAM: ${MEM_GB} GB, wolne na /: ${DISK_GB} GB"
-(( CPUS >= 4 ))     || warn "BBB zaleca min. 8 rdzeni (absolutne minimum 4)."
-(( MEM_GB >= 15 ))  || warn "BBB zaleca 16 GB RAM."
-(( DISK_GB >= 50 )) || warn "BBB zaleca min. 50 GB wolnego miejsca (nagrania zajmują dużo)."
+(( CPUS >= 8 ))     || warn "Produkcyjnie BBB wymaga 8 rdzeni (4 to minimum deweloperskie)."
+(( MEM_GB >= 15 ))  || warn "Produkcyjnie BBB wymaga 16 GB RAM ze swapem (8 GB to minimum deweloperskie)."
+(( DISK_GB >= 50 )) || warn "BBB wymaga min. 50 GB bez nagrań, 500 GB z nagraniami."
 
 AUTH_KEYS="$(getent passwd "$SSH_USER" | cut -d: -f6)/.ssh/authorized_keys"
 [[ -s "$AUTH_KEYS" ]] || die "$AUTH_KEYS jest pusty. Bez klucza wyłączenie haseł odetnie dostęp."
@@ -77,7 +80,19 @@ sed -i '/# bbb-harden$/d' /etc/hosts
 echo "127.0.1.1 $FQDN ${FQDN%%.*} # bbb-harden" >> /etc/hosts
 locale-gen en_US.UTF-8 >/dev/null
 update-locale LANG=en_US.UTF-8
+sed -i '/^LC_ALL=/d' /etc/default/locale
 timedatectl set-ntp true
+
+log "Swap"
+if [[ -z "$(swapon --noheadings)" ]]; then
+  SWAP_GB=$(( MEM_GB >= 8 ? 8 : MEM_GB + 1 ))
+  fallocate -l "${SWAP_GB}G" /swapfile && chmod 600 /swapfile && mkswap /swapfile >/dev/null && swapon /swapfile
+  grep -q '^/swapfile' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+  echo "Utworzono swap ${SWAP_GB} GB"
+else
+  echo "Swap już jest."
+fi
+echo 'vm.swappiness = 10' > /etc/sysctl.d/91-bbb-swap.conf
 
 log "SSH"
 cat > /etc/ssh/sshd_config.d/00-bbb-harden.conf <<EOF
@@ -98,6 +113,7 @@ AllowTcpForwarding no
 ClientAliveInterval 300
 ClientAliveCountMax 2
 EOF
+mkdir -p /run/sshd && chmod 755 /run/sshd
 sshd -t || die "Błędna konfiguracja SSH, nic nie zrestartowano."
 systemctl restart ssh
 
@@ -114,6 +130,7 @@ fi
 ufw allow 80/tcp  comment 'BBB HTTP (Lets Encrypt)'
 ufw allow 443/tcp comment 'BBB HTTPS'
 ufw allow 16384:32768/udp comment 'BBB WebRTC media'
+ufw allow 3478 comment 'BBB TURN'
 ufw --force enable
 ufw status verbose
 
@@ -175,9 +192,9 @@ log "Gotowe"
 cat <<EOF
 Sprawdź teraz w NOWYM oknie, zanim zamkniesz to:  ssh $SSH_USER@$PUBLIC_IP
 
-Następnie instalacja BBB 3.0 (bez -w, firewall jest już ustawiony):
-  wget -qO- https://raw.githubusercontent.com/bigbluebutton/bbb-install/v3.0.x-release/bbb-install.sh \\
-    | bash -s -- -v jammy-300 -s $FQDN -e ${EMAIL:-admin@twojadomena.pl}
+Następnie instalacja BBB (-W: firewall jest już ustawiony, bbb-install go nie rusza):
+  wget -qO- https://raw.githubusercontent.com/bigbluebutton/bbb-install/$BBB_BRANCH/bbb-install.sh \\
+    | sudo bash -s -- -v $BBB_VER -s $FQDN -e ${EMAIL:-admin@twojadomena.pl} -W
 Dodaj -g, jeśli ma być Greenlight. Sekret API po instalacji:  sudo bbb-conf --secret
 EOF
 [[ -f /var/run/reboot-required ]] && warn "Wymagany restart po aktualizacji jądra: sudo reboot"
