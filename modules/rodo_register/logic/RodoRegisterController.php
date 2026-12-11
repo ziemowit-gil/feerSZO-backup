@@ -283,6 +283,23 @@ final class RodoRegisterController
         return null;
     }
 
+    /** Raport jako plik Word (.docx) — rejestr czynności, wykaz zbiorów, podmioty. */
+    public function reportDocx(string $typ): ?string {
+        rodoMigrate();
+        require_once __DIR__ . '/rodoDocx.php';
+        $data = in_array($typ, RODO_DOCX_TYPES, true) ? $this->reportData($typ) : null;
+        if (!$data) { http_response_code(404); return 'Ten raport nie ma wersji Word.'; }
+        $file = rodoReportDocx($data);
+        audit_log('rodo.report.docx', ['typ' => $typ]);
+        header('Content-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+        header('Content-Disposition: attachment; filename="rodo-' . $typ . '-' . date('Y-m-d') . '.docx"');
+        header('Content-Length: ' . filesize($file));
+        header('Cache-Control: private, no-store');
+        readfile($file);
+        @unlink($file);
+        return null;
+    }
+
     // ── retencja ──
     public function retention(): string {
         rodoMigrate();
