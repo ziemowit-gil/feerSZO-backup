@@ -7,6 +7,7 @@
  * kierownik może wybrać dowolnego. Patrz ti_librus_grid_instructor().
  */
 require_once __DIR__ . '/auth.php';
+require_once dirname(__DIR__, 3) . '/modules/doc_registry/lib/DocPurpose.php';   // przekazanie ?cel= (EZD / wewnętrzny) do kolejnych wydruków
 require_once dirname(dirname(dirname(__DIR__))) . '/includes/ti_planner_ext.php';
 require_once dirname(dirname(dirname(__DIR__))) . '/includes/ti_room_reports.php';
 require_once dirname(dirname(dirname(__DIR__))) . '/includes/ti_reschedule.php';
@@ -110,7 +111,7 @@ $org = ti_org_contact_info();
   </label>
   <button type="button" onclick="window.print()">🖨 Drukuj</button>
   <?php if ($target_uid): ?>
-  <a href="plan_librus_instructor_pdf.php?instructor_id=<?= $target_uid ?>&weeks=<?= $weeks ?>" target="_blank" style="text-decoration:none">
+  <a href="plan_librus_instructor_pdf.php?instructor_id=<?= $target_uid ?>&weeks=<?= $weeks ?><?= h(DocPurpose::q()) ?>" target="_blank" style="text-decoration:none">
     <button type="button">📄 PDF</button>
   </a>
   <?php endif; ?>

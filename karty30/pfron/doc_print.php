@@ -9,6 +9,7 @@
  * Dane pobierane z $_SESSION['k30_pfron_doc_draft'] (ustawionej przez docs.php).
  */
 require_once dirname(dirname(__DIR__)) . '/config.php';
+require_once dirname(__DIR__, 2) . '/modules/doc_registry/lib/DocPurpose.php';   // przekazanie ?cel= (EZD / wewnętrzny) do kolejnych wydruków
 require_once dirname(dirname(__DIR__)) . '/includes/db.php';
 require_once dirname(dirname(__DIR__)) . '/includes/auth.php';
 require_once dirname(dirname(__DIR__)) . '/includes/functions.php';
@@ -144,10 +145,10 @@ if ($preview) {
           <div class="text-body-secondary small">Wydrukuj dokument, daj uczestnikowi do podpisania.</div>
         </div>
         <div class="d-flex gap-2 flex-wrap">
-          <a href="doc_print.php?type=umowa" class="btn btn-danger btn-sm">
+          <a href="doc_print.php?type=umowa<?= h(DocPurpose::q()) ?>" class="btn btn-danger btn-sm">
             <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Umowa + Regulamin
           </a>
-          <a href="doc_print.php?type=regulamin" class="btn btn-outline-secondary btn-sm">
+          <a href="doc_print.php?type=regulamin<?= h(DocPurpose::q()) ?>" class="btn btn-outline-secondary btn-sm">
             <i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i>Sam regulamin
           </a>
         </div>

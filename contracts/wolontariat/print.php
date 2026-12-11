@@ -14,6 +14,7 @@
 
 if (!defined('APP_INSTALLED')) require_once dirname(dirname(__DIR__)) . '/config.php';
 require_once dirname(dirname(__DIR__)) . '/includes/db.php';
+require_once dirname(__DIR__, 2) . '/modules/doc_registry/lib/DocPurpose.php';   // przekazanie ?cel= (EZD / wewnętrzny) do kolejnych wydruków
 require_once dirname(dirname(__DIR__)) . '/includes/auth.php';
 require_once dirname(dirname(__DIR__)) . '/includes/functions.php';
 
@@ -302,7 +303,7 @@ table.data tr:nth-child(even) td { background: #f7f7f7; }
   <button class="btn-print" onclick="window.print()">&#9113; Drukuj / Zapisz PDF</button>
   <?php if ($is_preview): ?>
     <a class="action-bar" style="background:#7c3aed;color:#fff;border-radius:4px;padding:4px 14px;font-size:.82rem;text-decoration:none;border:none"
-       href="print.php?id=<?= $id ?>">&#9654; Drukuj automatycznie</a>
+       href="print.php?id=<?= $id ?><?= h(DocPurpose::q()) ?>">&#9654; Drukuj automatycznie</a>
   <?php endif; ?>
   <span class="info">
     Porozumienie wolontariackie

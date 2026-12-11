@@ -4,6 +4,7 @@
  * Dostępny dla zalogowanego dydaktyka (swój plan) lub admina D3.
  */
 require_once __DIR__ . '/auth.php';
+require_once dirname(__DIR__, 3) . '/modules/doc_registry/lib/DocPurpose.php';   // przekazanie ?cel= (EZD / wewnętrzny) do kolejnych wydruków
 require_once dirname(dirname(dirname(__DIR__))) . '/includes/ti_leaves.php';
 require_once dirname(dirname(dirname(__DIR__))) . '/includes/ti_print_log.php';
 
@@ -77,7 +78,7 @@ ti_print_log_add('plan_print', 'Plan zajęć — ' . ($instructor['name'] ?? '')
 
 <div class="controls">
   <label>Zakres:
-    <select id="wkSel" onchange="location.href='plan_print.php?weeks='+this.value+'&instructor_id=<?= $target_uid ?>'">
+    <select id="wkSel" onchange="location.href='plan_print.php?weeks='+this.value+'&instructor_id=<?= $target_uid ?><?= DocPurpose::q() ?>'">
       <?php foreach ([4,8,12,16,26] as $w): ?>
         <option value="<?= $w ?>"<?= (!$PD['unbounded'] && $weeks == $w) ? ' selected' : '' ?>><?= $w ?> tyg.</option>
       <?php endforeach; ?>
@@ -85,10 +86,10 @@ ti_print_log_add('plan_print', 'Plan zajęć — ' . ($instructor['name'] ?? '')
     </select>
   </label>
   <button onclick="window.print()"><i>🖨</i> Drukuj</button>
-  <a href="plan_pdf.php?weeks=<?= $weeks ?>&instructor_id=<?= $target_uid ?>" style="text-decoration:none">
+  <a href="plan_pdf.php?weeks=<?= $weeks ?>&instructor_id=<?= $target_uid ?><?= h(DocPurpose::q()) ?>" style="text-decoration:none">
     <button type="button">Pobierz PDF</button>
   </a>
-  <a href="plan_docx.php?weeks=<?= $weeks ?>&instructor_id=<?= $target_uid ?>" style="text-decoration:none">
+  <a href="plan_docx.php?weeks=<?= $weeks ?>&instructor_id=<?= $target_uid ?><?= h(DocPurpose::q()) ?>" style="text-decoration:none">
     <button type="button">Pobierz DOCX</button>
   </a>
   <button onclick="window.close()">Zamknij</button>

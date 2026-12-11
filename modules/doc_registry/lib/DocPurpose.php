@@ -31,11 +31,35 @@ final class DocPurpose
     /** 'ezd' albo 'wew'; gdy trzeba zapytać — wyświetla pytanie i kończy żądanie. */
     public static function get(): string
     {
-        if (self::$cel !== null) return self::$cel;
-        $c = (string)($_GET['cel'] ?? '');
-        if ($c === 'ezd' || $c === 'wew') return self::$cel = $c;
+        $c = self::chosen();
+        if ($c !== null) return self::$cel = $c;
         if (!self::shouldAsk()) return self::$cel = 'ezd';
         self::ask();
+    }
+
+    /**
+     * Wybór już dokonany (bez pytania): ustawiony w kodzie, ?cel= albo odziedziczony z wydruku, z którego przyszło żądanie
+     * (Referer z tej samej domeny z cel=…) — link „Pobierz PDF” / „Word” na wydruku nie pyta drugi raz. null = brak wyboru.
+     */
+    public static function chosen(): ?string
+    {
+        if (self::$cel !== null) return self::$cel;
+        $c = (string)($_GET['cel'] ?? '');
+        if ($c === 'ezd' || $c === 'wew') return $c;
+        $ref = (string)($_SERVER['HTTP_REFERER'] ?? '');
+        if ($ref !== '' && strcasecmp((string)parse_url($ref, PHP_URL_HOST), (string)preg_replace('/:\d+$/', '', (string)($_SERVER['HTTP_HOST'] ?? ''))) === 0) {
+            parse_str((string)parse_url($ref, PHP_URL_QUERY), $q);
+            $c = (string)($q['cel'] ?? '');
+            if ($c === 'ezd' || $c === 'wew') return $c;
+        }
+        return null;
+    }
+
+    /** Dopisek do linku z wydruku do innego wydruku: '&cel=ezd' / '&cel=wew' albo '' (gdy wyboru nie było). $sep = '?' dla adresu bez parametrów. */
+    public static function q(string $sep = '&'): string
+    {
+        $c = self::chosen();
+        return $c === null ? '' : $sep . 'cel=' . $c;
     }
 
     public static function shouldAsk(): bool
@@ -47,6 +71,11 @@ final class DocPurpose
         if ($accept !== '' && str_contains($accept, 'application/json') && !str_contains($accept, 'text/html')) return false;
         $path = (string)parse_url((string)($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH);
         foreach (self::NO_ASK_PATHS as $p) if (str_contains($path, $p)) return false;
+        // Panel dydaktyka ma własną sesję: pytamy pracowników (is_staff), nie prowadzących spoza kadry
+        if (str_contains($path, '/karty30/ti/dydaktyk/')) {
+            $d = function_exists('dyd_current') ? dyd_current() : null;
+            return $d !== null && !empty($d['is_staff']);
+        }
         if (!function_exists('current_user')) return false;
         $u = current_user();
         if (!$u) return false;

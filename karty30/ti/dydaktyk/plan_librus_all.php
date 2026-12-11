@@ -8,6 +8,7 @@
  * naraz) są tu NORMĄ, nie wyjątkiem.
  */
 require_once __DIR__ . '/auth.php';
+require_once dirname(__DIR__, 3) . '/modules/doc_registry/lib/DocPurpose.php';   // przekazanie ?cel= (EZD / wewnętrzny) do kolejnych wydruków
 require_once dirname(dirname(dirname(__DIR__))) . '/includes/ti_planner_ext.php';
 require_once dirname(dirname(dirname(__DIR__))) . '/includes/ti_room_reports.php';
 require_once dirname(dirname(dirname(__DIR__))) . '/includes/ti_reschedule.php';
@@ -89,7 +90,7 @@ $org = ti_org_contact_info();
     </select>
   </label>
   <button type="button" onclick="window.print()">🖨 Drukuj</button>
-  <a href="plan_librus_all_pdf.php?weeks=<?= $weeks ?>" target="_blank" style="text-decoration:none">
+  <a href="plan_librus_all_pdf.php?weeks=<?= $weeks ?><?= h(DocPurpose::q()) ?>" target="_blank" style="text-decoration:none">
     <button type="button">📄 PDF</button>
   </a>
   <button type="button" onclick="window.close()">Zamknij</button>
