@@ -77,7 +77,7 @@ apt-get -y -q install ufw fail2ban unattended-upgrades apt-listchanges needresta
 log "Hostname, locale, czas"
 hostnamectl set-hostname "$FQDN"
 sed -i '/# bbb-harden$/d' /etc/hosts
-echo "127.0.1.1 $FQDN ${FQDN%%.*} # bbb-harden" >> /etc/hosts
+echo "$PUBLIC_IP $FQDN ${FQDN%%.*} # bbb-harden" >> /etc/hosts
 locale-gen en_US.UTF-8 >/dev/null
 update-locale LANG=en_US.UTF-8
 sed -i '/^LC_ALL=/d' /etc/default/locale
