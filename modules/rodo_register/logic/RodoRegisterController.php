@@ -154,6 +154,8 @@ final class RodoRegisterController
         if (empty($r['tozsamosc_zweryfikowana_at'])) { flash_set('warning', 'Eksport danych jest możliwy dopiero po zweryfikowaniu tożsamości.'); return $this->back('rodo.request', ['id' => $id]); }
         rodoReqLog($id, 'eksport danych', '', $this->uid());
         audit_log('rodo.request.export', ['id' => $id]);
+        require_once dirname(__DIR__) . '/lib/AuditLogger.php';
+        AuditLogger::log('export', 'rodo_requests', $id, 'paczka_rodo');
         header('Content-Type: application/json; charset=utf-8');
         header('Content-Disposition: attachment; filename="dane-osoby-wniosek-' . $id . '.json"');
         return json_encode(rodoExport($r), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT | JSON_INVALID_UTF8_SUBSTITUTE);
@@ -166,6 +168,8 @@ final class RodoRegisterController
         if (($_POST['potwierdz'] ?? '') !== 'USUN') { flash_set('warning', 'Wpisz USUN, aby potwierdzić nieodwracalną anonimizację.'); return $this->back('rodo.request', ['id' => $id]); }
         try {
             $done = rodoErase($r, $this->uid());
+            require_once dirname(__DIR__) . '/lib/AuditLogger.php';
+            AuditLogger::log('erase', 'rodo_requests', $id, '', null, $done ?: []);
             flash_set('success', $done ? 'Zanonimizowano: ' . implode(', ', array_map(fn($k, $v) => "$k ($v)", array_keys($done), $done)) . '.' : 'Nie było danych do anonimizacji — pozostałe zbiory są zatrzymane z mocy prawa.');
         } catch (\Throwable $e) { flash_set('danger', $e->getMessage()); }
         return $this->back('rodo.request', ['id' => $id]);
@@ -397,6 +401,21 @@ final class RodoRegisterController
         readfile($file);
         @unlink($file);
         return null;
+    }
+
+    // ── dziennik dostępu (rodo_audit.sqlite) ──
+    public function auditLog(): string {
+        rodoMigrate();
+        require_once dirname(__DIR__) . '/lib/AuditLogger.php';
+        $f = array_intersect_key($_GET, array_flip(['action', 'user_id', 'table', 'from', 'to']));
+        $page = max(1, (int)($_GET['p'] ?? 1));
+        $res = AuditLogger::search($f, 100, ($page - 1) * 100);
+        $ids = array_values(array_unique(array_filter(array_map(fn($r) => (int)$r['user_id'], $res['rows']))));
+        $users = [];
+        if ($ids) foreach (db_all("SELECT id, name, email FROM users WHERE id IN (" . implode(',', $ids) . ")") as $u) $users[(int)$u['id']] = $u['name'] ?: $u['email'];
+        $verify = isset($_GET['sprawdz']) ? AuditLogger::verify() : null;
+        audit_log('rodo.audit.view', ['filtry' => $f]);
+        return Router::view(self::VIEW . 'auditLog.php', ['rows' => $res['rows'], 'total' => $res['total'], 'page' => $page, 'f' => $f, 'users' => $users, 'verify' => $verify]);
     }
 
     // ── retencja ──

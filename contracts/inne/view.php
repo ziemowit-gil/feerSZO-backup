@@ -2,6 +2,7 @@
 require_once dirname(dirname(__DIR__)) . '/config.php';
 require_once dirname(dirname(__DIR__)) . '/includes/db.php';
 require_once dirname(dirname(__DIR__)) . '/includes/auth.php';
+require_once dirname(__DIR__, 2) . '/modules/rodo_register/lib/rodoReveal.php';   // maskowanie PESEL + „Pokaż” (dziennik RODO)
 require_once dirname(dirname(__DIR__)) . '/includes/functions.php';
 require_once dirname(dirname(__DIR__)) . '/includes/messages.php';
 require_once dirname(dirname(__DIR__)) . '/includes/supervisors.php';
@@ -102,7 +103,7 @@ include dirname(__DIR__) . '/includes/convert_to_powierzenie.php';
 <div class="card-body">
 <div class="row g-3">
   <div class="col-md-6"><div class="detail-label">Nazwa / strona umowy</div><div class="detail-value"><?= h($row['strona_umowy']) ?: '—' ?></div></div>
-  <div class="col-md-6"><div class="detail-label">PESEL / NIP / KRS</div><div class="detail-value"><?= h($row['pesel_nip_krs']) ?: '—' ?></div></div>
+  <div class="col-md-6"><div class="detail-label">PESEL / NIP / KRS</div><div class="detail-value"><?= rodo_sensitive($row['pesel_nip_krs'], 'umowy_inne', 'pesel_nip_krs', (int)$row['id'], 'nip_pesel', 'PESEL / NIP / KRS') ?></div></div>
   <div class="col-12"><div class="detail-label">Adres</div><div class="detail-value"><?= h($row['adres']) ?: '—' ?></div></div>
   <div class="col-md-4"><div class="detail-label">Adres e-mail</div><div class="detail-value"><?= $row['email'] ? '<a href="mailto:' . h($row['email']) . '">' . h($row['email']) . '</a>' : '—' ?></div></div>
 </div>

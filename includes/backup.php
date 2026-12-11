@@ -88,10 +88,11 @@ function backup_generate_key(): string {
 
 // ── Rozpoznawanie typu kopii ────────────────────────────────────────────────
 
-/** @return 'db'|'uploads'|'certs'|null — rozpoznaje też warianty .enc. */
+/** @return 'db'|'audit'|'uploads'|'certs'|null — rozpoznaje też warianty .enc. 'audit' = dziennik RODO (rodo_audit.sqlite). */
 function backup_kind(string $name): ?string {
     $n = strtolower(basename($name));
     if (str_ends_with($n, '.enc')) $n = substr($n, 0, -4);
+    if (str_starts_with($n, 'rodo_audit_') && str_ends_with($n, '.sqlite')) return 'audit';
     if (str_ends_with($n, '.db')) return 'db';
     if (str_starts_with($n, 'uploads_') && str_ends_with($n, '.tar.gz')) return 'uploads';
     if (str_starts_with($n, 'certs_')   && str_ends_with($n, '.tar.gz')) return 'certs';

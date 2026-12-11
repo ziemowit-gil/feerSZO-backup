@@ -2,6 +2,7 @@
 require_once dirname(__DIR__) . '/config.php';
 require_once dirname(__DIR__) . '/includes/db.php';
 require_once dirname(__DIR__) . '/includes/auth.php';
+require_once dirname(__DIR__, 1) . '/modules/rodo_register/lib/rodoReveal.php';   // maskowanie PESEL + „Pokaż” (dziennik RODO)
 require_once dirname(__DIR__) . '/includes/functions.php';
 require_once dirname(__DIR__) . '/includes/persons.php';
 
@@ -255,7 +256,7 @@ include dirname(__DIR__) . '/includes/header.php';
         </a>
       </div>
     </td>
-    <td class="font-monospace small"><?= h($p['pesel']) ?: '<span class="text-muted">—</span>' ?></td>
+    <td class="font-monospace small"><?= rodo_sensitive($p['pesel'], 'persons', 'pesel', (int)$p['id'], 'pesel', 'PESEL', (int)$p['id'], '<span class="text-muted">—</span>') ?></td>
     <td>
       <?php if ($p['email']): ?>
         <div class="small"><a href="mailto:<?= h($p['email']) ?>"><?= h($p['email']) ?></a></div>
@@ -344,7 +345,7 @@ include dirname(__DIR__) . '/includes/header.php';
     <!-- meta strip -->
     <div class="card-meta small text-muted">
       <?php if ($p['pesel']): ?>
-        <span title="PESEL"><i class="bi bi-card-text" aria-hidden="true"></i> <span class="font-monospace"><?= h($p['pesel']) ?></span></span>
+        <span title="PESEL"><i class="bi bi-card-text" aria-hidden="true"></i> <span class="font-monospace"><?= rodo_sensitive($p['pesel'], 'persons', 'pesel', (int)$p['id'], 'pesel', 'PESEL', (int)$p['id']) ?></span></span>
       <?php endif; ?>
       <?php if ($p['telefon'] && $p['email']): ?>
         <span title="Telefon"><i class="bi bi-telephone" aria-hidden="true"></i> <?= h($p['telefon']) ?></span>

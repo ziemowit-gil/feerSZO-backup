@@ -2,6 +2,7 @@
 require_once dirname(dirname(__DIR__)) . '/config.php';
 require_once dirname(dirname(__DIR__)) . '/includes/db.php';
 require_once dirname(dirname(__DIR__)) . '/includes/auth.php';
+require_once dirname(__DIR__, 2) . '/modules/rodo_register/lib/rodoReveal.php';   // maskowanie PESEL + „Pokaż” (dziennik RODO)
 require_once dirname(dirname(__DIR__)) . '/includes/functions.php';
 require_once dirname(dirname(__DIR__)) . '/includes/approval.php';
 require_once __DIR__ . '/_table.php';
@@ -119,7 +120,7 @@ include dirname(dirname(__DIR__)) . '/includes/header.php';
 
           <?php if ($row['pesel']): ?>
           <dt class="col-5 text-muted">PESEL</dt>
-          <dd class="col-7 font-monospace"><?= h($row['pesel']) ?></dd>
+          <dd class="col-7 font-monospace"><?= rodo_sensitive($row['pesel'], 'umowy_migracja_webngo', 'pesel', (int)$row['id']) ?></dd>
           <?php endif; ?>
 
           <?php if ($row['email']): ?>

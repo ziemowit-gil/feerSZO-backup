@@ -2,6 +2,7 @@
 require_once dirname(dirname(__DIR__)) . '/config.php';
 require_once dirname(dirname(__DIR__)) . '/includes/db.php';
 require_once dirname(dirname(__DIR__)) . '/includes/auth.php';
+require_once dirname(__DIR__, 2) . '/modules/rodo_register/lib/rodoReveal.php';   // maskowanie PESEL + „Pokaż” (dziennik RODO)
 require_once dirname(dirname(__DIR__)) . '/includes/functions.php';
 require_once dirname(dirname(__DIR__)) . '/includes/termination.php';
 require_once dirname(dirname(__DIR__)) . '/includes/amendments.php';
@@ -1311,7 +1312,7 @@ $_active_tab = ($_tab !== 'all' && isset($_tabs_def[$_tab])) ? $_tab : array_key
     // Zgoda i dane od wolontariusza (uzupełniane przez popup w panelu) — pomocne
     // przy wykonywaniu faktycznej weryfikacji na rps.ms.gov.pl.
     $_rpts_person = !empty($row['email']) ? db_one(
-        "SELECT rpts_consent, rpts_consent_at, rpts_pesel, rpts_data_urodzenia, rpts_miejsce_urodzenia,
+        "SELECT id, rpts_consent, rpts_consent_at, rpts_pesel, rpts_data_urodzenia, rpts_miejsce_urodzenia,
                 rpts_nazwisko_rodowe, rpts_imie_ojca, rpts_imie_matki, rpts_ezd_sprawa_id
          FROM users WHERE email = ?", [$row['email']]
     ) : null;
@@ -1336,7 +1337,7 @@ $_active_tab = ($_tab !== 'all' && isset($_tabs_def[$_tab])) ? $_tab : array_key
       <?php if (!empty($_rpts_person['rpts_consent'])): ?>
       <div class="cv-field">
         <div class="cv-label">PESEL (od wolontariusza)</div>
-        <div class="cv-value font-monospace"><?= h($_rpts_person['rpts_pesel']) ?: '—' ?></div>
+        <div class="cv-value font-monospace"><?= rodo_sensitive($_rpts_person['rpts_pesel'] ?? '', 'users', 'rpts_pesel', (int)($_rpts_person['id'] ?? 0)) ?></div>
       </div>
       <div class="cv-field">
         <div class="cv-label">Data i miejsce urodzenia</div>
@@ -1614,7 +1615,7 @@ $_active_tab = ($_tab !== 'all' && isset($_tabs_def[$_tab])) ? $_tab : array_key
       </div>
       <div class="cv-field">
         <div class="cv-label">PESEL</div>
-        <div class="cv-value font-monospace"><?= h($row['pesel']) ?: '—' ?></div>
+        <div class="cv-value font-monospace"><?= rodo_sensitive($row['pesel'], 'umowy_wolontariat', 'pesel', (int)$row['id']) ?></div>
       </div>
       <div class="cv-field">
         <div class="cv-label">Data urodzenia</div>
@@ -1775,7 +1776,7 @@ $_active_tab = ($_tab !== 'all' && isset($_tabs_def[$_tab])) ? $_tab : array_key
           <?= h($person['imie_nazwisko']) ?>
         </a>
       </div>
-      <?php if ($person['pesel']): ?><div class="text-muted">PESEL: <span class="font-monospace"><?= h($person['pesel']) ?></span></div><?php endif; ?>
+      <?php if ($person['pesel']): ?><div class="text-muted">PESEL: <span class="font-monospace"><?= rodo_sensitive($person['pesel'], 'persons', 'pesel', (int)$person['id'], 'pesel', 'PESEL', (int)$person['id']) ?></span></div><?php endif; ?>
       <?php if ($person['email']): ?><div><a href="mailto:<?= h($person['email']) ?>"><?= h($person['email']) ?></a></div><?php endif; ?>
       <?php if ($person['telefon']): ?><div class="text-muted"><?= h($person['telefon']) ?></div><?php endif; ?>
       <?php if ($unit_name): ?><div class="mt-1"><span class="badge bg-secondary"><?= h($unit_name) ?></span></div><?php endif; ?>

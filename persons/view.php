@@ -2,6 +2,7 @@
 require_once dirname(__DIR__) . '/config.php';
 require_once dirname(__DIR__) . '/includes/db.php';
 require_once dirname(__DIR__) . '/includes/auth.php';
+require_once dirname(__DIR__, 1) . '/modules/rodo_register/lib/rodoReveal.php';   // maskowanie PESEL + „Pokaż” (dziennik RODO)
 require_once dirname(__DIR__) . '/includes/functions.php';
 require_once dirname(__DIR__) . '/includes/persons.php';
 require_once dirname(__DIR__) . '/includes/address.php';
@@ -143,7 +144,7 @@ include dirname(__DIR__) . '/includes/header.php';
 <div class="card-body">
 <div class="row g-3">
   <div class="col-md-6"><div class="detail-label">Imię i nazwisko</div><div class="detail-value fw-semibold"><?= h($person['imie_nazwisko']) ?></div></div>
-  <div class="col-md-3"><div class="detail-label">PESEL</div><div class="detail-value font-monospace"><?= h($person['pesel']) ?: '—' ?></div></div>
+  <div class="col-md-3"><div class="detail-label">PESEL</div><div class="detail-value font-monospace"><?= rodo_sensitive($person['pesel'], 'persons', 'pesel', (int)$person['id'], 'pesel', 'PESEL', (int)$person['id']) ?></div></div>
   <div class="col-md-3"><div class="detail-label">Data urodzenia</div><div class="detail-value"><?= date_pl($person['data_urodzenia']) ?></div></div>
   <div class="col-md-6">
     <div class="detail-label">Adres zamieszkania</div>

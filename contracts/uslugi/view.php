@@ -2,6 +2,7 @@
 require_once dirname(dirname(__DIR__)) . '/config.php';
 require_once dirname(dirname(__DIR__)) . '/includes/db.php';
 require_once dirname(dirname(__DIR__)) . '/includes/auth.php';
+require_once dirname(__DIR__, 2) . '/modules/rodo_register/lib/rodoReveal.php';   // maskowanie PESEL + „Pokaż” (dziennik RODO)
 require_once dirname(dirname(__DIR__)) . '/includes/functions.php';
 require_once dirname(dirname(__DIR__)) . '/includes/termination.php';
 require_once dirname(dirname(__DIR__)) . '/includes/amendments.php';
@@ -329,7 +330,7 @@ require_once dirname(__DIR__) . '/includes/cv_layout.php';
       </div>
       <div class="cv-fields">
         <div class="cv-field-wide"><div class="cv-label">Nazwa wykonawcy</div><div class="cv-value fw-semibold"><?= h($row['nazwa_wykonawcy']) ?: '—' ?></div></div>
-        <div class="cv-field-wide"><div class="cv-label">NIP / PESEL</div><div class="cv-value font-monospace"><?= h($row['nip_pesel']) ?: '—' ?></div></div>
+        <div class="cv-field-wide"><div class="cv-label">NIP / PESEL</div><div class="cv-value font-monospace"><?= rodo_sensitive($row['nip_pesel'], 'umowy_uslugi', 'nip_pesel', (int)$row['id'], 'nip_pesel', 'NIP / PESEL') ?></div></div>
         <div class="cv-field-full"><div class="cv-label">Adres</div><div class="cv-value"><?= h($row['adres']) ?: '—' ?></div></div>
         <div class="cv-field-wide"><div class="cv-label">Adres e-mail</div>
           <div class="cv-value">

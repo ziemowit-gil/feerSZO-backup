@@ -692,6 +692,15 @@ function backupRemoteBuildFull(string $dir, string $stamp): array {
         $out[] = backupRemoteSeal($gz, $enc);
     }
 
+    $audit = defined('RODO_AUDIT_DB') ? (string)RODO_AUDIT_DB : dirname($db) . '/rodo_audit.sqlite';
+    if (is_file($audit)) {   // dziennik RODO (AuditLogger) — osobna baza
+        $raw = $dir . '/rodo_audit_' . $stamp . '.sqlite';
+        $pdo = new PDO('sqlite:' . $audit);
+        $pdo->exec('VACUUM INTO ' . $pdo->quote($raw));
+        $pdo = null;
+        $out[] = backupRemoteSeal($raw, $enc);
+    }
+
     $uploads = defined('UPLOAD_DIR') ? rtrim((string)UPLOAD_DIR, '/') : $base . '/uploads';
     if (is_dir($uploads)) {
         $out[] = backupRemoteSeal(backupRemoteTar($dir . '/uploads_' . $stamp . '.tar.gz', dirname($uploads), basename($uploads)), $enc);

@@ -2,6 +2,7 @@
 require_once dirname(dirname(__DIR__)) . '/config.php';
 require_once dirname(dirname(__DIR__)) . '/includes/db.php';
 require_once dirname(dirname(__DIR__)) . '/includes/auth.php';
+require_once dirname(__DIR__, 2) . '/modules/rodo_register/lib/rodoReveal.php';   // maskowanie PESEL + „Pokaż” (dziennik RODO)
 require_once dirname(dirname(__DIR__)) . '/includes/functions.php';
 require_once dirname(dirname(__DIR__)) . '/includes/termination.php';
 require_once dirname(dirname(__DIR__)) . '/includes/amendments.php';
@@ -360,7 +361,7 @@ require_once dirname(dirname(__DIR__)) . '/modules/contractIt/logic/ContractIt.p
       </div>
       <div class="cv-fields">
         <div class="cv-field-wide"><div class="cv-label">Imię i nazwisko</div><div class="cv-value fw-semibold"><?= h($row['imie_nazwisko']) ?: '—' ?></div></div>
-        <div class="cv-field-wide"><div class="cv-label">PESEL</div><div class="cv-value font-monospace"><?= h($row['pesel']) ?: '—' ?></div></div>
+        <div class="cv-field-wide"><div class="cv-label">PESEL</div><div class="cv-value font-monospace"><?= rodo_sensitive($row['pesel'], 'umowy_dzielo', 'pesel', (int)$row['id']) ?></div></div>
         <div class="cv-field-wide"><div class="cv-label">Adres</div><div class="cv-value"><?= address_format($row, true) ?: '—' ?></div></div>
         <div class="cv-field"><div class="cv-label">Adres e-mail</div>
           <div class="cv-value">
@@ -385,7 +386,7 @@ require_once dirname(dirname(__DIR__)) . '/modules/contractIt/logic/ContractIt.p
           <?= h($person['imie_nazwisko']) ?>
         </a>
       </div>
-      <?php if ($person['pesel']): ?><div class="text-muted">PESEL: <span class="font-monospace"><?= h($person['pesel']) ?></span></div><?php endif; ?>
+      <?php if ($person['pesel']): ?><div class="text-muted">PESEL: <span class="font-monospace"><?= rodo_sensitive($person['pesel'], 'persons', 'pesel', (int)$person['id'], 'pesel', 'PESEL', (int)$person['id']) ?></span></div><?php endif; ?>
       <?php if ($person['email']): ?><div><a href="mailto:<?= h($person['email']) ?>"><?= h($person['email']) ?></a></div><?php endif; ?>
       <?php if ($person['telefon']): ?><div class="text-muted"><?= h($person['telefon']) ?></div><?php endif; ?>
       <?php if ($unit_name): ?><div class="mt-1"><span class="badge bg-secondary"><?= h($unit_name) ?></span></div><?php endif; ?>

@@ -2,6 +2,7 @@
 require_once dirname(dirname(__DIR__)) . '/config.php';
 require_once dirname(dirname(__DIR__)) . '/includes/db.php';
 require_once dirname(dirname(__DIR__)) . '/includes/auth.php';
+require_once dirname(__DIR__, 2) . '/modules/rodo_register/lib/rodoReveal.php';   // maskowanie PESEL + „Pokaż” (dziennik RODO)
 require_once dirname(dirname(__DIR__)) . '/includes/functions.php';
 require_once dirname(dirname(__DIR__)) . '/includes/messages.php';
 require_once dirname(dirname(__DIR__)) . '/includes/supervisors.php';
@@ -147,7 +148,7 @@ include dirname(dirname(__DIR__)) . '/includes/contract_view_header.php';
       </div>
       <div class="col-md-3">
         <div class="detail-label">PESEL</div>
-        <div class="detail-value"><?= h($row['pesel']) ?: '—' ?></div>
+        <div class="detail-value"><?= rodo_sensitive($row['pesel'], 'umowy_praca', 'pesel', (int)$row['id']) ?></div>
       </div>
       <div class="col-md-3">
         <div class="detail-label">Seria/nr dowodu</div>
@@ -378,7 +379,7 @@ $_ppk_lbl = ['uczestnik' => 'Uczestnik PPK', 'rezygnacja' => 'Rezygnacja z wpła
         <?= h($person['imie_nazwisko']) ?>
       </a>
     </div>
-    <?php if ($person['pesel']): ?><div class="text-muted">PESEL: <span class="font-monospace"><?= h($person['pesel']) ?></span></div><?php endif; ?>
+    <?php if ($person['pesel']): ?><div class="text-muted">PESEL: <span class="font-monospace"><?= rodo_sensitive($person['pesel'], 'persons', 'pesel', (int)$person['id'], 'pesel', 'PESEL', (int)$person['id']) ?></span></div><?php endif; ?>
     <?php if ($person['email']): ?><div><a href="mailto:<?= h($person['email']) ?>"><?= h($person['email']) ?></a></div><?php endif; ?>
     <?php if ($person['telefon']): ?><div class="text-muted"><?= h($person['telefon']) ?></div><?php endif; ?>
     <?php if ($unit_name): ?><div class="mt-1"><span class="badge bg-secondary"><?= h($unit_name) ?></span></div><?php endif; ?>

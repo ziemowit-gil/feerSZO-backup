@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/../includes/db.php';
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../modules/rodo_register/lib/rodoReveal.php';   // maskowanie PESEL + „Pokaż” (dziennik RODO)
 require_once __DIR__ . '/../includes/functions.php';
 
 require_role('admin', 'editor');
@@ -191,14 +192,7 @@ include __DIR__ . '/../includes/header.php';
           <li class="mb-2">
             <small class="text-muted d-block">PESEL</small>
             <?php if ($vol['pesel'] && strlen($vol['pesel']) >= 11): ?>
-              <span id="pesel-value"
-                    data-masked="<?= h(mask_pesel_view($vol['pesel'])) ?>"
-                    data-full="<?= h($vol['pesel']) ?>"
-                    data-showing="0"><?= h(mask_pesel_view($vol['pesel'])) ?></span>
-              <button type="button" class="btn btn-sm btn-link p-0 ms-1" id="pesel-toggle"
-                      onclick="togglePesel()">
-                <i class="bi bi-eye"></i>
-              </button>
+              <?= rodo_sensitive($vol['pesel'], 'onboarding_volunteers', 'pesel', (int)$vol['id']) ?>
             <?php else: ?>
               <span class="text-muted">—</span>
             <?php endif; ?>
@@ -443,14 +437,7 @@ include __DIR__ . '/../includes/header.php';
           <th>PESEL</th>
           <td>
             <?php if ($vol['pesel'] && strlen($vol['pesel']) >= 11): ?>
-              <span id="pesel-value-2"
-                    data-masked="<?= h(mask_pesel_view($vol['pesel'])) ?>"
-                    data-full="<?= h($vol['pesel']) ?>"
-                    data-showing="0"><?= h(mask_pesel_view($vol['pesel'])) ?></span>
-              <button type="button" class="btn btn-sm btn-link p-0 ms-1" id="pesel-toggle-2"
-                      onclick="togglePesel2()">
-                <i class="bi bi-eye"></i>
-              </button>
+              <?= rodo_sensitive($vol['pesel'], 'onboarding_volunteers', 'pesel', (int)$vol['id']) ?>
             <?php else: ?>
               <span class="text-muted">—</span>
             <?php endif; ?>
@@ -569,24 +556,6 @@ include __DIR__ . '/../includes/header.php';
   <?php endif; ?>
 </div>
 
-<script>
-function togglePesel() {
-    var el = document.getElementById('pesel-value');
-    var btn = document.getElementById('pesel-toggle');
-    var showing = el.dataset.showing === '1';
-    el.textContent = showing ? el.dataset.masked : el.dataset.full;
-    el.dataset.showing = showing ? '0' : '1';
-    btn.innerHTML = showing ? '<i class="bi bi-eye"></i>' : '<i class="bi bi-eye-slash"></i>';
-}
-function togglePesel2() {
-    var el = document.getElementById('pesel-value-2');
-    var btn = document.getElementById('pesel-toggle-2');
-    var showing = el.dataset.showing === '1';
-    el.textContent = showing ? el.dataset.masked : el.dataset.full;
-    el.dataset.showing = showing ? '0' : '1';
-    btn.innerHTML = showing ? '<i class="bi bi-eye"></i>' : '<i class="bi bi-eye-slash"></i>';
-}
-</script>
 
 <?php if ($vol['email']): ?>
 <!-- ── CKEditor 5 ──────────────────────────────────────────────────────────── -->

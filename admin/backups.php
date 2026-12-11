@@ -196,6 +196,7 @@ if (is_dir($bak_root)) {
                 'db'      => ['label' => 'Baza SQLite', 'icon' => 'bi-database', 'cls' => 'primary', 'restore' => true],
                 'uploads' => ['label' => 'Uploads',     'icon' => 'bi-file-zip', 'cls' => 'success', 'restore' => true],
                 'certs'   => ['label' => 'Certyfikaty',  'icon' => 'bi-shield-lock', 'cls' => 'warning', 'restore' => true],
+                'audit'   => ['label' => 'Dziennik RODO', 'icon' => 'bi-journal-lock', 'cls' => 'info', 'restore' => false],
                 default   => ['label' => strtoupper(pathinfo($fp, PATHINFO_EXTENSION)), 'icon' => 'bi-file', 'cls' => 'secondary', 'restore' => false],
             };
             $files[] = [

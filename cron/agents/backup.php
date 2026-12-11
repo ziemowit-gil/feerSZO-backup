@@ -82,6 +82,26 @@ if (file_exists($db_src)) {
     echo "[WARN] Baza nie znaleziona: {$db_src}\n";
 }
 
+// ── 1b. Dziennik RODO (rodo_audit.sqlite — osobna baza AuditLogger), gdy się zmienił ─────────
+$audit_src = defined('RODO_AUDIT_DB') ? RODO_AUDIT_DB : dirname($db_src) . '/rodo_audit.sqlite';
+$marker_audit = $bak_root . '/.last_audit_mtime';
+if (is_file($audit_src) && filemtime($audit_src) > (file_exists($marker_audit) ? (int)file_get_contents($marker_audit) : 0)) {
+    try {
+        $audit_bak = $bak_dir . '/rodo_audit_' . $stamp . '.sqlite';
+        $apdo = new PDO('sqlite:' . $audit_src);
+        $apdo->exec("VACUUM INTO " . $apdo->quote($audit_bak));
+        $apdo = null;
+        file_put_contents($marker_audit, (string)filemtime($audit_src));
+        if ($encrypt) { $ae = backup_encrypt_file($audit_bak); if ($ae) $audit_bak = $ae; }
+        backup_manifest_record($audit_bak, []);
+        echo "[OK] Dziennik RODO → {$audit_bak}\n";
+    } catch (\Throwable $e) {
+        echo "[ERROR] Backup dziennika RODO: " . $e->getMessage() . "\n";
+        $err_log .= 'Backup dziennika RODO: ' . $e->getMessage() . "\n";
+        $ok = false;
+    }
+}
+
 // ── 2. Backup uploads (przyrostowo — tylko pliki zmienione od ostatniego backupu) ──
 $uploads_src     = defined('UPLOAD_DIR') ? rtrim(UPLOAD_DIR, '/') : ($base . '/uploads');
 $tar_bak         = $bak_dir . '/uploads_' . $stamp . '.tar.gz';
