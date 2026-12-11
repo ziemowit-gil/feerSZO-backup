@@ -3,7 +3,7 @@
 $PAGE_TITLE = 'Raporty RODO'; $active = 'rodo.reports';
 include __DIR__ . '/_head.php';
 ?>
-<p class="text-muted">Każdy raport można otworzyć jako stronę do wydruku (A4) albo pobrać jako <strong>plik PDF</strong>; rejestr czynności, wykaz zbiorów i wykaz podmiotów także jako <strong>plik Word</strong> do edycji. Raport wniosków nie zawiera danych wnioskodawców — tylko numer, rodzaj, terminy i status.</p>
+<p class="text-muted">Przed każdym wydrukiem i pobraniem system pyta, czy to dokument do EZD (z kodem QR i kreskowym) czy do użytku wewnętrznego (bez kodów). Każdy raport można otworzyć jako stronę do wydruku (A4) albo pobrać jako <strong>plik PDF</strong>; rejestr czynności, wykaz zbiorów i wykaz podmiotów także jako <strong>plik Word</strong> do edycji. Raport wniosków nie zawiera danych wnioskodawców — tylko numer, rodzaj, terminy i status.</p>
 <div class="list-group" style="max-width:52rem">
 <?php foreach ($reports as $k => $t): ?>
   <div class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">

@@ -36,8 +36,25 @@ function rodoBuildDocx(array $data): string {
         'marginLeft' => 1000, 'marginRight' => 1000, 'marginTop' => 1000, 'marginBottom' => 1000,
     ]);
     $width = $landscape ? 16838 - 2000 : 11906 - 2000;
-    $sec->addFooter()->addPreserveText(
-        trim($data['org'] . ' · ' . $data['tytul']) . ' · stan na ' . $data['kiedy'] . ' · strona {PAGE} z {NUMPAGES}',
+    $foot = $sec->addFooter();
+    $codes = $data['codes'] ?? null;   // tylko dokument do EZD: kod QR + Code128 z rejestru dokumentów
+    if ($codes && (!empty($codes['qr']) || !empty($codes['bar']))) {
+        $ft = $foot->addTable(['cellMargin' => 0, 'layout' => 'fixed']);
+        $ft->addRow();
+        $img = function ($cell, ?string $png, int $w, int $h) {
+            if (!$png) return;
+            $f = sys_get_temp_dir() . '/rodoqr_' . bin2hex(random_bytes(6)) . '.png';
+            file_put_contents($f, $png);
+            $GLOBALS['_rodo_docx_tmp'][] = $f;
+            $cell->addImage($f, ['width' => $w, 'height' => $h]);
+        };
+        $img($ft->addCell(900), $codes['qr'] ?? null, 36, 36);
+        $c = $ft->addCell($width - 900);
+        $img($c, $codes['bar'] ?? null, 150, 22);
+        $c->addText(trim(($codes['code'] ?? '') . ' · ' . ($codes['doc_number'] ?? ''), ' ·'), ['name' => 'Arial', 'size' => 7, 'color' => '555555'], ['spaceAfter' => 0]);
+    }
+    $foot->addPreserveText(
+        trim($data['org'] . ' · ' . $data['tytul']) . ' · stan na ' . $data['kiedy'] . ($codes ? '' : ' · do użytku wewnętrznego') . ' · strona {PAGE} z {NUMPAGES}',
         ['name' => 'Arial', 'size' => 7, 'color' => '555555'], ['alignment' => Jc::CENTER]
     );
 
@@ -127,5 +144,7 @@ function rodoBuildDocx(array $data): string {
 
     $tmp = rtrim(defined('UPLOAD_DIR') ? UPLOAD_DIR : sys_get_temp_dir(), '/') . '/rodo_docx_' . bin2hex(random_bytes(6)) . '.docx';
     IOFactory::createWriter($pw, 'Word2007')->save($tmp);
+    foreach ($GLOBALS['_rodo_docx_tmp'] ?? [] as $f) @unlink($f);
+    $GLOBALS['_rodo_docx_tmp'] = [];
     return $tmp;
 }

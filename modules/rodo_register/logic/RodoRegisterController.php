@@ -223,15 +223,32 @@ final class RodoRegisterController
         return $data;
     }
 
+    /**
+     * Przeznaczenie dokumentu (?cel=): 'ezd' — dokument do EZD, z kodem QR i kreskowym (wpis w rejestrze dokumentów),
+     * 'wew' — do użytku wewnętrznego, bez kodów. null = jeszcze nie wybrano: wtedy zawsze pokazujemy pytanie.
+     */
+    private function purpose(): ?string {
+        $c = (string)($_GET['cel'] ?? '');
+        return in_array($c, ['ezd', 'wew'], true) ? $c : null;
+    }
+
+    /** Ekran z pytaniem o przeznaczenie dokumentu przed wydrukiem / pobraniem. */
+    private function askPurpose(string $typ, string $tytul, string $format, string $routeName): string {
+        $urls = ['ezd' => route($routeName, ['typ' => $typ, 'cel' => 'ezd']), 'wew' => route($routeName, ['typ' => $typ, 'cel' => 'wew'])];
+        return Router::view(self::VIEW . 'purpose.php', compact('tytul', 'format', 'urls'));
+    }
+
     /** Wydruk raportu: samodzielna strona A4 (bez menu), przycisk Drukuj / Zapisz jako PDF z przeglądarki. */
     public function report(string $typ): ?string {
         rodoMigrate();
         $data = $this->reportData($typ);
         if (!$data) { http_response_code(404); return 'Nie ma takiego raportu.'; }
-        audit_log('rodo.report.print', ['typ' => $typ]);
-        $html = Router::view(self::VIEW . 'print.php', $data);
-        // Stopka z kodami Code128 + QR (rejestr dokumentów): na ekranie na końcu strony, w druku stała na dole każdej kartki (jak contracts/rejestr_print.php)
-        $codes = $this->codes($typ, (string)$data['tytul'], false);
+        $cel = $this->purpose();
+        if ($cel === null) return $this->askPurpose($typ, (string)$data['tytul'], 'Wydruk', 'rodo.report');
+        audit_log('rodo.report.print', ['typ' => $typ, 'cel' => $cel]);
+        $html = Router::view(self::VIEW . 'print.php', $data + ['cel' => $cel]);
+        // Stopka z kodami Code128 + QR (rejestr dokumentów) tylko w dokumencie do EZD: na ekranie na końcu strony, w druku na dole każdej kartki
+        $codes = $cel === 'ezd' ? $this->codes($typ, (string)$data['tytul'], false) : '';
         if ($codes !== '') {
             $inj = '<style>.doc-foot{margin-top:18px;padding-top:6px;border-top:1px solid #bbb}@media print{.doc-foot{position:fixed;left:0;right:0;bottom:0;margin:0;background:#fff}body{margin-bottom:22mm}}</style>'
                  . '<div class="doc-foot">' . $codes . '</div>';
@@ -263,7 +280,9 @@ final class RodoRegisterController
         rodoMigrate();
         $data = $this->reportData($typ);
         if (!$data) { http_response_code(404); return 'Nie ma takiego raportu.'; }
-        $html = Router::view(self::VIEW . 'print.php', $data + ['pdf' => true]);
+        $cel = $this->purpose();
+        if ($cel === null) return $this->askPurpose($typ, (string)$data['tytul'], 'PDF', 'rodo.report.pdf');
+        $html = Router::view(self::VIEW . 'print.php', $data + ['pdf' => true, 'cel' => $cel]);
         require_once dirname(__DIR__, 3) . '/vendor/autoload.php';
         $tmp = rtrim(defined('UPLOAD_DIR') ? UPLOAD_DIR : sys_get_temp_dir(), '/') . '/mpdf_tmp';
         if (!is_dir($tmp)) @mkdir($tmp, 0755, true);
@@ -274,11 +293,11 @@ final class RodoRegisterController
         ]);
         $mpdf->SetTitle($data['tytul']);
         $mpdf->SetAuthor($data['org']);
-        $mpdf->SetHTMLFooter($this->codes($typ, (string)$data['tytul'], true) . '<table width="100%" style="font-size:7pt;color:#555;border-top:0.3pt solid #999"><tr>'
+        $mpdf->SetHTMLFooter(($cel === 'ezd' ? $this->codes($typ, (string)$data['tytul'], true) : '') . '<table width="100%" style="font-size:7pt;color:#555;border-top:0.3pt solid #999"><tr>'
             . '<td>' . h(trim($data['org'] . ' · ' . $data['tytul'] . ' · stan na ' . $data['kiedy'])) . '</td>'
             . '<td style="text-align:right;width:12%">{PAGENO} / {nbpg}</td></tr></table>');
         $mpdf->WriteHTML($html);
-        audit_log('rodo.report.pdf', ['typ' => $typ]);
+        audit_log('rodo.report.pdf', ['typ' => $typ, 'cel' => $cel]);
         $mpdf->Output('rodo-' . $typ . '-' . date('Y-m-d') . '.pdf', !empty($_GET['inline']) ? \Mpdf\Output\Destination::INLINE : \Mpdf\Output\Destination::DOWNLOAD);
         return null;
     }
@@ -289,8 +308,14 @@ final class RodoRegisterController
         require_once __DIR__ . '/rodoDocx.php';
         $data = in_array($typ, RODO_DOCX_TYPES, true) ? $this->reportData($typ) : null;
         if (!$data) { http_response_code(404); return 'Ten raport nie ma wersji Word.'; }
+        $cel = $this->purpose();
+        if ($cel === null) return $this->askPurpose($typ, (string)$data['tytul'], 'Word', 'rodo.report.docx');
+        if ($cel === 'ezd') {
+            require_once dirname(__DIR__, 2) . '/doc_registry/lib/DocRegistry.php';
+            $data['codes'] = DocRegistry::printCodes('rodo_raport', $typ . '#' . date('Y-m-d'), (string)$data['tytul'], 'modules/rodo_register/router.php');
+        }
         $file = rodoReportDocx($data);
-        audit_log('rodo.report.docx', ['typ' => $typ]);
+        audit_log('rodo.report.docx', ['typ' => $typ, 'cel' => $cel]);
         header('Content-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document');
         header('Content-Disposition: attachment; filename="rodo-' . $typ . '-' . date('Y-m-d') . '.docx"');
         header('Content-Length: ' . filesize($file));

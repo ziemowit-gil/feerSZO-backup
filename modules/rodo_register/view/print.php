@@ -4,6 +4,7 @@
  * Zmienne: $typ, $tytul, $org, $kto, $kiedy, $rows.
  */
 $pdf = $pdf ?? false;   // true = wersja dla mPDF (bez przycisków i skryptów)
+$cel = $cel ?? 'wew';   // ezd = dokument do EZD (z kodami), wew = do użytku wewnętrznego
 $wide = in_array($typ, ['czynnosci', 'zbiory', 'naruszenia', 'dostep'], true);
 $tak = fn($v) => $v ? 'tak' : 'nie';
 $th = fn(array $c) => '<tr>' . implode('', array_map(fn($x) => '<th scope="col">' . h($x) . '</th>', $c)) . '</tr>';
@@ -30,9 +31,9 @@ $th = fn(array $c) => '<tr>' . implode('', array_map(fn($x) => '<th scope="col">
   @media print { .bar { display: none; } body { padding: 0; } }
 </style>
 <?php endif; ?></head><body>
-<?php if (!$pdf): ?><div class="bar"><button type="button" onclick="window.print()">Drukuj</button> <a href="<?= h(route('rodo.report.pdf', ['typ' => $typ])) ?>" style="margin-left:8px;font-size:11pt">Pobierz PDF</a></div><?php endif; ?>
+<?php if (!$pdf): ?><div class="bar"><button type="button" onclick="window.print()">Drukuj</button> <a href="<?= h(route('rodo.report.pdf', ['typ' => $typ, 'cel' => $cel])) ?>" style="margin-left:8px;font-size:11pt">Pobierz PDF</a></div><?php endif; ?>
 <h1><?= h($tytul) ?></h1>
-<div class="meta"><?= h($org) ?> · stan na <?= h($kiedy) ?><?= $kto !== '' ? ' · wygenerował(a): ' . h($kto) : '' ?></div>
+<div class="meta"><?= h($org) ?> · stan na <?= h($kiedy) ?><?= $kto !== '' ? ' · wygenerował(a): ' . h($kto) : '' ?><?= $cel === 'wew' ? ' · do użytku wewnętrznego' : '' ?></div>
 
 <?php if ($typ === 'czynnosci'): ?>
 <table><thead><?= $th(['Lp.', 'Zbiór / czynność', 'Forma zbioru', 'Rola', 'Cel', 'Podstawa prawna', 'Kategorie osób', 'Kategorie danych', 'Dane szczególne', 'Odbiorcy', 'Transfer poza EOG', 'Termin usunięcia', 'Środki bezpieczeństwa']) ?></thead><tbody>
