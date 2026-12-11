@@ -3020,6 +3020,16 @@ return [
         },
     ],
 
+    // Portal Usług IT: artykuł BBB „Jak sprawić, żeby uczestnicy słyszeli Twój czytnik ekranu” — polecenie 2026-12-11.
+    '2026-12_it_portal_bbb_dzwiek_czytnika' => [
+        'desc' => 'Portal Usług IT: BBB, dźwięk czytnika ekranu dla uczestników',
+        'run'  => static function () use ($ROOT): void {
+            require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
+            require_once $ROOT . '/modules/it_portal/lib/itPortalBbbSeed.php';
+            itPortalBbbApply(ITP_SZO_URL);
+        },
+    ],
+
     // Portal Usług IT: usługa „Pomoc zdalna (RustDesk)” — serwer rd.feer.org.pl (VPS BBB), polecenie 2026-12-11.
     // modules/it_portal/lib/itPortalRustdeskSeed.php.
     '2026-12_it_portal_rustdesk' => [

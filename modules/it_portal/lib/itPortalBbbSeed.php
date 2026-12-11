@@ -145,7 +145,41 @@ function itPortalBbbArticles(string $app): array {
                 . '<li>Nowe wiadomości na czacie BBB ogłasza jako powiadomienia. Czat otworzysz skrótem P.</li>'
                 . '<li>Treść slajdów czytnik odczyta między znacznikami „Początek zawartości slajdu” i „Koniec zawartości slajdu”, jeśli prezentacja ma tekst (PDF z tekstem, nie skan).</li>'
                 . '<li>W Ustawieniach, w zakładce Aplikacja, powiększysz czcionkę przyciskami „Zwiększ rozmiar czcionki” i „Zmniejsz rozmiar czcionki”.</li></ul>'
-                . '<p>Prowadzący: jeśli w grupie jest osoba z czytnikiem ekranu, wgrywaj prezentacje jako PDF z tekstem i czytaj na głos to, co pokazujesz na tablicy.</p>'],
+                . '<p>Prowadzący: jeśli w grupie jest osoba z czytnikiem ekranu, wgrywaj prezentacje jako PDF z tekstem i czytaj na głos to, co pokazujesz na tablicy.</p>'
+                . '<p>Chcesz, żeby uczestnicy słyszeli Twój czytnik ekranu, na przykład na lekcji obsługi NVDA? Zobacz artykuł <a href="' . $u . 'dzwiek-czytnika">Jak sprawić, żeby uczestnicy słyszeli Twój czytnik ekranu</a>.</p>'],
+        ], false],
+
+        'dzwiek-czytnika' => ['Jak sprawić, żeby uczestnicy słyszeli Twój czytnik ekranu',
+            'bbb, bigbluebutton, czytnik ekranu, nvda, jaws, voiceover, dźwięk, dźwięk systemu, udostępnianie ekranu, udostępnij dźwięk, blackhole, wirtualny kabel, mowa czytnika, pokaz, nauka czytnika, niewidomy', [
+            ['type' => 'text', 'html' => '<p>Mikrofon w BBB przenosi Twój głos, a nie dźwięki z komputera. Gdy uczysz obsługi czytnika ekranu albo pokazujesz, jak brzmi strona w NVDA czy VoiceOver, '
+                . 'uczestnicy domyślnie tego nie usłyszą. Poniżej są trzy sposoby, od najprostszego.</p>'],
+            ['type' => 'text', 'html' => '<h2>Sposób 1. Głośniki zamiast słuchawek</h2>'
+                . '<p>Zdejmij słuchawki i włącz głośniki. Mikrofon złapie mowę czytnika razem z Twoim głosem. Działa od razu na każdym komputerze.</p>'
+                . '<p>Jakość jest słaba: mowa czytnika brzmi ciszej i czasem BBB ucina ją jako szum. Pomaga wolniejsza mowa czytnika i głośniki ustawione blisko mikrofonu. '
+                . 'Na krótki pokaz to wystarczy, na całe zajęcia lepszy jest sposób 2 albo 3.</p>'],
+            ['type' => 'text', 'html' => '<h2>Sposób 2. Windows: udostępnij ekran z dźwiękiem systemu</h2>'
+                . '<p>Ten sposób działa w Chrome i Edge na Windowsie. Uczestnicy słyszą wtedy wszystko, co gra komputer, także NVDA albo JAWS.</p><ol>'
+                . '<li>W BBB kliknij przycisk „Udostępnij ekran” na dolnym pasku. Udostępniać może prezenter, więc prowadzący najpierw daje Ci prawa prezentera.</li>'
+                . '<li>W oknie przeglądarki wybierz kartę „Cały ekran”.</li>'
+                . '<li>Zaznacz pole „Udostępnij też dźwięk systemu” w lewym dolnym rogu okna.</li>'
+                . '<li>Kliknij „Udostępnij”.</li></ol>'
+                . '<p>Pole z dźwiękiem pojawia się tylko przy całym ekranie. Przy udostępnianiu jednego okna dźwięku nie ma. '
+                . 'Gdy skończysz pokaz, zatrzymaj udostępnianie, a dźwięk systemu wyłączy się razem z nim.</p>'
+                . '<p>Na Macu Chrome nie przenosi dźwięku całego systemu, tylko dźwięk jednej karty przeglądarki. Mowy VoiceOver w ten sposób nie udostępnisz, więc użyj sposobu 3.</p>'],
+            ['type' => 'text', 'html' => '<h2>Sposób 3. Mac: wirtualny kabel audio BlackHole</h2>'
+                . '<p>BlackHole to bezpłatny program, który tworzy wirtualne urządzenie dźwiękowe. Kierujesz do niego mowę VoiceOver, a BBB bierze ją jako część mikrofonu. '
+                . 'Instalację na komputerze służbowym uzgodnij z IT przez Helpdesk.</p><ol>'
+                . '<li>Zainstaluj BlackHole 2ch ze strony existential.audio/blackhole i uruchom ponownie komputer.</li>'
+                . '<li>Otwórz program „Konfiguracja audio MIDI” (znajdziesz go w Spotlight). Kliknij plus w lewym dolnym rogu i wybierz „Utwórz urządzenie z wieloma wyjściami”. '
+                . 'Zaznacz w nim swoje słuchawki i BlackHole 2ch.</li>'
+                . '<li>W Ustawieniach systemowych, w części Dźwięk, ustaw to urządzenie z wieloma wyjściami jako wyjście. VoiceOver słyszysz dalej w słuchawkach, a jego kopia trafia do BlackHole.</li>'
+                . '<li>W Konfiguracji audio MIDI kliknij plus jeszcze raz i wybierz „Utwórz urządzenie zagregowane”. Zaznacz w nim swój mikrofon i BlackHole 2ch.</li>'
+                . '<li>W BBB otwórz ustawienia dźwięku (strzałka przy przycisku mikrofonu). Jako mikrofon wybierz urządzenie zagregowane, a jako głośniki wybierz bezpośrednio swoje słuchawki.</li></ol>'
+                . '<p>Ostatni krok jest ważny. Gdyby głosy uczestników też szły do BlackHole, wracałyby do nich jako echo. '
+                . 'Po zajęciach przywróć w Ustawieniach systemowych zwykłe wyjście dźwięku.</p>'],
+            ['type' => 'text', 'html' => '<h2>Sprawdź przed zajęciami</h2>'
+                . '<p>Załóż w <a href="https://bbb.feer.org.pl/">Greenlight</a> własną salę, wejdź do niej z komputera i z telefonu, a na telefonie posłuchaj, jak brzmi czytnik. '
+                . 'Gdy coś nie działa, <a href="' . $hd . '">zgłoś to w Helpdesku</a>.</p>'],
         ], false],
 
         'greenlight' => ['Moje sale BBB (Greenlight) dla prowadzących',
