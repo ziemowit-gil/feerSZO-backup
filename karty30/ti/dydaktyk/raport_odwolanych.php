@@ -16,7 +16,7 @@ $to   = $valid_date($_GET['do'] ?? null) ? $_GET['do'] : date('Y-m-t');
 if ($to < $from) { [$from, $to] = [$to, $from]; }
 
 $cancelled = db_all(
-    "SELECT s.id, s.lesson_date, s.time_from, s.cancel_reason, s.cancelled_by_role, s.cancelled_by, s.cancelled_at,
+    "SELECT s.id, s.lesson_date, s.time_from, s.cancel_reason, s.cancelled_by_role, s.cancelled_by, s.cancel_initiator, s.cancelled_at,
             c.name AS course_name
        FROM k30_ti_sessions s JOIN k30_ti_courses c ON c.id = s.course_id
       WHERE s.status = 'cancelled' AND s.lesson_date BETWEEN ? AND ?
@@ -40,12 +40,12 @@ if (!empty($_GET['csv'])) {
     header('Content-Disposition: attachment; filename="odwolane_' . $from . '_' . $to . '.csv"');
     $out = fopen('php://output', 'w');
     fwrite($out, "\xEF\xBB\xBF");
-    fputcsv($out, ['Rodzaj', 'Data', 'Godzina', 'Grupa', 'Powód', 'Kto', 'Kiedy'], ';');
+    fputcsv($out, ['Rodzaj', 'Data', 'Godzina', 'Grupa', 'Powód', 'Z inicjatywy', 'Kto', 'Kiedy'], ';');
     foreach ($cancelled as $r) {
-        fputcsv($out, ['Odwołana', $r['lesson_date'], substr((string)$r['time_from'], 0, 5), $r['course_name'], $r['cancel_reason'], $r['cancelled_by'] ?: $r['cancelled_by_role'], $r['cancelled_at']], ';');
+        fputcsv($out, ['Odwołana', $r['lesson_date'], substr((string)$r['time_from'], 0, 5), $r['course_name'], $r['cancel_reason'], K30_TI_CANCEL_INITIATORS[(string)$r['cancel_initiator']] ?? '', $r['cancelled_by'] ?: $r['cancelled_by_role'], $r['cancelled_at']], ';');
     }
     foreach ($trashed as $r) {
-        fputcsv($out, ['Usunięta (kosz)', $r['lesson_date'], $trash_time((string)$r['snapshot']), $r['course_name'], $r['reason'], $r['deleted_by_name'], $r['deleted_at']], ';');
+        fputcsv($out, ['Usunięta (kosz)', $r['lesson_date'], $trash_time((string)$r['snapshot']), $r['course_name'], $r['reason'], '', $r['deleted_by_name'], $r['deleted_at']], ';');
     }
     fclose($out);
     exit;
@@ -77,7 +77,7 @@ $_skin_css = __DIR__ . '/../assets/ti_skin.css';
       <div class="p-3 text-body-secondary small">Brak odwołanych lekcji w tym okresie.</div>
     <?php else: ?>
     <div class="table-responsive"><table class="table table-sm align-middle mb-0">
-      <thead><tr><th>Data</th><th>Godz.</th><th>Grupa</th><th>Powód</th><th>Kto</th><th>Kiedy odwołano</th></tr></thead>
+      <thead><tr><th>Data</th><th>Godz.</th><th>Grupa</th><th>Powód</th><th>Z inicjatywy</th><th>Kto</th><th>Kiedy odwołano</th></tr></thead>
       <tbody>
       <?php foreach ($cancelled as $r): ?>
         <tr>
@@ -85,6 +85,7 @@ $_skin_css = __DIR__ . '/../assets/ti_skin.css';
           <td><?= h(substr((string)$r['time_from'], 0, 5)) ?></td>
           <td><?= h((string)$r['course_name']) ?></td>
           <td class="small"><?= h((string)$r['cancel_reason']) ?></td>
+          <td class="small"><?= h(K30_TI_CANCEL_INITIATORS[(string)$r['cancel_initiator']] ?? '—') ?></td>
           <td class="small"><?= h((string)($r['cancelled_by'] ?: $r['cancelled_by_role'])) ?></td>
           <td class="small"><?= h((string)$r['cancelled_at']) ?></td>
         </tr>

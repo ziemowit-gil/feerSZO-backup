@@ -1852,6 +1852,11 @@ document.addEventListener('DOMContentLoaded', function() {
     <div class="modal-body">
       <p class="mb-2">Lekcja: <strong id="cs_label"></strong></p>
       <p class="text-body-secondary small mb-2">Odwołana lekcja nie zostanie policzona do ceny. Podaj powód.</p>
+      <fieldset class="mb-3">
+        <legend class="form-label fw-semibold fs-6 mb-1">Kto odwołuje</legend>
+        <div class="form-check form-check-inline"><input class="form-check-input" type="radio" name="cancel_initiator" id="cs_init_p" value="prowadzacy" required><label class="form-check-label" for="cs_init_p">Prowadzący</label></div>
+        <div class="form-check form-check-inline"><input class="form-check-input" type="radio" name="cancel_initiator" id="cs_init_u" value="uczestnik"><label class="form-check-label" for="cs_init_u">Uczestnik</label></div>
+      </fieldset>
       <label class="form-label fw-semibold" for="cs_reason">Powód odwołania</label>
       <textarea class="form-control" id="cs_reason" name="reason" rows="3" required placeholder="np. choroba prowadzącego, awaria sprzętu…"></textarea>
       <fieldset class="mt-3">

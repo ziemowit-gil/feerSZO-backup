@@ -123,7 +123,7 @@ function ti_rebook_schedule(int $id, string $date, string $tf, string $tt, strin
     }
 
     // Lekcja wraca do planu (jak „Przywróć”), potem normalna zmiana terminu — zostaje ślad pierwotnego slotu
-    db()->prepare("UPDATE k30_ti_sessions SET status='planned', cancel_reason='', cancelled_by_role='', cancelled_by='', cancelled_at=NULL, updated_at=datetime('now') WHERE id=?")->execute([$sid]);
+    db()->prepare("UPDATE k30_ti_sessions SET status='planned', cancel_reason='', cancelled_by_role='', cancelled_by='', cancel_initiator='', cancelled_at=NULL, updated_at=datetime('now') WHERE id=?")->execute([$sid]);
     $old = k30_ti_do_reschedule($sid, $date, $tf, $tt);
     db()->prepare("UPDATE k30_ti_rebook SET status='scheduled', decided_by=?, decided_at=datetime('now') WHERE id=?")->execute([$by, $id]);
     if ($notify && $old !== null) { try { k30_ti_reschedule_notify_parties($sid, $old, true); } catch (\Throwable $e) {} }

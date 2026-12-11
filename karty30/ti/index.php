@@ -208,7 +208,7 @@ if ($can_write) {
          ORDER BY s.lesson_date DESC, c.name COLLATE NOCASE"
     );
     $cancelled_lessons = db_all(
-        "SELECT s.id, s.lesson_date, s.time_from, s.cancel_reason, s.cancelled_by, s.cancelled_by_role, s.cancelled_at,
+        "SELECT s.id, s.lesson_date, s.time_from, s.cancel_reason, s.cancelled_by, s.cancelled_by_role, s.cancel_initiator, s.cancelled_at,
                 c.name AS course_name
          FROM k30_ti_sessions s JOIN k30_ti_courses c ON c.id=s.course_id
          WHERE s.status='cancelled'
@@ -391,7 +391,7 @@ include dirname(dirname(__DIR__)) . '/karty30/includes/header_k30.php';
     <div class="fw-semibold small text-uppercase text-secondary mb-2">Ostatnio odwołane lekcje</div>
     <div class="table-responsive">
       <table class="table table-sm align-middle mb-0" style="font-size:.88rem">
-        <thead class="table-light"><tr><th scope="col">Data</th><th scope="col">Kurs</th><th scope="col">Powód</th><th scope="col">Odwołał(a)</th><th scope="col"></th></tr></thead>
+        <thead class="table-light"><tr><th scope="col">Data</th><th scope="col">Kurs</th><th scope="col">Powód</th><th scope="col">Z inicjatywy</th><th scope="col">Odwołał(a)</th><th scope="col"></th></tr></thead>
         <tbody>
           <?php foreach ($cancelled_lessons as $cl):
             $rl = K30_TI_CANCEL_ROLES[$cl['cancelled_by_role'] ?? ''] ?? ($cl['cancelled_by_role'] ?? '');
@@ -400,6 +400,7 @@ include dirname(dirname(__DIR__)) . '/karty30/includes/header_k30.php';
             <td class="text-nowrap small"><?= h(date('d.m.Y', strtotime($cl['lesson_date']))) ?><?= $cl['time_from'] ? ' '.h(substr($cl['time_from'],0,5)) : '' ?></td>
             <td class="small"><?= h($cl['course_name']) ?></td>
             <td class="small"><?= trim((string)$cl['cancel_reason'])!=='' ? h($cl['cancel_reason']) : '<span class="text-muted">—</span>' ?></td>
+            <td class="small"><?= isset(K30_TI_CANCEL_INITIATORS[(string)($cl['cancel_initiator'] ?? '')]) ? h(K30_TI_CANCEL_INITIATORS[(string)$cl['cancel_initiator']]) : '<span class="text-muted">—</span>' ?></td>
             <td class="small"><?= h(trim((string)($rl ?: '') . (!empty($cl['cancelled_by']) ? ' — '.$cl['cancelled_by'] : ''))) ?: '<span class="text-muted">—</span>' ?></td>
             <td class="text-end"><a href="lesson.php?id=<?= (int)$cl['id'] ?>" class="btn btn-sm btn-outline-secondary py-0 px-2">Otwórz</a></td>
           </tr>

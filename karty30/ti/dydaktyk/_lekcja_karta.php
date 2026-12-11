@@ -79,6 +79,9 @@ if ($open_ses):
       <?php if (trim((string)($open_ses['instructor_notes'] ?? '')) !== ''): ?>
       <dt class="col-sm-3">Notatka prowadzącego</dt><dd class="col-sm-9"><?= nl2br(h($open_ses['instructor_notes'])) ?></dd>
       <?php endif; ?>
+      <?php if ((string)$open_ses['status'] === 'cancelled' && isset(K30_TI_CANCEL_INITIATORS[(string)($open_ses['cancel_initiator'] ?? '')])): ?>
+      <dt class="col-sm-3">Kto odwołał</dt><dd class="col-sm-9"><?= h(K30_TI_CANCEL_INITIATORS[(string)$open_ses['cancel_initiator']]) ?></dd>
+      <?php endif; ?>
       <?php if ((string)$open_ses['status'] === 'cancelled' && trim((string)($open_ses['cancel_reason'] ?? '')) !== ''): ?>
       <dt class="col-sm-3">Powód odwołania</dt><dd class="col-sm-9"><?= h($open_ses['cancel_reason']) ?></dd>
       <?php endif; ?>

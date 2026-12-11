@@ -475,6 +475,8 @@ function karty30_migrate(): void {
         "ALTER TABLE k30_ti_sessions ADD COLUMN cancelled_by_role TEXT NOT NULL DEFAULT ''",
         "ALTER TABLE k30_ti_sessions ADD COLUMN cancelled_by      TEXT NOT NULL DEFAULT ''",
         "ALTER TABLE k30_ti_sessions ADD COLUMN cancelled_at      DATETIME",
+        // Z czyjej inicjatywy odwołano lekcję: prowadzacy / uczestnik (K30_TI_CANCEL_INITIATORS)
+        "ALTER TABLE k30_ti_sessions ADD COLUMN cancel_initiator  TEXT NOT NULL DEFAULT ''",
         // Odwołanie udziału pojedynczego uczestnika (Beneficjent/Doradca/admin) — nie liczone do ceny
         "ALTER TABLE k30_ti_attendance ADD COLUMN cancelled         INTEGER NOT NULL DEFAULT 0",
         "ALTER TABLE k30_ti_attendance ADD COLUMN cancel_reason     TEXT NOT NULL DEFAULT ''",
@@ -2560,6 +2562,11 @@ const K30_TI_CANCEL_ROLES = [
     'beneficjent' => 'Beneficjent',
     'doradca'     => 'Doradca',
     'admin'       => 'Administrator',
+];
+
+const K30_TI_CANCEL_INITIATORS = [
+    'prowadzacy' => 'Prowadzący',
+    'uczestnik'  => 'Uczestnik',
 ];
 
 const K30_TI_BILLING_STATUSES = [
@@ -5746,12 +5753,14 @@ function k30_ti_notify_grade(int $course_id, int $client_id, string $valueText, 
  */
 function k30_ti_cancel_session(int $session_id, string $reason, string $role, string $by_label, array $opts = []): int {
     $role = array_key_exists($role, K30_TI_CANCEL_ROLES) ? $role : 'doradca';
+    $initiator = (string)($opts['initiator'] ?? '');
+    if (!array_key_exists($initiator, K30_TI_CANCEL_INITIATORS)) $initiator = '';
     db()->prepare(
         "UPDATE k30_ti_sessions
-         SET status='cancelled', cancel_reason=?, cancelled_by_role=?, cancelled_by=?, cancelled_at=datetime('now'),
+         SET status='cancelled', cancel_reason=?, cancelled_by_role=?, cancelled_by=?, cancel_initiator=?, cancelled_at=datetime('now'),
              updated_at=datetime('now')
          WHERE id=?"
-    )->execute([$reason, $role, $by_label, $session_id]);
+    )->execute([$reason, $role, $by_label, $initiator, $session_id]);
 
     // $opts['sms'] = false — wywołujący sam powiadamia uczestników (np. odwołanie z powodu nieobecności prowadzącego).
     if (array_key_exists('sms', $opts) && !$opts['sms']) return 0;

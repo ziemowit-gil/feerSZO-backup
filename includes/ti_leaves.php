@@ -325,8 +325,9 @@ function _ti_leave_course_emails(int $course_id): array {
  * @return array{cancelled:int, emails:int, sms:int, skipped:int, ids:int[]}
  */
 function ti_cancel_sessions_notify(array $session_ids, string $reason, string $by_label, array $o = []): array {
-    $o += ['cause' => 'absence', 'role' => 'doradca', 'exclude_uid' => 0, 'email' => true, 'sms' => true, 'ask_contact' => false, 'leave_id' => 0];
+    $o += ['cause' => 'absence', 'role' => 'doradca', 'exclude_uid' => 0, 'email' => true, 'sms' => true, 'ask_contact' => false, 'leave_id' => 0, 'initiator' => ''];
     $absence = $o['cause'] === 'absence';
+    if ($absence && $o['initiator'] === '') $o['initiator'] = 'prowadzacy';
     $res = ['cancelled' => 0, 'emails' => 0, 'sms' => 0, 'skipped' => 0, 'ids' => []];
     $reason = trim($reason) !== '' ? trim($reason) : 'Nieobecność prowadzącego';
     $by_course = []; $done = [];
@@ -334,7 +335,7 @@ function ti_cancel_sessions_notify(array $session_ids, string $reason, string $b
         $s = db_one("SELECT s.id, s.course_id, s.lesson_date, s.time_from, s.time_to, s.status, c.name AS course_name
                        FROM k30_ti_sessions s JOIN k30_ti_courses c ON c.id=s.course_id WHERE s.id=?", [$sid]);
         if (!$s || !in_array((string)$s['status'], ['planned', 'reserved'], true)) { $res['skipped']++; continue; }
-        k30_ti_cancel_session($sid, $reason, (string)$o['role'], $by_label, ['sms' => false]);
+        k30_ti_cancel_session($sid, $reason, (string)$o['role'], $by_label, ['sms' => false, 'initiator' => (string)$o['initiator']]);
         $res['cancelled']++; $done[] = $sid;
         $by_course[(int)$s['course_id']]['name'] = (string)$s['course_name'];
         $by_course[(int)$s['course_id']]['sessions'][] = $s;
@@ -418,7 +419,7 @@ function ti_absence_restore_sessions(array $session_ids, string $by_label, bool 
             $res['blocked'][] = date('d.m.Y', strtotime((string)$s['lesson_date'])) . ' ' . substr((string)$s['time_from'], 0, 5) . ' — prowadzący nadal nieobecny (' . ti_leave_type_label((string)$lv['type']) . ')';
             continue;
         }
-        db()->prepare("UPDATE k30_ti_sessions SET status='planned', cancel_reason='', cancelled_by_role='', cancelled_by='', cancelled_at=NULL, updated_at=datetime('now') WHERE id=?")->execute([$sid]);
+        db()->prepare("UPDATE k30_ti_sessions SET status='planned', cancel_reason='', cancelled_by_role='', cancelled_by='', cancel_initiator='', cancelled_at=NULL, updated_at=datetime('now') WHERE id=?")->execute([$sid]);
         db()->prepare("UPDATE k30_ti_rebook SET status='restored', decided_by=?, decided_at=datetime('now') WHERE session_id=?")->execute([$by_label, $sid]);
         $res['restored']++;
         $by_course[(int)$s['course_id']]['name'] = (string)$s['course_name'];

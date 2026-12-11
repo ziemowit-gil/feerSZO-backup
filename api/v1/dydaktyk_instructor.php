@@ -526,7 +526,7 @@ switch ($action) {
         // Pola opcjonalne (starsze wersje aplikacji ich nie wysyłają): domyślnie e-mail + SMS jak w panelu
         $flag = fn(string $k, bool $def) => array_key_exists($k, $body) ? !empty($body[$k]) : $def;
         $r = ti_cancel_sessions_notify([$sid], $reason, (string)($u['name'] ?? ''), [
-            'cause' => 'other', 'exclude_uid' => $instructor_id,
+            'cause' => 'other', 'exclude_uid' => $instructor_id, 'initiator' => (string)($body['cancel_initiator'] ?? ''),
             'email' => $flag('notify_email', true), 'sms' => $flag('notify_sms', true), 'ask_contact' => $flag('ask_contact', false),
         ]);
         json_ok(['cancelled' => $r['cancelled'], 'emails' => $r['emails'], 'sms' => $r['sms']],
@@ -539,7 +539,7 @@ switch ($action) {
         $sid  = (int)($body['session_id'] ?? 0);
         if (!$sid || !k30_ti_instructor_owns_session($instructor_id, $sid)) json_err('Brak dostępu do tej lekcji.', 403);
         $pdo->prepare(
-            "UPDATE k30_ti_sessions SET status='planned', cancel_reason='', cancelled_by_role='', cancelled_by='', cancelled_at=NULL, updated_at=datetime('now') WHERE id=?"
+            "UPDATE k30_ti_sessions SET status='planned', cancel_reason='', cancelled_by_role='', cancelled_by='', cancel_initiator='', cancelled_at=NULL, updated_at=datetime('now') WHERE id=?"
         )->execute([$sid]);
         json_ok(null, 'Lekcja przywrócona (zaplanowana).');
     }
