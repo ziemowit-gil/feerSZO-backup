@@ -1,0 +1,87 @@
+diff --git a/manifest.json b/manifest.json
+index b6a2e54..8afa090 100644
+--- a/manifest.json
++++ b/manifest.json
+@@ -1,5 +1,5 @@
+ {
+-  "requiredSdkVersion": "~0.0.93",
++  "requiredSdkVersion": "~1.0.0-beta.3",
+   "name": "RttMonitor",
+   "javascriptEntrypointUrl": "RttMonitor.js",
+   "localesBaseUrl": "locales",
+diff --git a/package.json b/package.json
+index 95d2efc..cf01b46 100644
+--- a/package.json
++++ b/package.json
+@@ -9,7 +9,7 @@
+     "start": "webpack serve --mode development"
+   },
+   "dependencies": {
+-    "bigbluebutton-html-plugin-sdk": "0.0.93",
++    "bigbluebutton-html-plugin-sdk": "1.0.0-beta.3",
+     "react": "^18.2.0",
+     "react-dom": "^18.2.0"
+   },
+diff --git a/src/components/rtt-monitor/chart.tsx b/src/components/rtt-monitor/chart.tsx
+index a225cb5..965029c 100644
+--- a/src/components/rtt-monitor/chart.tsx
++++ b/src/components/rtt-monitor/chart.tsx
+@@ -90,9 +90,9 @@ export function RttChart({
+   };
+ 
+   const thresholds = [
+-    { y: WARNING, label: 'warning 500 ms', color: '#f9a825' },
+-    { y: DANGER, label: 'danger 1 s', color: '#ef6c00' },
+-    { y: CRITICAL, label: 'critical 2 s', color: '#c62828' },
++    { y: WARNING, label: 'uwaga 500 ms', color: '#f9a825' },
++    { y: DANGER, label: 'źle 1 s', color: '#ef6c00' },
++    { y: CRITICAL, label: 'krytycznie 2 s', color: '#c62828' },
+   ];
+ 
+   return (
+@@ -197,7 +197,7 @@ export function RttChart({
+           textAnchor="middle"
+           transform={`rotate(-90 12 ${M.top + plotH / 2})`}
+         >
+-          network RTT (log)
++          opóźnienie łącza (skala log.)
+         </text>
+ 
+         {/* scatter points, one color per user */}
+@@ -226,7 +226,7 @@ export function RttChart({
+       {/* legend with name + median + peak, mirroring rtt-plot */}
+       <div style={{ fontSize: 11, lineHeight: '1.5em', marginTop: 4 }}>
+         {series.length === 0 && (
+-          <span style={{ color: '#888' }}>No RTT samples yet…</span>
++          <span style={{ color: '#888' }}>Brak pomiarów, następny za około 10 s…</span>
+         )}
+         {series.map((s, idx) => {
+           const ys = s.samples.map((p) => p.rtt);
+@@ -247,11 +247,11 @@ export function RttChart({
+               <span style={{ fontWeight: 600 }}>{s.name}</span>
+               {' '}
+               <span style={{ color: '#666' }}>
+-                (n=
++                (pomiarów: 
+                 {ys.length}
+-                , med=
++                , mediana=
+                 {fmtRtt(med)}
+-                , peak=
++                , szczyt=
+                 {fmtRtt(peak)}
+                 )
+               </span>
+diff --git a/src/components/rtt-monitor/component.tsx b/src/components/rtt-monitor/component.tsx
+index 3ddea07..ff16d9e 100644
+--- a/src/components/rtt-monitor/component.tsx
++++ b/src/components/rtt-monitor/component.tsx
+@@ -76,7 +76,7 @@ function RttMonitorPlugin({ pluginUuid }: RttMonitorPluginProps): React.ReactEle
+       pluginApi.setOptionsDropdownItems([
+         new OptionsDropdownSeparator(),
+         new OptionsDropdownOption({
+-          label: open ? 'Hide connection RTT monitor' : 'Connection RTT monitor',
++          label: open ? 'Ukryj opóźnienia łącza uczestników' : 'Opóźnienia łącza uczestników',
+           icon: 'network',
+           onClick: () => setOpen((v) => !v),
+         }),
