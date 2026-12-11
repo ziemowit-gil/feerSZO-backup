@@ -126,6 +126,12 @@ function firstLoginGate(?array $user, bool $consent = true, bool $gdpr = false):
         }
     }
 
+    // Polityka bezpieczeństwa: akceptacja każdej nowej opublikowanej wersji (Obsługa RODO → Polityka bezpieczeństwa)
+    $pol = dirname(__DIR__, 2) . '/rodo_register/lib/SecurityPolicy.php';
+    if (is_file($pol)) {
+        try { require_once $pol; SecurityPolicy::gate($user); } catch (\Throwable $e) { error_log('[polityka] bramka: ' . $e->getMessage()); }
+    }
+
     // 4. Logowanie jednokrotne + chmura (Nextcloud): prośba raz po zalogowaniu (ssoPromptGate sam pilnuje wyjątków).
     $ssoPrompt = dirname(__DIR__, 2) . '/sso_logto/lib/ssoPrompt.php';
     if (is_file($ssoPrompt)) {

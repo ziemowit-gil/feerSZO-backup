@@ -99,6 +99,39 @@ final class RodoRegisterController
         return $this->back('rodo.toms');
     }
 
+    // ── polityka bezpieczeństwa ──
+    public function policies(): string {
+        rodoMigrate();
+        require_once dirname(__DIR__) . '/lib/SecurityPolicy.php';
+        SecurityPolicy::migrate();
+        $cur = SecurityPolicy::current();
+        $rows = db_all("SELECT p.*, (SELECT COUNT(*) FROM rodo_policy_acceptances a WHERE a.policy_id = p.id) AS akceptacji FROM rodo_policies p ORDER BY p.id DESC");
+        $edit = isset($_GET['edytuj']) ? db_one("SELECT * FROM rodo_policies WHERE id = ? AND opublikowano_at IS NULL", [(int)$_GET['edytuj']]) : null;
+        if (!$edit && isset($_GET['nowa'])) {
+            $edit = ['id' => 0, 'wersja' => '', 'tytul' => $cur['tytul'] ?? 'Polityka bezpieczeństwa danych osobowych', 'tresc' => $cur['tresc'] ?? '', 'dotyczy' => $cur['dotyczy'] ?? 'wszyscy'];
+        }
+        return Router::view(self::VIEW . 'policies.php', ['rows' => $rows, 'cur' => $cur, 'stats' => $cur ? SecurityPolicy::stats($cur) : null, 'edit' => $edit]);
+    }
+
+    public function policySave(int $id): ?string {
+        rodoMigrate();
+        require_once dirname(__DIR__) . '/lib/SecurityPolicy.php';
+        SecurityPolicy::migrate();
+        $d = ['wersja' => trim((string)($_POST['wersja'] ?? '')), 'tytul' => trim((string)($_POST['tytul'] ?? '')), 'tresc' => trim((string)($_POST['tresc'] ?? '')),
+              'dotyczy' => isset(SecurityPolicy::SCOPES[$_POST['dotyczy'] ?? '']) ? $_POST['dotyczy'] : 'wszyscy', 'updated_at' => date('Y-m-d H:i:s')];
+        if ($d['wersja'] === '' || $d['tytul'] === '' || $d['tresc'] === '') { flash_set('warning', 'Podaj numer wersji, tytuł i treść polityki.'); return Router::redirect(route('rodo.policies', $id ? ['edytuj' => $id] : ['nowa' => 1])); }
+        if (db_one("SELECT 1 FROM rodo_policies WHERE wersja = ? AND id <> ?", [$d['wersja'], $id])) { flash_set('warning', 'Wersja „' . $d['wersja'] . '” już istnieje — nadaj nowy numer.'); return Router::redirect(route('rodo.policies', $id ? ['edytuj' => $id] : ['nowa' => 1])); }
+        if ($id) {
+            if (!db_one("SELECT 1 FROM rodo_policies WHERE id = ? AND opublikowano_at IS NULL", [$id])) { flash_set('warning', 'Opublikowanej wersji nie można zmieniać — utwórz nową.'); return $this->back('rodo.policies'); }
+            db_update('rodo_policies', $d, $id);
+        } else $id = (int)db_insert('rodo_policies', $d + ['created_by' => $this->uid()]);
+        $pub = ($_POST['akcja'] ?? '') === 'publikuj';
+        if ($pub) db_exec("UPDATE rodo_policies SET opublikowano_at = ? WHERE id = ?", [date('Y-m-d H:i:s'), $id]);
+        audit_log($pub ? 'rodo.policy.publish' : 'rodo.policy.save', ['id' => $id, 'wersja' => $d['wersja']]);
+        flash_set('success', $pub ? 'Opublikowano wersję ' . $d['wersja'] . '. Konta w zakresie zobaczą ją przy najbliższym wejściu do SZO.' : 'Zapisano szkic wersji ' . $d['wersja'] . '.');
+        return $this->back('rodo.policies');
+    }
+
     // ── historia zgód ──
     public function consents(): string {
         rodoMigrate();

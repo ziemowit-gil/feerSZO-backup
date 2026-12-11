@@ -39,6 +39,8 @@ $r->group(['rodo.access'], function (Router $r) use ($C) {
     $r->get('/raporty/{typ}/docx',    [$C, 'reportDocx'])->name('rodo.report.docx');
     $r->get('/raporty/{typ}',         [$C, 'report'])->name('rodo.report');
     $r->get('/dziennik',              [$C, 'auditLog'])->name('rodo.audit');
+    $r->get('/polityka',              [$C, 'policies'])->name('rodo.policies');
+    $r->post('/polityka/{id}',        [$C, 'policySave'])->name('rodo.policy.save');
     $r->get('/zgody',                 [$C, 'consents'])->name('rodo.consents');
     $r->get('/srodki',                [$C, 'toms'])->name('rodo.toms');
     $r->get('/srodki/{id}',           [$C, 'tomShow'])->name('rodo.tom');
