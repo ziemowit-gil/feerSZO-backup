@@ -436,6 +436,8 @@
               <br><small class="text-success"><i class="bi bi-geo-alt-fill me-1" aria-hidden="true"></i>Stacjonarna</small>
               <?php elseif ($_sl === 'zdalna_zoom'): ?>
               <br><small class="text-primary"><i class="bi bi-camera-video me-1" aria-hidden="true"></i>Zdalna — Zoom</small>
+              <?php elseif ($_sl === 'zdalna_bbb'): ?>
+              <br><small class="text-primary"><i class="bi bi-camera-video me-1" aria-hidden="true"></i>Zdalna — BigBlueButton</small>
               <?php elseif ($_sl === 'zdalna_inne'): ?>
               <br><small style="color:#6B21A8"><i class="bi bi-display me-1" aria-hidden="true"></i>Zdalna — Inne</small>
               <?php endif; ?>

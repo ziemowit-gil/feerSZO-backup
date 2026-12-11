@@ -430,7 +430,7 @@ function tiPlanPublicLessons(array $filter, string $from, string $to): array {
         $args[] = (int)$filter['room'];
     } elseif (!empty($filter['online'])) {   // „Sala online”: wszystkie zajęcia zdalne (+ terminy w salach „online” z rejestru)
         $oids = tiPlanPublicOnlineRoomIds();
-        $where = "(s.lesson_method IN ('zdalna_zoom','zdalna_inne') OR (COALESCE(s.lesson_method,'')='' AND c.is_online=1)"
+        $where = "(s.lesson_method IN ('zdalna_zoom','zdalna_bbb','zdalna_inne') OR (COALESCE(s.lesson_method,'')='' AND c.is_online=1)"
                . ($oids ? ' OR s.room_id IN (' . implode(',', $oids) . ')' : '') . ") AND c.status NOT IN ('archived','cancelled')";
     } elseif (!empty($filter['all'])) {      // widok pełny: wszystkie aktywne grupy
         $where = "c.status NOT IN ('archived','cancelled')";
@@ -458,7 +458,7 @@ function tiPlanPublicLessons(array $filter, string $from, string $to): array {
             AND (s.status <> 'reserved' OR c.simple_mode > 0)   -- SzK / konsultacje: terminy zarezerwowane też są w planie
           ORDER BY s.lesson_date, s.time_from, c.name",
         $args);
-    $methods = ['stacjonarna' => 'stacjonarnie', 'zdalna_zoom' => 'online', 'zdalna_inne' => 'online'];
+    $methods = ['stacjonarna' => 'stacjonarnie', 'zdalna_zoom' => 'online', 'zdalna_bbb' => 'online', 'zdalna_inne' => 'online'];
     $out = [];
     foreach ($rows as $r) {
         $method = $methods[(string)$r['lesson_method']] ?? ((string)$r['lesson_method'] === '' ? ((int)$r['course_online'] === 1 ? 'online' : 'stacjonarnie') : '');

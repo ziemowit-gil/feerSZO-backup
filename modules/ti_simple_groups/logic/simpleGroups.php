@@ -25,7 +25,7 @@ final class TiSimpleGroups
     public const MAX_LESSONS = 4;
     public const NAME_RE = '/^SzK\.\d{5}\.\p{Lu}{3}\.\d{4}$/u';
     /** Forma pojedynczych zajęć (k30_ti_sessions.lesson_method) — w grupie można je mieszać. */
-    public const METHODS = ['stacjonarna' => 'Stacjonarnie', 'zdalna_zoom' => 'Online — Zoom', 'zdalna_inne' => 'Online — inne'];
+    public const METHODS = ['stacjonarna' => 'Stacjonarnie', 'zdalna_zoom' => 'Online — Zoom', 'zdalna_bbb' => 'Online — BigBlueButton', 'zdalna_inne' => 'Online — inne'];
 
     /** Nazwa SzK.xxxxx.yyy.rrrr z części; litery wielkie, bez spacji. */
     public static function name(int $number, string $letters, int $year): string

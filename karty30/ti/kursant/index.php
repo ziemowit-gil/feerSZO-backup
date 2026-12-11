@@ -2565,6 +2565,7 @@ document.addEventListener('DOMContentLoaded', function() {
     $nl_lm_icon = match($nl_lm) {
         'stacjonarna' => '<i class="bi bi-geo-alt-fill me-1 text-success" aria-hidden="true"></i>Stacjonarna',
         'zdalna_zoom' => '<i class="bi bi-camera-video me-1 text-primary" aria-hidden="true"></i>Zdalna — Zoom',
+        'zdalna_bbb'  => '<i class="bi bi-camera-video me-1 text-primary" aria-hidden="true"></i>Zdalna — BigBlueButton',
         'zdalna_inne' => '<i class="bi bi-display me-1" style="color:#6B21A8" aria-hidden="true"></i>Zdalna — Inne',
         default       => '',
     };

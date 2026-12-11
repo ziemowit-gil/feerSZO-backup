@@ -286,7 +286,7 @@ function ti_librus_grid_client(int $client_id, int $weeks = 8): array {
         $cells[$tk][$dow][$ck]['rooms'][]    = $room_lbl;
         $cells[$tk][$dow][$ck]['dates'][]    = $group_date;
         $cells[$tk][$dow][$ck]['flags'][]    = (string)($r['date_flag'] ?? '');
-        if (in_array($r['lesson_method'], ['zdalna_zoom', 'zdalna_inne'], true)) {
+        if (in_array($r['lesson_method'], ['zdalna_zoom', 'zdalna_bbb', 'zdalna_inne'], true)) {
             $link = trim((string)($r['meeting_url'] ?: $r['default_meeting_url']));
             if ($link !== '') $cells[$tk][$dow][$ck]['link'] = $link;
         }
@@ -401,7 +401,7 @@ function ti_librus_grid_institution(int $weeks = 8): array {
         $cells[$tk][$dow][$ck]['rooms'][]    = $room_lbl;
         $cells[$tk][$dow][$ck]['dates'][]    = $group_date;
         $cells[$tk][$dow][$ck]['flags'][]    = (string)($r['date_flag'] ?? '');
-        if (in_array($r['lesson_method'], ['zdalna_zoom', 'zdalna_inne'], true)) {
+        if (in_array($r['lesson_method'], ['zdalna_zoom', 'zdalna_bbb', 'zdalna_inne'], true)) {
             $link = trim((string)($r['meeting_url'] ?: $r['default_meeting_url']));
             if ($link !== '') $cells[$tk][$dow][$ck]['link'] = $link;
         }
@@ -510,7 +510,7 @@ function ti_librus_grid_instructor(int $instructor_id, int $weeks = 8): array {
         $cells[$tk][$dow][$ck]['rooms'][]    = $room_lbl;
         $cells[$tk][$dow][$ck]['dates'][]    = $group_date;
         $cells[$tk][$dow][$ck]['flags'][]    = (string)($r['date_flag'] ?? '');
-        if (in_array($r['lesson_method'], ['zdalna_zoom', 'zdalna_inne'], true)) {
+        if (in_array($r['lesson_method'], ['zdalna_zoom', 'zdalna_bbb', 'zdalna_inne'], true)) {
             $link = trim((string)($r['meeting_url'] ?: $r['default_meeting_url']));
             if ($link !== '') $cells[$tk][$dow][$ck]['link'] = $link;
         }

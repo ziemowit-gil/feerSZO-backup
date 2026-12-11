@@ -42,7 +42,7 @@ $pl_status_badge = [
     'cancelled'         => ['danger',    'odwołana'],
     'draft'             => ['light',     'szkic'],
 ];
-$pl_method = ['stacjonarna' => 'stacjonarna', 'zdalna_zoom' => 'Zoom', 'zdalna_inne' => 'zdalna'];
+$pl_method = ['stacjonarna' => 'stacjonarna', 'zdalna_zoom' => 'Zoom', 'zdalna_bbb' => 'BBB', 'zdalna_inne' => 'zdalna'];
 $pl_days   = ['Pn','Wt','Śr','Cz','Pt','Sb','Nd'];
 ?>
 

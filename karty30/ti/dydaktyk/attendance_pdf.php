@@ -109,6 +109,7 @@ foreach ($sessions as $s) {
     $lm_abbr = match($s['lesson_method'] ?? '') {
         'stacjonarna' => 'S',
         'zdalna_zoom' => 'ZZ',
+        'zdalna_bbb'  => 'ZB',
         'zdalna_inne' => 'ZI',
         default => '',
     };

@@ -25,7 +25,7 @@ $rows_time = $WP['rows_time'];
 $grid      = $WP['grid'];
 $DOW_COLS  = $WP['dow_cols'];
 
-$lm_labels = ['stacjonarna' => 'stacjonarnie', 'zdalna_zoom' => 'zdalnie (Zoom)', 'zdalna_inne' => 'zdalnie'];
+$lm_labels = ['stacjonarna' => 'stacjonarnie', 'zdalna_zoom' => 'zdalnie (Zoom)', 'zdalna_bbb' => 'zdalnie (BigBlueButton)', 'zdalna_inne' => 'zdalnie'];
 
 $_contact = array_filter([$course['instructor_email'] ?? '', $course['instructor_phone'] ?? '']);
 

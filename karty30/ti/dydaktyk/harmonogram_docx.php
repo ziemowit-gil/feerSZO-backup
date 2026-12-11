@@ -24,7 +24,7 @@ $rows_time = $WP['rows_time'];
 $grid      = $WP['grid'];
 $DOW_COLS  = $WP['dow_cols'];
 $org       = defined('ORG_NAME') ? ORG_NAME : '';
-$lm_labels = ['stacjonarna' => 'stacjonarnie', 'zdalna_zoom' => 'zdalnie (Zoom)', 'zdalna_inne' => 'zdalnie'];
+$lm_labels = ['stacjonarna' => 'stacjonarnie', 'zdalna_zoom' => 'zdalnie (Zoom)', 'zdalna_bbb' => 'zdalnie (BigBlueButton)', 'zdalna_inne' => 'zdalnie'];
 $_contact  = array_filter([$course['instructor_email'] ?? '', $course['instructor_phone'] ?? '']);
 
 require_once dirname(dirname(dirname(__DIR__))) . '/vendor/autoload.php';

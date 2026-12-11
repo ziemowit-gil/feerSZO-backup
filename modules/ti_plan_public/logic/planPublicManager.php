@@ -164,7 +164,7 @@ function tiPlanPublicData(array $link): array {
           ORDER BY s.lesson_date, s.time_from",
         [$courseId, $from, $to]
     );
-    $methods = ['stacjonarna' => 'stacjonarnie', 'zdalna_zoom' => 'online', 'zdalna_inne' => 'online'];
+    $methods = ['stacjonarna' => 'stacjonarnie', 'zdalna_zoom' => 'online', 'zdalna_bbb' => 'online', 'zdalna_inne' => 'online'];
     $list = [];
     foreach ($rows as $r) {
         $room = ti_room_label($r['room_name'] !== null ? ['name' => $r['room_name'], 'location' => $r['room_location'], 'short_label' => $r['room_short_label']] : null, (string)($r['course_location'] ?? ''));

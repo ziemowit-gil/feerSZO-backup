@@ -29,7 +29,7 @@ function ti_course_is_hybrid(int $course_id): bool {
         $r = db_one("SELECT
             (SELECT COUNT(*) FROM k30_ti_courses WHERE id=? AND class_type='hybrid') AS typed,
             (SELECT COUNT(*) FROM k30_ti_enrollments WHERE course_id=? AND status='active' AND COALESCE(hourly_rate_online,0)>0.005) AS online_rate,
-            (SELECT COUNT(DISTINCT CASE WHEN lesson_method='stacjonarna' THEN 's' WHEN lesson_method IN ('zdalna_zoom','zdalna_inne') THEN 'r' END)
+            (SELECT COUNT(DISTINCT CASE WHEN lesson_method='stacjonarna' THEN 's' WHEN lesson_method IN ('zdalna_zoom','zdalna_bbb','zdalna_inne') THEN 'r' END)
                FROM k30_ti_sessions WHERE course_id=? AND status!='cancelled' AND lesson_method!='') AS kinds", [$course_id, $course_id, $course_id]);
         $c[$course_id] = (int)($r['typed'] ?? 0) > 0 || (int)($r['online_rate'] ?? 0) > 0 || (int)($r['kinds'] ?? 0) >= 2;
     }
@@ -191,7 +191,7 @@ function sc_validate(array $p): array {
         if ($lm === '') $add_s('METHOD_MISSING', 'Kurs hybrydowy — lekcja nie ma metody (online / stacjonarna), więc stawka zależy od ustawienia grupy.');
         elseif ($lm === 'stacjonarna' && !$room) $add_s('ROOM_MISSING', 'Lekcja stacjonarna bez przypisanej sali.');
     }
-    if ($room && in_array($lm, ['zdalna_zoom', 'zdalna_inne'], true)) $add_s('ROOM_ON_ONLINE', 'Lekcja online ma przypisaną salę — zwolnij ją, jeśli nie jest potrzebna.');
+    if ($room && in_array($lm, ['zdalna_zoom', 'zdalna_bbb', 'zdalna_inne'], true)) $add_s('ROOM_ON_ONLINE', 'Lekcja online ma przypisaną salę — zwolnij ją, jeśli nie jest potrzebna.');
     $zc = ti_zoom_slot_check($course, $lm, $date, $tf, $tt, $skip);
     if (!$zc['ok']) $add_h('CONFLICT_ZOOM', $zc['reason']);
 

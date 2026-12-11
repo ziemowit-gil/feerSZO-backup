@@ -152,7 +152,7 @@ $_skin_css = __DIR__ . '/../assets/ti_skin.css';
         <div class="col-md-2"><label class="form-label small mb-0" for="scFDur">Czas (min)</label><input type="number" class="form-control form-control-sm" id="scFDur" value="90" min="15" max="480" step="15"></div>
         <div class="col-md-2"><label class="form-label small mb-0" for="scFFrom">Od</label><input type="date" class="form-control form-control-sm" id="scFFrom"></div>
         <div class="col-md-3"><label class="form-label small mb-0" for="scFTo">Do</label><input type="date" class="form-control form-control-sm" id="scFTo"></div>
-        <div class="col-md-5"><label class="form-label small mb-0" for="scFMethod">Metoda zajęć</label><select class="form-select form-select-sm" id="scFMethod"><option value="">dowolna</option><option value="stacjonarna">🏢 stacjonarnie (tylko z wolną salą)</option><option value="zdalna_zoom">💻 online — Zoom</option><option value="zdalna_inne">💻 online — inne</option></select></div>
+        <div class="col-md-5"><label class="form-label small mb-0" for="scFMethod">Metoda zajęć</label><select class="form-select form-select-sm" id="scFMethod"><option value="">dowolna</option><option value="stacjonarna">🏢 stacjonarnie (tylko z wolną salą)</option><option value="zdalna_zoom">💻 online — Zoom</option><option value="zdalna_bbb">💻 online — BigBlueButton</option><option value="zdalna_inne">💻 online — inne</option></select></div>
         <div class="col-12 d-flex flex-wrap gap-3 small">
           <label><input type="checkbox" class="form-check-input me-1" id="scFAny">Rozważ innych trenerów</label>
           <label><input type="checkbox" class="form-check-input me-1" id="scFWk">Uwzględnij weekendy</label>
@@ -292,7 +292,7 @@ function buildRows(list) {
 }
 
 function style(s) { return STY[s.ds] || STY.tentative; }
-const MI = m => m === 'stacjonarna' ? '🏢 ' : (m === 'zdalna_zoom' || m === 'zdalna_inne') ? '💻 ' : '';
+const MI = m => m === 'stacjonarna' ? '🏢 ' : (m === 'zdalna_zoom' || m === 'zdalna_bbb' || m === 'zdalna_inne') ? '💻 ' : '';
 function blockTitle(s) { return MI(s.method) + s.course + ' · ' + s.from + '–' + s.to + (s.instructor ? ' · ' + s.instructor : '') + (s.room ? ' · ' + s.room : '') + ' — ' + style(s).label; }
 
 function render() {
@@ -309,7 +309,7 @@ function render() {
     + '<div class="sc-stat ' + (conf ? 'bad' : '') + '"><b>' + conf + '</b>w konflikcie</div>'
     + '<div class="sc-stat"><b>' + tent + '</b>wstępnych (niepotwierdzonych)</div>'
     + (onsite ? '<div class="sc-stat bad"><b>' + onsite + '</b>stacjonarnych bez sali</div>' : '')
-    + '<div class="sc-stat"><b>' + list.filter(s => s.method === 'stacjonarna').length + '</b>🏢 stacjonarnie · <b>' + list.filter(s => s.method === 'zdalna_zoom' || s.method === 'zdalna_inne').length + '</b>💻 online</div>';
+    + '<div class="sc-stat"><b>' + list.filter(s => s.method === 'stacjonarna').length + '</b>🏢 stacjonarnie · <b>' + list.filter(s => s.method === 'zdalna_zoom' || s.method === 'zdalna_bbb' || s.method === 'zdalna_inne').length + '</b>💻 online</div>';
   (st.view === 'day' ? renderDay : renderWeek)(list);
 }
 

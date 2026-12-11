@@ -25,7 +25,7 @@ $att   = k30_ti_session_attendance($id);
 $curr  = function_exists('k30_ti_session_curriculum_items') ? k30_ti_session_curriculum_items($id) : [];
 $active_att = array_values(array_filter($att, fn($a) => empty($a['cancelled'])));
 $st_label = K30_TI_SESSION_STATUSES[(string)$s['status']]['label'] ?? (string)$s['status'];
-$method_label = ['stacjonarna' => 'stacjonarne', 'zdalna_zoom' => 'zdalne — Zoom', 'zdalna_inne' => 'zdalne — inne'][(string)($s['lesson_method'] ?? '')] ?? '';
+$method_label = ['stacjonarna' => 'stacjonarne', 'zdalna_zoom' => 'zdalne — Zoom', 'zdalna_bbb' => 'zdalne — BigBlueButton', 'zdalna_inne' => 'zdalne — inne'][(string)($s['lesson_method'] ?? '')] ?? '';
 $instr_name = '';
 $s_instr = (int)($s['instructor_id'] ?? 0);
 if ($s_instr) { $instr_name = (string)(db_one("SELECT name FROM users WHERE id=?", [$s_instr])['name'] ?? ''); }

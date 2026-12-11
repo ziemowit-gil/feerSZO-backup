@@ -192,14 +192,14 @@ function sc_drafts_dataset(int $course_id): array {
     $hybrid = ti_course_is_hybrid($course_id);
     $TYPE = ['individual' => 'Indywidualny', 'group' => 'Grupowy', 'hybrid' => 'Hybryda (online + stacjonarnie)'];
     $DN = [1 => 'Pn', 2 => 'Wt', 3 => 'Śr', 4 => 'Czw', 5 => 'Pt', 6 => 'Sb', 7 => 'Nd'];
-    $M = ['stacjonarna' => 'stacjonarnie', 'zdalna_zoom' => 'online (Zoom)', 'zdalna_inne' => 'online (inne)'];
+    $M = ['stacjonarna' => 'stacjonarnie', 'zdalna_zoom' => 'online (Zoom)', 'zdalna_bbb' => 'online (BigBlueButton)', 'zdalna_inne' => 'online (inne)'];
     $rows = []; $n = 0; $min = 0; $by_mode = ['stacjonarnie' => 0, 'online' => 0, 'bez metody' => 0];
     foreach (db_all("SELECT s.lesson_date, s.time_from, s.time_to, s.duration_min, s.topic, s.notes, s.lesson_method, s.rate_override, COALESCE(r.name,'') AS room, COALESCE(u.name,'') AS iname
                        FROM k30_ti_sessions s LEFT JOIN k30_pl_rooms r ON r.id=s.room_id LEFT JOIN users u ON u.id=s.instructor_id
                       WHERE s.course_id=? AND s.status='draft' AND s.draft_id IS NULL ORDER BY s.lesson_date, s.time_from", [$course_id]) as $r) {
         $n++; $dur = (int)$r['duration_min'] ?: max(0, ti_hm2min((string)$r['time_to']) - ti_hm2min((string)$r['time_from'])); $min += $dur;
         $lm = (string)$r['lesson_method'];
-        $mode = $lm === 'stacjonarna' ? 'stacjonarnie' : (in_array($lm, ['zdalna_zoom', 'zdalna_inne'], true) ? 'online' : 'bez metody');
+        $mode = $lm === 'stacjonarna' ? 'stacjonarnie' : (in_array($lm, ['zdalna_zoom', 'zdalna_bbb', 'zdalna_inne'], true) ? 'online' : 'bez metody');
         $by_mode[$mode] += $dur;
         $form = $M[$lm] ?? ($hybrid ? '⚠ BRAK METODY' : '—');
         $room = $r['room'] !== '' ? $r['room'] : ($lm === 'stacjonarna' ? '⚠ bez sali' : '');
@@ -350,7 +350,7 @@ function sc_planner_dataset(array $o): array {
     $feed = sc_feed($from, $to, $scn);
     $types = []; foreach (db_all("SELECT id, class_type FROM k30_ti_courses") as $c) $types[(int)$c['id']] = TI_EXPORT_TYPE_LABELS[(string)$c['class_type']] ?? '';
     $DN = [1 => 'Pn', 2 => 'Wt', 3 => 'Śr', 4 => 'Czw', 5 => 'Pt', 6 => 'Sb', 7 => 'Nd'];
-    $M = ['stacjonarna' => 'stacjonarnie', 'zdalna_zoom' => 'online (Zoom)', 'zdalna_inne' => 'online (inne)'];
+    $M = ['stacjonarna' => 'stacjonarnie', 'zdalna_zoom' => 'online (Zoom)', 'zdalna_bbb' => 'online (BigBlueButton)', 'zdalna_inne' => 'online (inne)'];
     $list = array_values(array_filter($feed['sessions'], fn($s) =>
         ($with_cancelled || $s['status'] !== 'cancelled') && (!$cid || $s['course_id'] === $cid) && (!$iid || $s['instructor_id'] === $iid) && (!$rid || $s['room_id'] === $rid)));
     $gkey = fn(array $s): string => match ($group) {
@@ -364,7 +364,7 @@ function sc_planner_dataset(array $o): array {
     $hyb = []; $by_mode = ['stacjonarnie' => 0, 'online' => 0, 'bez metody' => 0]; $min = 0; $sections = []; $rows = []; $n = 0;
     foreach ($list as $s) {
         $n++; $dur = max(0, ti_hm2min($s['to']) - ti_hm2min($s['from'])); $min += $dur;
-        $lm = $s['method']; $mode = $lm === 'stacjonarna' ? 'stacjonarnie' : (in_array($lm, ['zdalna_zoom', 'zdalna_inne'], true) ? 'online' : 'bez metody'); $by_mode[$mode] += $dur;
+        $lm = $s['method']; $mode = $lm === 'stacjonarna' ? 'stacjonarnie' : (in_array($lm, ['zdalna_zoom', 'zdalna_bbb', 'zdalna_inne'], true) ? 'online' : 'bez metody'); $by_mode[$mode] += $dur;
         $hyb[$s['course_id']] ??= ti_course_is_hybrid($s['course_id']);
         $forma = $M[$lm] ?? ($hyb[$s['course_id']] ? '⚠ BRAK METODY' : '—');
         $sala = $s['room'] !== '' ? $s['room'] : ($lm === 'stacjonarna' ? '⚠ bez sali' : '');

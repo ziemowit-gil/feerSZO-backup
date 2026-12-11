@@ -63,7 +63,7 @@ $tp_n = count($tp_rows);
             $from = substr((string)($r['time_from'] ?? ''), 0, 5);
             $to   = substr((string)($r['time_to'] ?? ''), 0, 5);
             $hours = $from !== '' ? $from . ($to !== '' ? '–' . $to : '') : '';
-            $mlabel = match ($lm) { 'stacjonarna' => 'Zajęcia stacjonarne', 'zdalna_zoom' => 'Zdalnie — Zoom', 'zdalna_inne' => 'Zdalnie', default => '' };
+            $mlabel = match ($lm) { 'stacjonarna' => 'Zajęcia stacjonarne', 'zdalna_zoom' => 'Zdalnie — Zoom', 'zdalna_bbb' => 'Zdalnie — BigBlueButton', 'zdalna_inne' => 'Zdalnie', default => '' };
         ?>
           <li class="border rounded p-3 kp-dzis-lekcja">
             <div class="fw-bold"><?= h($r['course_name']) ?></div>

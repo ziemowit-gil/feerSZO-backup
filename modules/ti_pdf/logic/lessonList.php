@@ -8,7 +8,7 @@
 require_once dirname(__DIR__, 3) . '/includes/karty30.php';
 
 const TI_LESSON_LIST_DAYS = [1 => 'Pn', 2 => 'Wt', 3 => 'Śr', 4 => 'Czw', 5 => 'Pt', 6 => 'Sob', 7 => 'Nd'];
-const TI_LESSON_LIST_METHODS = ['stacjonarna' => 'stacjonarnie', 'zdalna_zoom' => 'zdalnie (Zoom)', 'zdalna_inne' => 'zdalnie'];
+const TI_LESSON_LIST_METHODS = ['stacjonarna' => 'stacjonarnie', 'zdalna_zoom' => 'zdalnie (Zoom)', 'zdalna_bbb' => 'zdalnie (BigBlueButton)', 'zdalna_inne' => 'zdalnie'];
 
 /**
  * @return list<array{n:int,date:string,dow:string,time:string,method:string,topic:string,status:string,status_label:string,upcoming:bool}>

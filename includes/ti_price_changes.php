@@ -91,7 +91,7 @@ function ti_price_eff_on(array $eff, int $course_id, int $client_id, string $dat
  * bez wybranej metody — tryb grupy (k30_ti_courses.is_online). Cache per żądanie.
  */
 function ti_session_is_online(string $lesson_method, int $course_id): bool {
-    if (in_array($lesson_method, ['zdalna_zoom', 'zdalna_inne'], true)) return true;
+    if (in_array($lesson_method, ['zdalna_zoom', 'zdalna_bbb', 'zdalna_inne'], true)) return true;
     if ($lesson_method === 'stacjonarna') return false;
     static $c = [];
     if (!array_key_exists($course_id, $c)) {

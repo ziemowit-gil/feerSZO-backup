@@ -225,7 +225,7 @@ final class TiHoursInsights
         $rows = self::sessions($uid, $r, "AND s.status <> 'cancelled'"); $f = []; $tot = 0.0;
         $lbl = fn(array $s) => $s['status'] === 'remote_material' ? 'Praca własna prowadzącego (materiał zdalny)'
             : ($s['status'] === 'individual_change' ? 'Zajęcia indywidualne (zmiana)'
-            : (str_starts_with((string)$s['lesson_method'], 'zdalna') ? 'Online' . ($s['lesson_method'] === 'zdalna_zoom' ? ' (Zoom)' : ' (inne)')
+            : (str_starts_with((string)$s['lesson_method'], 'zdalna') ? 'Online' . ($s['lesson_method'] === 'zdalna_zoom' ? ' (Zoom)' : ($s['lesson_method'] === 'zdalna_bbb' ? ' (BBB)' : ' (inne)'))
             : ((string)$s['lesson_method'] === 'stacjonarna' || (int)$s['is_online'] === 0 ? 'Stacjonarnie' : 'Online')));
         foreach ($rows as $s) { $k = $lbl($s); $f[$k] ??= ['h' => 0.0, 'n' => 0, 'held' => 0.0]; $f[$k]['h'] += (float)$s['h']; $f[$k]['n']++; if (self::isHeld($s)) $f[$k]['held'] += (float)$s['h']; $tot += (float)$s['h']; }
         arsort($f); $out = [];
@@ -452,7 +452,7 @@ final class TiHoursInsights
         $dn = [1 => '1 poniedziałek', 2 => '2 wtorek', 3 => '3 środa', 4 => '4 czwartek', 5 => '5 piątek', 6 => '6 sobota', 0 => '7 niedziela'];
         $facts = [];
         foreach ($rows as $r) {
-            $online = in_array((string)$r['lesson_method'], ['zdalna_zoom', 'zdalna_inne'], true) || ((string)$r['lesson_method'] === '' && !empty($r['is_online']));
+            $online = in_array((string)$r['lesson_method'], ['zdalna_zoom', 'zdalna_bbb', 'zdalna_inne'], true) || ((string)$r['lesson_method'] === '' && !empty($r['is_online']));
             $facts[] = [
                 'miesiac' => (string)$r['m'], 'dzien' => $dn[(int)$r['dow']] ?? '?',
                 'status'  => in_array((string)$r['status'], K30_TI_HELD_STATUSES, true) ? 'odbyte' : ($r['status'] === 'planned' ? 'zaplanowane' : 'odwołane'),

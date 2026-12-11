@@ -21,7 +21,7 @@ function sc_instructor_score(int $iid, int $course_id, string $date, int $soft_n
 
 /** Sale spełniające wymagania i wolne w terminie; najmniejsza wystarczająca pojemność = najlepsza. */
 function sc_free_rooms(int $course_id, string $date, string $tf, string $tt, int $skip = 0, string $method = ''): array {
-    if (in_array($method, ['zdalna_zoom', 'zdalna_inne'], true)) return [];
+    if (in_array($method, ['zdalna_zoom', 'zdalna_bbb', 'zdalna_inne'], true)) return [];
     $need = (int)(db_one("SELECT COUNT(*) AS n FROM k30_ti_enrollments WHERE course_id=? AND status='active'", [$course_id])['n'] ?? 0);
     $out = [];
     foreach (db_all("SELECT id, name, capacity, mode_support FROM k30_pl_rooms WHERE is_active=1 ORDER BY capacity") as $r) {

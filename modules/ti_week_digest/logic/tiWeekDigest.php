@@ -118,7 +118,7 @@ final class TiWeekDigest
             $rows .= '<tr><td colspan="3" style="background:#f2f2f2;padding:6px 10px;font-weight:bold">' . $esc(($dn[(int)date('w', strtotime($date))] ?? '') . ', ' . date('d.m.Y', strtotime($date))) . '</td></tr>';
             foreach ($ls as $l) {
                 $tf = substr((string)$l['time_from'], 0, 5); $tt = substr((string)$l['time_to'], 0, 5);
-                $meth = ['zdalna_zoom' => 'online (Zoom)', 'zdalna_inne' => 'online', 'stacjonarna' => 'stacjonarnie'][(string)($l['lesson_method'] ?? '')] ?? '';
+                $meth = ['zdalna_zoom' => 'online (Zoom)', 'zdalna_bbb' => 'online (BigBlueButton)', 'zdalna_inne' => 'online', 'stacjonarna' => 'stacjonarnie'][(string)($l['lesson_method'] ?? '')] ?? '';
                 $rows .= '<tr><td style="padding:5px 10px;white-space:nowrap">' . $esc($tf . ($tt !== '' ? '–' . $tt : '')) . '</td><td style="padding:5px 10px">' . $esc((string)$l['course_name']) . '</td>'
                        . '<td style="padding:5px 10px;color:#555">' . $esc($meth) . '</td></tr>';
             }

@@ -43,7 +43,7 @@ foreach ($lessons as $l) {
     elseif ($st === 'held') $state = $l['attended'] ? ['Byłeś(-aś) obecny(-a)', 'done'] : ['Nieobecność', 'off'];
     elseif (in_array($st, ['done', 'individual_change'], true)) $state = ['Zakończona', 'done'];
     else $state = ['Zaplanowana', 'plan'];
-    $method = ['stacjonarna' => 'Stacjonarnie', 'zdalna_zoom' => 'Zdalnie (Zoom)', 'zdalna_inne' => 'Zdalnie'][(string)($l['lesson_method'] ?? '')] ?? '';
+    $method = ['stacjonarna' => 'Stacjonarnie', 'zdalna_zoom' => 'Zdalnie (Zoom)', 'zdalna_bbb' => 'Zdalnie (BigBlueButton)', 'zdalna_inne' => 'Zdalnie'][(string)($l['lesson_method'] ?? '')] ?? '';
     $enroll = trim((string)($l['enrollment_meeting_url'] ?? ''));
     $link = ($l['lesson_method'] ?? '') === 'stacjonarna' ? '' : (trim((string)($l['meeting_url'] ?? '')) ?: ($enroll ?: (string)($l['course_meeting_url'] ?? '')));
     $rows[] = $l + ['_up' => $up, '_from' => $from, '_to' => $to, '_state' => $state, '_method' => $method, '_link' => preg_match('~^https?://~i', $link) ? $link : '',

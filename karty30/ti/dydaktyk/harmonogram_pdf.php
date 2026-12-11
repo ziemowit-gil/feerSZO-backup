@@ -88,6 +88,7 @@ try {
                     $lm_label = match ($lm) {
                         'stacjonarna' => 'stacjonarnie',
                         'zdalna_zoom' => 'zdalnie (Zoom)',
+                        'zdalna_bbb'  => 'zdalnie (BigBlueButton)',
                         'zdalna_inne' => 'zdalnie',
                         default => '',
                     };
