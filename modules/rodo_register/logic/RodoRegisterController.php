@@ -623,6 +623,32 @@ final class RodoRegisterController
         return $this->back('rodo.retention');
     }
 
+    public function dlp(): string {
+        rodoMigrate();
+        require_once dirname(__DIR__, 3) . '/includes/mail_dlp.php';
+        require_once dirname(__DIR__) . '/lib/AuditLogger.php';
+        $ev = AuditLogger::search(['action' => 'dlp_mail', 'from' => date('Y-m-d', strtotime('-90 days'))], 50);
+        return Router::view(self::VIEW . 'dlp.php', ['s' => mail_dlp_settings(), 'events' => $ev['rows'], 'total' => $ev['total']]);
+    }
+
+    public function dlpSave(): ?string {
+        rodoMigrate();
+        require_once dirname(__DIR__, 3) . '/includes/mail_dlp.php';
+        $mode = isset(MAIL_DLP_MODES[$_POST['mode'] ?? '']) ? $_POST['mode'] : 'udw';
+        $dom = [];
+        foreach (preg_split('/[\s,;]+/', strtolower((string)($_POST['internal'] ?? ''))) as $d) {
+            $d = trim($d, " \t@.");
+            if ($d !== '' && preg_match('/^[a-z0-9.-]+\.[a-z]{2,}$/', $d)) $dom[] = $d;
+        }
+        if (!$dom) { flash_set('warning', 'Podaj co najmniej jedną domenę wewnętrzną, np. feer.org.pl.'); return $this->back('rodo.dlp'); }
+        db_exec("INSERT OR REPLACE INTO settings (key_, value) VALUES ('mail_dlp_mode', ?)", [$mode]);
+        db_exec("INSERT OR REPLACE INTO settings (key_, value) VALUES ('mail_dlp_internal', ?)", [implode(',', array_unique($dom))]);
+        require_once dirname(__DIR__) . '/lib/AuditLogger.php';
+        AuditLogger::log('dlp_settings', 'settings', null, 'mail_dlp_mode', null, ['tryb' => $mode, 'domeny' => array_unique($dom)]);
+        flash_set('success', 'Zapisano ustawienia kontroli adresatów.');
+        return $this->back('rodo.dlp');
+    }
+
     public function retentionAuto(): ?string {
         rodoMigrate();
         $on = !empty($_POST['auto']) ? '1' : '0';

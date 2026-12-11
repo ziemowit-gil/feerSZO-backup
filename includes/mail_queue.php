@@ -194,6 +194,9 @@ function mail_queue_add(
 ): int {
     require_once __DIR__ . '/ti_virtual.php';
     if (ti_virtual_blocked($to_email)) return 0;   // kursant wirtualny — bez e-maili
+    // DLP: zewnętrzni odbiorcy nie widzą się nawzajem (DW → UDW albo blokada; includes/mail_dlp.php)
+    require_once __DIR__ . '/mail_dlp.php';
+    if (mail_dlp_apply($to_email, $cc_emails, $bcc_emails, $context_type)['action'] === 'blokuj') return 0;
     if (!$body_text) $body_text = mail_html_to_text($body_html);
     $att_json = $attachments ? json_encode($attachments, JSON_UNESCAPED_UNICODE) : '[]';
     $cc_json  = $cc_emails   ? json_encode($cc_emails,   JSON_UNESCAPED_UNICODE) : '[]';
@@ -377,6 +380,12 @@ function mail_queue_all(string $status = '', int $limit = 200): array {
  *  4. PHP mail() — ostatni fallback
  */
 function _mail_send(array $msg): bool {
+    // DLP — druga zapora dla wiadomości z kolejki sprzed włączenia kontroli i wysyłek z pominięciem mail_queue_add()
+    require_once __DIR__ . '/mail_dlp.php';
+    $_cc = json_decode($msg['cc_emails'] ?? '[]', true) ?: []; $_bcc = json_decode($msg['bcc_emails'] ?? '[]', true) ?: [];
+    $_dlp = mail_dlp_apply((string)($msg['to_email'] ?? ''), $_cc, $_bcc, (string)($msg['context_type'] ?? ''));
+    if ($_dlp['action'] === 'blokuj') { mail_trace(['via' => 'dlp', 'target' => '', 'ok' => false, 'error' => 'Zablokowano (DLP): kilku zewnętrznych adresatów w DO/DW — użyj UDW.', 'ms' => 0]); return false; }
+    if ($_dlp['action'] === 'udw') { $msg['cc_emails'] = json_encode($_cc, JSON_UNESCAPED_UNICODE); $msg['bcc_emails'] = json_encode($_bcc, JSON_UNESCAPED_UNICODE); }
     $orig = $msg;
     $msg = _mail_apply_system_sender($msg);
     // Własny adres odpowiedzi z nagłówków wiadomości (np. powiadomienia Zadań: odpowiedź → komentarz trafia do skrzynki IMAP
