@@ -1,10 +1,11 @@
 <?php
 /**
  * modules/ti_bbb/view/public/join.php — strona wejścia na zajęcia BBB.
- * Zmienne: $state (form|wait|off|missing|error), $course, $key, $name, $error, $org.
+ * Zmienne: $state (form|wait|off|missing|error), $course, $key, $name, $error, $org, $student (kursant z panelu albo null).
  */
 $name  = $name ?? '';
 $error = $error ?? '';
+$student = $student ?? null;
 $title = $course ? 'Zajęcia online: ' . $course['name'] : 'Zajęcia online';
 $action = route('bbb.join', ['key' => $key]);
 ?><!doctype html>
@@ -56,6 +57,7 @@ $action = route('bbb.join', ['key' => $key]);
   </form>
 <?php else: ?>
   <p>Zajęcia otworzą się w przeglądarce, bez instalowania programu. Przeglądarka zapyta o dostęp do mikrofonu i kamery, zezwól na niego.</p>
+  <?php if ($student): ?><p class="help">Jesteś zalogowany w panelu kursanta. Obecność na zajęciach zapisze się na Twoim koncie.</p><?php endif; ?>
   <form method="post" action="<?= h($action) ?>" novalidate><?= Router::csrfField() ?>
     <div class="hp" aria-hidden="true"><label>Nie wypełniaj <input type="text" name="www" tabindex="-1" autocomplete="off"></label></div>
     <label for="bbb-name">Imię i nazwisko</label>

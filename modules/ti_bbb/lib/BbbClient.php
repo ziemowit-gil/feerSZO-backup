@@ -84,6 +84,28 @@ final class BbbClient
         return ['ok' => false, 'msg' => 'Serwer odpowiedział błędem: ' . ($r['messageKey'] ?? '') . ' ' . ($r['message'] ?? '')];
     }
 
+    /**
+     * Trwające spotkania z uczestnikami (getMeetings):
+     * [['meetingID'=>…, 'running'=>bool, 'attendees'=>[['userID'=>…, 'fullName'=>…, 'role'=>'MODERATOR'|'VIEWER'], …]], …].
+     */
+    public function meetings(): array
+    {
+        if (!$this->isConfigured()) throw new RuntimeException('BigBlueButton nie jest skonfigurowany (adres serwera i sekret API).');
+        $prev = libxml_use_internal_errors(true);
+        $xml = simplexml_load_string($this->httpGet($this->url('getMeetings')), 'SimpleXMLElement', LIBXML_NONET | LIBXML_NOCDATA);
+        libxml_use_internal_errors($prev);
+        if ($xml === false || (string)$xml->returncode !== 'SUCCESS') throw new RuntimeException('getMeetings: ' . ($xml ? (string)$xml->messageKey : 'nieczytelna odpowiedź'));
+        $out = [];
+        foreach ($xml->meetings->meeting ?? [] as $m) {
+            $att = [];
+            foreach ($m->attendees->attendee ?? [] as $a) {
+                $att[] = ['userID' => trim((string)$a->userID), 'fullName' => trim((string)$a->fullName), 'role' => (string)$a->role];
+            }
+            $out[] = ['meetingID' => (string)$m->meetingID, 'running' => (string)$m->running === 'true', 'attendees' => $att];
+        }
+        return $out;
+    }
+
     /** Wywołanie API → płaska tablica pól odpowiedzi XML (returncode, meetingID, running, messageKey, message…). */
     public function call(string $call, array $params): array
     {

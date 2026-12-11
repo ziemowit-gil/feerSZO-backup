@@ -21,6 +21,13 @@ $lesson = $byId[$lid] ?? null;
 $people = $lesson ? k30_ti_session_attendance($lid) : [];
 require_once dirname(__DIR__, 3) . '/modules/rodo_register/lib/ConsentLog.php';
 try { $imgMap = ConsentLog::imageMap(array_column($people, 'client_id')); } catch (\Throwable $e) { $imgMap = []; }
+$bbb = null;
+if ($lesson) {
+    require_once dirname(__DIR__, 3) . '/modules/ti_bbb/lib/TiBbbPresence.php';
+    try { $bbb = TiBbbPresence::forSession($lid); } catch (\Throwable $e) { $bbb = null; }
+    if ($bbb && !$bbb['any']) $bbb = null;
+}
+$bbbSuggest = $bbb ? array_keys(array_filter($bbb['clients'], fn($m) => $m >= $bbb['threshold'])) : [];
 $saved = $lesson ? (bool)db_one("SELECT 1 FROM k30_ti_attendance WHERE session_id=? LIMIT 1", [$lid]) : false;
 $hm = fn($t) => substr((string)$t, 0, 5);
 $lessonLabel = fn($l) => date('d.m.Y', strtotime((string)$l['lesson_date'])) . ($hm($l['time_from']) !== '' ? ', ' . $hm($l['time_from']) : '')
@@ -54,6 +61,17 @@ if (!$lessons): ?>
     <input type="hidden" name="_tab" value="lekcje">
     <fieldset>
       <legend class="visually-hidden">Obecni na lekcji</legend>
+      <?php if ($bbb): $others = array_filter($bbb['others'], fn($o) => $o['role'] !== 'MODERATOR'); ?>
+      <div class="pu-card mb-3" style="border-left:6px solid #1E6DFF">
+        <h3 class="h6 fw-bold mb-1"><i class="bi bi-camera-video me-1" aria-hidden="true"></i>Obecność z BigBlueButton</h3>
+        <p class="mb-2">W pokoju zajęć było <?= count($bbb['clients']) ?> <?= count($bbb['clients']) === 1 ? 'osoba' : 'osób' ?> z listy grupy.
+          Za obecnych system uznaje osoby, które były co najmniej <?= (int)$bbb['threshold'] ?> min. To tylko podpowiedź: sprawdź i zapisz obecność.</p>
+        <?php if ($others): ?><p class="mb-2">Spoza listy albo z nierozpoznanym nazwiskiem:
+          <?= h(implode(', ', array_map(fn($o) => $o['name'] . ' (' . $o['minutes'] . ' min)', $others))) ?>.</p><?php endif; ?>
+        <button type="button" class="btn btn-primary btn-sm" data-pf-bbb="<?= h(json_encode(array_map('intval', $bbbSuggest))) ?>"<?= $bbbSuggest ? '' : ' disabled' ?>>
+          Zaznacz obecnych według BBB (<?= count($bbbSuggest) ?>)</button>
+      </div>
+      <?php endif; ?>
       <div class="d-flex flex-wrap gap-2 mb-2">
         <button type="button" class="btn btn-outline-dark btn-sm" data-pf-all="1">Zaznacz wszystkich</button>
         <button type="button" class="btn btn-outline-dark btn-sm" data-pf-all="0">Odznacz wszystkich</button>
@@ -65,6 +83,9 @@ if (!$lessons): ?>
             <input class="form-check-input pf-att-cb" type="checkbox" name="attended[]" value="<?= $cid ?>" id="pf-a<?= $cid ?>"<?= !empty($p['attended']) ? ' checked' : '' ?><?= $off ? ' disabled' : '' ?>>
             <label class="form-check-label" for="pf-a<?= $cid ?>"><?= h($p['client_name']) ?></label>
           </div>
+          <?php if ($bbb): $bm = (int)($bbb['clients'][$cid] ?? 0); ?>
+          <span class="pu-st <?= $bm >= $bbb['threshold'] ? 'pu-st-done' : 'pu-st-wait' ?>">BBB: <?= $bm ?> min</span>
+          <?php endif; ?>
           <?= ConsentLog::imageBadge($imgMap[$cid] ?? null) ?>
           <?php if ($off): ?><span class="pu-st pu-st-off">Udział odwołany</span>
           <?php elseif (!empty($p['no_show'])): ?><span class="pu-st pu-st-wait">Nie pojawił się</span><?php endif; ?>
@@ -78,7 +99,10 @@ if (!$lessons): ?>
     </div>
   </form>
   <script>document.querySelectorAll('[data-pf-all]').forEach(function (b) { b.addEventListener('click', function () {
-    document.querySelectorAll('#pf-att .pf-att-cb:not(:disabled)').forEach(function (c) { c.checked = b.getAttribute('data-pf-all') === '1'; }); }); });</script>
+    document.querySelectorAll('#pf-att .pf-att-cb:not(:disabled)').forEach(function (c) { c.checked = b.getAttribute('data-pf-all') === '1'; }); }); });
+  document.querySelectorAll('[data-pf-bbb]').forEach(function (b) { b.addEventListener('click', function () {
+    var ids = JSON.parse(b.getAttribute('data-pf-bbb') || '[]').map(String);
+    document.querySelectorAll('#pf-att .pf-att-cb:not(:disabled)').forEach(function (c) { c.checked = ids.indexOf(c.value) !== -1; }); }); });</script>
   <?php endif; ?>
 </section>
 <?php dyd_pf_end();
