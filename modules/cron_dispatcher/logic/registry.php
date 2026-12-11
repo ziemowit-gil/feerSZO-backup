@@ -62,6 +62,10 @@ function cron_dispatcher_registry(): array
             'file'     => $cronDir . '/ti_bbb_presence.php',
             'interval' => 60,           // co minutę — kto jest w pokojach BBB grup TI (podpowiedź listy obecności)
         ],
+        'ti_bbb_logto_roles' => [
+            'file'     => $cronDir . '/ti_bbb_logto_roles.php',
+            'interval' => 3600,         // co godzinę — rola bbb-prowadzacy w Logto dla prowadzących TI (Greenlight)
+        ],
         'sms_sendly_watch' => [
             'file'     => $cronDir . '/sms_sendly_watch.php',
             'interval' => 120,          // co 2 min — SMS-y Sendly bez potwierdzenia doręczenia → ponownie przez innego operatora
