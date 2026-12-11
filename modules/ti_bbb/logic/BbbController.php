@@ -39,7 +39,7 @@ final class BbbController
     public function save(): ?string
     {
         try {
-            TiBbb::saveSettings(!empty($_POST['enabled']), (string)($_POST['url'] ?? ''), (string)($_POST['secret'] ?? ''));
+            TiBbb::saveSettings(!empty($_POST['enabled']), (string)($_POST['url'] ?? ''), (string)($_POST['secret'] ?? ''), (string)($_POST['greenlight'] ?? ''));
             flash_set('success', 'Ustawienia BigBlueButton zapisane.');
         } catch (InvalidArgumentException $e) {
             flash_set('danger', $e->getMessage());

@@ -55,6 +55,15 @@ function dydMenuBoot(array $topbar, string $bodyClass): string
  * Sekcje menu: [['key','label','sub'?(podpis),'items'=>[['tab','label','href','icon','n','v','blank','js'?]]], ...].
  * Kolejność = kolejność w menu. Grupy kierownika mają 'staff' => true (rysowane pod nagłówkiem „Kierownik”).
  */
+/** Adres Greenlight (własne sale BBB prowadzącego, logowanie Logto): ustawienie ti_bbb_greenlight_url albo host serwera BBB; '' gdy BBB wyłączony. */
+function dydMenuGreenlightUrl(): string
+{
+    if (!function_exists('org_setting') || org_setting('ti_bbb_enabled') !== '1') return '';
+    $gl = trim(org_setting('ti_bbb_greenlight_url'));
+    if ($gl === '' && ($h = parse_url(org_setting('ti_bbb_url'), PHP_URL_HOST))) $gl = 'https://' . $h . '/';
+    return preg_match('~^https://~i', $gl) ? $gl : '';
+}
+
 function dydMenuSections(): array
 {
     $g      = $GLOBALS;
@@ -186,6 +195,8 @@ function dydMenuSections(): array
             $it('',     'Biblioteka materiałów', '../ext/index.php?as=dyd', 'collection'),
             $it('',     'Sale / lokalizacje',    'sale.php',                'geo-alt'),
         ];
+        $gl = dydMenuGreenlightUrl();
+        if ($gl !== '') $zasoby[] = $it('', 'Moje sale BBB (Greenlight)', $gl, 'easel', 0, 'secondary', true);
         if ($canBook) $zasoby[] = $it('', 'Rezerwuj przestrzeń', 'saleFormularz.php?_route=/nowa', 'door-open');
         if (in_array('konsultacje', $modes, true)) {
             $zasoby[] = $it('', 'Rezerwacje konsultacji', 'rezerwacje.php', 'calendar-check');

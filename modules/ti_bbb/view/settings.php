@@ -23,6 +23,11 @@ include __DIR__ . '/_head.php';
     <input type="password" class="form-control" id="bbb-secret" name="secret" value="" autocomplete="new-password" aria-describedby="bbb-secret-help">
     <div class="form-text" id="bbb-secret-help"><?= $s['secret'] !== '' ? 'Sekret jest zapisany. Zostaw pole puste, aby go nie zmieniać.' : 'Sekret nie jest jeszcze zapisany.' ?> Podpis wywołań: SHA-256.</div>
   </div>
+  <div class="mb-3">
+    <label class="form-label fw-semibold" for="bbb-gl">Adres Greenlight</label>
+    <input type="url" class="form-control" id="bbb-gl" name="greenlight" value="<?= h($s['greenlight']) ?>" placeholder="https://bbb.example.org/" aria-describedby="bbb-gl-help" autocomplete="off">
+    <div class="form-text" id="bbb-gl-help">Własne sale prowadzących z logowaniem FEER (Logto). Link „Moje sale BBB” w menu panelu dydaktyka. Puste = adres serwera BBB.</div>
+  </div>
   <button type="submit" class="btn btn-primary">Zapisz</button>
 </form>
 </div></div>

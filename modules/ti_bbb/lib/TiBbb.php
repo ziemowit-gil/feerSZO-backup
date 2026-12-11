@@ -62,7 +62,7 @@ final class TiBbb
     public static function settings(): array
     {
         $g = fn(string $k) => (string)(db_one("SELECT value FROM settings WHERE key_=?", [$k])['value'] ?? '');
-        return ['enabled' => $g('ti_bbb_enabled') === '1', 'url' => $g('ti_bbb_url'), 'secret' => $g('ti_bbb_secret')];
+        return ['enabled' => $g('ti_bbb_enabled') === '1', 'url' => $g('ti_bbb_url'), 'secret' => $g('ti_bbb_secret'), 'greenlight' => $g('ti_bbb_greenlight_url')];
     }
 
     public static function enabled(): bool
@@ -73,9 +73,16 @@ final class TiBbb
     }
 
     /** Zapis ustawień; pusty sekret = bez zmiany (pole sekretu nie wraca do formularza). */
-    public static function saveSettings(bool $enabled, string $url, string $secret): void
+    public static function saveSettings(bool $enabled, string $url, string $secret, ?string $greenlight = null): void
     {
         $url = trim($url);
+        if ($greenlight !== null) {
+            $greenlight = trim($greenlight);
+            if ($greenlight !== '' && !preg_match('~^https://[^\s/$.?#].[^\s]*$~i', $greenlight)) {
+                throw new InvalidArgumentException('Adres Greenlight musi zaczynać się od https://');
+            }
+            org_setting_set('ti_bbb_greenlight_url', $greenlight);
+        }
         if ($url !== '' && !preg_match('~^https://[^\s/$.?#].[^\s]*$~i', $url)) {
             throw new InvalidArgumentException('Adres serwera BBB musi zaczynać się od https://');
         }
