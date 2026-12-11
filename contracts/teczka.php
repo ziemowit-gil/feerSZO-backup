@@ -42,7 +42,7 @@ $org_nip    = org_setting('org_nip')         ?: '';
 $org_adres  = org_setting('org_adres')       ?: '';
 $org_miasto = org_setting('org_miejscowosc') ?: '';
 $org_logo   = org_setting('org_logo')        ?: '';
-$logo_url   = $org_logo ? APP_URL . '/uploads/' . $org_logo : '';
+$logo_url   = $org_logo ? APP_URL . '/assets/logo/' . rawurlencode(basename($org_logo)) : '';
 
 $numer     = $row['numer_umowy']    ?? '';
 $osoba     = $row['imie_nazwisko']  ?? ($row['nazwa_wykonawcy'] ?? '');

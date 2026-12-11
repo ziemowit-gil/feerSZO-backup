@@ -41,7 +41,7 @@ $org_nip    = org_setting('org_nip')         ?: '';
 $org_krs    = org_setting('org_krs')         ?: '';
 $org_regon  = org_setting('org_regon')       ?: '';
 $org_logo   = org_setting('org_logo')        ?: '';
-$org_logo_url = $org_logo ? APP_URL . '/uploads/' . $org_logo : '';
+$org_logo_url = $org_logo ? APP_URL . '/assets/logo/' . rawurlencode(basename($org_logo)) : '';
 
 // ── Dane porozumienia ─────────────────────────────────────────────────────────
 $numer          = $row['numer_umowy']         ?? '';

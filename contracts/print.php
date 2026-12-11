@@ -42,7 +42,7 @@ $org_regon    = org_setting('org_regon')       ?: '';
 $org_adres    = org_setting('org_adres')       ?: '';
 $org_miasto   = org_setting('org_miejscowosc') ?: '';
 $org_logo_key = org_setting('org_logo')        ?: '';
-$org_logo_url = $org_logo_key ? APP_URL . '/uploads/' . $org_logo_key : '';
+$org_logo_url = $org_logo_key ? APP_URL . '/assets/logo/' . rawurlencode(basename($org_logo_key)) : '';
 
 // ── Dane umowy (wspólne i specyficzne) ────────────────────────────────────────
 $numer        = $row['numer_umowy']        ?? '';

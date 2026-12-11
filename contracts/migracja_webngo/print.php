@@ -33,7 +33,7 @@ $org_nip     = org_setting('org_nip')         ?: '';
 $org_krs     = org_setting('org_krs')         ?: '';
 $org_regon   = org_setting('org_regon')       ?: '';
 $org_logo    = org_setting('org_logo')        ?: '';
-$org_logo_url = $org_logo ? APP_URL . '/uploads/' . $org_logo : '';
+$org_logo_url = $org_logo ? APP_URL . '/assets/logo/' . rawurlencode(basename($org_logo)) : '';
 
 // ── Dane migracji ─────────────────────────────────────────────────────────────
 $typ_zrodla    = MIGRACJA_TYPY[$row['typ_umowy_zrodla']] ?? $row['typ_umowy_zrodla'];
