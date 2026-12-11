@@ -419,6 +419,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         header('Location: konta.php?selected=' . $aid); exit;
     }
 
+    // Weryfikacja dokumentu potwierdzającego i zniszczenie skanu (RODO: minimalizacja danych szczególnych)
+    if ($op === 'doc_verify_shred') {
+        require_once dirname(__DIR__, 3) . '/modules/ti_student_docs/logic/studentDocs.php';
+        $aid = (int)($_POST['account_id'] ?? 0);
+        if (empty($_POST['potwierdzam'])) flash_set('warning', 'Zaznacz potwierdzenie — zniszczenia skanu nie można cofnąć.');
+        else {
+            $err = TiStudentDocs::verifyAndShred($aid, (string)($_POST['verify_note'] ?? ''), (string)($_POST['valid_until'] ?? ''), $uid, $dyd_name);
+            flash_set($err === '' ? 'success' : 'warning', $err === '' ? 'Dokument zweryfikowany, skan zniszczony. Zostaje notatka z weryfikacji.' : $err);
+        }
+        header('Location: konta.php?selected=' . $aid); exit;
+    }
+
     if ($op === 'set_simple') {
         // Kursant uproszczony: 0 = pełny panel, 1 = tylko terminy, 2 = terminy + płatności (egzekwowanie: kursant/auth.php)
         $aid  = (int)($_POST['account_id'] ?? 0);
@@ -1664,9 +1676,11 @@ function printBulk(){
               <?php if (empty($_doc['requires_doc'])): ?><span class="kk-state kk-state-off ms-1">nie wymaga</span>
               <?php elseif (($_doc['doc_status'] ?? '') === 'scan'): ?><span class="badge text-bg-success ms-1">skan</span> <span class="small"><?= h(substr((string)$_doc['doc_at'], 0, 10)) ?> · <a href="konta.php?doc_view=<?= $_sid ?>" target="_blank" rel="noopener">pokaż</a></span>
               <?php elseif (($_doc['doc_status'] ?? '') === 'declared'): ?><span class="badge text-bg-info ms-1">oświadczenie</span> <span class="small"><?= h(substr((string)$_doc['doc_at'], 0, 10)) ?></span>
+              <?php elseif (($_doc['doc_status'] ?? '') === 'verified'): ?><span class="badge text-bg-success ms-1"><i class="bi bi-patch-check" aria-hidden="true"></i> zweryfikowany</span>
+                <span class="small"><?= h(substr((string)$_doc['doc_verified_at'], 0, 10)) ?> · <?= h($_doc['doc_verified_by']) ?><?= !empty($_doc['doc_valid_until']) ? ' · ważny do ' . h($_doc['doc_valid_until']) : '' ?> · skan zniszczony</span>
               <?php else: ?><span class="kk-state kk-state-on ms-1">czeka na kursanta</span><?php endif; ?>
             </div>
-            <div class="kk-row-desc">Po zalogowaniu kursant wgrywa skan albo składa oświadczenie.</div>
+            <div class="kk-row-desc">Po zalogowaniu kursant wgrywa skan albo składa oświadczenie.<?php if (($_doc['doc_status'] ?? '') === 'verified'): ?><br>Sprawdzono: <?= h($_doc['doc_verify_note']) ?><?php endif; ?></div>
           </div>
           <form method="post" class="kk-row-ctl">
             <input type="hidden" name="_token"     value="<?= h(dyd_token()) ?>">
@@ -1680,6 +1694,26 @@ function printBulk(){
             <button type="submit" class="btn btn-sm btn-outline-secondary">Zapisz</button>
           </form>
         </div>
+        <?php if (($_doc['doc_status'] ?? '') === 'scan'): ?>
+        <div class="kk-row">
+          <div class="kk-row-info">
+            <div class="kk-row-title">Zweryfikuj i zniszcz skan</div>
+            <div class="kk-row-desc" id="kk-vs-h-<?= $_sid ?>">Skan zawiera dane szczególnej kategorii. Po sprawdzeniu zapisz, co zweryfikowano — skan zostanie nadpisany i usunięty, zostanie tylko notatka. Tego nie można cofnąć.</div>
+          </div>
+          <form method="post" class="kk-row-ctl flex-wrap">
+            <input type="hidden" name="_token"     value="<?= h(dyd_token()) ?>">
+            <input type="hidden" name="_op"        value="doc_verify_shred">
+            <input type="hidden" name="account_id" value="<?= $_sid ?>">
+            <label class="visually-hidden" for="kk-vn-<?= $_sid ?>">Co sprawdzono</label>
+            <input class="form-control form-control-sm" id="kk-vn-<?= $_sid ?>" name="verify_note" required aria-required="true" minlength="5" maxlength="500" size="34" placeholder="np. orzeczenie o umiarkowanym stopniu, nr …" aria-describedby="kk-vs-h-<?= $_sid ?>">
+            <label class="small mb-0" for="kk-vu-<?= $_sid ?>">ważne do</label>
+            <input class="form-control form-control-sm w-auto" type="date" id="kk-vu-<?= $_sid ?>" name="valid_until">
+            <div class="form-check mb-0"><input class="form-check-input" type="checkbox" name="potwierdzam" value="1" id="kk-vc-<?= $_sid ?>" required aria-required="true">
+              <label class="form-check-label small" for="kk-vc-<?= $_sid ?>">sprawdziłem(-am) dokument, zniszcz skan</label></div>
+            <button type="submit" class="btn btn-sm btn-outline-danger">Zweryfikuj i zniszcz</button>
+          </form>
+        </div>
+        <?php endif; ?>
         <?php /* Konto Microsoft (Office) — przeniesione do zakładki „Licencje i Office” (polecenie 2026-11-10) */ ?>
       </section>
 

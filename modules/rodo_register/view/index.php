@@ -12,6 +12,10 @@ $tile = fn(string $l, $v, string $cls = '') => '<div class="col-6 col-md-3"><div
   <?= $tile('Zbiory wymagające DPIA', $d['dpia_wymagane']) ?>
   <?= $tile('Podmioty bez umowy powierzenia', $d['podmioty_bez_umowy'], $d['podmioty_bez_umowy'] ? 'text-warning' : '') ?>
 </div>
+<?php if (!empty($d['skany_do_weryfikacji'])): ?>
+<div class="alert alert-warning" role="status"><strong>Skany dokumentów potwierdzających czekają na weryfikację: <?= (int)$d['skany_do_weryfikacji'] ?>.</strong>
+  Zawierają dane szczególnej kategorii (np. orzeczenia). Po sprawdzeniu zniszcz skan w panelu dydaktyka → Konta → zakładka „Ogólne” → „Zweryfikuj i zniszcz skan”.</div>
+<?php endif; ?>
 <?php if (!empty($d['podmioty_alerty'])): ?>
 <div class="alert alert-warning" role="status"><strong>Podmioty przetwarzające wymagają uwagi:</strong>
   <ul class="mb-1"><?php foreach ($d['podmioty_alerty'] as $a): ?><li><?= h($a['p']['nazwa']) ?> — <?= h($a['msg']) ?></li><?php endforeach; ?></ul>

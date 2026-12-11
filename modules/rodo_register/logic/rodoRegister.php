@@ -679,6 +679,7 @@ function rodoDashboard(): array {
         'dpia_wymagane' => (int)db_one("SELECT COUNT(*) c FROM rodo_activities WHERE dpia = 'wymagane'")['c'],
         'podmioty_bez_umowy' => (int)db_one("SELECT COUNT(*) c FROM rodo_processors WHERE umowa_status = 'brak'")['c'],
         'podmioty_alerty' => rodoProcessorAlerts(),
+        'skany_do_weryfikacji' => (function () { try { return (int)(db_one("SELECT COUNT(*) c FROM k30_ti_student_accounts WHERE doc_status = 'scan'")['c'] ?? 0); } catch (\Throwable $e) { return 0; } })(),
         'klucz_osobny' => fcHasDedicatedKey(),
     ];
 }

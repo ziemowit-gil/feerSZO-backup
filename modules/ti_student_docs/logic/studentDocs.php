@@ -8,6 +8,8 @@
  * posiada — dopiero potem wchodzi do panelu (bramka w student_require()). Kadra widzi stan i skan; może poprosić o nowy.
  * Kolumny k30_ti_student_accounts: requires_doc, requires_doc_label, doc_status ('' | 'scan' | 'declared'),
  * doc_path, doc_name, doc_at, doc_decl_text. Pliki: UPLOAD_DIR/ti_dokumenty/ (serwowane tylko przez konta.php).
+ * Weryfikacja (RODO, minimalizacja): kadra potwierdza, co sprawdziła (doc_verify_note, doc_valid_until), a skan jest
+ * nadpisywany i usuwany (doc_status 'verified', doc_shred_sha256 — dowód, który plik zniszczono).
  */
 final class TiStudentDocs
 {
@@ -22,7 +24,9 @@ final class TiStudentDocs
         $done = true;
         if (function_exists('szo_schema_current') && szo_schema_current('ti_student_docs_migrate', __FILE__)) return;
         foreach (["requires_doc INTEGER NOT NULL DEFAULT 0", "requires_doc_label TEXT NOT NULL DEFAULT ''", "doc_status TEXT NOT NULL DEFAULT ''",
-                  "doc_path TEXT NOT NULL DEFAULT ''", "doc_name TEXT NOT NULL DEFAULT ''", "doc_at DATETIME", "doc_decl_text TEXT NOT NULL DEFAULT ''"] as $c) {
+                  "doc_path TEXT NOT NULL DEFAULT ''", "doc_name TEXT NOT NULL DEFAULT ''", "doc_at DATETIME", "doc_decl_text TEXT NOT NULL DEFAULT ''",
+                  "doc_verified_at DATETIME", "doc_verified_by TEXT NOT NULL DEFAULT ''", "doc_verify_note TEXT NOT NULL DEFAULT ''", "doc_valid_until DATE",
+                  "doc_shred_sha256 TEXT NOT NULL DEFAULT ''"] as $c) {
             try { db()->exec("ALTER TABLE k30_ti_student_accounts ADD COLUMN $c"); } catch (\Throwable $e) {}
         }
     }
@@ -30,7 +34,8 @@ final class TiStudentDocs
     public static function get(int $accountId): ?array
     {
         self::migrate();
-        return db_one("SELECT id, requires_doc, requires_doc_label, doc_status, doc_path, doc_name, doc_at, doc_decl_text FROM k30_ti_student_accounts WHERE id=?", [$accountId]) ?: null;
+        return db_one("SELECT id, requires_doc, requires_doc_label, doc_status, doc_path, doc_name, doc_at, doc_decl_text, doc_verified_at, doc_verified_by, doc_verify_note, doc_valid_until, doc_shred_sha256
+                       FROM k30_ti_student_accounts WHERE id=?", [$accountId]) ?: null;
     }
 
     /** Czy konto musi jeszcze przedstawić dokument / oświadczenie. */
@@ -94,6 +99,39 @@ final class TiStudentDocs
            ->execute([$on ? 1 : 0, mb_substr(trim($label), 0, 200), $accountId]);
         if ($reset) db()->prepare("UPDATE k30_ti_student_accounts SET doc_status='', doc_at=NULL, doc_decl_text='' WHERE id=?")->execute([$accountId]);
         self::log($accountId, ($on ? 'Wymóg dokumentu potwierdzającego włączony' : 'Wymóg dokumentu potwierdzającego wyłączony') . ($reset ? ' — prośba o ponowne złożenie' : '') . '.', $by, $byName);
+    }
+
+    /**
+     * Kadra: weryfikacja dokumentu i zniszczenie skanu. $note — co sprawdzono (rodzaj, numer, organ, ważność).
+     * @return string komunikat błędu albo ''
+     */
+    public static function verifyAndShred(int $accountId, string $note, string $validUntil, ?int $by, string $byName): string
+    {
+        self::migrate();
+        $r = self::get($accountId);
+        if (!$r || (string)$r['doc_status'] !== 'scan') return 'Ten kursant nie ma skanu do weryfikacji.';
+        $note = trim($note);
+        if (mb_strlen($note) < 5) return 'Opisz, co sprawdzono (rodzaj dokumentu, numer, ważność).';
+        $valid = preg_match('/^\d{4}-\d{2}-\d{2}$/', $validUntil) ? $validUntil : null;
+        $path = (string)$r['doc_path'];
+        $file = self::filePath($r);
+        require_once dirname(__DIR__, 2) . '/rodo_register/lib/FileShredder.php';
+        $res = $file ? FileShredder::shred($file) : ['ok' => true, 'sha256' => '', 'size' => 0, 'error' => ''];   // pliku już nie ma — zapisz samą weryfikację
+        if (!$res['ok']) return $res['error'];
+        db()->prepare("UPDATE k30_ti_student_accounts SET doc_status='verified', doc_path='', doc_verified_at=datetime('now'), doc_verified_by=?, doc_verify_note=?,
+                       doc_valid_until=?, doc_shred_sha256=?, updated_at=datetime('now') WHERE id=?")
+           ->execute([mb_substr($byName, 0, 190), mb_substr($note, 0, 500), $valid, $res['sha256'], $accountId]);
+        // Wpis w teczce wskazywał ten sam plik — zostaje jako ślad (bez pliku), oznaczony jako usunięty
+        try {
+            db()->prepare("UPDATE k30_ti_sfile SET file_path='', note=?, deleted_at=COALESCE(deleted_at, datetime('now')), deleted_by=COALESCE(deleted_by, ?) WHERE account_id=? AND file_path=?")
+               ->execute(['Skan zniszczony po weryfikacji: ' . mb_substr($note, 0, 300), $by, $accountId, $path]);
+        } catch (\Throwable $e) { error_log('[ti_student_docs] teczka: ' . $e->getMessage()); }
+        self::log($accountId, 'Dokument potwierdzający zweryfikowany (' . mb_substr($note, 0, 200) . ($valid ? ', ważny do ' . $valid : '') . ') — skan zniszczony.', $by, $byName);
+        try {
+            require_once dirname(__DIR__, 2) . '/rodo_register/lib/AuditLogger.php';
+            AuditLogger::log('shred', 'k30_ti_student_accounts', $accountId, 'doc_path', null, ['sha256' => $res['sha256'], 'bajty' => $res['size'], 'notatka' => mb_substr($note, 0, 200)], true);
+        } catch (\Throwable $e) { error_log('[ti_student_docs] dziennik RODO: ' . $e->getMessage()); }
+        return '';
     }
 
     /** Pełna ścieżka pliku skanu albo null. */
