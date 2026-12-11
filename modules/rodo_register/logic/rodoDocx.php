@@ -9,7 +9,7 @@ use PhpOffice\PhpWord\PhpWord;
 use PhpOffice\PhpWord\IOFactory;
 use PhpOffice\PhpWord\SimpleType\Jc;
 
-const RODO_DOCX_TYPES = ['czynnosci', 'zbiory', 'podmioty', 'lokalizacje'];
+const RODO_DOCX_TYPES = ['czynnosci', 'zbiory', 'podmioty', 'lokalizacje', 'ryzyko', 'toms'];
 
 /** Zapisuje raport do pliku tymczasowego i zwraca jego ścieżkę. */
 function rodoReportDocx(array $data): string {
@@ -87,9 +87,9 @@ function rodoBuildDocx(array $data): string {
                 $txt($t->addCell($c2), rodoColText($typ, $k, $a));
             }
         }
-    } elseif (in_array($typ, ['zbiory', 'podmioty', 'lokalizacje'], true)) {
+    } elseif (in_array($typ, ['zbiory', 'podmioty', 'lokalizacje', 'ryzyko', 'toms'], true)) {
         // szerokości kolumn proporcjonalnie: długie opisy szerzej, krótkie wartości wąsko
-        $long  = ['zbior', 'nazwa', 'lokalizacja', 'moduly', 'kategorie_danych', 'zakres', 'cel', 'podstawa', 'retencja', 'srodki', 'zbiory'];
+        $long  = ['zbior', 'nazwa', 'lokalizacja', 'moduly', 'kategorie_danych', 'zakres', 'cel', 'podstawa', 'retencja', 'srodki', 'zbiory', 'ryzyko_opis', 'toms_txt', 'opis', 'ryzyko_p', 'ryzyko_s'];
         $wt    = array_map(fn($k) => in_array($k, $long, true) ? 3 : 1, $kol);
         $lpW   = 600;
         $unit  = ($width - $lpW) / max(1, array_sum($wt));

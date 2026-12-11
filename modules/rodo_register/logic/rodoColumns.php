@@ -12,6 +12,17 @@ const RODO_REPORT_COLS = [
         'kategorie_danych' => ['Kategorie danych', true], 'szczegolne' => ['Dane szczególnych kategorii (art. 9–10)', true], 'odbiorcy' => ['Odbiorcy', true],
         'transfer_poza_eog' => ['Przekazanie poza EOG', true], 'retencja' => ['Planowany termin usunięcia', true], 'srodki' => ['Środki techniczne i organizacyjne (art. 32)', true],
         'dpia' => ['Ocena skutków (DPIA)', false], 'wlasciciel' => ['Właściciel merytoryczny', false], 'moduly' => ['Moduły / tabele w SZO', false], 'status' => ['Status wpisu', false],
+        'podstawa_art9' => ['Podstawa z art. 9 ust. 2', false], 'retencja_mies' => ['Okres przechowywania (mies.)', false],
+        'ryzyko' => ['Ocena ryzyka (P × S)', false], 'toms_txt' => ['Wdrożone środki (TOMs)', false],
+    ],
+    'ryzyko' => [
+        'zbior' => ['Czynność / zbiór', true], 'szczegolne' => ['Dane szczególne', true], 'ryzyko_p' => ['Prawdopodobieństwo (1–5)', true], 'ryzyko_s' => ['Skutek (1–5)', true],
+        'wynik' => ['Wynik', true], 'poziom_txt' => ['Poziom ryzyka', true], 'ryzyko_opis' => ['Zagrożenia i uzasadnienie', true], 'toms_txt' => ['Środki ograniczające ryzyko', true],
+        'dpia' => ['DPIA', false],
+    ],
+    'toms' => [
+        'nazwa' => ['Środek', true], 'typ' => ['Rodzaj', true], 'opis' => ['Opis', true], 'status' => ['Stan wdrożenia', true],
+        'odpowiedzialny' => ['Odpowiedzialny', true], 'czynnosci' => ['Liczba czynności', true], 'zbiory' => ['Czynności objęte środkiem', false], 'przeglad_at' => ['Ostatni przegląd', false],
     ],
     'zbiory' => [
         'zbior' => ['Zbiór', true], 'lokalizacja' => ['Miejsce przechowywania', true], 'moduly' => ['Moduły / tabele w SZO', true], 'kategorie_danych' => ['Kategorie danych', true],
@@ -55,7 +66,7 @@ function rodoSelectedCols(string $typ, $kol = null): array {
 
 /** Wydruk poziomo: szerokie raporty z więcej niż 5 kolumnami oraz „dostep”. */
 function rodoReportWide(string $typ, array $kol): bool {
-    return $typ === 'dostep' || (in_array($typ, ['czynnosci', 'zbiory', 'naruszenia'], true) && count($kol) > 5);
+    return $typ === 'dostep' || (in_array($typ, ['czynnosci', 'zbiory', 'naruszenia', 'ryzyko', 'toms'], true) && count($kol) > 5);
 }
 
 /** Parametry adresu z wybranymi kolumnami (do linków między wydrukami). */
@@ -73,6 +84,10 @@ function rodoColText(string $typ, string $k, array $r): string {
             'szczegolne' => $tak($r['szczegolne'] ?? 0),
             'dpia'       => str_replace('_', ' ', $s($r['dpia'] ?? '')),
             'transfer_poza_eog', 'wlasciciel' => $s($r[$k] ?? '') ?: '—',
+            'podstawa_art9' => ($r['szczegolne'] ?? 0) ? (rodoArt9Text($s($r['podstawa_art9'] ?? '')) ?: 'nie wskazano') : '—',
+            'retencja_mies' => ($r['retencja_mies'] ?? null) === null ? '—' : (string)(int)$r['retencja_mies'],
+            'ryzyko'     => rodoRiskText(($r['ryzyko_p'] ?? null) ? (int)$r['ryzyko_p'] : null, ($r['ryzyko_s'] ?? null) ? (int)$r['ryzyko_s'] : null),
+            'toms_txt'   => $s($r['toms_txt'] ?? '') ?: '—',
             default      => $s($r[$k] ?? ''),
         },
         'podmioty' => match ($k) {
@@ -94,6 +109,21 @@ function rodoColText(string $typ, string $k, array $r): string {
             'zamkniete_at'       => ($r['zamkniete_at'] ?? '') ? substr($r['zamkniete_at'], 0, 10) : '—',
             'status'             => RODO_REQUEST_STATUS[$r['status'] ?? ''][0] ?? $s($r['status'] ?? ''),
             default              => $s($r[$k] ?? ''),
+        },
+        'ryzyko' => match ($k) {
+            'szczegolne' => $tak($r['szczegolne'] ?? 0),
+            'ryzyko_p'   => ($r['ryzyko_p'] ?? null) ? (int)$r['ryzyko_p'] . ' — ' . (RODO_RISK_P[(int)$r['ryzyko_p']] ?? '') : '—',
+            'ryzyko_s'   => ($r['ryzyko_s'] ?? null) ? (int)$r['ryzyko_s'] . ' — ' . (RODO_RISK_S[(int)$r['ryzyko_s']] ?? '') : '—',
+            'wynik'      => ($r['ryzyko_p'] ?? null) && ($r['ryzyko_s'] ?? null) ? (string)((int)$r['ryzyko_p'] * (int)$r['ryzyko_s']) : '—',
+            'dpia'       => str_replace('_', ' ', $s($r['dpia'] ?? '')),
+            'ryzyko_opis', 'toms_txt' => $s($r[$k] ?? '') ?: '—',
+            default      => $s($r[$k] ?? ''),
+        },
+        'toms' => match ($k) {
+            'status'     => RODO_TOM_STATUS[$r['status'] ?? ''] ?? $s($r['status'] ?? ''),
+            'czynnosci'  => (string)(int)($r['czynnosci'] ?? 0),
+            'odpowiedzialny', 'przeglad_at', 'zbiory' => $s($r[$k] ?? '') ?: '—',
+            default      => $s($r[$k] ?? ''),
         },
         'lokalizacje' => match ($k) {
             'szczegolne' => $tak($r['szczegolne'] ?? 0),
@@ -125,6 +155,8 @@ function rodoReportFilters(string $typ): array {
         'podmioty'   => ['umowa_status' => ['Umowa powierzenia', ['brak' => 'brak umowy', 'w_toku' => 'w toku', 'podpisana' => 'podpisana', 'nie_dotyczy' => 'nie dotyczy']]],
         'naruszenia' => ['status' => ['Status', $st(RODO_BREACH_STATUS)], 'ryzyko' => ['Ryzyko', ['nieoceniono' => 'nieocenione', 'nieprawdopodobne' => 'nieprawdopodobne', 'ryzyko' => 'ryzyko', 'wysokie' => 'wysokie']]],
         'wnioski'    => ['status' => ['Status', $st(RODO_REQUEST_STATUS)], 'typ' => ['Rodzaj wniosku', RODO_REQUEST_TYPES]],
+        'ryzyko'     => ['poziom' => ['Poziom ryzyka', ['krytyczne' => 'bardzo wysokie', 'wysokie' => 'wysokie', 'srednie' => 'średnie', 'niskie' => 'niskie', 'brak' => 'nieocenione']], 'szczegolne' => ['Dane szczególnych kategorii', $tn]],
+        'toms'       => ['typ' => ['Rodzaj', ['techniczny' => 'techniczny', 'organizacyjny' => 'organizacyjny']], 'status' => ['Stan wdrożenia', RODO_TOM_STATUS]],
         'lokalizacje' => ['forma' => ['Forma zbioru', RODO_FORMY], 'szczegolne' => ['Dane szczególnych kategorii', $tn]],
         'retencja'   => ['po_terminie' => ['Tylko reguły z wierszami po terminie', ['1' => 'tak']]],
         default      => [],

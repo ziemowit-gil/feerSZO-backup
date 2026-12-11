@@ -34,10 +34,15 @@ $r->group(['rodo.access'], function (Router $r) use ($C) {
     $r->get('/raporty/kreator',       [$C, 'templateForm'])->name('rodo.template.form');
     $r->post('/raporty/kreator',      [$C, 'templateSave'])->name('rodo.template.save');
     $r->post('/raporty/wzory/{id}/usun', [$C, 'templateDelete'])->name('rodo.template.delete');
+    $r->get('/raporty/{typ}/csv',     [$C, 'reportCsv'])->name('rodo.report.csv');
     $r->get('/raporty/{typ}/pdf',     [$C, 'reportPdf'])->name('rodo.report.pdf');
     $r->get('/raporty/{typ}/docx',    [$C, 'reportDocx'])->name('rodo.report.docx');
     $r->get('/raporty/{typ}',         [$C, 'report'])->name('rodo.report');
     $r->get('/dziennik',              [$C, 'auditLog'])->name('rodo.audit');
+    $r->get('/srodki',                [$C, 'toms'])->name('rodo.toms');
+    $r->get('/srodki/{id}',           [$C, 'tomShow'])->name('rodo.tom');
+    $r->post('/srodki/{id}',          [$C, 'tomSave'])->name('rodo.tom.save');
+    $r->post('/srodki/{id}/usun',     [$C, 'tomDelete'])->name('rodo.tom.delete');
     $r->get('/podmioty',              [$C, 'processors'])->name('rodo.processors');
     $r->post('/podmioty/{id}',        [$C, 'processorSave'])->name('rodo.processor.save');
     $r->get('/wnioski',               [$C, 'requests'])->name('rodo.requests');

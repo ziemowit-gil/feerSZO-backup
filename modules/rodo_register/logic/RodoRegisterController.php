@@ -27,7 +27,9 @@ final class RodoRegisterController
         rodoMigrate();
         $a = $id ? db_one("SELECT * FROM rodo_activities WHERE id = ?", [$id]) : ['id' => 0, 'rola' => 'administrator', 'dpia' => 'nie_dotyczy', 'status' => 'szkic', 'szczegolne' => 0];
         if (!$a) { http_response_code(404); return 'Nie znaleziono czynności.'; }
-        return Router::view(self::VIEW . 'activityForm.php', ['a' => $a]);
+        $toms = db_all("SELECT * FROM rodo_toms ORDER BY typ DESC, nazwa");
+        $sel = $id ? array_map('intval', array_column(db_all("SELECT tom_id FROM rodo_activity_toms WHERE activity_id = ?", [$id]), 'tom_id')) : [];
+        return Router::view(self::VIEW . 'activityForm.php', ['a' => $a, 'toms' => $toms, 'tomSel' => $sel]);
     }
 
     public function activitySave(int $id): ?string {
@@ -42,13 +44,78 @@ final class RodoRegisterController
         $d['status'] = in_array($_POST['status'] ?? '', ['szkic', 'zatwierdzone'], true) ? $_POST['status'] : 'szkic';
         if ($d['zbior'] === '' || $d['cel'] === '') { flash_set('warning', 'Nazwa zbioru i cel przetwarzania są wymagane.'); return $this->back('rodo.activity', ['id' => $id]); }
         if (!empty($_POST['przeglad'])) $d['przegladniete_at'] = date('Y-m-d H:i:s');
+        $rp = (int)($_POST['ryzyko_p'] ?? 0); $rs = (int)($_POST['ryzyko_s'] ?? 0);
+        $d['ryzyko_p'] = isset(RODO_RISK_P[$rp]) ? $rp : null;
+        $d['ryzyko_s'] = isset(RODO_RISK_S[$rs]) ? $rs : null;
+        $d['ryzyko_opis'] = trim((string)($_POST['ryzyko_opis'] ?? ''));
+        $d['podstawa_art9'] = $d['szczegolne'] ? implode(',', array_values(array_intersect(array_keys(RODO_ART9), (array)($_POST['podstawa_art9'] ?? [])))) : '';
+        $rm = trim((string)($_POST['retencja_mies'] ?? ''));
+        $d['retencja_mies'] = $rm === '' ? null : max(0, min(1200, (int)$rm));
+        if ($d['szczegolne'] && $d['podstawa_art9'] === '' && ($_POST['status'] ?? '') === 'zatwierdzone') { flash_set('warning', 'Dane szczególnych kategorii: wskaż podstawę z art. 9 ust. 2 przed zatwierdzeniem.'); return $this->back('rodo.activity', ['id' => $id]); }
         if ($id) db_update('rodo_activities', $d, $id); else $id = db_insert('rodo_activities', $d);
+        rodoSaveActivityToms((int)$id, (array)($_POST['toms'] ?? []));
         audit_log('rodo.activity.save', ['id' => $id]);
         flash_set('success', 'Zapisano czynność przetwarzania.');
         return $this->back('rodo.activity', ['id' => $id]);
     }
 
     /** Eksport rejestru (art. 30) do CSV — do okazania UODO. */
+    // ── środki techniczne i organizacyjne (TOMs) ──
+    public function toms(): string {
+        rodoMigrate();
+        return Router::view(self::VIEW . 'toms.php', ['rows' => rodoTomsReport()]);
+    }
+
+    public function tomShow(int $id): string {
+        rodoMigrate();
+        $t = $id ? db_one("SELECT * FROM rodo_toms WHERE id = ?", [$id]) : ['id' => 0, 'nazwa' => '', 'typ' => 'techniczny', 'opis' => '', 'status' => 'wdrozony', 'odpowiedzialny' => '', 'przeglad_at' => null];
+        if (!$t) { http_response_code(404); return 'Nie znaleziono środka.'; }
+        $acts = db_all("SELECT id, zbior FROM rodo_activities ORDER BY zbior");
+        $sel = $id ? array_map('intval', array_column(db_all("SELECT activity_id FROM rodo_activity_toms WHERE tom_id = ?", [$id]), 'activity_id')) : [];
+        return Router::view(self::VIEW . 'tomForm.php', compact('t', 'acts', 'sel'));
+    }
+
+    public function tomSave(int $id): ?string {
+        rodoMigrate();
+        $d = ['nazwa' => trim((string)($_POST['nazwa'] ?? '')), 'opis' => trim((string)($_POST['opis'] ?? '')), 'odpowiedzialny' => trim((string)($_POST['odpowiedzialny'] ?? '')),
+              'typ' => ($_POST['typ'] ?? '') === 'organizacyjny' ? 'organizacyjny' : 'techniczny',
+              'status' => isset(RODO_TOM_STATUS[$_POST['status'] ?? '']) ? $_POST['status'] : 'wdrozony', 'updated_at' => date('Y-m-d H:i:s')];
+        if ($d['nazwa'] === '') { flash_set('warning', 'Podaj nazwę środka.'); return $this->back('rodo.tom', ['id' => $id]); }
+        if (!empty($_POST['przeglad'])) $d['przeglad_at'] = date('Y-m-d');
+        if ($id) db_update('rodo_toms', $d, $id); else $id = (int)db_insert('rodo_toms', $d);
+        db_exec("DELETE FROM rodo_activity_toms WHERE tom_id = ?", [$id]);
+        foreach (array_unique(array_map('intval', (array)($_POST['czynnosci'] ?? []))) as $a) if ($a > 0) db_exec("INSERT OR IGNORE INTO rodo_activity_toms (activity_id, tom_id) VALUES (?, ?)", [$a, $id]);
+        audit_log('rodo.tom.save', ['id' => $id]);
+        flash_set('success', 'Zapisano środek „' . $d['nazwa'] . '”.');
+        return $this->back('rodo.toms');
+    }
+
+    public function tomDelete(int $id): ?string {
+        rodoMigrate();
+        db_exec("DELETE FROM rodo_activity_toms WHERE tom_id = ?", [$id]);
+        db_exec("DELETE FROM rodo_toms WHERE id = ?", [$id]);
+        audit_log('rodo.tom.delete', ['id' => $id]);
+        flash_set('success', 'Usunięto środek.');
+        return $this->back('rodo.toms');
+    }
+
+    /** Raport w CSV (kolumny, filtry i pozycje jak przy wydruku) — dla raportów z wyborem kolumn. */
+    public function reportCsv(string $typ): ?string {
+        rodoMigrate();
+        require_once __DIR__ . '/rodoColumns.php';
+        $data = isset(RODO_REPORT_COLS[$typ]) ? $this->reportData($typ) : null;
+        if (!$data) { http_response_code(404); return 'Ten raport nie ma wersji CSV.'; }
+        header('Content-Type: text/csv; charset=utf-8');
+        header('Content-Disposition: attachment; filename="rodo-' . $typ . '-' . date('Y-m-d') . '.csv"');
+        $o = fopen('php://output', 'w');
+        fwrite($o, "\xEF\xBB\xBF");
+        fputcsv($o, array_map(fn($k) => RODO_REPORT_COLS[$typ][$k][0], $data['kol']), ';', '"', '\\');
+        foreach ($data['rows'] as $r) fputcsv($o, array_map(fn($k) => rodoColText($typ, $k, $r), $data['kol']), ';', '"', '\\');
+        fclose($o);
+        audit_log('rodo.report.csv', ['typ' => $typ, 'kol' => $data['kol']]);
+        return null;
+    }
+
     public function activitiesCsv(): ?string {
         rodoMigrate();
         header('Content-Type: text/csv; charset=utf-8');
@@ -56,11 +123,14 @@ final class RodoRegisterController
         $o = fopen('php://output', 'w');
         fwrite($o, "\xEF\xBB\xBF");
         $cols = ['zbior' => 'Zbiór / czynność', 'forma' => 'Forma zbioru', 'lokalizacja' => 'Miejsce przechowywania', 'rola' => 'Rola', 'cel' => 'Cel', 'podstawa' => 'Podstawa prawna', 'kategorie_osob' => 'Kategorie osób', 'kategorie_danych' => 'Kategorie danych',
-            'szczegolne' => 'Dane szczególne', 'odbiorcy' => 'Odbiorcy', 'transfer_poza_eog' => 'Transfer poza EOG', 'retencja' => 'Termin usunięcia', 'srodki' => 'Środki bezpieczeństwa', 'dpia' => 'DPIA', 'status' => 'Status'];
-        fputcsv($o, array_values($cols), ';');
-        foreach (db_all("SELECT * FROM rodo_activities ORDER BY zbior") as $r) {
+            'szczegolne' => 'Dane szczególne', 'odbiorcy' => 'Odbiorcy', 'transfer_poza_eog' => 'Transfer poza EOG', 'retencja' => 'Termin usunięcia', 'srodki' => 'Środki bezpieczeństwa', 'dpia' => 'DPIA', 'status' => 'Status',
+            'podstawa_art9' => 'Podstawa z art. 9 ust. 2', 'retencja_mies' => 'Okres przechowywania (mies.)', 'ryzyko' => 'Ocena ryzyka (P × S)', 'ryzyko_opis' => 'Zagrożenia', 'toms_txt' => 'Wdrożone środki (TOMs)'];
+        fputcsv($o, array_values($cols), ';', '"', '\\');
+        foreach (rodoWithToms(db_all("SELECT * FROM rodo_activities ORDER BY zbior")) as $r) {
+            $r['podstawa_art9'] = rodoArt9Text((string)($r['podstawa_art9'] ?? ''));
+            $r['ryzyko'] = rodoRiskText(($r['ryzyko_p'] ?? null) ? (int)$r['ryzyko_p'] : null, ($r['ryzyko_s'] ?? null) ? (int)$r['ryzyko_s'] : null);
             $r['szczegolne'] = $r['szczegolne'] ? 'tak' : 'nie';
-            fputcsv($o, array_map(fn($k) => $r[$k] ?? '', array_keys($cols)), ';');
+            fputcsv($o, array_map(fn($k) => $r[$k] ?? '', array_keys($cols)), ';', '"', '\\');
         }
         fclose($o);
         audit_log('rodo.activities.export');
@@ -205,6 +275,8 @@ final class RodoRegisterController
         'wnioski'   => 'Rejestr wniosków osób, których dane dotyczą (art. 15–21 RODO)',
         'retencja'  => 'Reguły i raport retencji danych osobowych',
         'lokalizacje' => 'Rejestr lokalizacji danych osobowych (miejsca przechowywania zbiorów)',
+        'ryzyko'    => 'Analiza ryzyka czynności przetwarzania (prawdopodobieństwo × skutek)',
+        'toms'      => 'Katalog środków technicznych i organizacyjnych (art. 32 RODO)',
         'dostep'    => 'Kto może przetwarzać dane — role i osoby upoważnione do zbiorów (art. 29 RODO)',
     ];
 
@@ -269,12 +341,14 @@ final class RodoRegisterController
         if (!isset(self::REPORTS[$typ])) return null;
         $data = ['typ' => $typ, 'tytul' => self::REPORTS[$typ], 'org' => defined('ORG_NAME') ? ORG_NAME : '', 'kto' => (string)(current_user()['name'] ?? ''), 'kiedy' => date('Y-m-d H:i')];
         match ($typ) {
-            'czynnosci', 'zbiory' => $data['rows'] = db_all("SELECT * FROM rodo_activities ORDER BY " . ($typ === 'zbiory' ? "forma, " : "") . "zbior"),
+            'czynnosci', 'zbiory' => $data['rows'] = rodoWithToms(db_all("SELECT * FROM rodo_activities ORDER BY " . ($typ === 'zbiory' ? "forma, " : "") . "zbior")),
             'podmioty'  => $data['rows'] = db_all("SELECT * FROM rodo_processors ORDER BY nazwa"),
             'naruszenia' => $data['rows'] = array_map('rodoBreachDecode', db_all("SELECT * FROM rodo_breaches ORDER BY wykryto_at")),
             'wnioski'   => $data['rows'] = array_map('rodoReqDecode', db_all("SELECT * FROM rodo_requests ORDER BY id")),
             'retencja'  => $data['rows'] = rodoRetentionReport(),
             'lokalizacje' => $data['rows'] = rodoLocations(),
+            'ryzyko'    => $data['rows'] = rodoRiskRows(),
+            'toms'      => $data['rows'] = rodoTomsReport(),
             'dostep'    => $data['access'] = rodoAccessData(),
         };
         require_once __DIR__ . '/rodoColumns.php';

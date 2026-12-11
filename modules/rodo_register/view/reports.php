@@ -3,6 +3,7 @@
 $PAGE_TITLE = 'Raporty RODO'; $active = 'rodo.reports';
 include __DIR__ . '/_head.php';
 require_once dirname(__DIR__) . '/logic/rodoDocx.php';
+require_once dirname(__DIR__) . '/logic/rodoColumns.php';
 $wzory = $wzory ?? [];
 ?>
 <p class="text-muted">Przed każdym wydrukiem i pobraniem system pyta, czy to dokument do EZD (z kodem QR i kreskowym) czy do użytku wewnętrznego (bez kodów). Każdy raport można otworzyć jako stronę do wydruku (A4) albo pobrać jako <strong>plik PDF</strong>; rejestr czynności, wykaz zbiorów, wykaz podmiotów i rejestr lokalizacji także jako <strong>plik Word</strong> do edycji. Raport wniosków nie zawiera danych wnioskodawców — tylko numer, rodzaj, terminy i status.</p>
@@ -14,6 +15,7 @@ $wzory = $wzory ?? [];
       <a class="btn btn-sm btn-primary" href="<?= h(route('rodo.report.pdf', ['typ' => $k])) ?>"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> Pobierz PDF<span class="visually-hidden">: <?= h($t) ?></span></a>
       <?php if (in_array($k, RODO_DOCX_TYPES, true)): ?><a class="btn btn-sm btn-outline-primary" href="<?= h(route('rodo.report.docx', ['typ' => $k])) ?>"><i class="bi bi-file-earmark-word" aria-hidden="true"></i> Pobierz Word<span class="visually-hidden">: <?= h($t) ?></span></a><?php endif; ?>
       <a class="btn btn-sm btn-outline-secondary" href="<?= h(route('rodo.report', ['typ' => $k])) ?>" target="_blank" rel="noopener"><i class="bi bi-printer" aria-hidden="true"></i> Wydruk<span class="visually-hidden">: <?= h($t) ?> (nowa karta)</span></a>
+      <?php if (isset(RODO_REPORT_COLS[$k])): ?><a class="btn btn-sm btn-outline-secondary" href="<?= h(route('rodo.report.csv', ['typ' => $k])) ?>"><i class="bi bi-filetype-csv" aria-hidden="true"></i> CSV<span class="visually-hidden">: <?= h($t) ?></span></a><?php endif; ?>
     </span>
   </div>
 <?php endforeach; ?>

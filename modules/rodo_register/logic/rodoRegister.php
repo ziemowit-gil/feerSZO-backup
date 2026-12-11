@@ -18,6 +18,7 @@
 
 require_once dirname(__DIR__, 2) . '/field_crypto/lib/fieldCrypto.php';
 require_once dirname(__DIR__, 2) . '/field_crypto/logic/fcColumns.php';
+require_once __DIR__ . '/rodoRisk.php';
 require_once dirname(__DIR__, 2) . '/audit_logs/logic/audit_logs.php';
 
 const RODO_REQUEST_TYPES = [
@@ -96,7 +97,10 @@ function rodoMigrate(): void {
     $have = array_column($db->query("PRAGMA table_info(rodo_activities)")->fetchAll(), 'name');
     if (!in_array('forma', $have, true))       $db->exec("ALTER TABLE rodo_activities ADD COLUMN forma TEXT NOT NULL DEFAULT 'elektroniczna'");
     if (!in_array('lokalizacja', $have, true)) $db->exec("ALTER TABLE rodo_activities ADD COLUMN lokalizacja TEXT NOT NULL DEFAULT ''");
+    require_once __DIR__ . '/rodoRisk.php';
+    rodoRiskMigrate($db);
     rodoSeed();
+    rodoSeedToms();
 }
 
 const RODO_FORMY = [

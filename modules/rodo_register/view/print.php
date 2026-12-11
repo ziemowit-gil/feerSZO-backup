@@ -63,7 +63,7 @@ $th = fn(array $c) => '<tr>' . implode('', array_map(fn($x) => '<th scope="col">
 
 <?php else:
     $defs = RODO_REPORT_COLS[$typ];
-    $lp   = in_array($typ, ['czynnosci', 'zbiory', 'podmioty', 'lokalizacje'], true);
+    $lp   = in_array($typ, ['czynnosci', 'zbiory', 'podmioty', 'lokalizacje', 'ryzyko', 'toms'], true);
     $span = count($kol) + ($lp ? 1 : 0);
     $cell = function (string $k, array $r) use ($typ): string {
         $v = nl2br(h(rodoColText($typ, $k, $r)));

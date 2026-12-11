@@ -11,10 +11,12 @@ include __DIR__ . '/_head.php';
   <a class="btn btn-primary btn-sm" href="<?= h(route('rodo.activity', ['id' => 0])) ?>"><i class="bi bi-plus-lg" aria-hidden="true"></i> Nowa czynność</a></div>
 </div>
 <div class="table-responsive"><table class="table table-sm align-middle"><caption class="visually-hidden">Czynności przetwarzania</caption>
-<thead><tr><th scope="col">Zbiór</th><th scope="col">Forma zbioru</th><th scope="col">Podstawa</th><th scope="col">Dane szczególne</th><th scope="col">DPIA</th><th scope="col">Status</th><th scope="col">Przegląd</th></tr></thead><tbody>
+<thead><tr><th scope="col">Zbiór</th><th scope="col">Forma zbioru</th><th scope="col">Podstawa</th><th scope="col">Dane szczególne</th><th scope="col">Ryzyko</th><th scope="col">DPIA</th><th scope="col">Status</th><th scope="col">Przegląd</th></tr></thead><tbody>
 <?php foreach ($rows as $a): ?><tr>
   <td><a href="<?= h(route('rodo.activity', ['id' => $a['id']])) ?>"><?= h($a['zbior']) ?></a></td><td class="small"><?= h(['elektroniczna'=>'elektroniczna','papierowa'=>'papierowa','mieszana'=>'mieszana'][$a['forma']] ?? $a['forma']) ?></td><td class="small"><?= h($a['podstawa']) ?></td>
-  <td><?= $a['szczegolne'] ? '<span class="badge text-bg-warning">tak</span>' : 'nie' ?></td><td><?= h($a['dpia']) ?></td>
+  <td><?= $a['szczegolne'] ? '<span class="badge text-bg-warning">tak</span>' : 'nie' ?></td>
+  <?php $lv = rodoRiskLevel(($a['ryzyko_p'] ?? null) ? (int)$a['ryzyko_p'] : null, ($a['ryzyko_s'] ?? null) ? (int)$a['ryzyko_s'] : null); ?>
+  <td><span class="badge <?= h($lv[2]) ?>"><?= h($lv[1]) ?><?= ($a['ryzyko_p'] ?? null) && ($a['ryzyko_s'] ?? null) ? ' (' . ((int)$a['ryzyko_p'] * (int)$a['ryzyko_s']) . ')' : '' ?></span></td><td><?= h($a['dpia']) ?></td>
   <td><span class="badge <?= $a['status'] === 'zatwierdzone' ? 'text-bg-success' : 'text-bg-secondary' ?>"><?= h($a['status']) ?></span></td>
   <td class="small"><?= h($a['przegladniete_at'] ?: '—') ?></td></tr><?php endforeach; ?>
 </tbody></table></div>
