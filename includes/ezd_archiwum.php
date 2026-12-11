@@ -154,7 +154,7 @@ function ezd_arch_spis_update(int $id, array $d, int $user_id): void {
 
 function ezd_arch_pozycje(int $spis_id): array {
     return db_all(
-        "SELECT p.*, t.status AS teczka_status, t.arch_status
+        "SELECT p.*, t.status AS teczka_status, t.arch_status, t.lok_pomieszczenie, t.lok_szafa, t.lok_polka
          FROM ezd_arch_pozycje p
          LEFT JOIN ezd_teczki t ON t.id=p.teczka_id
          WHERE p.spis_id=? ORDER BY p.lp, p.id", [$spis_id]

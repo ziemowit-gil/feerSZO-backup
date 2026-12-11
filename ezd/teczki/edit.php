@@ -25,6 +25,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'rok'      => (int)($_POST['rok']      ?? date('Y')),
         'owner_id' => (int)($_POST['owner_id'] ?? 0) ?: null,
         'status'   => $_POST['status']         ?? 'open',
+        'lok_pomieszczenie' => trim($_POST['lok_pomieszczenie'] ?? ''),
+        'lok_szafa'         => trim($_POST['lok_szafa'] ?? ''),
+        'lok_polka'         => trim($_POST['lok_polka'] ?? ''),
     ];
     if (!$row['symbol']) $errors[] = 'Symbol jest wymagany.';
     if (!$row['title'])  $errors[] = 'Tytuł jest wymagany.';
@@ -94,6 +97,15 @@ include dirname(dirname(__DIR__)) . '/includes/header.php';
     </select>
     <div class="form-text">Zamknięcie segregatora zablokuje zakładanie nowych koszulek.</div>
   </div>
+  <fieldset class="mb-3" aria-describedby="tk-lok-h">
+    <legend class="form-label fw-semibold fs-6">Miejsce przechowywania wersji papierowej</legend>
+    <div class="row g-2">
+      <div class="col-md-6"><label class="form-label small" for="tk-lok-p">Pomieszczenie</label><input type="text" id="tk-lok-p" name="lok_pomieszczenie" class="form-control" maxlength="100" value="<?= h($row['lok_pomieszczenie'] ?? '') ?>" placeholder="np. pok. 12, archiwum zakładowe"></div>
+      <div class="col-md-3"><label class="form-label small" for="tk-lok-s">Szafa</label><input type="text" id="tk-lok-s" name="lok_szafa" class="form-control" maxlength="50" value="<?= h($row['lok_szafa'] ?? '') ?>"></div>
+      <div class="col-md-3"><label class="form-label small" for="tk-lok-pl">Półka</label><input type="text" id="tk-lok-pl" name="lok_polka" class="form-control" maxlength="50" value="<?= h($row['lok_polka'] ?? '') ?>"></div>
+    </div>
+    <div class="form-text" id="tk-lok-h">Pokazywane w raporcie retencji RODO i przy brakowaniu, żeby wiadomo było, skąd zabrać dokumenty do zniszczenia.</div>
+  </fieldset>
 </div><div class="card-footer d-flex gap-2">
   <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg me-1"></i>Zapisz zmiany</button>
   <a href="<?= APP_URL ?>/ezd/teczki/view.php?id=<?= $id ?>" class="btn btn-outline-secondary">Anuluj</a>

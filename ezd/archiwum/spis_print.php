@@ -91,7 +91,7 @@ $sumTecz = array_sum(array_map(fn($p)=>(int)($p['liczba_teczek'] ?: 1), $pozycje
         <td class="c"><?= h(trim(($p['rok_od'] ?: '') . (($p['rok_do'] && $p['rok_do']!=$p['rok_od']) ? '–' . $p['rok_do'] : ''), '–')) ?: '—' ?></td>
         <td class="c"><?= h($p['kat_arch'] ?: '—') ?></td>
         <td class="c"><?= $p['rok_brakowania'] ? (int)$p['rok_brakowania'] : '—' ?></td>
-        <td><?= h($p['uwagi']) ?></td>
+        <td><?= h($p['uwagi']) ?><?php $_lok = function_exists('ezd_teczka_lok') ? ezd_teczka_lok($p) : ''; if ($_lok !== ''): ?><?= $p['uwagi'] ? '<br>' : '' ?><span style="font-size:.85em">Miejsce: <?= h($_lok) ?></span><?php endif; ?></td>
       </tr>
     <?php endforeach; ?>
       <tr class="sum">

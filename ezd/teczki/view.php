@@ -59,6 +59,7 @@ $_tk_fields = [
 if ($teczka['jrwa_title']) $_tk_fields[] = ['Wykaz akt', ['html' => '<span title="' . h($teczka['jrwa_title']) . '">' . h($teczka['jrwa_symbol']) . '</span>']];
 if ($teczka['kat_arch']) $_tk_fields[] = ['Kat. archiwalna', (string)$teczka['kat_arch']];
 if (!empty($teczka['arch_status'])) $_tk_fields[] = ['Archiwum', ['html' => ezd_arch_teczka_badge($teczka['arch_status']) . (!empty($teczka['rok_brakowania']) ? ' <span class="text-muted" style="font-size:.78rem">brak. ' . (int)$teczka['rok_brakowania'] . '</span>' : '')]];
+if (ezd_teczka_lok($teczka) !== '') $_tk_fields[] = ['Miejsce', ezd_teczka_lok($teczka)];
 $_tk_fields[] = ['Prowadzący', (string)($teczka['owner_name'] ?? '')];
 ?>
 <div class="dyn-cmdbar" role="toolbar" aria-label="Polecenia segregatora">

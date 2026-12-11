@@ -413,6 +413,9 @@ function ezd_is_manager(?int $user_id = null): bool {
         "ALTER TABLE ezd_teczki     ADD COLUMN arch_spis_id   INTEGER REFERENCES ezd_arch_spisy(id) ON DELETE SET NULL",
         "ALTER TABLE ezd_teczki     ADD COLUMN rok_brakowania INTEGER",
         "ALTER TABLE ezd_teczki     ADD COLUMN arch_at        DATETIME",
+        "ALTER TABLE ezd_teczki     ADD COLUMN lok_pomieszczenie TEXT NOT NULL DEFAULT ''",   // miejsce wersji papierowej segregatora (RODO: wiadomo, co i gdzie zniszczyć)
+        "ALTER TABLE ezd_teczki     ADD COLUMN lok_szafa      TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE ezd_teczki     ADD COLUMN lok_polka      TEXT NOT NULL DEFAULT ''",
         "ALTER TABLE ezd_rpw        ADD COLUMN przekazano_unit_id INTEGER",
         "ALTER TABLE ezd_sprawy     ADD COLUMN hidden_at         DATETIME",
         "ALTER TABLE ezd_sprawy     ADD COLUMN hidden_by         INTEGER REFERENCES users(id) ON DELETE SET NULL",
@@ -1038,6 +1041,15 @@ function ezd_teczka_create(array $d, int $user_id): int {
     return $id;
 }
 
+/** Miejsce wersji papierowej segregatora jednym tekstem („pok. 12 · szafa B · półka 3”) albo ''. */
+function ezd_teczka_lok(array $t): string {
+    $p = [];
+    if (trim((string)($t['lok_pomieszczenie'] ?? '')) !== '') $p[] = trim($t['lok_pomieszczenie']);
+    if (trim((string)($t['lok_szafa'] ?? '')) !== '') $p[] = 'szafa ' . trim($t['lok_szafa']);
+    if (trim((string)($t['lok_polka'] ?? '')) !== '') $p[] = 'półka ' . trim($t['lok_polka']);
+    return implode(' · ', $p);
+}
+
 function ezd_teczka_update(int $id, array $d, int $user_id): void {
     db()->prepare(
         "UPDATE ezd_teczki SET jrwa_id=:jrwa_id,symbol=:symbol,title=:title,
@@ -1051,6 +1063,10 @@ function ezd_teczka_update(int $id, array $d, int $user_id): void {
         ':status'   => $d['status'] ?? 'open',
         ':id'       => $id,
     ]);
+    if (array_key_exists('lok_szafa', $d)) {
+        db()->prepare("UPDATE ezd_teczki SET lok_pomieszczenie=?, lok_szafa=?, lok_polka=? WHERE id=?")
+            ->execute([mb_substr(trim((string)($d['lok_pomieszczenie'] ?? '')), 0, 100), mb_substr(trim((string)$d['lok_szafa']), 0, 50), mb_substr(trim((string)($d['lok_polka'] ?? '')), 0, 50), $id]);
+    }
     if (($d['status'] ?? '') === 'closed') {
         db()->prepare("UPDATE ezd_teczki SET closed_at=datetime('now') WHERE id=? AND closed_at IS NULL")->execute([$id]);
     }
