@@ -114,6 +114,10 @@ function rodoSeed(): void {
         }
     }
     rodoBackfillForma();
+    // Środki bezpieczeństwa: wpisy z pierwotnym tekstem (nieedytowane) dostają aktualny opis z listą szyfrowanych pól
+    foreach (rodoDefaultActivities() as $a) {
+        db_exec("UPDATE rodo_activities SET srodki = ?, updated_at = CURRENT_TIMESTAMP WHERE zbior = ? AND srodki = ?", [$a['srodki'], $a['zbior'], RODO_SRODKI_V1]);
+    }
     // Asystent AI: wpis z pierwszej wersji (przed anonimizacją) zastępujemy nowym, o ile nikt go nie edytował
     foreach (rodoDefaultActivities() as $a) if ($a['zbior'] === 'Asystent AI') {
         db_exec("UPDATE rodo_activities SET cel = ?, kategorie_danych = ?, odbiorcy = ?, moduly = ?, dpia = ?, szczegolne = 0
@@ -138,7 +142,7 @@ function rodoDefaultActivities(): array {
     $m = fn(string $zbior, string $cel, string $podst, string $osob, string $dane, int $sz, string $odb, string $ret, string $mod, string $dpia = 'nie_dotyczy') => [
         'zbior' => $zbior, 'cel' => $cel, 'podstawa' => $podst, 'kategorie_osob' => $osob, 'kategorie_danych' => $dane, 'szczegolne' => $sz,
         'odbiorcy' => $odb, 'retencja' => $ret, 'moduly' => $mod, 'dpia' => $dpia,
-        'srodki' => 'Kontrola dostępu wg ról, 2FA/WebAuthn, logi audytu, kopie zapasowe, szyfrowanie pól wrażliwych (field_crypto), transmisja HTTPS',
+        'srodki' => RODO_SRODKI_BAZA,
     ];
     $list = [
         $m('Konta użytkowników i uwierzytelnianie', 'Zapewnienie dostępu do systemu i jego bezpieczeństwa', '6.1.b, 6.1.f', 'Pracownicy, współpracownicy, wolontariusze, administratorzy', 'Imię, nazwisko, e-mail, telefon, hash hasła, TOTP/WebAuthn, adres IP, zdjęcie', 0, 'Microsoft 365, dostawcy SMS', 'Czas posiadania konta + 12 mies. (logi)', 'users, login_log, user_sessions, webauthn_credentials'),
@@ -183,9 +187,28 @@ function rodoDefaultActivities(): array {
     ];
     foreach ($list as &$a) {
         [$a['forma'], $a['lokalizacja']] = $forma[$a['zbior']] ?? ['elektroniczna', 'Baza danych SZO (hosting)'];
+        if (isset(RODO_SZYFROWANIE[$a['zbior']])) $a['srodki'] .= '; szyfrowanie w bazie (AES-256-GCM, field_crypto): ' . RODO_SZYFROWANIE[$a['zbior']];
     }
     return $list;
 }
+
+/** Środki wspólne dla wszystkich zbiorów; szyfrowane pola dopisuje RODO_SZYFROWANIE (zgodnie z modules/field_crypto/logic/fcColumns.php). */
+const RODO_SRODKI_BAZA = 'Kontrola dostępu wg ról, 2FA/WebAuthn, logi audytu, kopie zapasowe, transmisja HTTPS';
+
+/** Pierwotny tekst środków (do 2026-12) — wpisy z takim tekstem nikt nie edytował, więc rodoSeed() je aktualizuje. */
+const RODO_SRODKI_V1 = 'Kontrola dostępu wg ról, 2FA/WebAuthn, logi audytu, kopie zapasowe, szyfrowanie pól wrażliwych (field_crypto), transmisja HTTPS';
+
+const RODO_SZYFROWANIE = [
+    'Konta użytkowników i uwierzytelnianie' => 'dane do weryfikacji RPTS zapisane przy koncie (PESEL, data i miejsce urodzenia, nazwisko rodowe, imiona rodziców); hasła przechowywane jako skróty',
+    'Umowy cywilnoprawne i kadry' => 'PESEL (umowy zlecenia, o dzieło, o pracę, szkoleniowe, usług, inne; kartoteka osób), seria i numer dowodu, rachunki bankowe',
+    'Wolontariat — nabór, onboarding, RPTS' => 'PESEL, numer dokumentu tożsamości wolontariusza i przedstawiciela ustawowego, rachunek bankowy, dane do weryfikacji RPTS, PESEL w skierowaniach na badania, hasła do kont Canva',
+    'TI — uczestnicy szkoleń' => 'PESEL uczestnika, PESEL lub data urodzenia oraz uwagi medyczne ze zgłoszeń naboru',
+    'CRM' => 'PESEL',
+    'Darowizny' => 'PESEL darczyńcy, rachunek bankowy',
+    'Rejestry RODO' => 'dane wnioskodawców i treść wniosków, opisy naruszeń, PESEL w upoważnieniach i dzienniku usunięć',
+    'Pełnomocnictwa i upoważnienia' => 'PESEL pełnomocnika i osoby upoważnionej',
+    'Helpdesk IT i kontrola IT' => 'hasła wydane do usług IT',
+];
 
 /** Uzupełnia formę i lokalizację w wpisach z pierwszej wersji (tylko puste wartości domyślne — bez nadpisywania edycji). */
 function rodoBackfillForma(): void {
