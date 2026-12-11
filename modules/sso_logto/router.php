@@ -57,6 +57,7 @@ $r->group(['auth'], function (Router $r) {
     $r->get('/sso/start',  [SsoController::class, 'prompt'])->name('sso.prompt');   // prośba po zalogowaniu (lib/ssoPrompt.php)
     $r->post('/sso/konto', [SsoController::class, 'selfCreate'])->name('sso.selfCreate');
     $r->post('/sso/haslo', [SsoController::class, 'selfPassword'])->name('sso.selfPassword');
+    $r->post('/sso/moje',  [SsoController::class, 'selfManage'])->name('sso.selfManage');   // samoobsługa konta (logic/SsoSelfService.php)
 });
 
 // Logowanie do SZO przez Logto (OpenID Connect) — bez middleware 'auth': to jest właśnie logowanie (lib/LogtoOidc.php).

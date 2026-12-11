@@ -726,6 +726,50 @@ final class SsoController
         return $this->flashGlobal($back, 'success', $msg);
     }
 
+    /**
+     * Samoobsługa konta logowania jednokrotnego z Tożsamości (POST /sso/moje, pole „op”). Logika: SsoSelfService.
+     * Kody zapasowe trafiają do sesji i widok pokazuje je raz (klucz sso_self_codes).
+     */
+    public function selfManage(): ?string
+    {
+        require_once __DIR__ . '/SsoSelfService.php';
+        $back = APP_URL . '/tozsamosc/index.php#sso';
+        $id = SsoSelfService::myId();
+        if ($id === '') return $this->flashGlobal($back, 'danger', 'Nie masz konta logowania jednokrotnego.');
+        $op  = (string)($_POST['op'] ?? '');
+        $ref = (string)($_POST['ref'] ?? '');
+        $me  = current_user();
+        try {
+            $msg = match ($op) {
+                'name'          => (SsoSelfService::setName($id, (string)($_POST['name'] ?? '')) ?? 'Zapisaliśmy imię i nazwisko.'),
+                'totp_start'    => (SsoSelfService::totpStart() ?? ''),
+                'totp_cancel'   => (SsoSelfService::totpCancel() ?? ''),
+                'totp_confirm'  => (SsoSelfService::totpConfirm($id, (string)($_POST['code'] ?? '')) ?? 'Dodaliśmy aplikację uwierzytelniającą. Przy logowaniu poda Ci kod.'),
+                'backup'        => (function () use ($id) {
+                                       SsoSelfService::verifyPassword($id, (string)($_POST['password'] ?? ''));
+                                       $_SESSION['sso_self_codes'] = SsoSelfService::backupCodes($id);
+                                       return 'Masz nowe kody zapasowe. Zapisz je teraz, bo więcej ich nie pokażemy.';
+                                   })(),
+                'mfa_delete'    => (function () use ($id, $ref) {
+                                       SsoSelfService::verifyPassword($id, (string)($_POST['password'] ?? ''));
+                                       SsoSelfService::mfaDelete($id, $ref);
+                                       return 'Usunęliśmy metodę weryfikacji.';
+                                   })(),
+                'session_delete' => (SsoSelfService::sessionDelete($id, $ref) ?? 'Wylogowaliśmy to urządzenie.'),
+                'grant_delete'   => (SsoSelfService::grantDelete($id, $ref) ?? 'Aplikacja nie ma już dostępu. Przy następnym wejściu zapyta o zgodę.'),
+                'trusted_delete' => (SsoSelfService::trustedDelete($id, $ref) ?? 'Urządzenie nie jest już zaufane. Następnym razem zapytamy o drugi składnik.'),
+                default          => throw new \RuntimeException('Nieznana czynność.'),
+            };
+        } catch (\Throwable $e) {
+            return $this->flashGlobal($back, 'danger', $e->getMessage());
+        }
+        if ($op !== 'totp_start' && $op !== 'totp_cancel' && function_exists('log_user_action')) {
+            try { log_user_action((int)$me['id'], (int)$me['id'], 'sso_self_' . $op, 'Samoobsługa logowania jednokrotnego: ' . $op); } catch (\Throwable $e) {}
+        }
+        if ($msg === '') return Router::redirect($back);
+        return $this->flashGlobal($back, 'success', $msg);
+    }
+
     /** Hasło z formularza: dwa razy to samo, min. 8 znaków. null = błąd (komunikat już ustawiony). */
     private function newPasswordFromPost(string $back): ?string
     {
