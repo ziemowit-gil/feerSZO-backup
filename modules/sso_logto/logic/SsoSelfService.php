@@ -175,6 +175,125 @@ final class SsoSelfService
         $_SESSION['sso_self_pwd_fails'] = [];
     }
 
+    // ── Klucz dostępu (WebAuthn) przez Account API ──────────────────────────────────────────
+    //
+    // Management API nie rejestruje kluczy, więc SZO działa w imieniu osoby: token przez podszycie (POST /api/subject-tokens)
+    // i wymianę tokenu w aplikacji SZO (grant token-exchange, w Logto „allowTokenExchange”), potem /api/verifications/password
+    // (rekord weryfikacji = nagłówek logto-verification-id), /api/verifications/web-authn/registration (opcje dla przeglądarki),
+    // .../registration/verify i POST /api/my-account/mfa-verifications {type: WebAuthn}. Przeglądarka tworzy klucz na stronie SZO
+    // dla rpId Logto, więc Account Center musi mieć adres SZO w webauthnRelatedOrigins (Logto podaje go w /.well-known/webauthn).
+    // Konfigurację Logto sprawdza i ustawia passkeySetup() (przycisk administratora i CLI).
+
+    private const PK_TTL = 600;
+
+    /** Opcje rejestracji klucza dla navigator.credentials.create() (po sprawdzeniu hasła). */
+    public static function passkeyStart(string $id, string $password): array
+    {
+        self::verifyPassword($id, $password);   // limit błędnych prób jak przy innych zmianach
+        $token = self::userToken($id);
+        $v1 = (string)(self::account('POST', '/api/verifications/password', $token, ['password' => $password])['verificationRecordId'] ?? '');
+        if ($v1 === '') throw new \RuntimeException('Logowanie jednokrotne nie potwierdziło hasła. Spróbuj ponownie.');
+        $reg = self::account('POST', '/api/verifications/web-authn/registration', $token, [], $v1);
+        $v2 = (string)($reg['verificationRecordId'] ?? '');
+        if ($v2 === '' || empty($reg['registrationOptions'])) throw new \RuntimeException('Logowanie jednokrotne nie przygotowało rejestracji klucza.');
+        $_SESSION['sso_self_pk'] = ['id' => $id, 'token' => $token, 'v1' => $v1, 'v2' => $v2, 'ts' => time()];
+        return (array)$reg['registrationOptions'];
+    }
+
+    /** Zapis klucza: odpowiedź przeglądarki (PublicKeyCredential w JSON, pola base64url) i nazwa urządzenia. */
+    public static function passkeyFinish(string $id, array $payload, string $name): void
+    {
+        $pk = $_SESSION['sso_self_pk'] ?? null;
+        unset($_SESSION['sso_self_pk']);
+        if (!is_array($pk) || $pk['id'] !== $id || $pk['ts'] < time() - self::PK_TTL) throw new \RuntimeException('Minęło za dużo czasu. Zacznij dodawanie klucza od nowa.');
+        $payload['type'] = 'WebAuthn';
+        $payload['clientExtensionResults'] = (object)($payload['clientExtensionResults'] ?? []);   // JSON: {} zamiast []
+        $v2 = (string)(self::account('POST', '/api/verifications/web-authn/registration/verify', $pk['token'],
+            ['verificationRecordId' => $pk['v2'], 'payload' => $payload], $pk['v1'])['verificationRecordId'] ?? $pk['v2']);
+        $name = trim(mb_substr(preg_replace('/\s+/u', ' ', $name), 0, 64));
+        self::account('POST', '/api/my-account/mfa-verifications', $pk['token'],
+            ['type' => 'WebAuthn', 'newIdentifierVerificationRecordId' => $v2] + ($name !== '' ? ['name' => $name] : []), $pk['v1']);
+    }
+
+    public static function passkeyCancel(): void
+    {
+        unset($_SESSION['sso_self_pk']);
+    }
+
+    /**
+     * Stan konfiguracji Logto potrzebnej do kluczy z SZO; z $apply = true dopisuje brakujące (nic nie usuwa).
+     * @param list<string> $origins adresy stron SZO z Tożsamością (https://host)
+     * @return array{ok:bool, missing:list<string>, changed:list<string>}
+     */
+    public static function passkeySetup(array $origins, bool $apply = false): array
+    {
+        $api = SsoConfig::logto();
+        $missing = []; $changed = [];
+        $ac = $api->request('GET', '/api/account-center');
+        $fields = (array)($ac['fields'] ?? []);
+        $rel = array_values(array_map('strval', (array)($ac['webauthnRelatedOrigins'] ?? [])));
+        $acPatch = [];
+        if (empty($ac['enabled'])) { $missing[] = 'Account API wyłączone'; $acPatch['enabled'] = true; }
+        if (($fields['mfa'] ?? 'Off') !== 'Edit') { $missing[] = 'Account API: MFA bez edycji'; $fields['mfa'] = 'Edit'; $acPatch['fields'] = $fields; }
+        $add = array_values(array_diff($origins, $rel));
+        if ($add) { $missing[] = 'adresy SZO dla kluczy: ' . implode(', ', $add); $acPatch['webauthnRelatedOrigins'] = array_values(array_merge($rel, $add)); }
+        $appId = SsoConfig::get('sso_szo_app_id');
+        $app = $api->request('GET', '/api/applications/' . rawurlencode($appId));
+        $ccm = (array)($app['customClientMetadata'] ?? []);
+        $needTx = empty($ccm['allowTokenExchange']);
+        if ($needTx) $missing[] = 'aplikacja SZO bez wymiany tokenu';
+        if ($apply) {
+            if ($acPatch) { $api->request('PATCH', '/api/account-center', $acPatch); $changed[] = 'Account Center'; }
+            if ($needTx) { $ccm['allowTokenExchange'] = true; $api->request('PATCH', '/api/applications/' . rawurlencode($appId), ['customClientMetadata' => $ccm]); $changed[] = 'wymiana tokenu w aplikacji SZO'; }
+        }
+        return ['ok' => !$missing, 'missing' => $missing, 'changed' => $changed];
+    }
+
+    /** Token dostępu osoby do Account API: podszycie (subject token) + wymiana tokenu w aplikacji SZO. */
+    private static function userToken(string $id): string
+    {
+        $sub = (string)(SsoConfig::logto()->request('POST', '/api/subject-tokens', ['userId' => $id])['subjectToken'] ?? '');
+        if ($sub === '') throw new \RuntimeException('Logowanie jednokrotne nie wydało tokenu.');
+        $ch = curl_init(SsoConfig::logtoUrl() . '/oidc/token');
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_CONNECTTIMEOUT => 10, CURLOPT_TIMEOUT => 30,
+            CURLOPT_USERPWD => SsoConfig::get('sso_szo_app_id') . ':' . SsoConfig::szoAppSecret(),
+            CURLOPT_HTTPHEADER => ['Content-Type: application/x-www-form-urlencoded', 'Accept: application/json'],
+            CURLOPT_POSTFIELDS => http_build_query(['grant_type' => 'urn:ietf:params:oauth:grant-type:token-exchange', 'subject_token' => $sub,
+                'subject_token_type' => 'urn:ietf:params:oauth:token-type:access_token', 'scope' => 'openid profile']),
+        ]);
+        $j = json_decode((string)curl_exec($ch), true);
+        $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        unset($ch);
+        if (empty($j['access_token'])) {
+            error_log('[sso] wymiana tokenu: HTTP ' . $code . ' ' . json_encode($j));
+            throw new \RuntimeException('Dodawanie klucza nie jest jeszcze włączone w logowaniu jednokrotnym. Napisz do Helpdesku IT.');
+        }
+        return (string)$j['access_token'];
+    }
+
+    /** Żądanie do Account API Logto w imieniu osoby. */
+    private static function account(string $method, string $path, string $token, array $json = [], string $verification = ''): array
+    {
+        $h = ['Authorization: Bearer ' . $token, 'Accept: application/json', 'Content-Type: application/json'];
+        if ($verification !== '') $h[] = 'logto-verification-id: ' . $verification;
+        $ch = curl_init(SsoConfig::logtoUrl() . $path);
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_CUSTOMREQUEST => $method, CURLOPT_CONNECTTIMEOUT => 10, CURLOPT_TIMEOUT => 30,
+            CURLOPT_HTTPHEADER => $h, CURLOPT_POSTFIELDS => json_encode((object)$json, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)]);
+        $raw = (string)curl_exec($ch);
+        $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        unset($ch);
+        $j = json_decode($raw, true);
+        if ($code >= 200 && $code < 300) return is_array($j) ? $j : [];
+        error_log('[sso] Account API ' . $path . ': HTTP ' . $code . ' ' . mb_substr($raw, 0, 300));
+        $c = is_array($j) ? (string)($j['code'] ?? '') : '';
+        throw new \RuntimeException(match (true) {
+            $c === 'session.invalid_credentials' || $code === 422 && str_contains($path, 'password') => 'Hasło się nie zgadza.',
+            str_contains($c, 'webauthn') || str_contains($path, 'web-authn') => 'Logowanie jednokrotne nie przyjęło klucza (' . ($c !== '' ? $c : 'HTTP ' . $code) . '). Spróbuj ponownie albo użyj innego klucza.',
+            default => 'Logowanie jednokrotne odrzuciło zmianę (' . ($c !== '' ? $c : 'HTTP ' . $code) . ').',
+        });
+    }
+
     // ── Pomocnicze ─────────────────────────────────────────────────────────────────────────
 
     private static function mfaList(string $id): array

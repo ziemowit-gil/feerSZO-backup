@@ -199,7 +199,72 @@ $ssoErr = function (string $k) use (&$ssoData): void {
         </form>
       </details>
     </div>
-    <p class="ma-card-note">Klucz dostępu (odcisk palca, Face ID, klucz USB) dodasz na <a href="<?= h(rtrim(SsoConfig::logtoUrl(), '/') . '/account/security') ?>" target="_blank" rel="noopener">stronie logowania<span class="visually-hidden"> (nowa karta)</span></a>, bo wymaga potwierdzenia w przeglądarce.</p>
+    <?php $ssoAcUrl = rtrim(SsoConfig::logtoUrl(), '/') . '/account/security'; ?>
+    <div class="mt-3" x-data="ssoPasskey(<?= h(json_encode(['url' => $ssoPost, 'csrf' => csrf_token()])) ?>)">
+      <h3 class="h6">Klucz dostępu</h3>
+      <p class="small mb-2">Logujesz się odciskiem palca, Face ID, kodem PIN komputera albo kluczem USB. Taki klucz działa też jako drugi składnik.</p>
+      <template x-if="!supported">
+        <p class="small mb-0" role="status">Ta przeglądarka nie obsługuje kluczy dostępu. Otwórz tę stronę w Chrome, Edge albo Safari.</p>
+      </template>
+      <form x-show="supported" x-cloak @submit.prevent="add" class="d-flex flex-wrap gap-2 align-items-end" style="max-width:36rem">
+        <div style="flex:1 1 12rem"><label for="ssoPkName" class="form-label small">Nazwa klucza</label>
+          <input type="text" id="ssoPkName" class="form-control" maxlength="64" x-model="name" placeholder="np. Laptop służbowy" autocomplete="off"></div>
+        <div style="flex:1 1 12rem"><label for="ssoPkP" class="form-label small">Hasło logowania jednokrotnego</label>
+          <input type="password" id="ssoPkP" class="form-control" required x-model="pwd" autocomplete="current-password" :aria-invalid="err ? 'true' : null" aria-describedby="ssoPkMsg"></div>
+        <button type="submit" class="tz-btn" :disabled="busy"><i class="bi bi-fingerprint" aria-hidden="true"></i><span x-text="busy ? 'Czekam na klucz…' : 'Dodaj klucz dostępu'"></span></button>
+      </form>
+      <p id="ssoPkMsg" class="small mt-2 mb-0" :class="err && 'text-danger'" aria-live="polite" x-text="msg"></p>
+      <p class="small mb-0" x-show="fallback" x-cloak>Możesz też dodać klucz na <a href="<?= h($ssoAcUrl) ?>" target="_blank" rel="noopener">stronie logowania jednokrotnego<span class="visually-hidden"> (nowa karta)</span></a>.</p>
+    </div>
+    <script>
+    document.addEventListener('alpine:init', function () {
+      Alpine.data('ssoPasskey', function (cfg) {
+        var b64 = function (s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }).buffer; };
+        var enc = function (buf) { var s = '', a = new Uint8Array(buf); for (var i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+        var post = function (data) {
+          var fd = new FormData(); fd.append('_csrf', cfg.csrf);
+          Object.keys(data).forEach(function (k) { fd.append(k, data[k]); });
+          return fetch(cfg.url, { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); });
+        };
+        return {
+          supported: !!(window.PublicKeyCredential && navigator.credentials && navigator.credentials.create),
+          name: '', pwd: '', busy: false, msg: '', err: false, fallback: false,
+          fail: function (m) { this.busy = false; this.err = true; this.msg = m; this.fallback = true; },
+          add: function () {
+            var self = this;
+            self.busy = true; self.err = false; self.fallback = false; self.msg = 'Sprawdzam hasło…';
+            post({ op: 'pk_start', password: self.pwd }).then(function (j) {
+              if (!j.ok) throw { user: j.error };
+              var o = j.options;
+              o.challenge = b64(o.challenge);
+              o.user.id = b64(o.user.id);
+              (o.excludeCredentials || []).forEach(function (c) { c.id = b64(c.id); });
+              self.pwd = ''; self.msg = 'Potwierdź klucz w okienku przeglądarki.';
+              return navigator.credentials.create({ publicKey: o });
+            }).then(function (c) {
+              var r = c.response;
+              var cred = { id: c.id, rawId: enc(c.rawId), type: c.type, authenticatorAttachment: c.authenticatorAttachment || undefined,
+                clientExtensionResults: c.getClientExtensionResults ? c.getClientExtensionResults() : {},
+                response: { clientDataJSON: enc(r.clientDataJSON), attestationObject: enc(r.attestationObject),
+                            transports: r.getTransports ? r.getTransports() : [] } };
+              self.msg = 'Zapisuję klucz…';
+              return post({ op: 'pk_finish', name: self.name, credential: JSON.stringify(cred) });
+            }).then(function (j) {
+              if (!j.ok) throw { user: j.error };
+              location.hash = 'sso'; location.reload();
+            }).catch(function (e) {
+              post({ op: 'pk_cancel' }).catch(function () {});
+              if (e && e.user) return self.fail(e.user);
+              if (e && e.name === 'NotAllowedError') return self.fail('Anulowano albo minął czas na potwierdzenie klucza. Spróbuj ponownie.');
+              if (e && e.name === 'InvalidStateError') return self.fail('Ten klucz jest już dodany do Twojego konta.');
+              if (e && e.name === 'SecurityError') return self.fail('Przeglądarka nie pozwoliła dodać klucza z tej strony.');
+              self.fail('Nie udało się dodać klucza. Spróbuj ponownie.');
+            });
+          }
+        };
+      });
+    });
+    </script>
   </div>
 
   <!-- ── Zalogowane urządzenia ── -->

@@ -739,6 +739,7 @@ final class SsoController
         $op  = (string)($_POST['op'] ?? '');
         $ref = (string)($_POST['ref'] ?? '');
         $me  = current_user();
+        if (str_starts_with($op, 'pk_')) return $this->selfPasskey($id, $op, (int)$me['id']);
         try {
             $msg = match ($op) {
                 'name'          => (SsoSelfService::setName($id, (string)($_POST['name'] ?? '')) ?? 'Zapisaliśmy imię i nazwisko.'),
@@ -768,6 +769,32 @@ final class SsoController
         }
         if ($msg === '') return Router::redirect($back);
         return $this->flashGlobal($back, 'success', $msg);
+    }
+
+    /** Klucz dostępu: odpowiedzi JSON dla skryptu w userSection.php (pk_start → opcje, pk_finish → zapis, pk_cancel). */
+    private function selfPasskey(string $id, string $op, int $uid): ?string
+    {
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+        try {
+            if ($op === 'pk_start') {
+                $out = ['ok' => true, 'options' => SsoSelfService::passkeyStart($id, (string)($_POST['password'] ?? ''))];
+            } elseif ($op === 'pk_finish') {
+                $cred = json_decode((string)($_POST['credential'] ?? ''), true);
+                if (!is_array($cred) || empty($cred['id']) || empty($cred['response'])) throw new \RuntimeException('Przeglądarka nie zwróciła klucza.');
+                SsoSelfService::passkeyFinish($id, $cred, (string)($_POST['name'] ?? ''));
+                if (function_exists('log_user_action')) { try { log_user_action($uid, $uid, 'sso_self_passkey', 'Samoobsługa logowania jednokrotnego: nowy klucz dostępu'); } catch (\Throwable $e) {} }
+                flash_set('success', 'Dodaliśmy klucz dostępu. Przy logowaniu możesz go użyć zamiast kodu.');
+                $out = ['ok' => true];
+            } else {
+                SsoSelfService::passkeyCancel();
+                $out = ['ok' => true];
+            }
+        } catch (\Throwable $e) {
+            $out = ['ok' => false, 'error' => $e->getMessage()];
+        }
+        echo json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        return null;
     }
 
     /** Hasło z formularza: dwa razy to samo, min. 8 znaków. null = błąd (komunikat już ustawiony). */
