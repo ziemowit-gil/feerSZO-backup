@@ -200,12 +200,64 @@ final class RodoRegisterController
         'naruszenia' => 'Rejestr naruszeń ochrony danych osobowych (art. 33 ust. 5 RODO)',
         'wnioski'   => 'Rejestr wniosków osób, których dane dotyczą (art. 15–21 RODO)',
         'retencja'  => 'Reguły i raport retencji danych osobowych',
+        'lokalizacje' => 'Rejestr lokalizacji danych osobowych (miejsca przechowywania zbiorów)',
         'dostep'    => 'Kto może przetwarzać dane — role i osoby upoważnione do zbiorów (art. 29 RODO)',
     ];
 
     public function reports(): string {
         rodoMigrate();
-        return Router::view(self::VIEW . 'reports.php', ['reports' => self::REPORTS]);
+        require_once __DIR__ . '/rodoColumns.php';
+        $wzory = db_all("SELECT * FROM rodo_report_templates ORDER BY nazwa");
+        return Router::view(self::VIEW . 'reports.php', ['reports' => self::REPORTS, 'wzory' => $wzory]);
+    }
+
+    /** Kreator wzoru raportu: rodzaj, kolumny, filtry, nazwa. ?id= edycja zapisanego wzoru, ?typ= rodzaj na start. */
+    public function templateForm(): string {
+        rodoMigrate();
+        require_once __DIR__ . '/rodoColumns.php';
+        $w = rodoTemplate((int)($_GET['id'] ?? 0));
+        $typ = $w['typ'] ?? (isset(RODO_REPORT_COLS[(string)($_GET['typ'] ?? '')]) ? (string)$_GET['typ'] : 'czynnosci');
+        $kol = rodoSelectedCols($typ, $w ? (string)$w['kol'] : []);
+        $f = $w ? (json_decode((string)$w['filtry'], true) ?: []) : [];
+        $types = array_intersect_key(self::REPORTS, RODO_REPORT_COLS);
+        $ids = rodoIds($f['ids'] ?? []);
+        return Router::view(self::VIEW . 'templateForm.php', compact('w', 'typ', 'kol', 'f', 'types', 'ids'));
+    }
+
+    public function templateSave(): ?string {
+        rodoMigrate();
+        require_once __DIR__ . '/rodoColumns.php';
+        $id = (int)($_POST['id'] ?? 0);
+        $typ = (string)($_POST['typ'] ?? '');
+        $nazwa = trim((string)($_POST['nazwa'] ?? ''));
+        if (!isset(RODO_REPORT_COLS[$typ]) || $nazwa === '') { flash_set('warning', 'Podaj nazwę wzoru i wybierz rodzaj raportu.'); return Router::redirect(route('rodo.template.form', $id ? ['id' => $id] : ['typ' => $typ])); }
+        $kol = rodoSelectedCols($typ, (array)($_POST['kol'][$typ] ?? []));
+        $f = [];
+        foreach (rodoReportFilters($typ) as $pole => [, $opts]) {
+            $v = (string)($_POST['f'][$typ][$pole] ?? '');
+            if ($v !== '' && isset($opts[$v])) $f[$pole] = $v;
+        }
+        if (isset(RODO_REPORT_ROWS[$typ]) && (string)($_POST['wybor'][$typ] ?? '') === 'wybrane') {
+            $ids = array_values(array_intersect(rodoIds((array)($_POST['ids'][$typ] ?? [])), array_keys(rodoRowChoices($typ))));
+            if ($ids) $f['ids'] = $ids;
+        }
+        $row = ['nazwa' => mb_substr($nazwa, 0, 200), 'typ' => $typ, 'kol' => implode(',', $kol), 'filtry' => json_encode($f, JSON_UNESCAPED_UNICODE), 'opis' => mb_substr(trim((string)($_POST['opis'] ?? '')), 0, 1000)];
+        if ($id && rodoTemplate($id)) {
+            db_exec("UPDATE rodo_report_templates SET nazwa = ?, typ = ?, kol = ?, filtry = ?, opis = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?", [...array_values($row), $id]);
+        } else {
+            $id = (int)db_insert('rodo_report_templates', $row + ['created_by' => $this->uid()]);
+        }
+        audit_log('rodo.template.save', ['id' => $id, 'typ' => $typ]);
+        flash_set('success', 'Zapisano wzór raportu „' . $row['nazwa'] . '”.');
+        return Router::redirect(route('rodo.reports'));
+    }
+
+    public function templateDelete(int $id): ?string {
+        rodoMigrate();
+        db_exec("DELETE FROM rodo_report_templates WHERE id = ?", [$id]);
+        audit_log('rodo.template.delete', ['id' => $id]);
+        flash_set('success', 'Usunięto wzór raportu.');
+        return Router::redirect(route('rodo.reports'));
     }
 
     /** Dane raportu (wspólne dla wydruku HTML i PDF) albo null, gdy nie ma takiego raportu. */
@@ -218,8 +270,17 @@ final class RodoRegisterController
             'naruszenia' => $data['rows'] = array_map('rodoBreachDecode', db_all("SELECT * FROM rodo_breaches ORDER BY wykryto_at")),
             'wnioski'   => $data['rows'] = array_map('rodoReqDecode', db_all("SELECT * FROM rodo_requests ORDER BY id")),
             'retencja'  => $data['rows'] = rodoRetentionReport(),
+            'lokalizacje' => $data['rows'] = rodoLocations(),
             'dostep'    => $data['access'] = rodoAccessData(),
         };
+        require_once __DIR__ . '/rodoColumns.php';
+        $ctx = rodoReportCtx($typ);
+        if (isset($data['rows'])) $data['rows'] = rodoApplyFilters($typ, $data['rows'], $ctx['f']);
+        if ($ctx['ids'] && isset($data['rows'])) $data['rows'] = array_values(array_filter($data['rows'], fn($r) => in_array((int)($r['id'] ?? 0), $ctx['ids'], true)));
+        if ($ctx['wzor']) $data['tytul'] = $ctx['wzor']['nazwa'] . ' — ' . $data['tytul'];
+        $data['kol'] = $ctx['kol'];
+        $data['params'] = $ctx['params'];
+        $data['filtry_opis'] = trim(rodoFiltersText($typ, $ctx['f']) . ($ctx['ids'] ? '; wybrane pozycje: ' . count($data['rows'] ?? []) : ''), '; ');
         return $data;
     }
 
@@ -235,11 +296,15 @@ final class RodoRegisterController
     /** Ekran z pytaniem o przeznaczenie dokumentu przed wydrukiem / pobraniem. */
     private function askPurpose(string $typ, string $tytul, string $format, string $routeName): string {
         require_once __DIR__ . '/rodoColumns.php';
-        $urls = ['ezd' => route($routeName, ['typ' => $typ, 'cel' => 'ezd']), 'wew' => route($routeName, ['typ' => $typ, 'cel' => 'wew'])];
-        $action = route($routeName, ['typ' => $typ]);   // formularz GET: parametry z adresu (np. _route) idą jako pola ukryte
+        $ctx  = rodoReportCtx($typ);
+        $keep = array_diff_key($ctx['params'], ['kol' => 1, 'ids' => 1]);   // filtry i wzór przechodzą dalej, kolumny wybiera się w formularzu
+        $urls = ['ezd' => route($routeName, ['typ' => $typ, 'cel' => 'ezd'] + $ctx['params']), 'wew' => route($routeName, ['typ' => $typ, 'cel' => 'wew'] + $ctx['params'])];
+        $action = route($routeName, ['typ' => $typ] + $keep);   // formularz GET: parametry z adresu (np. _route) idą jako pola ukryte
         $cols = RODO_REPORT_COLS[$typ] ?? [];
-        $sel  = rodoSelectedCols($typ);
-        return Router::view(self::VIEW . 'purpose.php', compact('tytul', 'format', 'urls', 'action', 'cols', 'sel'));
+        $sel  = $ctx['kol'];
+        $rowsChoice = rodoRowChoices($typ);
+        $rowsSel = $ctx['ids'] ?: array_keys($rowsChoice);
+        return Router::view(self::VIEW . 'purpose.php', compact('tytul', 'format', 'urls', 'action', 'cols', 'sel', 'rowsChoice', 'rowsSel'));
     }
 
     /** Wydruk raportu: samodzielna strona A4 (bez menu), przycisk Drukuj / Zapisz jako PDF z przeglądarki. */
@@ -250,7 +315,7 @@ final class RodoRegisterController
         $cel = $this->purpose();
         if ($cel === null) return $this->askPurpose($typ, (string)$data['tytul'], 'Wydruk', 'rodo.report');
         require_once __DIR__ . '/rodoColumns.php';
-        $kol = rodoSelectedCols($typ);
+        $kol = $data['kol'];
         audit_log('rodo.report.print', ['typ' => $typ, 'cel' => $cel, 'kol' => $kol]);
         $html = Router::view(self::VIEW . 'print.php', $data + ['cel' => $cel, 'kol' => $kol]);
         // Stopka z kodami Code128 + QR (rejestr dokumentów) tylko w dokumencie do EZD: na ekranie na końcu strony, w druku na dole każdej kartki
@@ -289,7 +354,7 @@ final class RodoRegisterController
         $cel = $this->purpose();
         if ($cel === null) return $this->askPurpose($typ, (string)$data['tytul'], 'PDF', 'rodo.report.pdf');
         require_once __DIR__ . '/rodoColumns.php';
-        $kol = rodoSelectedCols($typ);
+        $kol = $data['kol'];
         $html = Router::view(self::VIEW . 'print.php', $data + ['pdf' => true, 'cel' => $cel, 'kol' => $kol]);
         require_once dirname(__DIR__, 3) . '/vendor/autoload.php';
         $tmp = rtrim(defined('UPLOAD_DIR') ? UPLOAD_DIR : sys_get_temp_dir(), '/') . '/mpdf_tmp';
@@ -323,7 +388,6 @@ final class RodoRegisterController
             $data['codes'] = DocRegistry::printCodes('rodo_raport', $typ . '#' . date('Y-m-d'), (string)$data['tytul'], 'modules/rodo_register/router.php');
         }
         require_once __DIR__ . '/rodoColumns.php';
-        $data['kol'] = rodoSelectedCols($typ);
         $file = rodoReportDocx($data);
         audit_log('rodo.report.docx', ['typ' => $typ, 'cel' => $cel, 'kol' => $data['kol']]);
         header('Content-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document');

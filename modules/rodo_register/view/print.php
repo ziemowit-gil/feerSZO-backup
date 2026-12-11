@@ -33,9 +33,10 @@ $th = fn(array $c) => '<tr>' . implode('', array_map(fn($x) => '<th scope="col">
   @media print { .bar { display: none; } body { padding: 0; } }
 </style>
 <?php endif; ?></head><body>
-<?php if (!$pdf): ?><div class="bar"><button type="button" onclick="window.print()">Drukuj</button> <a href="<?= h(route('rodo.report.pdf', ['typ' => $typ, 'cel' => $cel] + rodoColsParam($typ, $kol))) ?>" style="margin-left:8px;font-size:11pt">Pobierz PDF</a><?php if ($kol): ?> <a href="<?= h(route('rodo.report', ['typ' => $typ])) ?>" style="margin-left:8px;font-size:11pt">Zmień kolumny</a><?php endif; ?></div><?php endif; ?>
+<?php if (!$pdf): ?><div class="bar"><button type="button" onclick="window.print()">Drukuj</button> <a href="<?= h(route('rodo.report.pdf', ['typ' => $typ, 'cel' => $cel] + ($params ?? rodoColsParam($typ, $kol)))) ?>" style="margin-left:8px;font-size:11pt">Pobierz PDF</a><?php if ($kol): ?> <a href="<?= h(route('rodo.report', ['typ' => $typ] + array_diff_key($params ?? [], ['kol' => 1]))) ?>" style="margin-left:8px;font-size:11pt">Zmień kolumny</a><?php endif; ?></div><?php endif; ?>
 <h1><?= h($tytul) ?></h1>
 <div class="meta"><?= h($org) ?> · stan na <?= h($kiedy) ?><?= $kto !== '' ? ' · wygenerował(a): ' . h($kto) : '' ?><?= $cel === 'wew' ? ' · do użytku wewnętrznego' : '' ?></div>
+<?php if (($filtry_opis ?? '') !== ''): ?><div class="meta">Zakres: <?= h($filtry_opis) ?></div><?php endif; ?>
 
 <?php if ($typ === 'dostep'): ?>
 <h2>1. Role w systemie i moduły, do których dają dostęp</h2>
@@ -62,11 +63,11 @@ $th = fn(array $c) => '<tr>' . implode('', array_map(fn($x) => '<th scope="col">
 
 <?php else:
     $defs = RODO_REPORT_COLS[$typ];
-    $lp   = in_array($typ, ['czynnosci', 'zbiory', 'podmioty'], true);
+    $lp   = in_array($typ, ['czynnosci', 'zbiory', 'podmioty', 'lokalizacje'], true);
     $span = count($kol) + ($lp ? 1 : 0);
     $cell = function (string $k, array $r) use ($typ): string {
         $v = nl2br(h(rodoColText($typ, $k, $r)));
-        return in_array($k, ['zbior', 'nazwa'], true) ? '<strong>' . $v . '</strong>' : $v;
+        return (in_array($k, ['zbior', 'nazwa'], true) || ($k === 'lokalizacja' && $typ === 'lokalizacje')) ? '<strong>' . $v . '</strong>' : $v;
     };
     $cur = null; ?>
 <table><thead><?= $th(array_merge($lp ? ['Lp.'] : [], array_map(fn($k) => $defs[$k][0], $kol))) ?></thead><tbody>

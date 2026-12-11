@@ -31,6 +31,11 @@ const RODO_REPORT_COLS = [
         'id' => ['Nr', true], 'typ' => ['Rodzaj wniosku', true], 'kanal' => ['Kanał', true], 'data_wplywu' => ['Data wpłynięcia', true], 'termin' => ['Termin odpowiedzi', true],
         'termin_przedluzony' => ['Termin przedłużony', true], 'tozsamosc' => ['Tożsamość zweryfikowana', true], 'zamkniete_at' => ['Data zamknięcia', true], 'status' => ['Status', true],
     ],
+    'lokalizacje' => [
+        'lokalizacja' => ['Lokalizacja (miejsce przechowywania)', true], 'forma' => ['Forma zbioru', true], 'zbiory' => ['Zbiory w tej lokalizacji', true],
+        'liczba' => ['Liczba zbiorów', true], 'szczegolne' => ['Dane szczególne', true], 'wlasciciel' => ['Właściciel merytoryczny', true],
+        'kategorie_danych' => ['Kategorie danych (wg zbiorów)', false],
+    ],
     'retencja' => [
         'zbior' => ['Zbiór', true], 'kolumna' => ['Tabela.kolumna daty', true], 'miesiecy' => ['Okres (mies.)', true], 'razem' => ['Wierszy', true],
         'kandydatow' => ['Po terminie', true], 'uwagi' => ['Uwagi', true],
@@ -90,6 +95,12 @@ function rodoColText(string $typ, string $k, array $r): string {
             'status'             => RODO_REQUEST_STATUS[$r['status'] ?? ''][0] ?? $s($r['status'] ?? ''),
             default              => $s($r[$k] ?? ''),
         },
+        'lokalizacje' => match ($k) {
+            'szczegolne' => $tak($r['szczegolne'] ?? 0),
+            'liczba'     => (string)(int)($r['liczba'] ?? 0),
+            'wlasciciel' => $s($r['wlasciciel'] ?? '') ?: '—',
+            default      => $s($r[$k] ?? ''),
+        },
         'retencja' => match ($k) {
             'kolumna'    => $s($r['tabela'] ?? '') . '.' . $s($r['kolumna_daty'] ?? ''),
             'razem'      => ($r['blad'] ?? '') ? $s($r['blad']) : (string)(int)($r['razem'] ?? 0),
@@ -98,4 +109,96 @@ function rodoColText(string $typ, string $k, array $r): string {
         },
         default => $s($r[$k] ?? ''),
     };
+}
+
+/** Filtry raportów (kreator wzorów): typ => [pole => [etykieta, [wartość => opis]]]. W adresie jako f_<pole>=wartość. */
+function rodoReportFilters(string $typ): array {
+    $tn = ['1' => 'tak', '0' => 'nie'];
+    $st = fn(array $c) => array_map(fn($v) => is_array($v) ? $v[0] : $v, $c);
+    $act = [
+        'forma' => ['Forma zbioru', RODO_FORMY], 'status' => ['Status wpisu', ['szkic' => 'szkic', 'zatwierdzone' => 'zatwierdzone']],
+        'szczegolne' => ['Dane szczególnych kategorii', $tn], 'dpia' => ['Ocena skutków (DPIA)', ['nie_dotyczy' => 'nie dotyczy', 'wymagane' => 'wymagana', 'wykonana' => 'wykonana']],
+        'rola' => ['Rola organizacji', ['administrator' => 'administrator', 'procesor' => 'procesor', 'wspoladministrator' => 'współadministrator']],
+    ];
+    return match ($typ) {
+        'czynnosci', 'zbiory' => $act,
+        'podmioty'   => ['umowa_status' => ['Umowa powierzenia', ['brak' => 'brak umowy', 'w_toku' => 'w toku', 'podpisana' => 'podpisana', 'nie_dotyczy' => 'nie dotyczy']]],
+        'naruszenia' => ['status' => ['Status', $st(RODO_BREACH_STATUS)], 'ryzyko' => ['Ryzyko', ['nieoceniono' => 'nieocenione', 'nieprawdopodobne' => 'nieprawdopodobne', 'ryzyko' => 'ryzyko', 'wysokie' => 'wysokie']]],
+        'wnioski'    => ['status' => ['Status', $st(RODO_REQUEST_STATUS)], 'typ' => ['Rodzaj wniosku', RODO_REQUEST_TYPES]],
+        'lokalizacje' => ['forma' => ['Forma zbioru', RODO_FORMY], 'szczegolne' => ['Dane szczególnych kategorii', $tn]],
+        'retencja'   => ['po_terminie' => ['Tylko reguły z wierszami po terminie', ['1' => 'tak']]],
+        default      => [],
+    };
+}
+
+/** Raporty, w których można wybrać pojedyncze pozycje (?ids=): typ => [tabela, pole z nazwą]. */
+const RODO_REPORT_ROWS = [
+    'czynnosci' => ['rodo_activities', 'zbior'],
+    'zbiory'    => ['rodo_activities', 'zbior'],
+    'podmioty'  => ['rodo_processors', 'nazwa'],
+];
+
+/** Pozycje do wyboru: [id => nazwa]. */
+function rodoRowChoices(string $typ): array {
+    if (!isset(RODO_REPORT_ROWS[$typ])) return [];
+    [$t, $c] = RODO_REPORT_ROWS[$typ];
+    $out = [];
+    foreach (db_all("SELECT id, $c AS n FROM $t ORDER BY $c") as $r) $out[(int)$r['id']] = (string)$r['n'];
+    return $out;
+}
+
+/** Lista id z wartości ?ids= (tablica albo „1,2,3”). */
+function rodoIds($v): array {
+    if (is_string($v)) $v = explode(',', $v);
+    return is_array($v) ? array_values(array_unique(array_filter(array_map('intval', $v), fn($i) => $i > 0))) : [];
+}
+
+/** Zapisany wzór raportu albo null. */
+function rodoTemplate(int $id): ?array {
+    return $id > 0 ? (db_one("SELECT * FROM rodo_report_templates WHERE id = ?", [$id]) ?: null) : null;
+}
+
+/**
+ * Ustawienia wydruku z adresu: kolumny (?kol=), filtry (?f_pole=) i wzór (?wzor=id — jego kolumny i filtry,
+ * gdy adres ich nie podaje). Zwraca ['kol' => [...], 'f' => [pole => wartość], 'wzor' => wiersz|null, 'params' => do linków].
+ */
+function rodoReportCtx(string $typ): array {
+    $wzor = rodoTemplate((int)($_GET['wzor'] ?? 0));
+    if ($wzor && $wzor['typ'] !== $typ) $wzor = null;
+    $tf = $wzor ? (json_decode((string)$wzor['filtry'], true) ?: []) : [];
+    $hasKol = isset($_GET['kol']) && $_GET['kol'] !== '';
+    $kol = rodoSelectedCols($typ, $hasKol ? $_GET['kol'] : ($wzor ? (string)$wzor['kol'] : []));
+    $f = [];
+    $hasF = false;
+    foreach ($_GET as $k => $_) if (str_starts_with((string)$k, 'f_')) $hasF = true;
+    foreach (rodoReportFilters($typ) as $pole => [, $opts]) {
+        $v = $hasF ? (string)($_GET['f_' . $pole] ?? '') : (string)($tf[$pole] ?? '');
+        if ($v !== '' && isset($opts[$v])) $f[$pole] = $v;
+    }
+    $ids = [];
+    if (isset(RODO_REPORT_ROWS[$typ])) $ids = rodoIds(isset($_GET['ids']) && $_GET['ids'] !== '' ? $_GET['ids'] : ($tf['ids'] ?? []));
+    $params = rodoColsParam($typ, $kol);
+    if ($ids) $params['ids'] = implode(',', $ids);
+    foreach ($f as $p => $v) $params['f_' . $p] = $v;
+    if ($wzor) $params['wzor'] = (int)$wzor['id'];
+    return ['kol' => $kol, 'f' => $f, 'ids' => $ids, 'wzor' => $wzor, 'params' => $params];
+}
+
+/** Wiersze raportu po filtrach. */
+function rodoApplyFilters(string $typ, array $rows, array $f): array {
+    if (!$f) return $rows;
+    return array_values(array_filter($rows, function ($r) use ($f) {
+        foreach ($f as $p => $v) {
+            if ($p === 'po_terminie') { if (!empty($r['blad']) || (int)($r['kandydatow'] ?? 0) === 0) return false; continue; }
+            if ($p === 'forma' && isset($r['formy'])) { if (!in_array($v, $r['formy'], true)) return false; continue; }
+            if ((string)($r[$p] ?? '') !== (string)$v) return false;
+        }
+        return true;
+    }));
+}
+
+/** Opis filtrów do nagłówka wydruku: „Forma zbioru: papierowa; Status: zatwierdzone”. */
+function rodoFiltersText(string $typ, array $f): string {
+    $defs = rodoReportFilters($typ);
+    return implode('; ', array_map(fn($p, $v) => $defs[$p][0] . ': ' . ($defs[$p][1][$v] ?? $v), array_keys($f), $f));
 }

@@ -63,6 +63,9 @@ function rodoMigrate(): void {
         srodki TEXT NOT NULL DEFAULT '', rola TEXT NOT NULL DEFAULT 'administrator', dpia TEXT NOT NULL DEFAULT 'nie_dotyczy',
         wlasciciel TEXT NOT NULL DEFAULT '', moduly TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'szkic',
         przegladniete_at TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
+    $db->exec("CREATE TABLE IF NOT EXISTS rodo_report_templates (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, nazwa TEXT NOT NULL, typ TEXT NOT NULL, kol TEXT NOT NULL DEFAULT '', filtry TEXT NOT NULL DEFAULT '{}',
+        opis TEXT NOT NULL DEFAULT '', created_by INTEGER, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)");
     $db->exec("CREATE TABLE IF NOT EXISTS rodo_processors (
         id INTEGER PRIMARY KEY AUTOINCREMENT, nazwa TEXT NOT NULL, zakres TEXT NOT NULL DEFAULT '', kraj TEXT NOT NULL DEFAULT 'PL/EOG',
         umowa_status TEXT NOT NULL DEFAULT 'brak', umowa_data TEXT, transfer_podstawa TEXT NOT NULL DEFAULT '', uwagi TEXT NOT NULL DEFAULT '',
@@ -115,6 +118,7 @@ function rodoSeed(): void {
     }
     rodoBackfillForma();
     rodoDropMicrosoft();
+    rodoSeedTemplates();
     // Środki bezpieczeństwa: wpisy z pierwotnym tekstem (nieedytowane) dostają aktualny opis z listą szyfrowanych pól
     foreach (rodoDefaultActivities() as $a) {
         db_exec("UPDATE rodo_activities SET srodki = ?, updated_at = CURRENT_TIMESTAMP WHERE zbior = ? AND srodki = ?", [$a['srodki'], $a['zbior'], RODO_SRODKI_V1]);
@@ -137,6 +141,50 @@ function rodoSeed(): void {
     ] as [$z, $t, $c, $m, $u]) {
         db_exec("INSERT OR IGNORE INTO rodo_retention_rules (zbior, tabela, kolumna_daty, miesiecy, uwagi) VALUES (?,?,?,?,?)", [$z, $t, $c, $m, $u]);
     }
+}
+
+/**
+ * Rejestr lokalizacji: miejsca przechowywania z pola „lokalizacja” zbiorów (części rozdzielone „+”), z listą zbiorów w każdym.
+ */
+function rodoLocations(): array {
+    $loc = [];
+    foreach (db_all("SELECT zbior, forma, lokalizacja, szczegolne, wlasciciel, kategorie_danych FROM rodo_activities ORDER BY zbior") as $a) {
+        $parts = array_filter(array_map('trim', preg_split('/\s\+\s/u', (string)$a['lokalizacja'])));
+        foreach ($parts ?: ['(nie wpisano)'] as $p) {
+            $k = mb_strtolower($p);
+            $loc[$k] ??= ['lokalizacja' => $p, 'formy' => [], 'zbiory' => [], 'szczegolne' => 0, 'wlasciciele' => [], 'kategorie' => []];
+            $loc[$k]['formy'][$a['forma']] = RODO_FORMY[$a['forma']] ?? $a['forma'];
+            $loc[$k]['zbiory'][] = $a['zbior'];
+            $loc[$k]['szczegolne'] = max($loc[$k]['szczegolne'], (int)$a['szczegolne']);
+            if (trim((string)$a['wlasciciel']) !== '') $loc[$k]['wlasciciele'][trim($a['wlasciciel'])] = 1;
+            $loc[$k]['kategorie'][] = $a['zbior'] . ': ' . $a['kategorie_danych'];
+        }
+    }
+    uasort($loc, fn($x, $y) => strcasecmp($x['lokalizacja'], $y['lokalizacja']));
+    return array_values(array_map(fn($l) => [
+        'lokalizacja' => $l['lokalizacja'], 'forma' => implode(', ', $l['formy']), 'formy' => array_keys($l['formy']),
+        'zbiory' => implode("\n", $l['zbiory']), 'liczba' => count($l['zbiory']), 'szczegolne' => $l['szczegolne'],
+        'wlasciciel' => implode(', ', array_keys($l['wlasciciele'])), 'kategorie_danych' => implode("\n", $l['kategorie']),
+    ], $loc));
+}
+
+/** Gotowe wzory raportów (dodawane raz, gdy lista wzorów jest pusta — usunięte nie wracają). */
+function rodoSeedTemplates(): void {
+    if ((int)(db_one("SELECT COUNT(*) c FROM rodo_report_templates")['c'] ?? 0) > 0) return;
+    if (db_one("SELECT 1 FROM settings WHERE key_ = 'rodo_templates_seeded'")) return;
+    foreach ([
+        ['Zbiory z danymi szczególnych kategorii', 'zbiory', 'zbior,lokalizacja,kategorie_danych,podstawa,srodki', ['szczegolne' => '1'], 'Art. 9–10 RODO: zdrowie, karalność itp.'],
+        ['Zbiory wymagające oceny skutków (DPIA)', 'czynnosci', 'zbior,cel,kategorie_osob,kategorie_danych,szczegolne,dpia,srodki', ['dpia' => 'wymagane'], ''],
+        ['Wpisy rejestru do zatwierdzenia', 'czynnosci', 'zbior,cel,wlasciciel,status', ['status' => 'szkic'], 'Szkice do przeglądu i zatwierdzenia przez IOD'],
+        ['Zbiory papierowe', 'zbiory', 'zbior,lokalizacja,kategorie_danych,wlasciciel', ['forma' => 'papierowa'], 'Do inwentaryzacji szaf i archiwum'],
+        ['Podmioty bez umowy powierzenia', 'podmioty', 'nazwa,zakres,kraj,umowa_status', ['umowa_status' => 'brak'], 'Do uzupełnienia umów (art. 28)'],
+        ['Wnioski osób w toku', 'wnioski', 'id,typ,data_wplywu,termin,termin_przedluzony,status', ['status' => 'w_toku'], ''],
+        ['Dane po terminie retencji', 'retencja', 'zbior,kolumna,miesiecy,kandydatow,uwagi', ['po_terminie' => '1'], 'Wiersze do usunięcia lub anonimizacji'],
+        ['Lokalizacje z danymi szczególnymi', 'lokalizacje', 'lokalizacja,forma,zbiory,szczegolne', ['szczegolne' => '1'], ''],
+    ] as [$n, $t, $k, $f, $o]) {
+        db_insert('rodo_report_templates', ['nazwa' => $n, 'typ' => $t, 'kol' => $k, 'filtry' => json_encode($f), 'opis' => $o]);
+    }
+    db_exec("INSERT OR IGNORE INTO settings (key_, value) VALUES ('rodo_templates_seeded', '1')");
 }
 
 function rodoDefaultActivities(): array {

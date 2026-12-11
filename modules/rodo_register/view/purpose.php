@@ -32,6 +32,25 @@ include __DIR__ . '/_head.php';
       </div>
       <div class="invalid-feedback d-block" id="rodoColsErr" role="alert" hidden>Zaznacz co najmniej jedną kolumnę.</div>
     </fieldset>
+    <?php if (!empty($rowsChoice)): ?>
+    <fieldset class="mb-3">
+      <legend class="h6 mb-2">Pozycje na wydruku</legend>
+      <p class="small text-muted mb-2" id="rodoRowsHelp">Domyślnie wszystkie (<?= count($rowsChoice) ?>). Odznacz te, których nie chcesz eksportować.</p>
+      <div class="mb-2">
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-rows="all">Zaznacz wszystkie</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-rows="none">Odznacz wszystkie</button>
+      </div>
+      <div class="row row-cols-1 row-cols-sm-2 g-1" style="max-height:22rem;overflow:auto">
+      <?php foreach ($rowsChoice as $rid => $rname): ?>
+        <div class="col"><div class="form-check">
+          <input class="form-check-input" type="checkbox" name="ids[]" value="<?= (int)$rid ?>" id="row_<?= (int)$rid ?>"<?= in_array($rid, $rowsSel, true) ? ' checked' : '' ?> aria-describedby="rodoRowsHelp">
+          <label class="form-check-label" for="row_<?= (int)$rid ?>"><?= h($rname) ?></label>
+        </div></div>
+      <?php endforeach; ?>
+      </div>
+      <div class="invalid-feedback d-block" id="rodoRowsErr" role="alert" hidden>Zaznacz co najmniej jedną pozycję.</div>
+    </fieldset>
+    <?php endif; ?>
     <div class="d-grid gap-2">
       <button type="submit" name="cel" value="ezd" class="btn btn-primary text-start p-3">
         <i class="bi bi-qr-code me-2" aria-hidden="true"></i><strong>Dokument do EZD</strong><br>
@@ -47,6 +66,14 @@ include __DIR__ . '/_head.php';
   (function () {
     var f = document.getElementById('rodoColsForm'), err = document.getElementById('rodoColsErr');
     var boxes = function () { return f.querySelectorAll('input[name="kol[]"]'); };
+    var rows = function () { return f.querySelectorAll('input[name="ids[]"]'); }, rerr = document.getElementById('rodoRowsErr');
+    f.querySelectorAll('[data-rows]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var all = b.getAttribute('data-rows') === 'all';
+        rows().forEach(function (c) { c.checked = all; });
+        if (rerr) rerr.hidden = true;
+      });
+    });
     f.querySelectorAll('[data-cols]').forEach(function (b) {
       b.addEventListener('click', function () {
         var m = b.getAttribute('data-cols');
@@ -56,7 +83,13 @@ include __DIR__ . '/_head.php';
     });
     f.addEventListener('submit', function (e) {
       if (![].some.call(boxes(), function (c) { return c.checked; })) {
-        e.preventDefault(); err.hidden = false; boxes()[0].focus();
+        e.preventDefault(); err.hidden = false; boxes()[0].focus(); return;
+      }
+      var r = rows();
+      if (r.length) {
+        var on = [].filter.call(r, function (c) { return c.checked; });
+        if (!on.length) { e.preventDefault(); rerr.hidden = false; r[0].focus(); return; }
+        if (on.length === r.length) r.forEach(function (c) { c.disabled = true; });   // wszystkie = bez parametru ids
       }
     });
   })();

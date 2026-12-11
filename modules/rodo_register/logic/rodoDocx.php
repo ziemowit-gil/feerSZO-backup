@@ -9,7 +9,7 @@ use PhpOffice\PhpWord\PhpWord;
 use PhpOffice\PhpWord\IOFactory;
 use PhpOffice\PhpWord\SimpleType\Jc;
 
-const RODO_DOCX_TYPES = ['czynnosci', 'zbiory', 'podmioty'];
+const RODO_DOCX_TYPES = ['czynnosci', 'zbiory', 'podmioty', 'lokalizacje'];
 
 /** Zapisuje raport do pliku tymczasowego i zwraca jego ścieżkę. */
 function rodoReportDocx(array $data): string {
@@ -62,6 +62,7 @@ function rodoBuildDocx(array $data): string {
     $sec->addTitle((string)$data['tytul'], 1);
     $sec->addText(trim($data['org'] . ' · stan na ' . $data['kiedy'] . ($data['kto'] !== '' ? ' · wygenerował(a): ' . $data['kto'] : '')),
         ['name' => 'Arial', 'size' => 9, 'color' => '444444'], ['spaceAfter' => 200]);
+    if (($data['filtry_opis'] ?? '') !== '') $sec->addText('Zakres: ' . $data['filtry_opis'], ['name' => 'Arial', 'size' => 9, 'color' => '444444'], ['spaceAfter' => 200]);
 
     $txt = function ($cell, ?string $v, array $font = []) {
         $v = trim((string)$v);
@@ -86,9 +87,9 @@ function rodoBuildDocx(array $data): string {
                 $txt($t->addCell($c2), rodoColText($typ, $k, $a));
             }
         }
-    } elseif ($typ === 'zbiory' || $typ === 'podmioty') {
+    } elseif (in_array($typ, ['zbiory', 'podmioty', 'lokalizacje'], true)) {
         // szerokości kolumn proporcjonalnie: długie opisy szerzej, krótkie wartości wąsko
-        $long  = ['zbior', 'nazwa', 'lokalizacja', 'moduly', 'kategorie_danych', 'zakres', 'cel', 'podstawa', 'retencja', 'srodki'];
+        $long  = ['zbior', 'nazwa', 'lokalizacja', 'moduly', 'kategorie_danych', 'zakres', 'cel', 'podstawa', 'retencja', 'srodki', 'zbiory'];
         $wt    = array_map(fn($k) => in_array($k, $long, true) ? 3 : 1, $kol);
         $lpW   = 600;
         $unit  = ($width - $lpW) / max(1, array_sum($wt));
@@ -106,7 +107,7 @@ function rodoBuildDocx(array $data): string {
             }
             $t->addRow(null, ['cantSplit' => true]);
             $txt($t->addCell($lpW), (string)($i + 1), ['size' => 9]);
-            foreach ($kol as $j => $k) $txt($t->addCell($cols[$j + 1][1]), rodoColText($typ, $k, $a), in_array($k, ['zbior', 'nazwa'], true) ? ['bold' => true, 'size' => 9] : ['size' => 9]);
+            foreach ($kol as $j => $k) $txt($t->addCell($cols[$j + 1][1]), rodoColText($typ, $k, $a), (in_array($k, ['zbior', 'nazwa'], true) || ($k === 'lokalizacja' && $typ === 'lokalizacje')) ? ['bold' => true, 'size' => 9] : ['size' => 9]);
         }
     }
 

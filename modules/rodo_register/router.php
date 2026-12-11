@@ -31,6 +31,9 @@ $r->group(['rodo.access'], function (Router $r) use ($C) {
     $r->get('/czynnosci/{id}',        [$C, 'activityShow'])->name('rodo.activity');
     $r->post('/czynnosci/{id}',       [$C, 'activitySave'])->name('rodo.activity.save');
     $r->get('/raporty',               [$C, 'reports'])->name('rodo.reports');
+    $r->get('/raporty/kreator',       [$C, 'templateForm'])->name('rodo.template.form');
+    $r->post('/raporty/kreator',      [$C, 'templateSave'])->name('rodo.template.save');
+    $r->post('/raporty/wzory/{id}/usun', [$C, 'templateDelete'])->name('rodo.template.delete');
     $r->get('/raporty/{typ}/pdf',     [$C, 'reportPdf'])->name('rodo.report.pdf');
     $r->get('/raporty/{typ}/docx',    [$C, 'reportDocx'])->name('rodo.report.docx');
     $r->get('/raporty/{typ}',         [$C, 'report'])->name('rodo.report');
