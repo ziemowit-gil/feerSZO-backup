@@ -85,3 +85,24 @@ index 3ddea07..ff16d9e 100644
            icon: 'network',
            onClick: () => setOpen((v) => !v),
          }),
+diff --git a/src/components/rtt-monitor/panel.tsx b/src/components/rtt-monitor/panel.tsx
+index e10058b..4ed44f3 100644
+--- a/src/components/rtt-monitor/panel.tsx
++++ b/src/components/rtt-monitor/panel.tsx
+@@ -95,7 +95,7 @@ export function RttPanel({ rows, windowMinutes, onClose }: PanelProps): React.Re
+         }}
+       >
+         <div style={{ fontSize: 13, fontWeight: 700, color: '#222' }}>
+-          Connection RTT — last
++          Opóźnienia łącza, ostatnie
+           {' '}
+           {windowMinutes}
+           {' '}
+@@ -104,6 +104,7 @@ export function RttPanel({ rows, windowMinutes, onClose }: PanelProps): React.Re
+         <button
+           type="button"
+           onClick={onClose}
++          aria-label="Zamknij"
+           style={{
+             border: 'none',
+             background: '#eee',
