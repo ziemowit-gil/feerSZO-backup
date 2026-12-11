@@ -30,7 +30,8 @@ function rodoBuildDocx(array $data): string {
     $pw->addTitleStyle(2, ['name' => 'Arial', 'size' => 12, 'bold' => true], ['spaceBefore' => 240, 'spaceAfter' => 80, 'keepNext' => true]);
     $pw->addTableStyle('rodo', ['borderSize' => 4, 'borderColor' => '666666', 'cellMargin' => 70, 'layout' => 'fixed']);
 
-    $landscape = $typ === 'zbiory';
+    require_once __DIR__ . '/rodoColumns.php';
+    $landscape = $typ !== 'czynnosci' && count($data['kol'] ?? rodoSelectedCols($typ, [])) > 5;   // szeroka tabela — poziomo
     $sec = $pw->addSection([
         'orientation' => $landscape ? 'landscape' : 'portrait', 'paperSize' => 'A4',
         'marginLeft' => 1000, 'marginRight' => 1000, 'marginTop' => 1000, 'marginBottom' => 1000,
@@ -69,67 +70,43 @@ function rodoBuildDocx(array $data): string {
     $head = fn() => ['bold' => true, 'size' => 9];
     $grey = ['bgColor' => 'E9E9E9'];
 
+    require_once __DIR__ . '/rodoColumns.php';
+    $kol  = $data['kol'] ?? rodoSelectedCols($typ, []);
+    $defs = RODO_REPORT_COLS[$typ] ?? [];
     if ($typ === 'czynnosci') {
-        $tak = fn($v) => $v ? 'tak' : 'nie';
-        $labels = [
-            'forma'             => 'Forma zbioru i miejsce przechowywania',
-            'rola'              => 'Rola organizacji',
-            'cel'               => 'Cel przetwarzania',
-            'podstawa'          => 'Podstawa prawna',
-            'kategorie_osob'    => 'Kategorie osób',
-            'kategorie_danych'  => 'Kategorie danych',
-            'szczegolne'        => 'Dane szczególnych kategorii (art. 9–10)',
-            'odbiorcy'          => 'Odbiorcy',
-            'transfer_poza_eog' => 'Przekazanie poza EOG',
-            'retencja'          => 'Planowany termin usunięcia',
-            'srodki'            => 'Środki techniczne i organizacyjne (art. 32)',
-            'dpia'              => 'Ocena skutków (DPIA)',
-            'wlasciciel'        => 'Właściciel merytoryczny',
-            'moduly'            => 'Moduły / tabele w SZO',
-            'status'            => 'Status wpisu',
-        ];
         $c1 = 3000; $c2 = $width - $c1;
         foreach ($rows as $i => $a) {
             $sec->addTitle(($i + 1) . '. ' . $a['zbior'], 2);
+            $fields = array_values(array_filter($kol, fn($k) => $k !== 'zbior'));
+            if (!$fields) continue;
             $t = $sec->addTable('rodo');
-            foreach ($labels as $k => $label) {
-                $v = match ($k) {
-                    'forma'      => (RODO_FORMY[$a['forma'] ?? ''] ?? ($a['forma'] ?? '')) . (($a['lokalizacja'] ?? '') !== '' ? "\n" . $a['lokalizacja'] : ''),
-                    'szczegolne' => $tak($a['szczegolne'] ?? 0),
-                    'dpia'       => str_replace('_', ' ', (string)($a['dpia'] ?? '')),
-                    default      => (string)($a[$k] ?? ''),
-                };
+            foreach ($fields as $k) {
                 $t->addRow(null, ['cantSplit' => true]);
-                $txt($t->addCell($c1, $grey), $label, $head());
-                $txt($t->addCell($c2), $v);
+                $txt($t->addCell($c1, $grey), $defs[$k][0], $head());
+                $txt($t->addCell($c2), rodoColText($typ, $k, $a));
             }
         }
-    } elseif ($typ === 'zbiory') {
-        $cols = [['Lp.', 600], ['Zbiór', 2600], ['Miejsce przechowywania', 2400], ['Moduły / tabele w SZO', 2900], ['Kategorie danych', 3600], ['Dane szczególne', 1000], ['Właściciel', 1000], ['Status', 738]];
+    } elseif ($typ === 'zbiory' || $typ === 'podmioty') {
+        // szerokości kolumn proporcjonalnie: długie opisy szerzej, krótkie wartości wąsko
+        $long  = ['zbior', 'nazwa', 'lokalizacja', 'moduly', 'kategorie_danych', 'zakres', 'cel', 'podstawa', 'retencja', 'srodki'];
+        $wt    = array_map(fn($k) => in_array($k, $long, true) ? 3 : 1, $kol);
+        $lpW   = 600;
+        $unit  = ($width - $lpW) / max(1, array_sum($wt));
+        $cols  = [['Lp.', $lpW]];
+        foreach ($kol as $j => $k) $cols[] = [$defs[$k][0], (int)floor($unit * $wt[$j])];
         $t = $sec->addTable('rodo');
         $t->addRow(null, ['tblHeader' => true]);
         foreach ($cols as [$l, $w]) $txt($t->addCell($w, $grey), $l, $head());
         $cur = null;
         foreach ($rows as $i => $a) {
-            if ($cur !== $a['forma']) {
+            if ($typ === 'zbiory' && $cur !== $a['forma']) {
                 $cur = $a['forma'];
                 $t->addRow(null, ['cantSplit' => true]);
                 $txt($t->addCell($width, $grey + ['gridSpan' => count($cols)]), 'Forma zbioru: ' . (RODO_FORMY[$cur] ?? $cur), ['bold' => true]);
             }
             $t->addRow(null, ['cantSplit' => true]);
-            $vals = [(string)($i + 1), $a['zbior'], $a['lokalizacja'] ?? '', $a['moduly'] ?? '', $a['kategorie_danych'] ?? '', ($a['szczegolne'] ?? 0) ? 'tak' : 'nie', $a['wlasciciel'] ?? '', $a['status'] ?? ''];
-            foreach ($cols as $j => [, $w]) $txt($t->addCell($w), $vals[$j], $j === 1 ? ['bold' => true, 'size' => 9] : ['size' => 9]);
-        }
-    } elseif ($typ === 'podmioty') {
-        $stat = ['brak' => 'brak umowy', 'w_toku' => 'w toku', 'podpisana' => 'podpisana', 'nie_dotyczy' => 'nie dotyczy (odrębny administrator)'];
-        $cols = [['Lp.', 500], ['Podmiot', 1800], ['Zakres powierzenia', 2806], ['Kraj', 900], ['Podstawa transferu', 1300], ['Umowa powierzenia', 1300], ['Data umowy', 1300]];
-        $t = $sec->addTable('rodo');
-        $t->addRow(null, ['tblHeader' => true]);
-        foreach ($cols as [$l, $w]) $txt($t->addCell($w, $grey), $l, $head());
-        foreach ($rows as $i => $p) {
-            $t->addRow(null, ['cantSplit' => true]);
-            $vals = [(string)($i + 1), $p['nazwa'], $p['zakres'], $p['kraj'], $p['transfer_podstawa'], $stat[$p['umowa_status']] ?? $p['umowa_status'], $p['umowa_data'] ?? ''];
-            foreach ($cols as $j => [, $w]) $txt($t->addCell($w), $vals[$j], $j === 1 ? ['bold' => true, 'size' => 9] : ['size' => 9]);
+            $txt($t->addCell($lpW), (string)($i + 1), ['size' => 9]);
+            foreach ($kol as $j => $k) $txt($t->addCell($cols[$j + 1][1]), rodoColText($typ, $k, $a), in_array($k, ['zbior', 'nazwa'], true) ? ['bold' => true, 'size' => 9] : ['size' => 9]);
         }
     }
 

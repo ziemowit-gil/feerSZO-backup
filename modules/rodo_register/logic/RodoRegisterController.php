@@ -234,8 +234,12 @@ final class RodoRegisterController
 
     /** Ekran z pytaniem o przeznaczenie dokumentu przed wydrukiem / pobraniem. */
     private function askPurpose(string $typ, string $tytul, string $format, string $routeName): string {
+        require_once __DIR__ . '/rodoColumns.php';
         $urls = ['ezd' => route($routeName, ['typ' => $typ, 'cel' => 'ezd']), 'wew' => route($routeName, ['typ' => $typ, 'cel' => 'wew'])];
-        return Router::view(self::VIEW . 'purpose.php', compact('tytul', 'format', 'urls'));
+        $action = route($routeName, ['typ' => $typ]);   // formularz GET: parametry z adresu (np. _route) idą jako pola ukryte
+        $cols = RODO_REPORT_COLS[$typ] ?? [];
+        $sel  = rodoSelectedCols($typ);
+        return Router::view(self::VIEW . 'purpose.php', compact('tytul', 'format', 'urls', 'action', 'cols', 'sel'));
     }
 
     /** Wydruk raportu: samodzielna strona A4 (bez menu), przycisk Drukuj / Zapisz jako PDF z przeglądarki. */
@@ -245,8 +249,10 @@ final class RodoRegisterController
         if (!$data) { http_response_code(404); return 'Nie ma takiego raportu.'; }
         $cel = $this->purpose();
         if ($cel === null) return $this->askPurpose($typ, (string)$data['tytul'], 'Wydruk', 'rodo.report');
-        audit_log('rodo.report.print', ['typ' => $typ, 'cel' => $cel]);
-        $html = Router::view(self::VIEW . 'print.php', $data + ['cel' => $cel]);
+        require_once __DIR__ . '/rodoColumns.php';
+        $kol = rodoSelectedCols($typ);
+        audit_log('rodo.report.print', ['typ' => $typ, 'cel' => $cel, 'kol' => $kol]);
+        $html = Router::view(self::VIEW . 'print.php', $data + ['cel' => $cel, 'kol' => $kol]);
         // Stopka z kodami Code128 + QR (rejestr dokumentów) tylko w dokumencie do EZD: na ekranie na końcu strony, w druku na dole każdej kartki
         $codes = $cel === 'ezd' ? $this->codes($typ, (string)$data['tytul'], false) : '';
         if ($codes !== '') {
@@ -282,11 +288,13 @@ final class RodoRegisterController
         if (!$data) { http_response_code(404); return 'Nie ma takiego raportu.'; }
         $cel = $this->purpose();
         if ($cel === null) return $this->askPurpose($typ, (string)$data['tytul'], 'PDF', 'rodo.report.pdf');
-        $html = Router::view(self::VIEW . 'print.php', $data + ['pdf' => true, 'cel' => $cel]);
+        require_once __DIR__ . '/rodoColumns.php';
+        $kol = rodoSelectedCols($typ);
+        $html = Router::view(self::VIEW . 'print.php', $data + ['pdf' => true, 'cel' => $cel, 'kol' => $kol]);
         require_once dirname(__DIR__, 3) . '/vendor/autoload.php';
         $tmp = rtrim(defined('UPLOAD_DIR') ? UPLOAD_DIR : sys_get_temp_dir(), '/') . '/mpdf_tmp';
         if (!is_dir($tmp)) @mkdir($tmp, 0755, true);
-        $wide = in_array($typ, ['czynnosci', 'zbiory', 'naruszenia', 'dostep'], true);
+        $wide = rodoReportWide($typ, $kol);
         $mpdf = new \Mpdf\Mpdf([
             'mode' => 'utf-8', 'format' => 'A4', 'orientation' => $wide ? 'L' : 'P', 'default_font' => 'dejavusans', 'tempDir' => $tmp,
             'margin_left' => 10, 'margin_right' => 10, 'margin_top' => 12, 'margin_bottom' => 26, 'margin_footer' => 5,
@@ -297,7 +305,7 @@ final class RodoRegisterController
             . '<td>' . h(trim($data['org'] . ' · ' . $data['tytul'] . ' · stan na ' . $data['kiedy'])) . '</td>'
             . '<td style="text-align:right;width:12%">{PAGENO} / {nbpg}</td></tr></table>');
         $mpdf->WriteHTML($html);
-        audit_log('rodo.report.pdf', ['typ' => $typ, 'cel' => $cel]);
+        audit_log('rodo.report.pdf', ['typ' => $typ, 'cel' => $cel, 'kol' => $kol]);
         $mpdf->Output('rodo-' . $typ . '-' . date('Y-m-d') . '.pdf', !empty($_GET['inline']) ? \Mpdf\Output\Destination::INLINE : \Mpdf\Output\Destination::DOWNLOAD);
         return null;
     }
@@ -314,8 +322,10 @@ final class RodoRegisterController
             require_once dirname(__DIR__, 2) . '/doc_registry/lib/DocRegistry.php';
             $data['codes'] = DocRegistry::printCodes('rodo_raport', $typ . '#' . date('Y-m-d'), (string)$data['tytul'], 'modules/rodo_register/router.php');
         }
+        require_once __DIR__ . '/rodoColumns.php';
+        $data['kol'] = rodoSelectedCols($typ);
         $file = rodoReportDocx($data);
-        audit_log('rodo.report.docx', ['typ' => $typ, 'cel' => $cel]);
+        audit_log('rodo.report.docx', ['typ' => $typ, 'cel' => $cel, 'kol' => $data['kol']]);
         header('Content-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document');
         header('Content-Disposition: attachment; filename="rodo-' . $typ . '-' . date('Y-m-d') . '.docx"');
         header('Content-Length: ' . filesize($file));
