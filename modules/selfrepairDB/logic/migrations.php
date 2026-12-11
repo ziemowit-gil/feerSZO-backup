@@ -2998,4 +2998,15 @@ return [
             itPortalTozsamoscApply(ITP_SZO_URL);
         },
     ],
+
+    // Portal Usług IT: usługa „BigBlueButton” (zajęcia online TI w BBB: dołączanie, prowadzenie, zmiana platformy Zoom ↔ BBB) — polecenie 2026-12-11.
+    // modules/it_portal/lib/itPortalBbbSeed.php.
+    '2026-12_it_portal_bbb' => [
+        'desc' => 'Portal Usług IT: usługa BigBlueButton (zajęcia online TI)',
+        'run'  => static function () use ($ROOT): void {
+            require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
+            require_once $ROOT . '/modules/it_portal/lib/itPortalBbbSeed.php';
+            itPortalBbbApply(ITP_SZO_URL);
+        },
+    ],
 ];
