@@ -58,7 +58,7 @@ $osoba_pesel  = $row['pesel']          ?? '';
 $osoba_adres  = $row['adres']          ?? '';
 $osoba_email  = $row['email']          ?? '';
 $osoba_tel    = $row['telefon']        ?? '';
-$osoba_doc    = $row['id_document_type'] ? ($row['id_document_number'] ?? '') : '';
+$osoba_doc    = !empty($row['id_document_type']) ? ($row['id_document_number'] ?? '') : '';
 
 // Przedmiot / zakres
 $przedmiot    = $row['zakres_czynnosci']    ?? ($row['przedmiot_porozumienia']
