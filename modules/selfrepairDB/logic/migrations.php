@@ -2988,4 +2988,14 @@ return [
             itPortalTozsamoscApply(ITP_SZO_URL);
         },
     ],
+
+    // Pomoc IT: „System Tożsamości” — klucz dostępu z kodem e-mailem zamiast hasła, bez hasła przy kodach zapasowych i usuwaniu metod (2026-12-11).
+    '2026-12_it_portal_tozsamosc_bez_hasla' => [
+        'desc' => 'Portal Usług IT, „Mój login”: System Tożsamości, klucz dostępu z kodem e-mailem',
+        'run'  => static function () use ($ROOT): void {
+            require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
+            require_once $ROOT . '/modules/it_portal/lib/itPortalTozsamoscSeed.php';
+            itPortalTozsamoscApply(ITP_SZO_URL);
+        },
+    ],
 ];

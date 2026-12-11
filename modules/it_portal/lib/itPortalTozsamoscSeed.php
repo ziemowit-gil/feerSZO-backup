@@ -84,11 +84,12 @@ function itPortalTozsamoscBlocks(string $app): array {
         ]],
 
         ['type' => 'callout', 'kind' => 'important', 'html' => '<p>Utwórz też kody zapasowe. Przydadzą się, gdy zgubisz telefon. Pokażemy je tylko raz, więc zapisz je albo wydrukuj i trzymaj w bezpiecznym miejscu. '
-            . 'Nowe kody zapasowe, nowy klucz dostępu i usunięcie metody weryfikacji potwierdzasz hasłem konta IAM. Po pięciu błędnych hasłach trzeba odczekać 15 minut.</p>'],
+            . 'Nie zostawiaj otwartego SZO na cudzym komputerze: kto ma Twoją sesję, może zmienić te ustawienia bez hasła.</p>'],
 
         ['type' => 'wizard', 'title' => 'Klucz dostępu do konta IAM', 'intro' => '<p>Klucz dostępu to logowanie odciskiem palca, Face ID, kodem PIN komputera albo kluczem USB. Działa też jako drugi składnik. Potrzebujesz przeglądarki Chrome, Edge albo Safari.</p>', 'steps' => [
-            ['title' => 'Wpisz dane', 'html' => '<p>W sekcji <a href="' . $s('sso') . '">Logowanie jednokrotne</a>, pod weryfikacją dwuetapową, wpisz nazwę klucza, na przykład „Laptop służbowy”, i hasło konta IAM.</p>', 'images' => []],
-            ['title' => 'Potwierdź w przeglądarce', 'html' => '<p>Kliknij „Dodaj klucz dostępu”. Przeglądarka otworzy okienko. Dotknij czytnika palca, spójrz w kamerę, wpisz PIN komputera albo włóż klucz USB.</p>', 'images' => []],
+            ['title' => 'Nazwij klucz', 'html' => '<p>W sekcji <a href="' . $s('sso') . '">Logowanie jednokrotne</a>, pod weryfikacją dwuetapową, wpisz nazwę klucza, na przykład „Laptop służbowy”, i kliknij „Dodaj klucz dostępu”.</p>', 'images' => []],
+            ['title' => 'Wpisz kod z e-maila', 'html' => '<p>Na adres Twojego konta przyjdzie kod. Wpisz go i kliknij „Dalej”. Kod zastępuje hasło i potwierdza, że to Ty.</p>', 'images' => []],
+            ['title' => 'Potwierdź w przeglądarce', 'html' => '<p>Przeglądarka otworzy okienko. Dotknij czytnika palca, spójrz w kamerę, wpisz PIN komputera albo włóż klucz USB.</p>', 'images' => []],
             ['title' => 'Gotowe', 'html' => '<p>Klucz pojawi się na liście metod weryfikacji. Jeśli przeglądarka nie pozwoli dodać klucza, użyj odnośnika do strony logowania jednokrotnego pod przyciskiem.</p>', 'images' => []],
         ]],
 
