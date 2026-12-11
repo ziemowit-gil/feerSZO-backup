@@ -99,6 +99,17 @@ final class RodoRegisterController
         return $this->back('rodo.toms');
     }
 
+    // ── historia zgód ──
+    public function consents(): string {
+        rodoMigrate();
+        require_once dirname(__DIR__) . '/lib/ConsentLog.php';
+        $nowe = ConsentLog::sync();
+        $f = ['kind' => (string)($_GET['kind'] ?? ''), 'type' => (string)($_GET['type'] ?? ''), 'q' => (string)($_GET['q'] ?? '')];
+        $subject = null;
+        if (isset($_GET['subj'], $_GET['sid']) && isset(ConsentLog::SUBJECTS[$_GET['subj']])) $subject = ['type' => $_GET['subj'], 'id' => (int)$_GET['sid'], 'rows' => ConsentLog::history($_GET['subj'], (int)$_GET['sid'])];
+        return Router::view(self::VIEW . 'consents.php', ['rows' => ConsentLog::search($f), 'f' => $f, 'subject' => $subject, 'nowe' => $nowe]);
+    }
+
     /** Raport w CSV (kolumny, filtry i pozycje jak przy wydruku) — dla raportów z wyborem kolumn. */
     public function reportCsv(string $typ): ?string {
         rodoMigrate();

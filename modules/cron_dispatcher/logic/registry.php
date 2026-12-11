@@ -434,7 +434,7 @@ function cron_dispatcher_registry(): array
         ],
         'rodo_authorizations' => [
             'file'     => $cronDir . '/agents/rodoAuthorizations.php',
-            'interval' => 3600,         // co godzinę — wygaszanie upoważnień RODO po końcu umowy i cofanie po dezaktywacji konta w SZO
+            'interval' => 3600,         // co godzinę — upoważnienia RODO (wygaszanie, cofanie po dezaktywacji konta) i historia zgód
         ],
         'warden' => [
             'file'     => $cronDir . '/agents/warden.php',

@@ -20,3 +20,5 @@ if ($dry) {
 }
 rodo_auto_expire();
 echo "[OK] upoważnienia RODO sprawdzone\n";
+require_once dirname(__DIR__, 2) . '/modules/rodo_register/lib/ConsentLog.php';
+try { echo "[OK] historia zgód: nowych zdarzeń " . ConsentLog::sync() . "\n"; } catch (\Throwable $e) { echo "[ERR] historia zgód: " . $e->getMessage() . "\n"; }

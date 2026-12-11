@@ -85,6 +85,17 @@ final class TiSzkConsents
         db_update(self::TABLE, ['state' => $state, 'decided_at' => $state === 'pending' ? null : date('Y-m-d H:i:s'),
                                 'decided_by' => $state === 'pending' ? '' : mb_substr($by, 0, 190), 'via' => $state === 'pending' ? '' : mb_substr($via, 0, 16),
                                 'note' => mb_substr(trim($note), 0, 500)], $id);
+        // Historia zgód RODO (udzielenie / odmowa z autorem); „czeka” to brak decyzji, nie zdarzenie
+        if ($state !== 'pending') {
+            try {
+                $c = db_one("SELECT client_id, imie_nazwisko, numer_umowy, is_test FROM umowy_szk WHERE id = ?", [(int)$r['contract_id']]);
+                if ($c && (int)$c['client_id'] > 0 && empty($c['is_test'])) {
+                    require_once dirname(__DIR__, 2) . '/rodo_register/lib/ConsentLog.php';
+                    ConsentLog::record('kursant', (int)$c['client_id'], (string)$r['kind'], $state === 'granted', ['name' => $c['imie_nazwisko'], 'source' => 'umowa SZK (' . $via . ')',
+                        'ref' => (string)$c['numer_umowy'], 'actor' => $by, 'note' => $note, 'ip' => (string)($_SERVER['REMOTE_ADDR'] ?? '')]);
+                }
+            } catch (\Throwable $e) { error_log('[szk] historia zgód: ' . $e->getMessage()); }
+        }
         return '';
     }
 
