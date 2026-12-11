@@ -235,3 +235,24 @@ function fcMatchLast5(string $table, string $col, ?string $last5, string $alias 
     $ids = fcBlindAll($d, fcCtx($e) . '#l5', 'digits');
     return ['(' . $p . '`' . $col . '_l5` IN (' . implode(',', array_fill(0, count($ids), '?')) . ") OR {$plain})", [...$ids, $d]];
 }
+
+/**
+ * Warunek „kolumna równa się wartości” dla dowolnej zarejestrowanej kolumny z indeksem ślepym: [sql, parametry].
+ * Normalizacja według 'kind' wpisu (digits: same cyfry, doc: litery i cyfry bez odstępów). Zapas dla jeszcze jawnych wierszy.
+ */
+function fcMatchValue(string $table, string $col, ?string $value, string $alias = ''): array {
+    $p = $alias !== '' ? $alias . '.' : '';
+    $e = fcAutoEntry($table, $col);
+    $kind = $e['kind'] ?? 'text';
+    $norm = fcNormalize((string)$value, $kind);
+    if ($norm === '') return ['0=1', []];
+    $plain = match ($kind) {
+        'digits' => "REPLACE(REPLACE(REPLACE(COALESCE({$p}`{$col}`,''),' ',''),'-',''),'.','') = ?",
+        'doc'    => "UPPER(REPLACE(REPLACE(COALESCE({$p}`{$col}`,''),' ',''),'-','')) = ?",
+        default  => "{$p}`{$col}` = ?",
+    };
+    if (!$e || !fcAutoEnabled() || empty($e['blind'])) return [$plain, [$norm]];
+    fcEnsureIdx($e);
+    $ids = fcBlindAll($norm, fcCtx($e), $kind);
+    return ['(' . $p . '`' . $e['blind'] . '` IN (' . implode(',', array_fill(0, count($ids), '?')) . ") OR {$plain})", [...$ids, $norm]];
+}

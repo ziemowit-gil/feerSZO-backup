@@ -72,13 +72,14 @@ const REG_ERR_PIN        = 'Nieprawidłowy PIN rejestracji. Poproś administrato
  */
 function _reg_find_contract(string $email, string $pesel_or_doc): array|null|string {
     [$l5, $l5p] = fcMatchLast5('umowy_wolontariat', 'pesel', $pesel_or_doc);   // ostatnie 5 cyfr PESEL (kolumna bywa zaszyfrowana)
+    [$dw, $dwp] = fcMatchValue('umowy_wolontariat', 'id_document_number', $pesel_or_doc);
     $stmt = db()->prepare(
         "SELECT * FROM umowy_wolontariat
          WHERE LOWER(email) = LOWER(?)
-           AND ({$l5} OR id_document_number = ?)
+           AND ({$l5} OR {$dw})
          ORDER BY id DESC LIMIT 1"
     );
-    $stmt->execute([$email, ...$l5p, $pesel_or_doc]);
+    $stmt->execute([$email, ...$l5p, ...$dwp]);
     $contract = $stmt->fetch(\PDO::FETCH_ASSOC);
 
     if (!$contract) return null;

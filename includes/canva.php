@@ -17,6 +17,8 @@ function canva_module_enabled(): bool {
 }
 
 // ── Dostęp do Canva na poziomie konta (dla wolontariuszy BEZ umowy) ───────────
+const CANVA_PW_CTX = 'canva_user_access.haslo';
+
 (function () {
     static $done = false;
     if ($done) return;
@@ -32,12 +34,29 @@ function canva_module_enabled(): bool {
             updated_at   DATETIME DEFAULT CURRENT_TIMESTAMP
         )");
     } catch (\Throwable $e) {}
+    // dawne hasła zapisane jawnie → szyfrogram (tabela nie ma kolumny id, więc nie obsługuje jej zamiatanie field_crypto)
+    if (fcAutoEnabled()) {
+        try {
+            foreach (db_all("SELECT user_id, haslo FROM canva_user_access WHERE haslo IS NOT NULL AND haslo <> '' AND haslo NOT LIKE 'enc1:%'") as $r) {
+                db()->prepare("UPDATE canva_user_access SET haslo=? WHERE user_id=?")->execute([_canva_pw_enc((string)$r['haslo']), (int)$r['user_id']]);
+            }
+        } catch (\Throwable $e) {}
+    }
 })();
+
+function _canva_pw_enc(string $plain): string {
+    return fcAutoEnabled() ? (string)fcEncrypt($plain, CANVA_PW_CTX) : $plain;
+}
+
+function _canva_pw_dec(?array $row): ?array {
+    if ($row && fcIsEncrypted($row['haslo'] ?? null)) $row['haslo'] = fcDecrypt($row['haslo'], CANVA_PW_CTX) ?? '';
+    return $row;
+}
 
 /** Dostęp Canva danego użytkownika (poziom konta) lub null. */
 function canva_user_access_get(int $user_id): ?array {
     if ($user_id <= 0) return null;
-    try { return db_one("SELECT * FROM canva_user_access WHERE user_id=?", [$user_id]); }
+    try { return _canva_pw_dec(db_one("SELECT * FROM canva_user_access WHERE user_id=?", [$user_id]) ?: null); }
     catch (\Throwable $e) { return null; }
 }
 
@@ -65,17 +84,17 @@ function canva_user_set_account(int $user_id, string $login, string $haslo, stri
     $ex = canva_user_access_get($user_id);
     if (!$ex) { canva_user_grant($user_id, 0); }
     db()->prepare("UPDATE canva_user_access SET login=?, haslo=?, konto_zrodlo=?, konto_at=datetime('now'), updated_at=datetime('now') WHERE user_id=?")
-        ->execute([$login, $haslo, $zrodlo, $user_id]);
+        ->execute([$login, $haslo !== '' ? _canva_pw_enc($haslo) : '', $zrodlo, $user_id]);
 }
 
 /** Lista dostępów Canva przyznanych na poziomie konta (z danymi użytkownika). */
 function canva_users_with_access(): array {
     try {
-        return db_all(
+        return array_map('_canva_pw_dec', db_all(
             "SELECT c.*, u.name AS user_name, u.email AS user_email, u.role AS user_role
              FROM canva_user_access c JOIN users u ON u.id=c.user_id
              ORDER BY u.name"
-        );
+        ));
     } catch (\Throwable $e) { return []; }
 }
 

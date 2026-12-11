@@ -44,10 +44,11 @@ $where  = '1=1';
 $params = [];
 
 if ($search) {
+    [$idSql, $idParams] = fcMatchValue('umowy_inne', 'pesel_nip_krs', $search);
     $where .= " AND (numer_umowy LIKE ? OR strona_umowy LIKE ? OR nr_rejestru LIKE ?"
-            . " OR pesel_nip_krs LIKE ? OR email LIKE ? OR przedmiot_umowy LIKE ?"
-            . " OR numer_projektu LIKE ? OR opiekun LIKE ? OR uwagi LIKE ? OR typ_umowy LIKE ?)";
-    $params = array_merge($params, array_fill(0, 10, "%$search%"));
+            . " OR email LIKE ? OR przedmiot_umowy LIKE ?"
+            . " OR numer_projektu LIKE ? OR opiekun LIKE ? OR uwagi LIKE ? OR typ_umowy LIKE ? OR {$idSql})";
+    $params = array_merge($params, array_fill(0, 9, "%$search%"), $idParams);
 }
 if ($status)     { $where .= " AND status = ?"; $params[] = $status; }
 if ($typ)        { $where .= " AND typ_umowy = ?"; $params[] = $typ; }

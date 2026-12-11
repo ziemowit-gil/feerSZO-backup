@@ -212,6 +212,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $pesel_or_doc = trim($_POST['pesel_or_doc']  ?? '');
             [$l5w, $l5wp]  = fcMatchLast5('umowy_wolontariat', 'pesel', $pesel_or_doc, 'c');   // ostatnie 5 cyfr PESEL (alias c)
             [$l5w0, $l5w0p] = fcMatchLast5('umowy_wolontariat', 'pesel', $pesel_or_doc);        // bez aliasu
+            [$dww, $dwwp]   = fcMatchValue('umowy_wolontariat', 'id_document_number', $pesel_or_doc, 'c');   // nr dokumentu (indeks ślepy)
+            [$dww0, $dww0p] = fcMatchValue('umowy_wolontariat', 'id_document_number', $pesel_or_doc);
             $no_numer     = !empty($_POST['no_numer_umowy']);   // ścieżka "bez numeru"
             $data_ur      = trim($_POST['data_urodzenia'] ?? '');
 
@@ -235,10 +237,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                        AND (c.numer_umowy IS NULL OR c.numer_umowy = '')
                        AND (c.data_zawarcia IS NULL OR c.data_zawarcia < '2026-06-01')
                        AND c.recovery_code_hash IS NOT NULL
-                       AND ({$l5w} OR c.id_document_number = ?)
+                       AND ({$l5w} OR {$dww})
                      LIMIT 5"
                 );
-                $stmt->execute([$email, ...$l5wp, $pesel_or_doc]);
+                $stmt->execute([$email, ...$l5wp, ...$dwwp]);
                 $candidates = array_merge($candidates, $stmt->fetchAll(\PDO::FETCH_ASSOC));
 
                 // Pozostałe typy (jeśli mają kolumnę recovery_code_hash)
@@ -282,11 +284,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                        AND numer_umowy = ?
                        AND (
                            {$l5w0}
-                           OR id_document_number = ?
+                           OR {$dww0}
                        )
                      LIMIT 1"
                 );
-                $stmt->execute([$email, $numer_umowy, ...$l5w0p, $pesel_or_doc]);
+                $stmt->execute([$email, $numer_umowy, ...$l5w0p, ...$dww0p]);
                 $contract_row = $stmt->fetch(\PDO::FETCH_ASSOC);
 
                 if ($contract_row) {

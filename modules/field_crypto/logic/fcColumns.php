@@ -41,6 +41,35 @@ function fcColumns(): array {
         ['table' => 'persons', 'column' => 'pesel', 'kind' => 'digits', 'blind' => 'pesel_idx', 'auto' => true],
         ['table' => 'users', 'column' => 'rpts_pesel', 'kind' => 'digits', 'blind' => 'rpts_pesel_idx', 'auto' => true],
         ['table' => 'rodo_deletion_log', 'column' => 'auth_pesel', 'kind' => 'digits', 'blind' => 'auth_pesel_idx', 'auto' => true],
+        ['table' => 'umowy_szk', 'column' => 'pesel', 'kind' => 'digits', 'blind' => 'pesel_idx', 'auto' => true],
+        ['table' => 'umowy_uslugi', 'column' => 'nip_pesel', 'kind' => 'digits', 'blind' => 'nip_pesel_idx', 'auto' => true],
+        ['table' => 'umowy_inne', 'column' => 'pesel_nip_krs', 'kind' => 'digits', 'blind' => 'pesel_nip_krs_idx', 'auto' => true],
+        ['table' => 'ti_nabor_submissions', 'column' => 'participant_birth_date_or_pesel', 'kind' => 'text', 'blind' => null, 'auto' => true],
+        // — dane szczególne i dane do weryfikacji RPTS —
+        ['table' => 'ti_nabor_submissions', 'column' => 'participant_medical_notes', 'kind' => 'text', 'blind' => null, 'auto' => true],
+        ['table' => 'users', 'column' => 'rpts_data_urodzenia', 'kind' => 'text', 'blind' => null, 'auto' => true],
+        ['table' => 'users', 'column' => 'rpts_miejsce_urodzenia', 'kind' => 'text', 'blind' => null, 'auto' => true],
+        ['table' => 'users', 'column' => 'rpts_nazwisko_rodowe', 'kind' => 'text', 'blind' => null, 'auto' => true],
+        ['table' => 'users', 'column' => 'rpts_imie_ojca', 'kind' => 'text', 'blind' => null, 'auto' => true],
+        ['table' => 'users', 'column' => 'rpts_imie_matki', 'kind' => 'text', 'blind' => null, 'auto' => true],
+        // — dokumenty tożsamości —
+        ['table' => 'persons', 'column' => 'seria_nr_dowodu', 'kind' => 'doc', 'blind' => null, 'auto' => true],
+        ['table' => 'umowy_zlecenie', 'column' => 'seria_nr_dowodu', 'kind' => 'doc', 'blind' => null, 'auto' => true],
+        ['table' => 'umowy_praca', 'column' => 'seria_nr_dowodu', 'kind' => 'doc', 'blind' => null, 'auto' => true],
+        ['table' => 'umowy_wolontariat', 'column' => 'seria_nr_dowodu', 'kind' => 'doc', 'blind' => null, 'auto' => true],
+        ['table' => 'umowy_wolontariat', 'column' => 'id_document_number', 'kind' => 'doc', 'blind' => 'id_document_number_idx', 'auto' => true],
+        ['table' => 'umowy_wolontariat', 'column' => 'zgoda_przedstawiciela_dowod', 'kind' => 'doc', 'blind' => null, 'auto' => true],
+        ['table' => 'onboarding_volunteers', 'column' => 'seria_nr_dowodu', 'kind' => 'doc', 'blind' => null, 'auto' => true],
+        // — rachunki bankowe osób (rachunki kontrahentów w EDOK/KDOK zostają jawne: dopasowanie przelewów) —
+        ['table' => 'persons', 'column' => 'rachunek_bankowy', 'kind' => 'digits', 'blind' => null, 'auto' => true],
+        ['table' => 'umowy_zlecenie', 'column' => 'rachunek_bankowy', 'kind' => 'digits', 'blind' => null, 'auto' => true],
+        ['table' => 'umowy_praca', 'column' => 'rachunek_bankowy', 'kind' => 'digits', 'blind' => null, 'auto' => true],
+        ['table' => 'umowy_dzielo', 'column' => 'rachunek_bankowy', 'kind' => 'digits', 'blind' => null, 'auto' => true],
+        ['table' => 'umowy_wolontariat', 'column' => 'rachunek_bankowy', 'kind' => 'digits', 'blind' => null, 'auto' => true],
+        ['table' => 'onboarding_volunteers', 'column' => 'rachunek_bankowy', 'kind' => 'digits', 'blind' => null, 'auto' => true],
+        ['table' => 'donations', 'column' => 'bank_account', 'kind' => 'digits', 'blind' => null, 'auto' => true],
+        // — hasła wydawane wolontariuszom —
+        ['table' => 'umowy_wolontariat', 'column' => 'canva_haslo', 'kind' => 'text', 'blind' => null, 'auto' => true],
     ];
 }
 

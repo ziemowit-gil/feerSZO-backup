@@ -110,10 +110,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $where  = '1=1';
 $params = [];
 if ($f['q']) {
+    [$idSql, $idParams] = fcMatchValue('umowy_uslugi', 'nip_pesel', $f['q']);
     $where .= " AND (numer_umowy LIKE ? OR nazwa_wykonawcy LIKE ? OR nr_rejestru LIKE ?"
-            . " OR nip_pesel LIKE ? OR email LIKE ? OR telefon LIKE ? OR przedmiot_uslugi LIKE ?"
-            . " OR zakres_uslug LIKE ? OR numer_projektu LIKE ? OR opiekun LIKE ? OR uwagi LIKE ?)";
-    $params = array_merge($params, array_fill(0, 11, "%{$f['q']}%"));
+            . " OR email LIKE ? OR telefon LIKE ? OR przedmiot_uslugi LIKE ?"
+            . " OR zakres_uslug LIKE ? OR numer_projektu LIKE ? OR opiekun LIKE ? OR uwagi LIKE ? OR {$idSql})";
+    $params = array_merge($params, array_fill(0, 10, "%{$f['q']}%"), $idParams);
 }
 if ($f['status'])  { $where .= " AND status = ?";              $params[] = $f['status']; }
 if ($f['rozl'])    { $where .= " AND status_rozliczenia = ?";  $params[] = $f['rozl']; }

@@ -454,13 +454,14 @@ function crm_contact_contracts(array $contact): array
             'inne'   => ['Inna umowa',                'pesel_nip_krs', 'strona_umowy'],
         ] as $type => [$label, $id_col, $party_col]) {
             try {
-                // NIP bywa zapisany z kreskami — porównujemy po samych cyfrach.
+                // NIP bywa zapisany z kreskami — porównujemy po samych cyfrach (kolumna bywa zaszyfrowana: indeks ślepy).
+                [$idSql, $idParams] = fcMatchValue("umowy_{$type}", $id_col, $nip);
                 foreach (db_all(
                     "SELECT id, numer_umowy, status, data_zawarcia, {$party_col} AS party
                        FROM umowy_{$type}
-                      WHERE REPLACE(REPLACE(REPLACE(COALESCE({$id_col},''),'-',''),' ',''),'.','') = ?
+                      WHERE {$idSql}
                    ORDER BY data_zawarcia DESC, id DESC",
-                    [$nip]
+                    $idParams
                 ) as $r) {
                     $out[] = [
                         'type'   => $type,

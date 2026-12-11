@@ -90,12 +90,13 @@ function fcNeedsRotation(?string $stored): bool {
     return (explode(':', (string)$stored, 3)[1] ?? '') !== fcCurrentKid();
 }
 
-/** Normalizacja przed indeksem: cyfry (PESEL, NIP, telefon), małe litery (e-mail), reszta — bez spacji na brzegach. */
+/** Normalizacja przed indeksem: cyfry (PESEL, NIP, telefon), małe litery (e-mail), numer dokumentu (wielkie litery i cyfry), reszta — bez spacji na brzegach. */
 function fcNormalize(string $v, string $kind): string {
     $v = trim($v);
     return match ($kind) {
         'digits' => (string)preg_replace('/\D+/', '', $v),
         'email'  => mb_strtolower($v),
+        'doc'    => mb_strtoupper((string)preg_replace('/[^\p{L}\p{N}]+/u', '', $v)),
         default  => mb_strtolower((string)preg_replace('/\s+/', ' ', $v)),
     };
 }

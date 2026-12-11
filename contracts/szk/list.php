@@ -36,8 +36,9 @@ $per  = 20;
 $where = '1=1';
 $params = [];
 if ($search !== '') {
-    $where .= " AND (numer_umowy LIKE ? OR nr_rejestru LIKE ? OR imie_nazwisko LIKE ? OR temat LIKE ? OR email LIKE ? OR pesel LIKE ? OR platnik_nazwa LIKE ? OR opiekun LIKE ?)";
-    $params = array_merge($params, array_fill(0, 8, "%$search%"));
+    [$peselSql, $peselParams] = fcMatchPesel('umowy_szk', 'pesel', $search);
+    $where .= " AND (numer_umowy LIKE ? OR nr_rejestru LIKE ? OR imie_nazwisko LIKE ? OR temat LIKE ? OR email LIKE ? OR platnik_nazwa LIKE ? OR opiekun LIKE ? OR {$peselSql})";
+    $params = array_merge($params, array_fill(0, 7, "%$search%"), $peselParams);
 }
 if ($status !== '')  { $where .= " AND status = ?"; $params[] = $status; }
 if ($fin !== '')     { $where .= " AND dane LIKE ?"; $params[] = '%"finansowanie":"' . $fin . '"%'; }
