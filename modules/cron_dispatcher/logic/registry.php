@@ -309,6 +309,11 @@ function cron_dispatcher_registry(): array
             'interval' => 82800,        // 23 h: start o 7:00 bez dryfu (przy 86400 przesuwałby się o minutę dziennie — dyspozytor tyka co minutę)
             'schedule' => [7, 8],       // okno 7:00–8:00 — przypomnienia o braku wpłaty za zajęcia TI (e-mail + SMS); wyłączone, póki ich nie włączy kierownik
         ],
+        'ti_hours_alerts' => [
+            'file'     => $cronDir . '/ti_hours_alerts.php',
+            'interval' => 82800,        // 23 h: start o 7:00 bez dryfu
+            'schedule' => [7, 8],       // okno 7:00–8:00 — przypomnienia o kończącej się puli godzin (e-mail); wyłączone, póki nie włączy kierownik
+        ],
         'ti_license_billing' => [
             'file'     => $cronDir . '/ti_license_billing.php',
             'interval' => 82800,        // 23 h: start o 7:00 bez dryfu (jak ti_payment_reminders)

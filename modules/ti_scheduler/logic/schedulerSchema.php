@@ -68,6 +68,44 @@ function ti_sched_migrate(): void {
                 ->execute([(int)$r['instructor_id'], (int)$r['year'], $m0 + $i, $v, $r['updated_by']]);
     }
     $pdo->exec("DELETE FROM k30_sc_quarter_hours");
+    // Prośby konsultanta / szkoleniowca o zmianę puli godzin (z „Moich godzin”); kierownik akceptuje albo odrzuca.
+    $pdo->exec("CREATE TABLE IF NOT EXISTS k30_sc_hours_requests (
+        id            INTEGER PRIMARY KEY AUTOINCREMENT,
+        instructor_id INTEGER NOT NULL,
+        year          INTEGER NOT NULL,
+        period_label  TEXT    NOT NULL DEFAULT '',
+        months        TEXT    NOT NULL DEFAULT '',
+        hours_min     INTEGER NOT NULL DEFAULT 0,
+        reason        TEXT    NOT NULL DEFAULT '',
+        status        TEXT    NOT NULL DEFAULT 'pending',
+        decided_by    INTEGER,
+        decided_at    DATETIME,
+        decision_note TEXT    NOT NULL DEFAULT '',
+        created_at    DATETIME DEFAULT CURRENT_TIMESTAMP
+    )");
+    $pdo->exec("CREATE INDEX IF NOT EXISTS idx_sc_hreq_status ON k30_sc_hours_requests(status)");
+    // Pula godzin w podziale na rodzaje zajęć (roczna, część puli ogólnej).
+    $pdo->exec("CREATE TABLE IF NOT EXISTS k30_sc_type_hours (
+        instructor_id   INTEGER NOT NULL,
+        year            INTEGER NOT NULL,
+        subject_type_id INTEGER NOT NULL,
+        avail_min       INTEGER NOT NULL DEFAULT 0,
+        updated_by      INTEGER,
+        updated_at      DATETIME DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY(instructor_id, year, subject_type_id)
+    )");
+    // Dziennik przypomnień o kończącej się puli (bez dubli: osoba + okres + próg).
+    $pdo->exec("CREATE TABLE IF NOT EXISTS k30_sc_hours_alerts (
+        id            INTEGER PRIMARY KEY AUTOINCREMENT,
+        instructor_id INTEGER NOT NULL,
+        period_key    TEXT    NOT NULL,
+        level         TEXT    NOT NULL,
+        channel       TEXT    NOT NULL DEFAULT '',
+        status        TEXT    NOT NULL DEFAULT '',
+        detail        TEXT    NOT NULL DEFAULT '',
+        created_at    DATETIME DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(instructor_id, period_key, level, channel)
+    )");
     // Tajny link do własnych godzin (dla osób bez dostępu do panelu): godzinyLink.php?t=<token>.
     $pdo->exec("CREATE TABLE IF NOT EXISTS k30_sc_hours_links (
         instructor_id INTEGER PRIMARY KEY,

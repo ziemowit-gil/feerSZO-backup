@@ -11,7 +11,7 @@
 require_once __DIR__ . '/auth.php';
 require_once dirname(__DIR__, 3) . '/modules/ti_hours_insights/logic/hoursInsights.php';
 require_once dirname(__DIR__, 3) . '/modules/analytics/logic/analyticsExport.php';
-require_once dirname(__DIR__, 3) . '/modules/ti_scheduler/ui/hoursTable.php';
+require_once dirname(__DIR__, 3) . '/modules/ti_scheduler/logic/hoursPlanning.php';
 
 $me  = dyd_require();
 $uid = (int)$me['user_id'];
@@ -36,6 +36,14 @@ $whoName = $who === $uid ? (string)($me['name'] ?? '') : (string)(db_one("SELECT
 $qy = (int)($_GET['y'] ?? max(2027, (int)date('Y'))); if ($qy < 2020 || $qy > 2100) $qy = max(2027, (int)date('Y'));
 $qrow = null;
 $qg = sc_gran((string)($_GET['g'] ?? 'q'));
+// Prośba o zmianę puli — tylko własna (osoba sama za siebie)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['_op'] ?? '') === 'hreq') {
+    dyd_token_check();
+    $hh = (float)str_replace(',', '.', (string)($_POST['hours'] ?? ''));
+    $rid = $hh > 0 ? sc_hreq_add($uid, $qy, $qg, (int)($_POST['period'] ?? 0), (int)round($hh * 60), (string)($_POST['reason'] ?? '')) : 0;
+    flash_set($rid ? 'success' : 'danger', $rid ? 'Wysłano prośbę o zmianę puli. Kierownik zobaczy ją w planowaniu.' : 'Podaj liczbę godzin i okres.');
+    header('Location: godziny.php?y=' . $qy . '&g=' . $qg . '#gh-q-h'); exit;
+}
 try { foreach (sc_report_period_free($qy, $qg) as $_r) if ($_r['instructor_id'] === $who) $qrow = $_r; } catch (\Throwable $e) { error_log('godziny/kwartały: ' . $e->getMessage()); }
 
 $err = '';
@@ -100,6 +108,32 @@ $_skin_css = __DIR__ . '/../assets/ti_skin.css';
   <?php else: ?>
   <?= sc_hours_table_html($qrow, $qy) ?>
   <div class="card-footer small text-body-secondary">Zaplanowane = lekcje zaplanowane i odbyte oraz konsultacje. Wolne = dostępne minus zaplanowane.</div>
+  <?php endif; ?>
+  <div class="card-body border-top">
+    <h3 class="h6 fw-bold">Plan i wykonanie w miesiącach</h3>
+    <?= sc_month_chart_html(sc_month_series($qy, $who), $qy) ?>
+    <?php $types = sc_type_hours($who, $qy); if ($types): ?>
+    <h3 class="h6 fw-bold mt-3">Według rodzajów zajęć</h3>
+    <div class="table-responsive"><table class="table table-sm align-middle mb-0"><caption class="visually-hidden">Pula i godziny wg rodzajów zajęć w <?= $qy ?> r.</caption>
+      <thead class="table-light"><tr><th scope="col">Rodzaj zajęć</th><th scope="col" class="text-end">Pula</th><th scope="col" class="text-end">Zaplanowane</th><th scope="col" class="text-end">Odbyte</th><th scope="col" class="text-end">Wolne</th></tr></thead><tbody>
+      <?php foreach ($types as $t): ?><tr><th scope="row" class="fw-normal"><?= h($t['name']) ?></th><td class="text-end"><?= $t['has'] ? h(sc_hours_fmt($t['avail'])) . ' h' : '—' ?></td><td class="text-end"><?= h(sc_hours_fmt($t['planned'])) ?> h</td><td class="text-end"><?= h(sc_hours_fmt($t['held'])) ?> h</td><td class="text-end <?= $t['has'] && $t['free'] < 0 ? 'text-danger fw-bold' : '' ?>"><?= $t['has'] ? h(sc_hours_fmt($t['free'])) . ' h' : '—' ?></td></tr><?php endforeach; ?>
+      </tbody></table></div>
+    <?php endif; ?>
+  </div>
+  <?php if ($who === $uid): $myReq = sc_hreq_list('', $uid, 10); $STL = ['pending' => ['oczekuje', 'warning'], 'approved' => ['zaakceptowana', 'success'], 'rejected' => ['odrzucona', 'danger']]; ?>
+  <div class="card-body border-top gh-actions">
+    <h3 class="h6 fw-bold">Poproś o zmianę puli</h3>
+    <form method="post" action="godziny.php?y=<?= $qy ?>&amp;g=<?= h($qg) ?>" class="row g-2 align-items-end">
+      <input type="hidden" name="_token" value="<?= dyd_token() ?>"><input type="hidden" name="_op" value="hreq">
+      <div class="col-sm-3"><label class="form-label small mb-0" for="hr-p">Okres</label><select class="form-select form-select-sm" id="hr-p" name="period"><?php foreach (sc_gran_periods($qg) as $k => $per): ?><option value="<?= $k ?>"><?= h($per['label']) ?></option><?php endforeach; ?></select></div>
+      <div class="col-sm-2"><label class="form-label small mb-0" for="hr-h">Godzin (nowa pula)</label><input class="form-control form-control-sm" id="hr-h" name="hours" inputmode="decimal" required></div>
+      <div class="col-sm-5"><label class="form-label small mb-0" for="hr-r">Uzasadnienie</label><input class="form-control form-control-sm" id="hr-r" name="reason" maxlength="1000"></div>
+      <div class="col-sm-2"><button class="btn btn-sm btn-outline-primary w-100">Wyślij prośbę</button></div>
+    </form>
+    <?php if ($myReq): ?><ul class="list-unstyled small mt-2 mb-0"><?php foreach ($myReq as $rq): [$sl, $sv] = $STL[$rq['status']] ?? [$rq['status'], 'secondary']; ?>
+      <li><span class="badge text-bg-<?= $sv ?>"><?= h($sl) ?></span> <?= h($rq['period_label']) ?>: <?= h(sc_hours_fmt((int)$rq['hours_min'])) ?> h<?= $rq['decision_note'] !== '' ? ' — ' . h($rq['decision_note']) : '' ?></li>
+    <?php endforeach; ?></ul><?php endif; ?>
+  </div>
   <?php endif; ?>
 </section>
 
