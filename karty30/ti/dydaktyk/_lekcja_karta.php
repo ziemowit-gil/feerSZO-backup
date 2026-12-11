@@ -170,6 +170,8 @@ if ($open_ses):
           <th scope="col" style="width:12rem">Uwagi</th>
         </tr></thead>
         <tbody>
+          <?php require_once dirname(__DIR__, 3) . '/modules/rodo_register/lib/ConsentLog.php';
+          try { $_o_img = ConsentLog::imageMap(array_column($_o_active, 'client_id')); } catch (\Throwable $e) { $_o_img = []; } ?>
           <?php foreach ($_o_active as $_a): $_a_present = $_o_default_present ? true : !empty($_a['attended']); ?>
           <tr>
             <td>
@@ -177,7 +179,7 @@ if ($open_ses):
                      <?= $_a_present ? 'checked' : '' ?>
                      aria-label="Obecność: <?= h($_a['client_name']) ?>">
             </td>
-            <td class="small"><?= h($_a['client_name']) ?></td>
+            <td class="small"><?= h($_a['client_name']) ?> <?= ConsentLog::imageBadge($_o_img[(int)$_a['client_id']] ?? null) ?></td>
             <td class="small text-body-secondary">
               <?= !empty($_a['no_show']) ? 'nieobecność nieusprawiedliwiona' : '' ?>
               <?= trim((string)($_a['ind_notes'] ?? '')) !== '' ? h($_a['ind_notes']) : '' ?>

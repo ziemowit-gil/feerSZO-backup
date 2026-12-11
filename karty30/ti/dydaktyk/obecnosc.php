@@ -19,6 +19,8 @@ $byId = array_column($lessons, null, 'id');
 if (!isset($byId[$lid])) $lid = (int)($lessons[0]['id'] ?? 0);
 $lesson = $byId[$lid] ?? null;
 $people = $lesson ? k30_ti_session_attendance($lid) : [];
+require_once dirname(__DIR__, 3) . '/modules/rodo_register/lib/ConsentLog.php';
+try { $imgMap = ConsentLog::imageMap(array_column($people, 'client_id')); } catch (\Throwable $e) { $imgMap = []; }
 $saved = $lesson ? (bool)db_one("SELECT 1 FROM k30_ti_attendance WHERE session_id=? LIMIT 1", [$lid]) : false;
 $hm = fn($t) => substr((string)$t, 0, 5);
 $lessonLabel = fn($l) => date('d.m.Y', strtotime((string)$l['lesson_date'])) . ($hm($l['time_from']) !== '' ? ', ' . $hm($l['time_from']) : '')
@@ -63,6 +65,7 @@ if (!$lessons): ?>
             <input class="form-check-input pf-att-cb" type="checkbox" name="attended[]" value="<?= $cid ?>" id="pf-a<?= $cid ?>"<?= !empty($p['attended']) ? ' checked' : '' ?><?= $off ? ' disabled' : '' ?>>
             <label class="form-check-label" for="pf-a<?= $cid ?>"><?= h($p['client_name']) ?></label>
           </div>
+          <?= ConsentLog::imageBadge($imgMap[$cid] ?? null) ?>
           <?php if ($off): ?><span class="pu-st pu-st-off">Udział odwołany</span>
           <?php elseif (!empty($p['no_show'])): ?><span class="pu-st pu-st-wait">Nie pojawił się</span><?php endif; ?>
         </li>

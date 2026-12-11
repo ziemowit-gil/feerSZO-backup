@@ -125,6 +125,8 @@ $pdf->SetFont('Helvetica', '', 7.5);
 $fill = false;
 $total_sessions = count($sessions);
 
+require_once dirname(__DIR__, 3) . '/modules/rodo_register/lib/ConsentLog.php';
+try { $imgMap = ConsentLog::imageMap(array_column($enrollees, 'client_id')); } catch (\Throwable $e) { $imgMap = []; }
 foreach ($enrollees as $e) {
     $cid = (int)$e['client_id'];
     if ($pdf->GetY() > $pdf->GetPageHeight() - 20) {
@@ -134,7 +136,8 @@ foreach ($enrollees as $e) {
     $bg = $fill ? [248,250,252] : [255,255,255];
     $pdf->SetFillColor($bg[0], $bg[1], $bg[2]);
 
-    $pdf->Cell($name_w, $row_h, _att_txt(mb_strimwidth($e['name'], 0, 32, '…')), 1, 0, 'L', true);
+    $img = array_key_exists($cid, $imgMap) ? $imgMap[$cid] : null;
+    $pdf->Cell($name_w, $row_h, _att_txt(mb_strimwidth($e['name'], 0, 25, '…') . ($img === true ? '  [W]' : ($img === false ? '  [bez W]' : '  [W?]'))), 1, 0, 'L', true);
 
     $present = 0;
     $countable = 0; // lekcje bez odwołanego udziału
@@ -201,6 +204,7 @@ $pdf->Ln(3);
 $pdf->SetFont('Helvetica', '', 7);
 $pdf->SetTextColor(80, 80, 80);
 $pdf->Cell($PW, 5, _att_txt('+  obecny     -  nieobecny     x  odwołany udział     %  odsetek lekcji z obecnością (bez odwołanych)'), 0, 1, 'L');
+$pdf->Cell($PW, 4, _att_txt('Wizerunek: [W] = zgoda   [bez W] = BRAK zgody — nie fotografować ani nie nagrywać tej osoby   [W?] = brak informacji o zgodzie'), 0, 1, 'L');
 $pdf->Cell($PW, 4, _att_txt('Metoda lekcji w naglowku: S = stacjonarna     ZZ = zdalna Zoom     ZI = zdalna inne     (brak symbolu = nie wybrano)'), 0, 1, 'L');
 if ($show_cancelled) {
     $pdf->Cell($PW, 4, _att_txt('Widok: wszystkie lekcje (w tym odwołane).'), 0, 1, 'L');
