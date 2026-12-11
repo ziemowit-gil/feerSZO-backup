@@ -55,6 +55,7 @@ $r->group(['rodo.access'], function (Router $r) use ($C) {
     $r->get('/naruszenia',            [$C, 'breaches'])->name('rodo.breaches');
     $r->get('/naruszenia/{id}',       [$C, 'breachShow'])->name('rodo.breach');
     $r->post('/naruszenia/{id}',      [$C, 'breachSave'])->name('rodo.breach.save');
+    $r->post('/naruszenia/{id}/dzialania', [$C, 'breachAction'])->name('rodo.breach.action');
     $r->get('/retencja',              [$C, 'retention'])->name('rodo.retention');
     $r->post('/retencja',             [$C, 'retentionSave'])->name('rodo.retention.save');
 });

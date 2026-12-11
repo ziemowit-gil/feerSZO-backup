@@ -255,7 +255,27 @@ final class RodoRegisterController
         rodoMigrate();
         $b = $id ? db_one("SELECT * FROM rodo_breaches WHERE id = ?", [$id]) : ['id' => 0, 'wykryto_at' => date('Y-m-d H:i:s'), 'ryzyko' => 'nieoceniono', 'status' => 'wykryte', 'opis' => '', 'skutki' => ''];
         if (!$b) { http_response_code(404); return 'Nie znaleziono naruszenia.'; }
-        return Router::view(self::VIEW . 'breachForm.php', ['b' => $id ? rodoBreachDecode($b) : $b]);
+        return Router::view(self::VIEW . 'breachForm.php', ['b' => $id ? rodoBreachDecode($b) : $b + ['ocena_in' => [], 'near_miss' => 0], 'actions' => $id ? rodoBreachActions($id) : []]);
+    }
+
+    /** Dziennik działań naprawczych: dodanie działania albo oznaczenie jako wykonane (POST). */
+    public function breachAction(int $id): ?string {
+        rodoMigrate();
+        if (!db_one("SELECT 1 FROM rodo_breaches WHERE id = ?", [$id])) { http_response_code(404); return 'Nie znaleziono naruszenia.'; }
+        $done = (int)($_POST['wykonano'] ?? 0);
+        if ($done > 0) {
+            db_exec("UPDATE rodo_breach_actions SET status = 'wykonane', wykonano_at = ? WHERE id = ? AND breach_id = ?", [date('Y-m-d H:i:s'), $done, $id]);
+            flash_set('success', 'Oznaczono działanie jako wykonane.');
+        } else {
+            $opis = trim((string)($_POST['opis'] ?? ''));
+            if ($opis === '') { flash_set('warning', 'Opisz działanie naprawcze.'); return $this->back('rodo.breach', ['id' => $id]); }
+            $t = (string)($_POST['termin'] ?? '');
+            db_insert('rodo_breach_actions', ['breach_id' => $id, 'opis' => mb_substr($opis, 0, 2000), 'odpowiedzialny' => mb_substr(trim((string)($_POST['odpowiedzialny'] ?? '')), 0, 200),
+                'termin' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $t) ? $t : null, 'created_by' => $this->uid()]);
+            flash_set('success', 'Dodano działanie naprawcze.');
+        }
+        audit_log('rodo.breach.action', ['id' => $id]);
+        return $this->back('rodo.breach', ['id' => $id]);
     }
 
     public function breachSave(int $id): ?string {

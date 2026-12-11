@@ -37,6 +37,7 @@ const RODO_REPORT_COLS = [
         'id' => ['Nr', true], 'wykryto_at' => ['Stwierdzono', true], 'opis' => ['Opis naruszenia', true], 'kategorie_danych' => ['Kategorie danych / osób', true],
         'liczba_osob' => ['Liczba osób', true], 'skutki' => ['Skutki', true], 'srodki_zaradcze' => ['Środki zaradcze', true], 'ryzyko' => ['Ryzyko', true],
         'uodo' => ['Zgłoszono do UODO', true], 'powiadomiono_osoby_at' => ['Powiadomiono osoby', true], 'status' => ['Status', true],
+        'near_miss' => ['Bliska wpadka', false], 'ocena_se' => ['Wynik ENISA', false], 'dzialania' => ['Działania naprawcze', false],
     ],
     'wnioski' => [
         'id' => ['Nr', true], 'typ' => ['Rodzaj wniosku', true], 'kanal' => ['Kanał', true], 'data_wplywu' => ['Data wpłynięcia', true], 'termin' => ['Termin odpowiedzi', true],
@@ -96,6 +97,9 @@ function rodoColText(string $typ, string $k, array $r): string {
             default => $s($r[$k] ?? ''),
         },
         'naruszenia' => match ($k) {
+            'near_miss'  => $tak($r['near_miss'] ?? 0),
+            'ocena_se'   => ($r['ocena_se'] ?? null) === null ? '—' : (string)$r['ocena_se'],
+            'dzialania'  => implode("\n", array_map(fn($x) => ($x['status'] === 'wykonane' ? '✓ ' : '○ ') . $x['opis'] . ($x['termin'] ? ' (do ' . $x['termin'] . ')' : ''), rodoBreachActions((int)$r['id']))) ?: '—',
             'liczba_osob' => $s($r['liczba_osob'] ?? '') ?: '—',
             'uodo'        => $s($r['zgloszono_uodo_at'] ?? '') ?: (($r['uzasadnienie_braku_zgloszenia'] ?? '') !== '' ? 'nie — ' . $r['uzasadnienie_braku_zgloszenia'] : 'nie'),
             'powiadomiono_osoby_at' => $s($r[$k] ?? '') ?: '—',
@@ -153,7 +157,7 @@ function rodoReportFilters(string $typ): array {
     return match ($typ) {
         'czynnosci', 'zbiory' => $act,
         'podmioty'   => ['umowa_status' => ['Umowa powierzenia', ['brak' => 'brak umowy', 'w_toku' => 'w toku', 'podpisana' => 'podpisana', 'nie_dotyczy' => 'nie dotyczy']]],
-        'naruszenia' => ['status' => ['Status', $st(RODO_BREACH_STATUS)], 'ryzyko' => ['Ryzyko', ['nieoceniono' => 'nieocenione', 'nieprawdopodobne' => 'nieprawdopodobne', 'ryzyko' => 'ryzyko', 'wysokie' => 'wysokie']]],
+        'naruszenia' => ['near_miss' => ['Bliska wpadka', $tn], 'status' => ['Status', $st(RODO_BREACH_STATUS)], 'ryzyko' => ['Ryzyko', ['nieoceniono' => 'nieocenione', 'nieprawdopodobne' => 'nieprawdopodobne', 'ryzyko' => 'ryzyko', 'wysokie' => 'wysokie']]],
         'wnioski'    => ['status' => ['Status', $st(RODO_REQUEST_STATUS)], 'typ' => ['Rodzaj wniosku', RODO_REQUEST_TYPES]],
         'ryzyko'     => ['poziom' => ['Poziom ryzyka', ['krytyczne' => 'bardzo wysokie', 'wysokie' => 'wysokie', 'srednie' => 'średnie', 'niskie' => 'niskie', 'brak' => 'nieocenione']], 'szczegolne' => ['Dane szczególnych kategorii', $tn]],
         'toms'       => ['typ' => ['Rodzaj', ['techniczny' => 'techniczny', 'organizacyjny' => 'organizacyjny']], 'status' => ['Stan wdrożenia', RODO_TOM_STATUS]],

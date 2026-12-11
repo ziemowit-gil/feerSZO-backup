@@ -19,6 +19,7 @@
 require_once dirname(__DIR__, 2) . '/field_crypto/lib/fieldCrypto.php';
 require_once dirname(__DIR__, 2) . '/field_crypto/logic/fcColumns.php';
 require_once __DIR__ . '/rodoRisk.php';
+require_once __DIR__ . '/rodoBreach.php';
 require_once dirname(__DIR__, 2) . '/audit_logs/logic/audit_logs.php';
 
 const RODO_REQUEST_TYPES = [
@@ -99,6 +100,7 @@ function rodoMigrate(): void {
     if (!in_array('lokalizacja', $have, true)) $db->exec("ALTER TABLE rodo_activities ADD COLUMN lokalizacja TEXT NOT NULL DEFAULT ''");
     require_once __DIR__ . '/rodoRisk.php';
     rodoRiskMigrate($db);
+    rodoBreachMigrate($db);
     rodoSeed();
     rodoSeedToms();
 }
@@ -511,7 +513,8 @@ function rodoErase(array $req, ?int $uid): array {
 function rodoBreachDecode(array $b): array {
     foreach (['opis', 'skutki'] as $c) $b[$c] = (string)fcDecrypt($b[$c] ?? null, 'rodo_breaches.' . $c);
     $b['uodo_do'] = date('Y-m-d H:i', strtotime((string)$b['wykryto_at'] . ' +' . RODO_BREACH_HOURS . ' hours'));
-    $b['uodo_po_terminie'] = empty($b['zgloszono_uodo_at']) && !in_array($b['status'], ['bez_zgloszenia', 'zamkniete'], true) && time() > strtotime($b['uodo_do']);
+    $b['uodo_po_terminie'] = empty($b['near_miss']) && empty($b['zgloszono_uodo_at']) && !in_array($b['status'], ['bez_zgloszenia', 'zamkniete'], true) && time() > strtotime($b['uodo_do']);
+    $b['ocena_in'] = json_decode((string)($b['ocena'] ?? ''), true) ?: [];
     return $b;
 }
 
@@ -528,7 +531,14 @@ function rodoBreachSave(array $d, ?int $id, ?int $uid): int {
         'powiadomiono_osoby_at' => ($d['powiadomiono_osoby_at'] ?? '') !== '' ? str_replace('T', ' ', $d['powiadomiono_osoby_at']) : null,
         'uzasadnienie_braku_zgloszenia' => trim((string)($d['uzasadnienie_braku_zgloszenia'] ?? '')),
         'status' => isset(RODO_BREACH_STATUS[$d['status'] ?? '']) ? $d['status'] : 'wykryte',
+        'near_miss' => empty($d['near_miss']) ? 0 : 1,
     ];
+    // Kalkulator ENISA: zapis odpowiedzi i wyniku; „Ocena ryzyka” przejmuje wynik, gdy nie wybrano jej ręcznie
+    $in = ['dpc' => (string)($d['enisa_dpc'] ?? ''), 'ei' => (string)($d['enisa_ei'] ?? ''), 'cb' => array_intersect_key((array)($d['enisa_cb'] ?? []), RODO_ENISA_CB)];
+    $sc = rodoBreachScore($in);
+    $row['ocena'] = $sc['poziom'] === 'brak' ? '' : json_encode($in);
+    $row['ocena_se'] = $sc['poziom'] === 'brak' ? null : $sc['se'];
+    if ($row['ryzyko'] === 'nieoceniono' && $sc['poziom'] !== 'brak') $row['ryzyko'] = $sc['ryzyko'];
     if ($id) { db_update('rodo_breaches', $row, $id); audit_log('rodo.breach.update', ['id' => $id]); return $id; }
     $id = db_insert('rodo_breaches', $row + ['created_by' => $uid]);
     audit_log('rodo.breach.create', ['id' => $id]);
