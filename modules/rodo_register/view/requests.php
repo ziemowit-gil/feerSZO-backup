@@ -17,7 +17,7 @@ include __DIR__ . '/_head.php';
 <?php foreach ($rows as $r): ?><tr>
   <td><a href="<?= h(route('rodo.request', ['id' => $r['id']])) ?>">#<?= (int)$r['id'] ?></a></td><td><?= h($r['wnioskodawca']) ?> <span class="text-muted small"><?= h(fcMask($r['email'], 'email')) ?></span></td>
   <td><?= h(RODO_REQUEST_TYPES[$r['typ']] ?? $r['typ']) ?></td><td><?= h($r['data_wplywu']) ?></td>
-  <td><?= h($r['termin']) ?> <?php if ($r['po_terminie']): ?><span class="badge text-bg-danger">po terminie</span><?php endif; ?></td>
+  <td><?= h($r['termin']) ?> <?php if ($r['po_terminie']): ?><span class="badge text-bg-danger">po terminie (<?= abs((int)$r['dni']) ?> dni)</span><?php elseif (!in_array($r['status'], ['zrealizowane', 'odmowa'], true)): ?><span class="badge <?= $r['dni'] <= 7 ? 'text-bg-warning' : 'text-bg-light border' ?>">zostało <?= (int)$r['dni'] ?> dni</span><?php endif; ?></td>
   <td><span class="badge <?= h(RODO_REQUEST_STATUS[$r['status']][1]) ?>"><?= h(RODO_REQUEST_STATUS[$r['status']][0]) ?></span></td></tr><?php endforeach; ?>
 <?php if (!$rows): ?><tr><td colspan="6" class="text-muted">Brak wniosków.</td></tr><?php endif; ?>
 </tbody></table></div>

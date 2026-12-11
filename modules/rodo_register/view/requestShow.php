@@ -13,7 +13,7 @@ $post = fn(string $akcja) => 'method="post" action="' . h(route('rodo.request.up
         <dt class="col-sm-4">Wnioskodawca</dt><dd class="col-sm-8"><?= h($r['wnioskodawca']) ?></dd>
         <dt class="col-sm-4">E-mail</dt><dd class="col-sm-8"><?= h($r['email'] ?: '—') ?></dd>
         <dt class="col-sm-4">PESEL</dt><dd class="col-sm-8"><?= h($r['pesel'] ? fcMask($r['pesel'], 'digits') : '—') ?></dd>
-        <dt class="col-sm-4">Wpłynął / termin</dt><dd class="col-sm-8"><?= h($r['data_wplywu']) ?> / <strong><?= h($r['termin']) ?></strong> <?= $r['po_terminie'] ? '<span class="badge text-bg-danger">po terminie</span>' : '' ?> <?= $r['termin_przedluzony'] ? '<span class="badge text-bg-secondary">przedłużony</span>' : '' ?></dd>
+        <dt class="col-sm-4">Wpłynął / termin</dt><dd class="col-sm-8"><?= h($r['data_wplywu']) ?> / <strong><?= h($r['termin']) ?></strong> <?php if ($r['po_terminie']): ?><span class="badge text-bg-danger">po terminie (<?= abs((int)$r['dni']) ?> dni)</span><?php elseif (!in_array($r['status'], ['zrealizowane', 'odmowa'], true)): ?><span class="badge <?= $r['dni'] <= 7 ? 'text-bg-warning' : 'text-bg-light border' ?>">zostało <?= (int)$r['dni'] ?> dni</span><?php endif; ?> <?= $r['termin_przedluzony'] ? '<span class="badge text-bg-secondary">przedłużony</span>' : '' ?></dd>
         <dt class="col-sm-4">Treść</dt><dd class="col-sm-8" style="white-space:pre-wrap"><?= h($r['opis'] ?: '—') ?></dd>
         <dt class="col-sm-4">Tożsamość</dt><dd class="col-sm-8"><?= $verified ? 'zweryfikowana ' . h($r['tozsamosc_zweryfikowana_at']) . ' (' . h($r['tozsamosc_metoda'] ?: 'bez opisu') . ')' : '<span class="text-danger">niezweryfikowana</span>' ?></dd>
       </dl>
@@ -48,6 +48,7 @@ $post = fn(string $akcja) => 'method="post" action="' . h(route('rodo.request.up
           <span class="small <?= $f['erasable'] ? 'text-success' : 'text-muted' ?>"><?= $f['erasable'] ? 'można zanonimizować' : 'zatrzymane z mocy prawa: ' . h($f['why']) ?></span></li>
       <?php endforeach; ?></ul><?php endif; ?>
       <?php if ($verified): ?>
+        <a class="btn btn-primary btn-sm" href="<?= h(route('rodo.request.package', ['id' => $r['id']])) ?>" target="_blank" rel="noopener"><i class="bi bi-printer" aria-hidden="true"></i> Paczka RODO (wydruk)<span class="visually-hidden"> — nowa karta</span></a>
         <a class="btn btn-outline-primary btn-sm" href="<?= h(route('rodo.request.export', ['id' => $r['id']])) ?>"><i class="bi bi-download" aria-hidden="true"></i> Pobierz dane osoby (JSON)</a>
         <?php if ($r['typ'] === 'usuniecie' && array_filter($found, fn($f) => $f['erasable'])): ?>
         <form method="post" action="<?= h(route('rodo.request.erase', ['id' => $r['id']])) ?>" class="mt-3 border border-danger rounded p-2"><?= csrf_field() ?>

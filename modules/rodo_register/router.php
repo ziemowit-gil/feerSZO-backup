@@ -51,6 +51,7 @@ $r->group(['rodo.access'], function (Router $r) use ($C) {
     $r->get('/wnioski/{id}',          [$C, 'requestShow'])->name('rodo.request');
     $r->post('/wnioski/{id}',         [$C, 'requestUpdate'])->name('rodo.request.update');
     $r->get('/wnioski/{id}/eksport',  [$C, 'requestExport'])->name('rodo.request.export');
+    $r->get('/wnioski/{id}/paczka',   [$C, 'requestPackage'])->name('rodo.request.package');
     $r->post('/wnioski/{id}/usun',    [$C, 'requestErase'])->name('rodo.request.erase');
     $r->get('/naruszenia',            [$C, 'breaches'])->name('rodo.breaches');
     $r->get('/naruszenia/{id}',       [$C, 'breachShow'])->name('rodo.breach');

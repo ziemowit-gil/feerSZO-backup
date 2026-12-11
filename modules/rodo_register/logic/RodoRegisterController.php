@@ -228,7 +228,34 @@ final class RodoRegisterController
         AuditLogger::log('export', 'rodo_requests', $id, 'paczka_rodo');
         header('Content-Type: application/json; charset=utf-8');
         header('Content-Disposition: attachment; filename="dane-osoby-wniosek-' . $id . '.json"');
-        return json_encode(rodoExport($r), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT | JSON_INVALID_UTF8_SUBSTITUTE);
+        require_once dirname(__DIR__) . '/lib/DsaExportService.php';
+        return DsaExportService::json(DsaExportService::build($r));
+    }
+
+    /** Paczka RODO (art. 15) do wydruku: dane osoby + cel, podstawa, odbiorcy i okres z rejestru czynności. */
+    public function requestPackage(int $id): ?string {
+        rodoMigrate();
+        $r = rodoReqGet($id);
+        if (!$r) { http_response_code(404); return 'Nie znaleziono wniosku.'; }
+        if (empty($r['tozsamosc_zweryfikowana_at'])) { flash_set('warning', 'Paczkę danych można przygotować dopiero po zweryfikowaniu tożsamości.'); return $this->back('rodo.request', ['id' => $id]); }
+        $cel = $this->purpose();
+        if ($cel === null) {
+            $tytul = 'Paczka RODO — wniosek #' . $id;
+            $urls = ['ezd' => route('rodo.request.package', ['id' => $id, 'cel' => 'ezd']), 'wew' => route('rodo.request.package', ['id' => $id, 'cel' => 'wew'])];
+            return Router::view(self::VIEW . 'purpose.php', ['tytul' => $tytul, 'format' => 'Wydruk', 'urls' => $urls, 'action' => route('rodo.request.package', ['id' => $id]), 'cols' => [], 'sel' => []]);
+        }
+        require_once dirname(__DIR__) . '/lib/DsaExportService.php';
+        require_once dirname(__DIR__) . '/lib/AuditLogger.php';
+        $p = DsaExportService::build($r);
+        rodoReqLog($id, 'paczka RODO (wydruk)', $cel === 'ezd' ? 'do EZD' : 'wewnętrzna', $this->uid());
+        AuditLogger::log('export', 'rodo_requests', $id, 'paczka_rodo_html', null, ['cel' => $cel, 'zbiory' => array_column($p['zbiory'], 'tabela')], true);
+        $codes = '';
+        if ($cel === 'ezd') {
+            try { require_once dirname(__DIR__, 2) . '/doc_registry/lib/DocRegistry.php';
+                  $codes = (string)DocRegistry::printFooterHtml('rodo_raport', 'paczka#' . $id, 'Paczka RODO — wniosek #' . $id, 'modules/rodo_register/router.php'); }
+            catch (\Throwable $e) { error_log('[rodo_register] kody paczki: ' . $e->getMessage()); }
+        }
+        return Router::view(self::VIEW . 'dsaPackage.php', ['p' => $p, 'r' => $r, 'cel' => $cel, 'kto' => (string)(current_user()['name'] ?? ''), 'codes' => $codes]);
     }
 
     public function requestErase(int $id): ?string {
