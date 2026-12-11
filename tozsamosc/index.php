@@ -515,9 +515,7 @@ $trello_ws_url = org_setting('trello_workspace_url') ?: 'https://trello.com';
 $tabs = ['przeglad' => 'Przegląd', 'podstawowe' => 'Dane konta', 'bezpieczenstwo' => 'Zabezpieczenia',
          'sso' => 'Logowanie jednokrotne', 'urzadzenia' => 'Urządzenia i logowania',
          'uslugi' => 'Usługi'];   // sso: modules/sso_logto (zaraz po Zabezpieczeniach: hasła i logowanie); urzadzenia: modules/account_security
-if ($has_ika) $tabs['ika'] = 'Kod IKA';
-$tabs['rejestr'] = 'Moje dane (RODO)';
-$tabs['opanelu'] = 'Pomoc i informacje';
+$tabs['rejestr'] = 'Moje dane (RODO)';   // Kod IKA jest w Zabezpieczeniach, Pomoc na dole Przeglądu (uproszczenie 2026-12-11)
 if (is_admin()) $tabs['administracja'] = 'Administracja';
 
 // Sekcja startowa: po błędzie formularza — ta, z której przyszedł POST (wygrywa z #hash); inaczej Przegląd.
@@ -553,7 +551,8 @@ if ($errors && $__pa !== '') {
 
 $PAGE_TITLE = 'Tożsamość';
 $TZ_ACTIVE  = 'konto';
-$TZ_SHELL   = ['tabs' => array_keys($tabs), 'def' => $tab_def, 'force' => $tab_force];
+$TZ_SHELL   = ['tabs' => array_keys($tabs), 'def' => $tab_def, 'force' => $tab_force,
+               'alias' => ['ika' => ['bezpieczenstwo', 'ika'], 'opanelu' => ['przeglad', 'opanelu']]];   // dawne sekcje: #ika, #opanelu
 include __DIR__ . '/_head.php';   // własny chrome podsystemu (nagłówek + lewe menu, bez menu SZO)
 
 $csrf = h(csrf_token());
@@ -1233,8 +1232,10 @@ $sec_head = function (string $k) use ($sec_heads): void {
 
 <?php if ($has_ika): ?>
 <!-- ═══════════ KOD IKA ═══════════ -->
-<section id="ika" class="ma-sec" aria-labelledby="ika-h" x-show="tab === 'ika'" x-cloak>
-  <?php $sec_title('ika', 'Kod IKA', 'Indywidualny Kod Autoryzacyjny — 6 cyfr potwierdzających Twoją tożsamość przy dostępie do chronionych danych (np. umów).'); ?>
+<section id="ika" class="ma-sec" aria-labelledby="ika-h" x-show="tab === 'bezpieczenstwo'" x-cloak>
+  <?php /* 2026-12-11: Kod IKA w Zabezpieczeniach zamiast osobnej pozycji menu (#ika → go('bezpieczenstwo','ika')) */ ?>
+  <h2 class="ma-h2" id="ika-h" tabindex="-1">Kod IKA</h2>
+  <p class="ma-muted">Indywidualny Kod Autoryzacyjny: 6 cyfr, którymi potwierdzasz tożsamość przy dostępie do chronionych danych, na przykład umów.</p>
   <div class="ma-card" style="max-width:52rem">
     <div class="ma-card-hd">
       <h2 class="ma-card-t">Zmień kod IKA</h2>
@@ -1417,8 +1418,10 @@ $sec_head = function (string $k) use ($sec_heads): void {
 </section>
 
 <!-- ═══════════ POMOC I INFORMACJE ═══════════ -->
-<section id="opanelu" class="ma-sec" aria-labelledby="opanelu-h" x-show="tab === 'opanelu'" x-cloak>
-  <?php $sec_title('opanelu', 'Pomoc i informacje', 'System Tożsamości to Twoje „konto o koncie” — miejsce, w którym zarządzasz logowaniem i tożsamością w organizacji. Nie służy do codziennej pracy.'); ?>
+<section id="opanelu" class="ma-sec" aria-labelledby="opanelu-h" x-show="tab === 'przeglad'" x-cloak>
+  <?php /* 2026-12-11: Pomoc na dole Przeglądu zamiast osobnej pozycji menu (#opanelu → go('przeglad','opanelu')) */ ?>
+  <h2 class="ma-h2" id="opanelu-h" tabindex="-1">Do czego służy ten panel</h2>
+  <p class="ma-muted">Tu zarządzasz logowaniem i tożsamością w organizacji. Do codziennej pracy służą inne moduły.</p>
   <div class="ma-2col">
     <div class="ma-card">
       <div class="ma-card-hd"><span class="ma-ic ma-ic--ok" aria-hidden="true"><i class="bi bi-check-lg"></i></span><h2 class="ma-card-t">Do tego służy</h2></div>

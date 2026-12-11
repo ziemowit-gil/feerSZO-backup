@@ -62,15 +62,13 @@ $__admin_active = in_array($TZ_ACTIVE, ['users', 'uzytkownicy', 'administracja']
 $__nav_me = [
     ['przeglad',       'Przegląd',            'bi-house',              null, false],
     ['podstawowe',     'Dane konta',          'bi-person-vcard',       null, false],
-    ['bezpieczenstwo', 'Zabezpieczenia',      'bi-shield-lock',        null, false],
+    ['bezpieczenstwo', 'Zabezpieczenia',      'bi-shield-lock',        null, $TZ_ACTIVE === 'mfa'],   // mfa.php (metody weryfikacji) należy do Zabezpieczeń
     ['sso',            'Logowanie jednokrotne', 'bi-box-arrow-in-right', null, false],   // modules/sso_logto (hasła i logowanie, zaraz po Zabezpieczeniach)
-    [null,             'Metody weryfikacji',  'bi-shield-check',       APP_URL . '/tozsamosc/mfa.php', $TZ_ACTIVE === 'mfa'],
     ['urzadzenia',     'Urządzenia i logowania', 'bi-laptop',          null, false],
     ['uslugi',         'Usługi',              'bi-grid',               null, false],
 ];
-if ($__has_ika) $__nav_me[] = ['ika', 'Kod IKA', 'bi-123', null, false];
+// Uproszczenie 2026-12-11: Metody weryfikacji (mfa.php), Kod IKA i Pomoc nie mają osobnych pozycji — są w Zabezpieczeniach i Przeglądzie.
 $__nav_me[] = ['rejestr', 'Moje dane (RODO)',   'bi-file-earmark-lock', null, false];
-$__nav_me[] = ['opanelu', 'Pomoc i informacje', 'bi-question-circle',   null, false];
 
 /** Pozycja menu: w index.php (sekcje) przełącza sekcję w miejscu, gdzie indziej prowadzi do index.php#klucz. */
 $__nav_a = function (?string $key, string $label, string $icon, ?string $href, bool $on, bool $sub = false) use ($__tabs, $__home): void {
@@ -101,26 +99,33 @@ $__nav_a = function (?string $key, string $label, string $icon, ?string $href, b
       Alpine.data('tzShell', function (cfg) {
         cfg = cfg || {};
         return {
-          nav: false, tabs: cfg.tabs || [], tab: cfg.def || '',
+          nav: false, tabs: cfg.tabs || [], tab: cfg.def || '', alias: cfg.alias || {},
           init: function () {
             var self = this;
             window.addEventListener('resize', function () { if (window.innerWidth >= 1024) self.nav = false; });
             if (!this.tabs.length) return;
             var h = (location.hash || '').slice(1);
-            if (!cfg.force && this.tabs.indexOf(h) >= 0) this.tab = h;
+            if (!cfg.force && this.alias[h]) { var al = this.alias[h]; this.tab = al[0]; this.$nextTick(function () { self.go(al[0], al[1]); }); }
+            else if (!cfg.force && this.tabs.indexOf(h) >= 0) this.tab = h;
             else if (history.replaceState && (cfg.force || h !== '') && h !== this.tab) history.replaceState(null, '', '#' + this.tab);
             window.addEventListener('hashchange', function () {
               var h2 = (location.hash || '').slice(1);
-              if (self.tabs.indexOf(h2) >= 0) self.go(h2);
+              if (self.tabs.indexOf(h2) >= 0 || self.alias[h2]) self.go(h2);
             });
           },
           // go('bezpieczenstwo', 'haslo') — przełącza sekcję i rozwija w niej ustawienie (zdarzenie tz-sec).
           go: function (t, sub) {
+            if (this.alias[t]) { sub = sub || this.alias[t][1]; t = this.alias[t][0]; }   // dawna sekcja → sekcja + miejsce w niej
             if (this.tabs.indexOf(t) < 0) return;
             this.tab = t; this.nav = false;
             if (history.replaceState && location.hash !== '#' + t) history.replaceState(null, '', '#' + t);
             this.$nextTick(function () {
-              if (sub) { window.dispatchEvent(new CustomEvent('tz-sec', { detail: sub })); return; }
+              if (sub) {
+                window.dispatchEvent(new CustomEvent('tz-sec', { detail: sub }));
+                var tgt = document.getElementById('sec-' + sub) ? null : document.getElementById(sub);   // bez rozwijanego ustawienia: przewiń do bloku
+                if (tgt) { tgt.scrollIntoView({ behavior: 'smooth', block: 'start' }); var th = document.getElementById(sub + '-h'); if (th) th.focus({ preventScroll: true }); }
+                return;
+              }
               window.scrollTo({ top: 0 });
               var hd = document.getElementById(t + '-h');
               if (hd) hd.focus({ preventScroll: true });
