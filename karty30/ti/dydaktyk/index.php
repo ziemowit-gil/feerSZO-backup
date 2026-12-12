@@ -3633,7 +3633,7 @@ if ($cur_course && dyd_is_staff()) {
       <?php endif; ?>
     </h5>
     <span class="badge rounded-pill text-bg-secondary" style="font-size:.72rem;font-weight:500">
-      <?= (int)($course['enrolled_count'] ?? 0) ?> kursantów
+      <?= (int)($course['enrolled_count'] ?? 0) ?> <?= (int)($course['enrolled_count'] ?? 0) === 1 ? 'kursant' : 'kursantów' ?>
     </span>
   </div>
 
