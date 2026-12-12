@@ -275,19 +275,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && can_edit() && isset($_POST['_zl_ew'
                 flash_set('success', 'Przesunięcie cofnięte.');
                 break;
             case 'rozlicz_grudzien':
-                // Grudzień rozliczany przed końcem miesiąca: odbyte godziny z e-dziennika + zamknięcie w saldzie, z powodem.
+                // Grudzień rozliczany przed końcem miesiąca: odbyte i zaplanowane na resztę grudnia godziny z e-dziennika + zamknięcie w saldzie, z powodem.
                 $_pw = trim((string)($_POST['powod'] ?? ''));
                 if (mb_strlen($_pw) < 5) throw new InvalidArgumentException('Podaj powód rozliczenia godzin (min. 5 znaków).');
                 if (!zl_ew_ym_valid($_zl_ym) || $_zl_ym !== date('Y-m') || date('m') !== '12') throw new InvalidArgumentException('Rozliczenie przed końcem miesiąca jest dostępne tylko w grudniu, dla grudnia.');
                 if (zl_rozl_month_locked($id, $_zl_ym)) throw new InvalidArgumentException('Grudzień jest już zamknięty w saldzie.');
                 $_sync_msg = '';
                 if (zl_ew_uses_karty30($row) && zl_ew_karty30_available() && (int)($row['ti_instructor_user_id'] ?? 0) > 0) {
-                    $_sync_msg = (string)(zl_ew_karty30_sync($row, $_zl_ym, $_zl_uid)['message'] ?? '');
+                    $_sync_msg = (string)(zl_ew_karty30_sync($row, $_zl_ym, $_zl_uid, true)['message'] ?? '');
                 }
                 $_h = zl_rozl_month_hours($id, $_zl_ym);
                 zl_rozl_month_close($id, $_zl_ym, $_zl_uid, null, 'Rozliczenie godzin przed końcem grudnia (' . date('d.m.Y') . '). Powód: ' . $_pw);
-                zl_ew_log($id, 'rozliczenie_grudzien', 'Rozliczono godziny grudnia przed końcem miesiąca: ' . number_format($_h, 2, ',', ' ') . ' h. Powód: ' . $_pw, $_zl_uid);
-                flash_set('success', 'Rozliczono godziny za ' . zl_ew_ym_label($_zl_ym) . ': ' . number_format($_h, 2, ',', ' ') . ' h odbytych. Miesiąc zamknięty w saldzie.' . ($_sync_msg !== '' ? ' ' . $_sync_msg : ''));
+                zl_ew_log($id, 'rozliczenie_grudzien', 'Rozliczono godziny grudnia (odbyte i zaplanowane) przed końcem miesiąca: ' . number_format($_h, 2, ',', ' ') . ' h. Powód: ' . $_pw, $_zl_uid);
+                flash_set('success', 'Rozliczono godziny za ' . zl_ew_ym_label($_zl_ym) . ': ' . number_format($_h, 2, ',', ' ') . ' h (odbyte i zaplanowane do końca grudnia). Miesiąc zamknięty w saldzie.' . ($_sync_msg !== '' ? ' ' . $_sync_msg : ''));
                 break;
             case 'zamknij':
                 $_wyp = trim((string)($_POST['wyplata'] ?? ''));
@@ -2350,7 +2350,7 @@ require_once dirname(dirname(__DIR__)) . '/modules/contractIt/logic/ContractIt.p
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zamknij"></button>
       </div>
       <div class="modal-body">
-        <p class="small">System pobierze z e-dziennika godziny odbyte w grudniu (tylko z grudnia) i zamknie grudzień w saldzie. Lekcje zaplanowane na później nie zostaną policzone.</p>
+        <p class="small">System pobierze z e-dziennika godziny z grudnia: odbyte oraz zaplanowane na resztę grudnia. Innych miesięcy nie pobiera, a odwołanych i roboczych lekcji nie liczy. Potem zamknie grudzień w saldzie.</p>
         <label class="form-label" for="zlRgPowod">Powód rozliczenia przed końcem miesiąca</label>
         <textarea class="form-control" id="zlRgPowod" name="powod" rows="3" minlength="5" maxlength="500" required aria-describedby="zlRgPowodH"></textarea>
         <div class="form-text" id="zlRgPowodH">Co najmniej 5 znaków. Powód trafi do uwag miesiąca i historii umowy.</div>
@@ -3379,7 +3379,7 @@ try {
     <?php if (can_edit() && date('m') === '12' && $_zl_ym === date('Y-m') && !$_zl_locked): ?>
     <div class="rounded p-3 mb-3" style="background:#FFF7ED;border:1px solid #FED7AA">
       <div class="d-flex flex-wrap align-items-center gap-2">
-        <span class="small">Grudzień możesz rozliczyć przed końcem miesiąca. System pobierze odbyte godziny z e-dziennika i zamknie grudzień w saldzie.</span>
+        <span class="small">Grudzień możesz rozliczyć przed końcem miesiąca. System pobierze z e-dziennika godziny odbyte i zaplanowane do końca grudnia i zamknie grudzień w saldzie.</span>
         <button type="button" class="btn btn-sm btn-warning ms-auto" data-bs-toggle="modal" data-bs-target="#zlRozliczGrudzien">
           <i class="bi bi-calculator me-1" aria-hidden="true"></i>Rozlicz godziny
         </button>

@@ -1869,11 +1869,13 @@ function zl_ew_karty30_available(): bool {
  *  - prowadzący jest współprowadzącym grupy.
  * Tylko statusy płatne, bez szkiców, w granicach dat umowy.
  */
-function zl_ew_karty30_sessions(array $contract, string $ym): array {
+function zl_ew_karty30_sessions(array $contract, string $ym, bool $withPlanned = false): array {
     if (!zl_ew_karty30_available()) return [];
     $uid = (int)($contract['ti_instructor_user_id'] ?? 0);
     if ($uid <= 0 || !zl_ew_ym_valid($ym)) return [];
-    $ph = implode(',', array_fill(0, count(ZL_EW_K30_PAYABLE), '?'));
+    // Rozliczenie grudnia przed końcem miesiąca: także lekcje zaplanowane na resztę grudnia (tylko grudzień)
+    $statuses = $withPlanned && substr($ym, 5, 2) === '12' ? array_merge(ZL_EW_K30_PAYABLE, ['planned']) : ZL_EW_K30_PAYABLE;
+    $ph = implode(',', array_fill(0, count($statuses), '?'));
     $sql = "SELECT s.id, s.lesson_date, s.time_from, s.time_to, s.duration_min, s.topic, s.status, s.instructor_id,
                    c.id AS course_id, c.name AS course_name, COALESCE(c.display_name,'') AS display_name, COALESCE(c.group_code,'') AS group_code
             FROM k30_ti_sessions s
@@ -1883,7 +1885,7 @@ function zl_ew_karty30_sessions(array $contract, string $ym): array {
               AND s.status IN ({$ph})
               AND s.draft_id IS NULL
               AND (s.instructor_id = ? OR (s.instructor_id IS NULL AND c.instructor_id = ?) OR ci.id IS NOT NULL)";
-    $params = [$uid, $ym, ...ZL_EW_K30_PAYABLE, $uid, $uid];
+    $params = [$uid, $ym, ...$statuses, $uid, $uid];
     $from = (string)($contract['data_rozpoczecia'] ?? '');
     $to   = empty($contract['bezterminowa']) ? (string)($contract['data_zakonczenia'] ?? '') : '';
     if ($from !== '') { $sql .= " AND s.lesson_date >= ?"; $params[] = substr($from, 0, 10); }
@@ -1902,8 +1904,8 @@ function zl_ew_karty30_hours(array $s): float {
 }
 
 /** Podgląd dziennika bez zapisu: grupy + suma. */
-function zl_ew_karty30_preview(array $contract, string $ym): array {
-    $sesje = zl_ew_karty30_sessions($contract, $ym);
+function zl_ew_karty30_preview(array $contract, string $ym, bool $withPlanned = false): array {
+    $sesje = zl_ew_karty30_sessions($contract, $ym, $withPlanned);
     $grupy = [];
     foreach ($sesje as $s) {
         $k = (int)$s['course_id'];
@@ -1921,14 +1923,14 @@ function zl_ew_karty30_preview(array $contract, string $ym): array {
  *
  * @return array{added:int, updated:int, removed:int, suma:float, grupy:array, message:string}
  */
-function zl_ew_karty30_sync(array $contract, string $ym, ?int $user_id): array {
+function zl_ew_karty30_sync(array $contract, string $ym, ?int $user_id, bool $withPlanned = false): array {
     $cid = (int)$contract['id'];
     if (!zl_ew_uses_karty30($contract)) throw new LogicException('Umowa nie ma źródła godzin „Dydaktyka – Karty30 dziennik”.');
     if ((int)($contract['ti_instructor_user_id'] ?? 0) <= 0) throw new LogicException('Umowa nie ma przypisanego prowadzącego z e-dziennika.');
     if (!zl_ew_karty30_available()) throw new RuntimeException('Tabele e-dziennika (k30_ti_*) nie są dostępne.');
     zl_rozl_assert_open($cid, $ym);
 
-    $prev = zl_ew_karty30_preview($contract, $ym);
+    $prev = zl_ew_karty30_preview($contract, $ym, $withPlanned);
     $res  = ['added' => 0, 'updated' => 0, 'removed' => 0, 'suma' => $prev['suma'], 'grupy' => $prev['grupy'], 'message' => ''];
 
     $existing = [];
@@ -1948,6 +1950,7 @@ function zl_ew_karty30_sync(array $contract, string $ym, ?int $user_id): array {
                 (!empty($s['time_from']) && !empty($s['time_to'])) ? substr($s['time_from'], 0, 5) . '–' . substr($s['time_to'], 0, 5) : '',
                 trim((string)$s['topic']),
                 $s['status'] === 'remote_material' ? '(praca własna / materiał zdalny)' : '',
+                $s['status'] === 'planned' ? '(zaplanowana, rozliczona z góry)' : '',
             ]));
             if (isset($existing[$sid])) {
                 $w = $existing[$sid];
