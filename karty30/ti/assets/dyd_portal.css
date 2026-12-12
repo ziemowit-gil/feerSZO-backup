@@ -283,6 +283,8 @@ html body.dyd-portal .btn:disabled, html body.dyd-portal .btn.disabled { opacity
 /* Telefon i tablet: tabela lekcji przewija się w swojej ramce, nie rozpycha strony */
 @media (max-width: 991.98px) {
   body.dyd-portal #dyd-table-lekcje .table-responsive { overflow-x:auto; }
+  /* odstęp treści od paska „Menu panelu” (ramka zeruje padding main) */
+  html body.dyd-portal .dyd-pl > main, html body.dyd-portal main.dyd-wrap { padding-top:1.25rem !important; }
   html body.dyd-portal main .table > :not(caption) > * > * { padding:.5rem .55rem; }
   html body.dyd-portal .card-body { padding:1rem; }
   html body.dyd-portal .modal-footer .btn { flex:1 1 auto; }

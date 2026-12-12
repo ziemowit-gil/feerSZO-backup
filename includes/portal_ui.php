@@ -71,6 +71,7 @@ a { color:var(--pu-blue-d); text-underline-offset:.18em; } a:hover { color:#0830
   .pu-top .pu-wrap { position:relative; flex-wrap:nowrap; gap:.5rem; min-height:3.75rem; }
   .pu-top .pu-brand { flex:1 1 auto; min-width:0; }
   .pu-top .pu-brand span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:.9rem; }
+  .pu-top .pu-brand small { overflow:hidden; text-overflow:ellipsis; }
   .pu-top .pu-brand img { height:32px; width:auto; }
   .pu-top .pu-tools { flex-wrap:nowrap; flex-shrink:0; gap:.35rem; }
   .pu-top .pu-btn-l { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
@@ -242,6 +243,11 @@ html.pu-hc .btn-primary, html.pu-hc .pu-seg button[aria-pressed="true"] { backgr
 html.pu-hc .form-control, html.pu-hc .form-select { background:#000; color:#fff; border-color:#FFD400; }
 html.pu-hc .pu-side a[aria-current="page"] { box-shadow:inset 4px 0 0 #FFD400; text-decoration:underline; }
 html.pu-hc :focus-visible { outline-color:#fff !important; }
+/* Wysoki kontrast: kolory z tokenów (tekst, linie, akcent) przechodzą na żółty — obejmuje elementy bez własnej reguły */
+html.pu-hc { --pu-ink:#FFD400; --pu-muted:#FFD400; --pu-line:#FFD400; --pu-blue:#FFD400; --pu-blue-d:#FFD400; --pu-bg:#000; }
+html.pu-hc .pu-skip { background:#000; color:#FFD400; border-color:#FFD400; }
+html.pu-hc ::placeholder { color:#fff; opacity:.85; }
+html.pu-hc .pu-brand img { filter:grayscale(1) invert(1) brightness(1.6); }
 /* Wysoki kontrast: przyciski obrysowe (ciemny napis ginął na czarnym tle), komunikaty, plakietki, listy rozwijane, zakładki */
 html.pu-hc .btn, html.pu-hc .alert, html.pu-hc .dropdown-menu, html.pu-hc .dropdown-item,
 html.pu-hc .modal-content, html.pu-hc .card, html.pu-hc .card-header, html.pu-hc .card-footer, html.pu-hc .list-group-item,
