@@ -1,5 +1,8 @@
 #login-form .feer-public { margin: .75rem 0 1rem; text-align: left; }
-#login-form .feer-public-hint { margin: .25rem 0 0 2.75rem; font-size: .875rem; color: #4a4f57; }
-#login-form tr.feer-public-hintrow td { padding-top: 0; }
-#login-form tr.feer-public-hintrow .feer-public-hint { margin-top: -.25rem; }
+#login-form tr.feer-remember td.input,
+#login-form tr.feer-public-row td.input { justify-content: flex-start; text-align: left; padding-left: 0; }
+#login-form tr.feer-remember .custom-control-label,
+#login-form tr.feer-public-row .custom-control-label { white-space: nowrap; text-align: left; }
+#login-form tr.feer-public-hintrow td { padding-top: 0; text-align: left; }
+#login-form .feer-public-hint { margin: -.35rem 0 0 2.75rem; font-size: .8125rem; line-height: 1.4; color: #4a4f57; text-align: left; }
 html.dark-mode #login-form .feer-public-hint { color: #c4c9d0; }
