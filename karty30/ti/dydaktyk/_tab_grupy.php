@@ -171,61 +171,123 @@ $_dow = ['Mon'=>'Pn','Tue'=>'Wt','Wed'=>'Śr','Thu'=>'Cz','Fri'=>'Pt','Sat'=>'Sb
 
 <?php if (dyd_is_staff() && $gr_all_courses): /* ── Masowe akcje na zaznaczonych grupach ── */
   $gr_bulk_opts = [
-      'close'       => ['Zamknij i zarchiwizuj', 'Archiwizuje grupy i blokuje protokoły oraz wszelkie zmiany. Grupy z przyszłymi lekcjami są pomijane, chyba że zaznaczysz „także z przyszłymi lekcjami”. Odblokowuje tylko „Przywróć z archiwum”.'],
-      'plan_out'    => ['Oznacz: Planowana do wygaszenia', 'Informacja dla kierownika — grupa działa dalej normalnie. Wymaga uzasadnienia. Potem można ją zamknąć przyciskiem „Zamknij „Planowana do wygaszenia”".'],
-      'plan_launch' => ['Oznacz: Planowana do uruchomienia', 'Informacja dla kierownika o planowanym starcie grupy. Wymaga uzasadnienia.'],
-      'plan_clear'  => ['Usuń oznaczenie planu', 'Zdejmuje status „Planowana do wygaszenia / uruchomienia” wraz z uzasadnieniem.'],
-      'deactivate'  => ['Dezaktywuj', 'Grupa znika z list aktywnych (bez archiwizacji i blokady); historia zostaje. Można ją potem aktywować.'],
-      'activate'    => ['Aktywuj', 'Przywraca nieaktywną (niezarchiwizowaną) grupę do list aktywnych.'],
-      'close_year'  => ['Zamknij rok', 'Zatwierdza protokoły z wybranego roku, wysyła prowadzącym zestawienia godzin ich grup, a Tobie jedno zbiorcze; uczestnicy i rodzice dostają podziękowania z podsumowaniem roku (można wyłączyć) (miesiące, kwartały, półrocza, statusy), potem zamyka i archiwizuje grupy. Działa także przy przyszłych lekcjach.'],
-      'restore'     => ['Przywróć z archiwum', 'Odblokowuje zamkniętą lub zarchiwizowaną grupę i ustawia ją jako aktywną.'],
+      'activate'    => ['Aktywuj', 'Nieaktywna grupa wraca na listy aktywnych.'],
+      'deactivate'  => ['Dezaktywuj', 'Grupa znika z list aktywnych, ale nie jest zablokowana. Historia zostaje, a grupę można później aktywować.'],
+      'plan_out'    => ['Oznacz jako planowaną do wygaszenia', 'Grupa działa dalej normalnie, a kierownik widzi oznaczenie z uzasadnieniem.'],
+      'plan_launch' => ['Oznacz jako planowaną do uruchomienia', 'Oznaczenie z uzasadnieniem o planowanym starcie grupy.'],
+      'plan_clear'  => ['Usuń oznaczenie planu', 'Zdejmuje oznaczenie planowanej grupy razem z uzasadnieniem.'],
+      'close_year'  => ['Zamknij rok', 'Zatwierdza protokoły z wybranego roku, wysyła prowadzącym zestawienia godzin, a Tobie jedno zbiorcze, i archiwizuje grupy. Uczestnicy i rodzice mogą dostać podsumowanie roku.'],
+      'close'       => ['Zamknij i zarchiwizuj', 'Archiwizuje grupy i blokuje w nich zmiany oraz protokoły. Grupy z przyszłymi lekcjami są pomijane, chyba że zaznaczysz opcję poniżej. Odblokowuje je „Przywróć z archiwum”.'],
+      'restore'     => ['Przywróć z archiwum', 'Odblokowuje zamkniętą grupę i ustawia ją jako aktywną.'],
   ]; ?>
-<form method="post" action="index.php?tab=kursy" id="gr-bulk" class="card card-body py-2 px-3 mb-3 d-flex flex-row flex-wrap align-items-end gap-2"
-      onsubmit="var n=document.querySelectorAll('input[name=&quot;ids[]&quot;][form=gr-bulk]:checked').length; if(!n){alert('Zaznacz co najmniej jedną grupę.');return false;} var o=this.bulk_action.options[this.bulk_action.selectedIndex]; if(!this.bulk_action.value){alert('Wybierz akcję.');return false;} return confirm(o.text+' — zaznaczonych grup: '+n+'?\n\n'+o.getAttribute('data-desc'));">
+<?php
+  $gr_bulk_groups = [
+      'Stan grupy'         => ['activate', 'deactivate'],
+      'Plan'               => ['plan_out', 'plan_launch', 'plan_clear'],
+      'Koniec pracy grupy' => ['close_year', 'close'],
+      'Archiwum'           => ['restore'],
+  ];
+  $gr_cy_def = (int)date('n') >= 9 ? (int)date('Y') : (int)date('Y') - 1;
+?>
+<style>
+  #gr-bulk .gr-bulk-panel { background:#F8FAFC; border-left:4px solid #1E6DFF; }
+  #gr-bulk .gr-bulk-panel[data-tone="danger"] { border-left-color:#B91C1C; }
+</style>
+<form method="post" action="index.php?tab=kursy" id="gr-bulk" class="card mb-3" aria-labelledby="gr-bulk-h"
+      onsubmit="return grBulkSubmit(this);">
   <input type="hidden" name="_token" value="<?= dyd_token() ?>"><input type="hidden" name="_op" value="bulk_groups"><input type="hidden" name="v" value="<?= h($gr_view) ?>">
-  <label class="form-check small mb-1 me-1"><input type="checkbox" class="form-check-input" id="gr-bulk-all"
-    onclick="document.querySelectorAll('input[name=&quot;ids[]&quot;][form=gr-bulk]').forEach(function(x){x.checked=this.checked}.bind(this)); grBulkCount()"> <span class="form-check-label">zaznacz wszystkie</span></label>
-  <span class="small fw-semibold mb-1" id="gr-bulk-n" role="status" aria-live="polite">Zaznaczone: 0</span>
-  <div>
-    <label class="form-label small mb-0" for="gr-bulk-act">Akcja dla zaznaczonych</label>
-    <select class="form-select form-select-sm" id="gr-bulk-act" name="bulk_action" aria-describedby="gr-bulk-desc" onchange="grBulkDesc()">
-      <option value="" data-desc="">— wybierz —</option>
-      <?php foreach ($gr_bulk_opts as $k => $o): ?><option value="<?= $k ?>" data-desc="<?= h($o[1]) ?>"><?= h($o[0]) ?></option><?php endforeach; ?>
-    </select>
-  </div>
-  <div id="gr-bulk-note-wrap" hidden>
-    <label class="form-label small mb-0" for="gr-bulk-note">Uzasadnienie (wymagane)</label>
-    <input type="text" class="form-control form-control-sm" id="gr-bulk-note" name="bulk_note" maxlength="500" style="min-width:16rem">
-  </div>
-  <?php $gr_cy_def = (int)date('n') >= 9 ? (int)date('Y') : (int)date('Y') - 1; ?>
-  <div id="gr-bulk-year-wrap" class="d-flex gap-2" hidden>
-    <div>
-      <label class="form-label small mb-0" for="gr-bulk-ytype">Rodzaj roku</label>
-      <select class="form-select form-select-sm" id="gr-bulk-ytype" name="year_type">
-        <option value="szkolny">szkolny (IX–VIII)</option>
-        <option value="kalendarzowy">kalendarzowy (I–XII)</option>
-      </select>
+  <div class="card-body py-2 px-3">
+    <h2 class="visually-hidden" id="gr-bulk-h">Akcje dla zaznaczonych grup</h2>
+    <div class="d-flex flex-wrap align-items-center gap-3">
+      <div class="form-check mb-0">
+        <input type="checkbox" class="form-check-input" id="gr-bulk-all"
+               onclick="document.querySelectorAll('input[name=&quot;ids[]&quot;][form=gr-bulk]').forEach(function(x){x.checked=this.checked}.bind(this)); grBulkCount()">
+        <label class="form-check-label" for="gr-bulk-all">Zaznacz wszystkie</label>
+      </div>
+      <span class="fw-semibold" id="gr-bulk-n" role="status" aria-live="polite">Nic nie zaznaczono</span>
+      <div class="d-flex align-items-center gap-2 ms-md-auto" id="gr-bulk-pick" hidden>
+        <label class="form-label mb-0 text-nowrap" for="gr-bulk-act">Co zrobić</label>
+        <select class="form-select form-select-sm" id="gr-bulk-act" name="bulk_action" onchange="grBulkDesc()" style="min-width:16rem">
+          <option value="">wybierz akcję</option>
+          <?php foreach ($gr_bulk_groups as $gl => $keys): ?>
+          <optgroup label="<?= h($gl) ?>">
+            <?php foreach ($keys as $k): if (!isset($gr_bulk_opts[$k])) continue; ?>
+            <option value="<?= $k ?>" data-desc="<?= h($gr_bulk_opts[$k][1]) ?>"><?= h($gr_bulk_opts[$k][0]) ?></option>
+            <?php endforeach; ?>
+          </optgroup>
+          <?php endforeach; ?>
+        </select>
+      </div>
     </div>
-    <div>
-      <label class="form-label small mb-0" for="gr-bulk-year">Rok (początek)</label>
-      <select class="form-select form-select-sm" id="gr-bulk-year" name="year">
-        <?php for ($y = $gr_cy_def + 1; $y >= $gr_cy_def - 4; $y--): ?><option value="<?= $y ?>"<?= $y === $gr_cy_def ? ' selected' : '' ?>><?= $y ?></option><?php endfor; ?>
-      </select>
+    <p class="small text-body-secondary mb-0 mt-1" id="gr-bulk-hint">Zaznacz grupy na liście polem wyboru przy nazwie, a tu pojawią się akcje.</p>
+
+    <div class="gr-bulk-panel p-3 mt-2" id="gr-bulk-panel" hidden>
+      <p class="fw-semibold mb-1" id="gr-bulk-title"></p>
+      <p class="small mb-2" id="gr-bulk-desc"></p>
+      <div class="mb-2" id="gr-bulk-note-wrap" hidden>
+        <label class="form-label small mb-0" for="gr-bulk-note">Uzasadnienie (wymagane)</label>
+        <input type="text" class="form-control form-control-sm" id="gr-bulk-note" name="bulk_note" maxlength="500">
+      </div>
+      <div class="row g-2 mb-2" id="gr-bulk-year-wrap" hidden>
+        <div class="col-auto">
+          <label class="form-label small mb-0" for="gr-bulk-ytype">Rodzaj roku</label>
+          <select class="form-select form-select-sm" id="gr-bulk-ytype" name="year_type">
+            <option value="szkolny">szkolny (IX–VIII)</option>
+            <option value="kalendarzowy">kalendarzowy (I–XII)</option>
+          </select>
+        </div>
+        <div class="col-auto">
+          <label class="form-label small mb-0" for="gr-bulk-year">Rok (początek)</label>
+          <select class="form-select form-select-sm" id="gr-bulk-year" name="year">
+            <?php for ($y = $gr_cy_def + 1; $y >= $gr_cy_def - 4; $y--): ?><option value="<?= $y ?>"<?= $y === $gr_cy_def ? ' selected' : '' ?>><?= $y ?></option><?php endfor; ?>
+          </select>
+        </div>
+        <div class="col-12">
+          <div class="form-check mb-0">
+            <input type="checkbox" class="form-check-input" id="gr-bulk-thanks" name="thanks" value="1" checked>
+            <label class="form-check-label small" for="gr-bulk-thanks">Wyślij uczestnikom i rodzicom podsumowanie roku</label>
+          </div>
+        </div>
+      </div>
+      <div class="form-check mb-2" id="gr-bulk-fut-wrap" hidden>
+        <input type="checkbox" class="form-check-input" id="gr-bulk-fut" name="include_future" value="1">
+        <label class="form-check-label small" for="gr-bulk-fut">Zamknij także grupy z przyszłymi lekcjami</label>
+      </div>
+      <button type="submit" class="btn btn-sm btn-primary" id="gr-bulk-go"><i class="bi bi-check2-square me-1" aria-hidden="true"></i><span>Wykonaj</span></button>
     </div>
-    <label class="form-check small align-self-end mb-1"><input type="checkbox" class="form-check-input" name="thanks" value="1" checked> <span class="form-check-label">maile do uczestników i rodziców</span></label>
   </div>
-  <label class="form-check small mb-1" id="gr-bulk-fut-wrap" hidden><input type="checkbox" class="form-check-input" name="include_future" value="1"> <span class="form-check-label">także z przyszłymi lekcjami</span></label>
-  <button class="btn btn-sm btn-primary mb-0"><i class="bi bi-check2-square me-1" aria-hidden="true"></i>Wykonaj</button>
-  <p class="small text-body-secondary mb-0 w-100" id="gr-bulk-desc">Zaznacz grupy na liście (pole wyboru przy nazwie), wybierz akcję — tu pojawi się jej opis.</p>
 </form>
 <script>
-function grBulkCount(){ var n=document.querySelectorAll('input[name="ids[]"][form=gr-bulk]:checked').length; document.getElementById('gr-bulk-n').textContent='Zaznaczone: '+n; }
-function grBulkDesc(){ var s=document.getElementById('gr-bulk-act'), o=s.options[s.selectedIndex];
-  document.getElementById('gr-bulk-desc').textContent = o.getAttribute('data-desc') || 'Zaznacz grupy na liście (pole wyboru przy nazwie), wybierz akcję — tu pojawi się jej opis.';
-  var needNote = s.value==='plan_out' || s.value==='plan_launch'; document.getElementById('gr-bulk-note-wrap').hidden=!needNote; document.getElementById('gr-bulk-note').required=needNote;
-  document.getElementById('gr-bulk-fut-wrap').hidden = s.value!=='close';
-  document.getElementById('gr-bulk-year-wrap').hidden = s.value!=='close_year'; }
+function grBulkN(){ return document.querySelectorAll('input[name="ids[]"][form=gr-bulk]:checked').length; }
+function grBulkCount(){
+  var n = grBulkN();
+  document.getElementById('gr-bulk-n').textContent = n ? 'Zaznaczone grupy: ' + n : 'Nic nie zaznaczono';
+  document.getElementById('gr-bulk-pick').hidden = !n;
+  document.getElementById('gr-bulk-hint').hidden = !!n;
+  grBulkDesc();
+}
+function grBulkDesc(){
+  var s = document.getElementById('gr-bulk-act'), o = s.options[s.selectedIndex], v = s.value, n = grBulkN();
+  var panel = document.getElementById('gr-bulk-panel');
+  panel.hidden = !v || !n;
+  panel.setAttribute('data-tone', (v === 'close' || v === 'close_year') ? 'danger' : '');
+  document.getElementById('gr-bulk-title').textContent = v ? o.text : '';
+  document.getElementById('gr-bulk-desc').textContent = v ? (o.getAttribute('data-desc') || '') : '';
+  var needNote = v === 'plan_out' || v === 'plan_launch';
+  document.getElementById('gr-bulk-note-wrap').hidden = !needNote; document.getElementById('gr-bulk-note').required = needNote;
+  document.getElementById('gr-bulk-fut-wrap').hidden = v !== 'close';
+  document.getElementById('gr-bulk-year-wrap').hidden = v !== 'close_year';
+  var go = document.getElementById('gr-bulk-go');
+  go.className = 'btn btn-sm ' + ((v === 'close' || v === 'close_year') ? 'btn-danger' : 'btn-primary');
+  go.querySelector('span').textContent = v ? o.text + ' (' + n + ')' : 'Wykonaj';
+}
+function grBulkSubmit(f){
+  var n = grBulkN(), s = f.bulk_action, o = s.options[s.selectedIndex];
+  if (!n || !s.value) return false;
+  return confirm(o.text + ', zaznaczone grupy: ' + n + '?\n\n' + o.getAttribute('data-desc'));
+}
 document.addEventListener('change', function(e){ if (e.target.matches('input[name="ids[]"][form=gr-bulk]')) grBulkCount(); });
+document.addEventListener('DOMContentLoaded', grBulkCount);
 </script>
 <?php endif; ?>
 
