@@ -401,6 +401,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
     $course_id = (int)($_POST['course_id'] ?? 0);
+    $back_tab  = in_array($_POST['_tab'] ?? '', ['lekcje','zadania','materialy'], true) ? $_POST['_tab'] : 'lekcje';
 
     // Grupa zamknięta („Zamknij i archiwizuj"): żadnych zmian ani protokołów.
     // Wyjątki: przywrócenie z archiwum (zdejmuje blokadę) oraz obecność przy zajęciach
@@ -411,7 +412,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         flash_set('danger', $_cc_msg);
         header('Location: ' . ($course_id ? dyd_back($course_id, $back_tab) : 'index.php?tab=kursy')); exit;
     }
-    $back_tab  = in_array($_POST['_tab'] ?? '', ['lekcje','zadania','materialy'], true) ? $_POST['_tab'] : 'lekcje';
 
     // Zamknięty okres nauczania: operacje na ISTNIEJĄCEJ lekcji z tego okresu
     // (edycja, przeniesienie, usunięcie, obecność, odwołania, no-show) są
