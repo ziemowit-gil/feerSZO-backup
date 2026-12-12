@@ -1,7 +1,8 @@
 <?php
 /**
  * modules/it_portal/lib/itPortalThunderbirdSeed.php — artykuł „Thunderbird: konfigurator i dodatek FEER” w usłudze „Moja poczta”
- * (/uslugi-it/uslugi/moja-poczta/thunderbird), opis strony /thunderbird (modules/tbConfig) i dodatku „FEER: Poczta i chmura”.
+ * (/uslugi-it/uslugi/moja-poczta/thunderbird), opis konfiguratora w poczcie FEER (Roundcube, wtyczka feer_thunderbird,
+ * Ustawienia → „Thunderbird”) i dodatku „FEER: Poczta i chmura”. Od 2026-12-12 konfigurator jest w poczcie, nie w SZO.
  * „Zobacz też” w obie strony z artykułami o poczcie w programach, stopce, dużych załącznikach i kalendarzu z chmury.
  * Uruchamiają: migracja '2026-12_it_portal_thunderbird' i cli/it_portal_thunderbird_seed.php. Ponowne uruchomienie nadpisuje treść.
  */
@@ -47,20 +48,20 @@ function itPortalThunderbirdApply(string $app, bool $dryRun = false): array {
 
 /** @return array{0:string,1:string,2:array} tytuł, słowa kluczowe, bloki */
 function itPortalThunderbirdArticle(string $app): array {
-    $page = $app . '/thunderbird';
+    $page = 'https://poczta.feer.org.pl/?_task=settings&_action=plugin.feer_thunderbird';
     $step = static fn(string $t, string $h): array => ['title' => $t, 'html' => $h, 'images' => []];
     $blocks = [
-        ['type' => 'text', 'html' => '<p>Thunderbird (i jego odmianę Betterbird) ustawisz w kilka minut na stronie <a href="' . $page . '">Konfigurator Thunderbirda</a> w SZO. '
+        ['type' => 'text', 'html' => '<p>Thunderbird (i jego odmianę Betterbird) ustawisz w kilka minut w <a href="' . $page . '">poczcie FEER</a>, w Ustawieniach, w części „Thunderbird”. '
             . 'Strona daje dodatek „FEER: Poczta i chmura” i kod, który ustawia pocztę dPoczta, Twoją stopkę, kontakty i kalendarze z chmury Fundacji '
             . 'oraz wysyłanie dużych załączników jako link do chmury.</p>'],
-        ['type' => 'callout', 'kind' => 'info', 'html' => '<p><a href="' . $page . '">Otwórz konfigurator Thunderbirda</a>. Zaloguj się do SZO jak zwykle.</p>'],
+        ['type' => 'callout', 'kind' => 'info', 'html' => '<p><a href="' . $page . '">Otwórz konfigurator Thunderbirda</a>. Zaloguj się do poczty poczta.feer.org.pl jak zwykle. Konfigurator działa dla skrzynek @feer.org.pl.</p>'],
         ['type' => 'wizard', 'title' => 'Konfiguracja krok po kroku', 'intro' => '', 'steps' => [
             $step('Pobierz i zainstaluj dodatek', '<p>Na stronie konfiguratora kliknij „Pobierz dodatek”. W Thunderbirdzie otwórz menu ≡, potem „Dodatki i motywy”. '
                 . 'Kliknij koło zębate, wybierz „Zainstaluj dodatek z pliku…”, wskaż pobrany plik i potwierdź „Dodaj”.</p>'),
             $step('Połącz z chmurą', '<p>Ten krok jest potrzebny do kontaktów, kalendarzy i dużych załączników. Kliknij „Połącz z chmurą”, zaloguj się w chmurze i kliknij „Udziel dostępu”. '
-                . 'Wrócisz do konfiguratora. Jeśli chcesz tylko pocztę i stopkę, pomiń ten krok.</p>'),
+                . 'Strona konfiguratora odświeży się sama. Jeśli chcesz tylko pocztę i stopkę, pomiń ten krok.</p>'),
             $step('Skopiuj kod', '<p>Kliknij „Kopiuj kod”. Kod jest ważny 30 minut, potem hasło do chmury znika z niego i trzeba połączyć ponownie.</p>'),
-            $step('Wklej kod w dodatku', '<p>Na stronie dodatku wklej kod w pole „Kod z SZO” i kliknij „Skonfiguruj”. Dodatek pokaże, co ustawił. '
+            $step('Wklej kod w dodatku', '<p>Na stronie dodatku wklej kod w pole „Kod z poczty FEER” i kliknij „Skonfiguruj”. Dodatek pokaże, co ustawił. '
                 . 'Przy pierwszym pobraniu poczty Thunderbird zapyta o hasło do poczty.</p>'),
         ]],
         ['type' => 'callout', 'kind' => 'important', 'html' => '<p>Kod po połączeniu z chmurą zawiera hasło aplikacji do Twojej chmury. Nie wysyłaj go nikomu. '

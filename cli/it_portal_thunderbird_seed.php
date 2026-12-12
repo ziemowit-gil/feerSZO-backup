@@ -2,8 +2,8 @@
 declare(strict_types=1);
 /**
  * cli/it_portal_thunderbird_seed.php — Portal Usług IT (/uslugi-it): artykuł „Thunderbird: konfigurator i dodatek FEER”
- * w usłudze „Moja poczta” (moja-poczta/thunderbird), opis strony /thunderbird (modules/tbConfig).
- * Uruchamia raz automatycznie migracja '2026-12_it_portal_thunderbird'. Ponowne uruchomienie nadpisuje treść artykułu.
+ * w usłudze „Moja poczta” (moja-poczta/thunderbird), konfigurator w poczcie FEER (Roundcube, feer_thunderbird).
+ * Uruchamia raz automatycznie migracja '2026-12_it_portal_thunderbird_rc'. Ponowne uruchomienie nadpisuje treść artykułu.
  *
  *   php cli/it_portal_thunderbird_seed.php --dry-run    # pokaż, co się zmieni, bez zapisu
  *   php cli/it_portal_thunderbird_seed.php              # zapisz (nowy artykuł jest od razu opublikowany)
