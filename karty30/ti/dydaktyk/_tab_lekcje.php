@@ -137,6 +137,9 @@ if ($_sms_enabled && $cur_course) {
   $_days_pl = $_days_pl ?? ['Nd','Pn','Wt','Śr','Cz','Pt','So'];
   include __DIR__ . '/_lekcja_karta.php';
 ?>
+<?php if (!empty($open_ses)): // otwarta lekcja = osobna strona: wykaz i jego narzędzia zostają w DOM (skrypty i okna z nich korzystają), ale są ukryte ?>
+<div class="dyd-lk-rest" hidden>
+<?php endif; ?>
 <?php if ($cur_course): // Masowa zmiana parametrów terminów ?>
 <?php $_mm_rooms = pl_rooms_list(['is_active' => 1]); $_mm_staff = dyd_is_staff(); $_mm_instrs = $_mm_staff ? k30_ti_instructors() : []; ?>
 <button type="button" class="btn btn-outline-primary btn-sm mb-3" data-bs-toggle="modal" data-bs-target="#mmModal" id="mmOpen"><i class="bi bi-sliders me-1" aria-hidden="true"></i>Masowa zmiana typu i parametrów terminów</button>
@@ -889,6 +892,7 @@ if ($_sms_enabled && $cur_course) {
   </details>
   </div><!-- /dyd-list-lekcje -->
 </div>
+<?php if (!empty($open_ses)): ?></div><?php endif; ?>
 <script>
 (function(){
   // Przełącznik widoku: Sekcje (domyślny) / Tabela / Kalendarz / Oś czasu — wybór
@@ -1769,7 +1773,7 @@ document.addEventListener('DOMContentLoaded', function() {
 <?php
   $_trash_rows = ti_session_trash_list((int)$cur_course);
 ?>
-<button type="button" class="btn btn-outline-secondary btn-sm mt-4" data-bs-toggle="modal" data-bs-target="#dydTrashModal" id="dydTrashOpen"><i class="bi bi-trash3 me-1" aria-hidden="true"></i>Kosz lekcji <span class="badge bg-secondary ms-1"><?= count($_trash_rows) ?></span></button>
+<button type="button" class="btn btn-outline-secondary btn-sm mt-4" data-bs-toggle="modal" data-bs-target="#dydTrashModal" id="dydTrashOpen"<?= !empty($open_ses) ? ' hidden' : '' ?>><i class="bi bi-trash3 me-1" aria-hidden="true"></i>Kosz lekcji <span class="badge bg-secondary ms-1"><?= count($_trash_rows) ?></span></button>
 <div class="modal fade" id="dydTrashModal" tabindex="-1" aria-labelledby="dydTrashModalTitle" aria-hidden="true">
   <div class="modal-dialog modal-xl modal-dialog-scrollable">
     <div class="modal-content">
