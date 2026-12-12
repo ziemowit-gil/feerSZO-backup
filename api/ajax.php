@@ -177,6 +177,9 @@ switch ($action) {
 
         $contract = db_one("SELECT * FROM umowy_zlecenie WHERE id=?", [$id]);
         if (!$contract) ajax_err('Nie znaleziono umowy');
+        if ($_dec = zl_rozl_grudzien($id)) {
+            ajax_err('Grudzień ' . date('Y') . ' jest już rozliczony (rozliczenie #' . (int)$_dec['id'] . '). W tym roku nie można wystawić kolejnego rozliczenia tej umowy. Aby wystawić nowe, najpierw usuń rozliczenie za grudzień.');
+        }
 
         $data_rachunku = trim($_POST['data_rachunku'] ?? '');
         $okres         = trim($_POST['okres'] ?? '');

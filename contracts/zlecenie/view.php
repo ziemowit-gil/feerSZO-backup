@@ -582,6 +582,7 @@ $_zl_grupy    = zl_ew_month_groups($id, $_zl_ym);
 $_zl_przes    = zl_przes_list($id);
 $_zl_przes_m  = zl_przes_month($id, $_zl_ym);
 $_zl_locked   = zl_rozl_month_locked($id, $_zl_ym);
+$_zl_dec_rozl = zl_rozl_grudzien($id);
 $_zl_dec_done = $_zl_locked && str_starts_with((string)(zl_rozl_month_row($id, $_zl_ym)['uwagi'] ?? ''), ZL_DEC_SETTLE_NOTE);
 $_zl_h_ewid   = zl_ew_month_hours($id, $_zl_ym, $_zl_h_zrodlo);
 $_zl_h_rozl   = zl_rozl_month_hours($id, $_zl_ym);
@@ -1461,10 +1462,20 @@ require_once dirname(dirname(__DIR__)) . '/modules/contractIt/logic/ContractIt.p
   <div class="card shadow-sm">
   <div class="card-header fw-semibold d-flex justify-content-between align-items-center">
     <span><i class="bi bi-cash-coin"></i> Rozliczenia umowy</span>
-    <?php if (can_edit()): ?>
+    <?php if (can_edit() && $_zl_dec_rozl): ?>
+    <span class="badge text-bg-warning"><i class="bi bi-lock me-1" aria-hidden="true"></i>Grudzień rozliczony (#<?= (int)$_zl_dec_rozl['id'] ?>), kolejne rozliczenia w tym roku zablokowane</span>
+    <?php elseif (can_edit()): ?>
+    <span class="d-flex gap-2">
+    <?php if (date('m') === '12' && !$_zl_dec_rozl): ?>
+    <button type="button" class="btn btn-sm btn-warning" data-prefill="<?= h(json_encode(rachunek_dane_prefill_grudzien($row, $_zl_ledger ?? null), JSON_UNESCAPED_UNICODE)) ?>"
+            onclick="cvhOpenRozliczenie({prefill: JSON.parse(this.dataset.prefill)})">
+      <i class="bi bi-receipt me-1" aria-hidden="true"></i>Wystaw za grudzień
+    </button>
+    <?php endif; ?>
     <button type="button" class="btn btn-sm btn-primary" onclick="cvhOpenRozliczenie(null)">
       <i class="bi bi-receipt-cutoff"></i> Zlecenie wystawienia rachunku
     </button>
+    </span>
     <?php endif; ?>
   </div>
 
@@ -3435,11 +3446,17 @@ try {
       </div>
     </div>
     <?php endif; ?>
-    <?php if (can_edit()): $_rd_def = rachunek_dane_defaults($row, $_zl_ledger); ?>
+    <?php if (can_edit() && !$_zl_dec_rozl): $_rd_def = rachunek_dane_defaults($row, $_zl_ledger); ?>
     <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
       <button type="button" class="btn btn-sm btn-outline-primary" onclick="cvhOpenRozliczenie(null)">
         <i class="bi bi-envelope-paper me-1" aria-hidden="true"></i>Przygotuj dane do rachunku
       </button>
+      <?php if (date('m') === '12' && !$_zl_dec_rozl): ?>
+      <button type="button" class="btn btn-sm btn-warning" data-prefill="<?= h(json_encode(rachunek_dane_prefill_grudzien($row, $_zl_ledger ?? null), JSON_UNESCAPED_UNICODE)) ?>"
+              onclick="cvhOpenRozliczenie({prefill: JSON.parse(this.dataset.prefill)})">
+        <i class="bi bi-receipt me-1" aria-hidden="true"></i>Wystaw za grudzień
+      </button>
+      <?php endif; ?>
       <span class="small text-muted">za <?= h($_rd_def['okres']) ?> — dane z umowy i salda (<?= h($_rd_def['kwota'] !== '' ? $_rd_def['kwota'] . ' PLN' : 'brak należności') ?>, <?= h($_rd_def['godziny'] !== '' ? $_rd_def['godziny'] . ' h' : 'brak godzin') ?>), do poprawki przed wysłaniem.</span>
     </div>
     <?php endif; ?>

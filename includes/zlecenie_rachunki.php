@@ -1123,6 +1123,33 @@ function rachunek_dane_prefill(array $contract, ?array $ledger = null, ?string $
     ];
 }
 
+/**
+ * Rozliczenie (zlecenie wystawienia rachunku) za grudzień danego roku, jeśli już jest.
+ * Blokuje kolejne rozliczenia umowy w tym roku; po usunięciu go blokada znika.
+ */
+function zl_rozl_grudzien(int $contract_id, ?string $year = null): ?array {
+    $label = rachunek_month_label(($year ?? date('Y')) . '-12');
+    return db_one("SELECT * FROM zlecenie_rozliczenia WHERE contract_id=? AND COALESCE(contract_type,'zlecenie')='zlecenie' AND lower(trim(okres))=lower(?) ORDER BY id DESC LIMIT 1",
+        [$contract_id, $label]) ?: null;
+}
+
+/**
+ * Dane rachunku za grudzień (przycisk „Wystaw za grudzień”): godziny rozliczane z ewidencji grudnia
+ * (z przesunięciami i korektami), kwota = kwota brutto z umowy × liczba godzin.
+ * Kwota brutto z umowy to stawka za godzinę; gdy pusta, bierze stawkę z pola stawki.
+ */
+function rachunek_dane_prefill_grudzien(array $contract, ?array $ledger = null): array {
+    $ym   = date('Y') . '-12';
+    $h    = zl_rozl_month_hours((int)$contract['id'], $ym);
+    $rate = (float)($contract['wynagrodzenie_brutto'] ?? 0);
+    if ($rate <= 0) $rate = (float)($contract['stawka_kwota'] ?? 0);
+    $d = rachunek_dane_prefill($contract, $ledger, $ym);
+    $d['liczba_godzin'] = number_format($h, 2, ',', '');
+    $d['kwota_brutto']  = $rate > 0 && $h > 0 ? number_format(round($rate * $h, 2), 2, '.', '') : '';
+    $d['data_rachunku'] = date('Y-m-d');
+    return $d;
+}
+
 // ── Przekazanie do EOD Dokumentów Księgowych (KDOK) ────────────────────────────
 
 /**
