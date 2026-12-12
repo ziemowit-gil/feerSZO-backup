@@ -599,7 +599,7 @@ if ($_sms_enabled && $cur_course) {
         // Forma zajęć: [ikona, kolor, nazwa] — ta sama mapa w kolumnie „Forma” i legendzie.
         $_LEK_FORMS = ['stacjonarna' => ['geo-alt-fill', '#065F46', 'Stacjonarnie'],
                        'zdalna_zoom' => ['camera-video-fill', '#1D4ED8', 'Zdalnie — Zoom'],
-                       'zdalna_bbb'  => ['camera-video', '#1D4ED8', 'Zdalnie — BigBlueButton'],
+                       'zdalna_bbb'  => ['easel2-fill', '#9A3412', 'Zdalnie — BigBlueButton'],   // inna ikona i kolor niż Zoom (2026-12-12)
                        'zdalna_inne' => ['display', '#6B21A8', 'Zdalnie — inne'],
                        'asynchroniczna' => ['laptop', '#0E7490', 'Praca asynchroniczna']];
         // Sale (skrót, gdy jest) — dopisek przy formie stacjonarnej.
@@ -733,8 +733,9 @@ if ($_sms_enabled && $cur_course) {
               <?php endif; ?>
               <?php if ($_meet_url && $s['status'] !== 'cancelled' && ($s['lesson_method'] ?? '') !== 'stacjonarna'): // stacjonarne — bez linku do spotkania ?>
               <a href="<?= h($_meet_url) ?>" class="btn btn-sm btn-outline-primary py-0 px-2"
-                 target="_blank" rel="noopener noreferrer" aria-label="Otwórz spotkanie online (nowa karta)" title="Spotkanie online">
-                <i class="bi bi-camera-video-fill" aria-hidden="true"></i>
+                 target="_blank" rel="noopener noreferrer" <?php $_m_bbb = ($s['lesson_method'] ?? '') === 'zdalna_bbb'; $_m_lbl = $_m_bbb ? 'Spotkanie BigBlueButton' : (($s['lesson_method'] ?? '') === 'zdalna_zoom' ? 'Spotkanie Zoom' : 'Spotkanie online'); ?>
+                 aria-label="<?= $_m_lbl ?> (nowa karta)" title="<?= $_m_lbl ?>">
+                <i class="bi bi-<?= $_m_bbb ? 'easel2-fill' : 'camera-video-fill' ?>" aria-hidden="true"></i>
               </a>
               <?php endif; ?>
               <?php if (!$is_past && $s['status'] !== 'cancelled' && in_array((string)($s['lesson_method'] ?? ''), ['zdalna_zoom', 'zdalna_bbb'], true) && TiBbb::enabled()): $_to_bbb = $s['lesson_method'] === 'zdalna_zoom'; ?>
@@ -886,6 +887,7 @@ if ($_sms_enabled && $cur_course) {
       <ul class="lek-legend-forms" aria-label="Formy zajęć">
         <li><i class="bi bi-geo-alt-fill" style="color:#065F46" aria-hidden="true"></i>Stacjonarnie</li>
         <li><i class="bi bi-camera-video-fill" style="color:#1D4ED8" aria-hidden="true"></i>Zdalnie — Zoom (obciąża konto Zoom)</li>
+        <li><i class="bi bi-easel2-fill" style="color:#9A3412" aria-hidden="true"></i>Zdalnie — BigBlueButton</li>
         <li><i class="bi bi-display" style="color:#6B21A8" aria-hidden="true"></i>Zdalnie — inne (Teams, telefon, link)</li>
       </ul>
     </div>
