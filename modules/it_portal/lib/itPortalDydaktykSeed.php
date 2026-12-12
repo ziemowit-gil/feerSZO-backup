@@ -54,7 +54,7 @@ function itPortalDydaktykArticles(string $app): array {
                 . '<li>wysyła uczestnikom i rodzicom niepełnoletnich podziękowanie z podsumowaniem roku,</li>'
                 . '<li>zamyka i archiwizuje grupę.</li></ul>'
                 . '<p>Przycisk widzi kierownik. Prowadzący go nie ma.</p>'],
-            ['type' => 'callout', 'kind' => 'important', 'html' => '<p>Zamknięta grupa jest zablokowana. Nie zmienisz w niej lekcji, obecności, ocen, protokołów ani listy uczestników. '
+            ['type' => 'callout', 'kind' => 'important', 'html' => '<p>Zamknięta grupa jest zablokowana. Nie zmienisz w niej lekcji, obecności, ocen, protokołów ani listy uczestników. Wyjątkiem jest obecność przy zaplanowanej pracy asynchronicznej. '
                 . 'Grupę da się zamknąć także wtedy, gdy ma zaplanowane przyszłe lekcje. System ich nie odwołuje, ale nie da się już ich zmienić.</p>'
                 . '<p>Maile wychodzą od razu po zatwierdzeniu, więc tego kroku nie cofniesz.</p>'],
             ['type' => 'wizard', 'title' => 'Jedna grupa', 'intro' => '', 'steps' => [
@@ -82,6 +82,7 @@ function itPortalDydaktykArticles(string $app): array {
                 . '<p>Uczestnicy dostają wtedy dodatkowy mail, że spotkania na żywo się skończyły, a do końca roku przyjdą jeszcze zadania do pracy we własnym czasie. '
                 . 'Rodzice niepełnoletnich dostają swoją wersję, z informacją, że te zadania zostaną rozliczone zgodnie z wcześniejszymi ustaleniami. '
                 . 'Te maile wychodzą razem z podziękowaniami, więc odznaczenie pola maili do uczestników wyłącza też je. Lista dla prowadzącego wychodzi zawsze.</p>'
+                . '<p>Zamknięta grupa nie blokuje tych zajęć. Gdy termin minie, prowadzący wpisuje przy nich obecność jak zwykle i lekcja zapisuje się jako odbyta, więc liczy się do frekwencji i wypłaty. Pozostałe zmiany w grupie zostają zablokowane.</p>'
                 . '<p>W grupie bez zaplanowanej pracy asynchronicznej nic z tego się nie dzieje.</p>'],
             ['type' => 'text', 'html' => '<h2>Co jest w zestawieniu godzin</h2>'
                 . '<p>Zestawienie pokazuje godziny zegarowe lekcji w podziale na miesiące, kwartały, półrocza i cały rok. Każdy status lekcji ma swoją kolumnę: odbyła się, zajęcia indywidualne, odwołana i pozostałe, które wystąpiły w grupie. '

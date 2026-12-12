@@ -3069,4 +3069,13 @@ return [
             itPortalDydaktykApply(ITP_SZO_URL);
         },
     ],
+    // Portal Usług IT: zamknięta grupa pozwala wpisać obecność przy pracy asynchronicznej — 2026-12-12.
+    '2026-12_it_portal_dydaktyk_async_obecnosc' => [
+        'desc' => 'Portal Usług IT: Panel dydaktyka, obecność przy pracy asynchronicznej w zamkniętej grupie',
+        'run'  => static function () use ($ROOT): void {
+            require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
+            require_once $ROOT . '/modules/it_portal/lib/itPortalDydaktykSeed.php';
+            itPortalDydaktykApply(ITP_SZO_URL);
+        },
+    ],
 ];

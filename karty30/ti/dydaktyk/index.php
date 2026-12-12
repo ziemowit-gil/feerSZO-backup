@@ -403,8 +403,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $course_id = (int)($_POST['course_id'] ?? 0);
 
     // Grupa zamknięta („Zamknij i archiwizuj"): żadnych zmian ani protokołów.
-    // Wyjątek — przywrócenie z archiwum, które zdejmuje blokadę.
-    if ($op !== 'unarchive_course' && ($_cc_msg = ti_course_closed_guard($_POST))) {
+    // Wyjątki: przywrócenie z archiwum (zdejmuje blokadę) oraz obecność przy zajęciach
+    // asynchronicznych (praca własna prowadzącego), które zostają do zrobienia po „Zamknij rok”.
+    $_cc_async = $op === 'save_attendance'
+        && (int)(db_one("SELECT COALESCE(self_prep_remote,0) AS a FROM k30_ti_sessions WHERE id=?", [(int)($_POST['session_id'] ?? 0)])['a'] ?? 0) === 1;
+    if ($op !== 'unarchive_course' && !$_cc_async && ($_cc_msg = ti_course_closed_guard($_POST))) {
         flash_set('danger', $_cc_msg);
         header('Location: ' . ($course_id ? dyd_back($course_id, $back_tab) : 'index.php?tab=kursy')); exit;
     }
@@ -3601,7 +3604,10 @@ if ($cur_course && dyd_is_staff()) {
   <?php if (!empty($cur_course) && ($_cc_row = ti_course_closed((int)$cur_course))): ?>
   <div class="alert alert-dark d-flex align-items-start gap-2" role="status">
     <i class="bi bi-lock-fill fs-5 mt-1 flex-shrink-0" aria-hidden="true"></i>
-    <div><?= h(ti_course_closed_msg($_cc_row)) ?></div>
+    <div><?= h(ti_course_closed_msg($_cc_row)) ?>
+      <?php if ((int)(db_one("SELECT COUNT(*) AS n FROM k30_ti_sessions WHERE course_id=? AND COALESCE(self_prep_remote,0)=1 AND status IN ('planned','reserved') AND draft_id IS NULL", [(int)$cur_course])['n'] ?? 0) > 0): ?>
+      <br>Wyjątek: przy zaplanowanych zajęciach asynchronicznych (praca własna prowadzącego) nadal wpiszesz obecność, a lekcja zapisze się wtedy jako odbyta.
+      <?php endif; ?></div>
   </div>
   <?php endif; ?>
 
