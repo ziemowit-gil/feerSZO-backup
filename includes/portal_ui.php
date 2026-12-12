@@ -63,8 +63,8 @@ a { color:var(--pu-blue-d); text-underline-offset:.18em; } a:hover { color:#0830
 }
 @media (min-width: 992px) {
   .pu-side #pu-nav-list[hidden] { display:block !important; }
-  /* Menu wyższe niż okno przewija się samo (przyklejone ucinało dolne pozycje) */
-  .pu-side { max-height:calc(100vh - 2rem); overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+  /* Menu bez własnego przewijania: gdy jest wyższe niż okno (klasa z portal_ui_js), nie przykleja się i przewija razem ze stroną */
+  .pu-side.pu-side-tall { position:static; }
 }
 /* Telefon: przyciski paska jako ikony (nazwa zostaje dla czytnika), okno ułatwień na szerokość ekranu, mniejszy nagłówek */
 @media (max-width: 575.98px) {
@@ -305,9 +305,16 @@ function portal_ui_js(): string { ob_start(); ?>
     nt.addEventListener('click',function(){ nt.setAttribute('aria-expanded', nt.getAttribute('aria-expanded')==='true'?'false':'true'); sync(); });
     (mq.addEventListener?mq.addEventListener('change',sync):mq.addListener(sync)); sync();
     document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&mq.matches&&nt.getAttribute('aria-expanded')==='true'){ nt.setAttribute('aria-expanded','false'); sync(); nt.focus(); } }); }
-  // Menu boczne przewijane (wyższe niż okno): bieżąca pozycja od razu w polu widzenia
-  var side=document.querySelector('.pu-side'), curA=side&&side.querySelector('a[aria-current="page"]');
-  if(curA&&side.scrollHeight>side.clientHeight+4){ var r=curA.getBoundingClientRect(), sr=side.getBoundingClientRect(); side.scrollTop+=r.top-sr.top-side.clientHeight/2+r.height/2; }
+  // Menu boczne bez własnego przewijania: przyklejone tylko wtedy, gdy mieści się w oknie; w panelu prowadzącego otwarta jedna grupa naraz
+  var side=document.querySelector('.pu-side');
+  if(side){
+    var fit=function(){ side.classList.remove('pu-side-tall'); if(side.offsetHeight>window.innerHeight-32) side.classList.add('pu-side-tall'); };
+    side.querySelectorAll('.pu-sub-btn').forEach(function(b){ b.addEventListener('click',function(){
+      if(side.closest('.dyd-pl')&&b.getAttribute('aria-expanded')==='true') side.querySelectorAll('.pu-sub-btn[aria-expanded="true"]').forEach(function(o){
+        if(o===b) return; o.setAttribute('aria-expanded','false'); var l=document.getElementById(o.getAttribute('aria-controls')); if(l) l.hidden=true; });
+      fit(); }); });
+    window.addEventListener('resize',fit); fit();
+  }
   // Pola z błędem: aria-invalid + fokus na komunikacie błędu; inaczej po przejściu z menu fokus na nagłówek strony
   var err=document.querySelector('#pu-live .alert-danger, .alert-danger[role="alert"]');
   if(err){ err.setAttribute('tabindex','-1'); err.focus(); }
@@ -348,7 +355,7 @@ function portal_ui_js(): string { ob_start(); ?>
   if(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   try {
     window.puLenis = new Lenis({ autoRaf:true, anchors:true, allowNestedScroll:true, lerp:.14,
-      prevent:function(n){ return !!(n.closest && n.closest('.modal, dialog, .offcanvas, .dropdown-menu, .pu-side, .pu-a11y-pop, [data-lenis-prevent]')); } });
+      prevent:function(n){ return !!(n.closest && n.closest('.modal, dialog, .offcanvas, .dropdown-menu, .pu-a11y-pop, [data-lenis-prevent]')); } });
   } catch(e) {}
 })();
 </script>
