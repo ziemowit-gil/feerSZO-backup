@@ -3110,4 +3110,15 @@ return [
             itPortalDydaktykApply(ITP_SZO_URL);
         },
     ],
+    // Przenoszenie uczestników między grupami: tabela logu + artykuł /uslugi-it — 2026-12-12.
+    '2026-12_ti_enrollment_transfers' => [
+        'desc' => 'TI: tabela przeniesień uczestników między grupami oraz artykuł w Portalu Usług IT',
+        'run'  => static function () use ($ROOT): void {
+            require_once $ROOT . '/modules/tiTransfer/logic/transfer.php';
+            TiTransfer::migrate();
+            require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
+            require_once $ROOT . '/modules/it_portal/lib/itPortalDydaktykSeed.php';
+            itPortalDydaktykApply(ITP_SZO_URL);
+        },
+    ],
 ];

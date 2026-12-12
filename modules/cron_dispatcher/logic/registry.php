@@ -317,6 +317,11 @@ function cron_dispatcher_registry(): array
             'interval' => 82800,        // 23 h: start o 7:00 bez dryfu (przy 86400 przesuwałby się o minutę dziennie — dyspozytor tyka co minutę)
             'schedule' => [7, 8],       // okno 7:00–8:00 — przypomnienia o braku wpłaty za zajęcia TI (e-mail + SMS); wyłączone, póki ich nie włączy kierownik
         ],
+        'ti_transfers' => [
+            'file'     => $cronDir . '/ti_transfers.php',
+            'interval' => 82800,        // 23 h: start o 6:00 bez dryfu
+            'schedule' => [6, 7],       // okno 6:00–7:00 — zaplanowane przeniesienia uczestników między grupami (data startu = dziś)
+        ],
         'ti_hours_alerts' => [
             'file'     => $cronDir . '/ti_hours_alerts.php',
             'interval' => 82800,        // 23 h: start o 7:00 bez dryfu

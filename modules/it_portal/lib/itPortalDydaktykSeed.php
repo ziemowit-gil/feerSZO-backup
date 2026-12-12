@@ -116,5 +116,24 @@ function itPortalDydaktykArticles(string $app): array {
             ['type' => 'text', 'html' => '<h2>Pozostałe opcje formularza</h2>'
                 . '<p>Rzadziej używane pola, czyli notatki, przedmiot, punkty planu nauczania, pewność terminu, rezerwacja, wersja robocza, zastępstwo i indywidualna stawka, są w części „Więcej opcji” na dole formularza.</p>'],
         ], false],
+        'przenoszenie-uczestnikow' => ['Przenoszenie uczestników między grupami',
+            'przeniesienie, przenieś, przepisz, przepisanie, zmiana grupy, nowa grupa, nowy rok, przenoszenie uczestników, przenoszenie kursantów, kopiowanie zajęć, limit miejsc',
+            [
+            ['type' => 'text', 'html' => '<p>Uczestników przenosisz na stronie „Przenoszenie uczestników” w menu kierownika, w sekcji „Grupy i kursy”. Jedną osobę przeniesiesz też z listy uczestników grupy przyciskiem „Przenieś” przy jej nazwisku.</p>'],
+            ['type' => 'wizard', 'title' => 'Przeniesienie kilku osób', 'intro' => '', 'steps' => [
+                $step('Wybierz grupę źródłową', '<p>Wybierz grupę, z której przenosisz, i kliknij „Pokaż uczestników”. Może to być także grupa już zamknięta.</p>'),
+                $step('Zaznacz osoby', '<p>Zaznacz uczestników albo użyj „Zaznacz wszystkich aktywnych”.</p>'),
+                $step('Wybierz grupę docelową i rodzaj', '<p>„Przepisz z zamknięciem w starej grupie” kończy udział w starej grupie w wybranym dniu, na przykład 31.12, i zapisuje do nowej od dnia startu, na przykład 01.01. „Przenieś całkowicie” służy do poprawki przed startem zajęć i działa tylko dla osób bez obecności, ocen i rozliczeń w starej grupie.</p>'),
+                $step('Zajęcia', '<p>Zostaw zaznaczone „Skopiuj zajęcia starej grupy od daty startu”, jeśli nowa grupa ma mieć ten sam plan. Zajęcia trafią do niej jako zaplanowane.</p>'),
+                $step('Sprawdź i przenieś', '<p>Kliknij „Sprawdź”, żeby zobaczyć błędy i ostrzeżenia, a potem „Przenieś”.</p>'),
+            ]],
+            ['type' => 'callout', 'kind' => 'important', 'html' => '<p>Obecności, oceny, notatki i rozliczenia zostają w starej grupie. Stawki i sposób rozliczania przechodzą do nowej grupy bez zmian.</p>'
+                . '<p>Gdy dzień startu jest w przyszłości, przeniesienie jest zaplanowane i wykona się samo rano w dniu startu. Do tego czasu możesz je anulować w tabeli „Ostatnie przeniesienia”.</p>'],
+            ['type' => 'text', 'html' => '<h2>Limit miejsc i powtórzenia</h2>'
+                . '<p>Osoby, która jest już aktywnym uczestnikiem grupy docelowej, nie da się zapisać drugi raz. Gdy grupa docelowa przekroczy limit miejsc, zobaczysz ostrzeżenie i musisz je potwierdzić.</p>'
+                . '<h2>Powiadomienie</h2>'
+                . '<p>Po przeniesieniu podsumowanie pokazuje listę osób i treść wiadomości. Przyciskiem „Wyślij powiadomienie” wyślesz ją e-mailem, SMS-em albo na oba sposoby, a przy osobie niepełnoletniej także do opiekuna.</p>'
+                . '<p>Każde przeniesienie zapisuje się w dzienniku obu grup („Log operacji na grupach”) razem z tym, kto i kiedy je zrobił.</p>'],
+        ], false],
     ];
 }
