@@ -373,3 +373,9 @@ body.dyd-portal .dyd-bt .bi, body.dyd-portal .dyd-tile-ic { width:2.4rem; height
 body.dyd-portal .dyd-tile-n { font-size:1.7rem !important; }
 body.dyd-portal .dyd-bt span { font-size:.9rem; }
 @media (max-width: 575.98px) { html body.dyd-portal a.dyd-pt-tile { align-items:flex-start; padding:.7rem; } }
+/* Ekran „Wybierz grupę” (index.php): kafle grup jak „Na skróty”, najbliższa lekcja na zielono, grupa nieaktywna wyszarzona ikoną */
+.dyd-pick .dyd-pt-tile { align-items:flex-start; }
+.dyd-pick .dyd-pt-tile strong { overflow-wrap:anywhere; }
+.dyd-pick .dyd-pick-next { color:#0F5323; font-weight:600; margin-top:.15rem; }
+.dyd-pick .dyd-pick-off > .bi { color:var(--pu-muted); }
+html.pu-hc .dyd-pick .dyd-pick-next { color:#FFD400; }
