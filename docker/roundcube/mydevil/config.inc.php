@@ -84,6 +84,7 @@ $config['plugins'] = [
     'mimeshield',            // S/MIME: podpis, weryfikacja, szyfrowanie (takenek/mimeshield 1.0.3)
     'feer_smime_ui',         // kłódka S/MIME (zielona/czerwona) zamiast opisów mimeshield, zwarta sekcja w oknie pisania (PO mimeshield; własny)
     'feer_cert',             // certyfikaty S/MIME z urzędu FEER (Ustawienia → Certyfikat FEER; własny)
+    'feer_thunderbird',      // konfigurator Thunderbirda: dodatek, kod (poczta, stopka, chmura) (Ustawienia → Thunderbird; własny)
     'feer_qsign',            // podpis certyfikatem kwalifikowanym przez SzoCert + PEM-HEART (PO mimeshield; własny)
     'identity_select',       // tożsamość nadawcy wg adresu, na który przyszła wiadomość
     'archive',

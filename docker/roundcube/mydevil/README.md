@@ -60,6 +60,11 @@ w obu miejscach. `htmleditor = 1`, żeby stopka z logo nie zamieniała się w te
 
 Własne (`plugins/`, na serwerze `~/roundcube/plugins-feer`): feer_login, feer_theme, feer_signature, feer_accounts.
 
+`feer_thunderbird` (2026-12-12): Ustawienia → „Thunderbird” (tylko imap.dpoczta.pl, `feer_thunderbird_hosts`): dodatek
+`feer-poczta-chmura.xpi` (źródła ~/webev-projects/feer-poczta-chmura, po zmianie skopiować xpi do katalogu wtyczki),
+kod `FEERTB1.` z adresem, nazwą i stopką z tożsamości oraz osobnym hasłem aplikacji chmury z Login Flow (tylko w sesji,
+30 min). Stary adres SZO /thunderbird przekierowuje tutaj.
+
 `feer_accounts` (2026-11-26): kilka skrzynek i przełączanie bez wylogowania — Ustawienia → „Moje skrzynki” i ikona
 „Skrzynki” w lewym pasku. Dodatkowe skrzynki w preferencjach skrzynki głównej (hasło przez rcmail->encrypt, des_key),
 w sesji grupa `feer_acc` przenoszona przy przełączeniu. Przełączenie: test IMAP, potem jak index.php (kill_session →
