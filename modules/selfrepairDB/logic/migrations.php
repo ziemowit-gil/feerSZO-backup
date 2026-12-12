@@ -3144,4 +3144,13 @@ return [
             itPortalDydaktykApply(ITP_SZO_URL);
         },
     ],
+    // Pomoc IT: artykuł „Thunderbird: konfigurator i dodatek FEER” do strony /thunderbird (modules/tbConfig) — 2026-12-12.
+    '2026-12_it_portal_thunderbird' => [
+        'desc' => 'Portal Usług IT, „Moja poczta”: artykuł o konfiguratorze Thunderbirda /thunderbird i dodatku FEER',
+        'run'  => static function () use ($ROOT): void {
+            require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
+            require_once $ROOT . '/modules/it_portal/lib/itPortalThunderbirdSeed.php';
+            itPortalThunderbirdApply(ITP_SZO_URL);   // to samo ręcznie: php cli/it_portal_thunderbird_seed.php [--dry-run]
+        },
+    ],
 ];
