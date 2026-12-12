@@ -16,7 +16,8 @@ function portal_ui_css(): string { ob_start(); ?>
 html { font-size:106.25%; } html[data-size="2"] { font-size:118.75%; } html[data-size="3"] { font-size:131.25%; }
 body { font-style:normal; font-family:Montserrat, system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--pu-ink); background:var(--pu-bg); line-height:1.6; }
 a { color:var(--pu-blue-d); text-underline-offset:.18em; } a:hover { color:#08307E; }
-:focus-visible { outline:3px solid var(--pu-focus) !important; outline-offset:2px; box-shadow:none !important; }
+/* Fokus dwukolorowy: ciemny obrys (16:1 na bieli) + pomarańczowa obwódka przy elemencie; sam pomarańcz miał 2,5:1 (WCAG 1.4.11 wymaga 3:1) */
+:focus-visible { outline:3px solid var(--pu-ink) !important; outline-offset:2px; box-shadow:0 0 0 2px var(--pu-focus) !important; }
 .pu-skip { position:absolute; left:.5rem; top:-4rem; background:#fff; color:var(--pu-ink); padding:.7rem 1rem; z-index:2000; font-weight:600; border:2px solid var(--pu-ink); }
 .pu-skip:focus { top:.5rem; }
 .pu-wrap { max-width:60rem; margin:0 auto; padding:0 1rem; }
@@ -60,11 +61,30 @@ a { color:var(--pu-blue-d); text-underline-offset:.18em; } a:hover { color:#0830
   .pu-user { display:none; }
   main.pu-main { padding-top:1.5rem; }
 }
-@media (min-width: 992px) { .pu-side #pu-nav-list[hidden] { display:block !important; } }
+@media (min-width: 992px) {
+  .pu-side #pu-nav-list[hidden] { display:block !important; }
+  /* Menu wyższe niż okno przewija się samo (przyklejone ucinało dolne pozycje) */
+  .pu-side { max-height:calc(100vh - 2rem); overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+}
+/* Telefon: przyciski paska jako ikony (nazwa zostaje dla czytnika), okno ułatwień na szerokość ekranu, mniejszy nagłówek */
+@media (max-width: 575.98px) {
+  .pu-top .pu-wrap { position:relative; flex-wrap:nowrap; gap:.5rem; min-height:3.75rem; }
+  .pu-top .pu-brand { flex:1 1 auto; min-width:0; }
+  .pu-top .pu-brand span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:.9rem; }
+  .pu-top .pu-brand img { height:32px; width:auto; }
+  .pu-top .pu-tools { flex-wrap:nowrap; flex-shrink:0; gap:.35rem; }
+  .pu-top .pu-btn-l { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+  .pu-top .pu-btn-plain { min-width:2.75rem; justify-content:center; padding:.4rem .55rem; }
+  .pu-top .pu-btn-plain > .bi { font-size:1.2rem; }
+  .pu-a11y { position:static; }
+  .pu-a11y-pop { left:1rem; right:1rem; width:auto; top:calc(100% + .25rem); }
+  .pu-h1 { font-size:1.45rem; overflow-wrap:anywhere; }
+  .pu-card { padding:1rem; }
+}
 /* Treść */
-main:focus, main:focus-visible { outline:none !important; }
+main:focus, main:focus-visible { outline:none !important; box-shadow:none !important; }
 .pu-h1 { font-size:1.75rem; font-weight:700; margin:0 0 1rem; }
-.pu-h1:focus, .pu-h1:focus-visible { outline:none !important; }
+.pu-h1:focus, .pu-h1:focus-visible { outline:none !important; box-shadow:none !important; }
 .pu-card { background:#fff; border:1px solid var(--pu-line); border-radius:12px; padding:1.25rem 1.35rem; }
 .pu-muted { color:var(--pu-muted); }
 .pu-intro { background:#fff; border-left:4px solid var(--pu-focus); border-radius:0 12px 12px 0; padding:1.1rem 1.35rem; }
@@ -222,6 +242,20 @@ html.pu-hc .btn-primary, html.pu-hc .pu-seg button[aria-pressed="true"] { backgr
 html.pu-hc .form-control, html.pu-hc .form-select { background:#000; color:#fff; border-color:#FFD400; }
 html.pu-hc .pu-side a[aria-current="page"] { box-shadow:inset 4px 0 0 #FFD400; text-decoration:underline; }
 html.pu-hc :focus-visible { outline-color:#fff !important; }
+/* Wysoki kontrast: przyciski obrysowe (ciemny napis ginął na czarnym tle), komunikaty, plakietki, listy rozwijane, zakładki */
+html.pu-hc .btn, html.pu-hc .alert, html.pu-hc .dropdown-menu, html.pu-hc .dropdown-item,
+html.pu-hc .modal-content, html.pu-hc .card, html.pu-hc .card-header, html.pu-hc .card-footer, html.pu-hc .list-group-item,
+html.pu-hc .pu-linkbtn, html.pu-hc .pu-tabs a, html.pu-hc .pu-preview, html.pu-hc .pu-actor { background:#000 !important; color:#FFD400 !important; border-color:#FFD400 !important; }
+html.pu-hc .btn { border-width:2px; }
+html.pu-hc .btn-primary, html.pu-hc .btn-danger, html.pu-hc .btn-success, html.pu-hc .badge, html.pu-hc .btn-check:checked + .btn, html.pu-hc .btn.active,
+html.pu-hc .btn:not(.btn-link):hover { background:#FFD400 !important; color:#000 !important; border-color:#FFD400 !important; }
+html.pu-hc .alert { border:2px solid #FFD400 !important; }
+html.pu-hc .text-muted, html.pu-hc .text-body-secondary, html.pu-hc .text-danger, html.pu-hc .text-success, html.pu-hc .form-label, html.pu-hc .pu-side-g, html.pu-hc .pu-month { color:#FFD400 !important; }
+html.pu-hc .form-check-input:not(:checked) { background-color:#000; border-color:#FFD400; }
+html.pu-hc .pu-tabs { border-color:#FFD400; }
+html.pu-hc .pu-tabs a[aria-current="page"] { border-bottom-color:#FFD400 !important; text-decoration:underline; }
+html.pu-hc .pu-bar { background:#000; outline:1px solid #FFD400; }
+html.pu-hc .pu-tacts .btn[data-tip]::before { border-top-color:#FFD400; }
 @media (prefers-reduced-motion: reduce) { * { transition:none !important; animation:none !important; scroll-behavior:auto !important; } }
 <?php return (string)ob_get_clean(); }
 function portal_ui_js_menu(): string { ob_start(); ?>
@@ -260,7 +294,11 @@ function portal_ui_js(): string { ob_start(); ?>
   if(nt&&nl){ var mq=window.matchMedia?window.matchMedia('(max-width: 991.98px)'):{matches:false,addListener:function(){}};
     function sync(){ if(mq.matches){ nl.hidden=nt.getAttribute('aria-expanded')!=='true'; } else { nl.hidden=false; } }
     nt.addEventListener('click',function(){ nt.setAttribute('aria-expanded', nt.getAttribute('aria-expanded')==='true'?'false':'true'); sync(); });
-    (mq.addEventListener?mq.addEventListener('change',sync):mq.addListener(sync)); sync(); }
+    (mq.addEventListener?mq.addEventListener('change',sync):mq.addListener(sync)); sync();
+    document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&mq.matches&&nt.getAttribute('aria-expanded')==='true'){ nt.setAttribute('aria-expanded','false'); sync(); nt.focus(); } }); }
+  // Menu boczne przewijane (wyższe niż okno): bieżąca pozycja od razu w polu widzenia
+  var side=document.querySelector('.pu-side'), curA=side&&side.querySelector('a[aria-current="page"]');
+  if(curA&&side.scrollHeight>side.clientHeight+4){ var r=curA.getBoundingClientRect(), sr=side.getBoundingClientRect(); side.scrollTop+=r.top-sr.top-side.clientHeight/2+r.height/2; }
   // Pola z błędem: aria-invalid + fokus na komunikacie błędu; inaczej po przejściu z menu fokus na nagłówek strony
   var err=document.querySelector('#pu-live .alert-danger, .alert-danger[role="alert"]');
   if(err){ err.setAttribute('tabindex','-1'); err.focus(); }

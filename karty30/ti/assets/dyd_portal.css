@@ -28,7 +28,8 @@ html body.dyd-portal {
 }
 html body.dyd-portal a:not(.btn):not(.dropdown-item):not(.nav-link) { color:var(--pu-blue-d); text-underline-offset:.18em; }
 html body.dyd-portal a:not(.btn):not(.dropdown-item):not(.nav-link):hover { color:#08307E; }
-html body.dyd-portal :focus-visible { outline:3px solid var(--pu-focus) !important; outline-offset:2px; box-shadow:none !important; }
+html body.dyd-portal :focus-visible { outline:3px solid var(--pu-ink) !important; outline-offset:2px; box-shadow:0 0 0 2px var(--pu-focus) !important; }
+html body.dyd-portal main:focus-visible, html body.dyd-portal .pu-h1:focus-visible { outline:none !important; box-shadow:none !important; }
 html body.dyd-portal .skip-link:focus { background:#fff !important; color:var(--pu-ink) !important; border:2px solid var(--pu-ink) !important; font-weight:600; }
 
 /* ── Ramka (pasek pu-top, menu pu-side, stopka) rysuje dydaktyk/_portal_frame.php arkuszem portalu (includes/portal_ui.php).
@@ -184,10 +185,10 @@ body.dyd-portal .lek-views>.btn:last-child{border-radius:0 .5rem .5rem 0!importa
 body.dyd-portal .lek-views>.btn-check:checked+.btn{background:#1D1D1A!important;border-color:#1D1D1A!important;color:#fff!important}
 /* Kafle pulpitu w stylu portalu: białe karty, kolor tylko w ikonie i liczbie, opisy wyśrodkowane (2026-12-05) */
 body.dyd-portal .dyd-tiles,body.dyd-portal .dyd-bigtiles{gap:.75rem!important}
-body.dyd-portal .dyd-bt,body.dyd-portal .dyd-tile{background:#fff!important;color:#1D1D1A!important;border:1px solid #D9DEE7;border-radius:12px!important;
+body.dyd-portal .dyd-bt,body.dyd-portal .dyd-tile{background:#fff!important;color:#1D1D1A!important;border:1px solid #D9DDE3;border-radius:12px!important;
   align-items:center!important;justify-content:center!important;text-align:center!important;gap:.45rem;padding:1rem .75rem!important;min-height:120px;filter:none!important;transition:border-color .12s,background .12s}
-body.dyd-portal .dyd-bt:hover,body.dyd-portal .dyd-tile:hover{border-color:#0B4FD9;background:#FAFBFF!important;color:#1D1D1A!important;outline:0}
-body.dyd-portal .dyd-bt:focus-visible,body.dyd-portal .dyd-tile:focus-visible{outline:3px solid #0B4FD9!important;outline-offset:2px;color:#1D1D1A!important}
+body.dyd-portal .dyd-bt:hover,body.dyd-portal .dyd-tile:hover{border-color:#0B4FCC;background:#FAFBFF!important;color:#1D1D1A!important;outline:0}
+body.dyd-portal .dyd-bt:focus-visible,body.dyd-portal .dyd-tile:focus-visible{color:#1D1D1A!important}
 body.dyd-portal .dyd-bt .bi,body.dyd-portal .dyd-tile-ic{display:inline-flex;align-items:center;justify-content:center;width:3rem;height:3rem;border-radius:50%;
   font-size:1.45rem!important;color:var(--k)!important;background:color-mix(in srgb,var(--k) 11%,#fff)}
 body.dyd-portal .dyd-bt span{margin-top:0!important;font-size:.95rem;font-weight:600;color:#1D1D1A}
@@ -200,7 +201,7 @@ body.dyd-portal .btn{text-align:center;justify-content:center}
 @media (prefers-reduced-motion:reduce){body.dyd-portal .dyd-bt,body.dyd-portal .dyd-tile{transition:none}}
 /* Pulpit: kolumny „Dziś” i „Do zrobienia” jedna pod drugą na całą szerokość (treść obok menu jest za wąska na dwie) */
 body.dyd-portal .dyd-pulpit-cols>[class*="col-"]{flex:0 0 100%;max-width:100%}
-body.dyd-portal .dyd-pulpit-cols .card{border:1px solid #D9DEE7;border-radius:12px;box-shadow:none}
+body.dyd-portal .dyd-pulpit-cols .card{border:1px solid #D9DDE3;border-radius:12px;box-shadow:none}
 
 /* Czytelnie (2026-12-05): napisy na przyciskach wyśrodkowane, status lekcji jako kropka + tekst, akcje w jednym rzędzie */
 body.dyd-portal .btn:not(.dropdown-item){display:inline-flex;align-items:center;justify-content:center;gap:.35rem;text-align:center;vertical-align:middle}
@@ -226,7 +227,7 @@ body.dyd-portal .lek-ev-t{font-weight:700;font-size:.78rem;white-space:nowrap}
 body.dyd-portal .lek-ev-g{font-size:.72rem;color:#374151;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 body.dyd-portal #dydLekcjeCalendar .fc-daygrid-day-frame{min-height:6.5rem}
 body.dyd-portal #dydLekcjeCalendar .fc-col-header-cell-cushion,body.dyd-portal #dydLekcjeCalendar .fc-daygrid-day-number{text-decoration:none;color:#1D1D1A}
-body.dyd-portal #dydLekcjeCalendar .fc-daygrid-more-link{font-size:.75rem;font-weight:600;color:#0B4FD9}
+body.dyd-portal #dydLekcjeCalendar .fc-daygrid-more-link{font-size:.75rem;font-weight:600;color:#0B4FCC}
 
 /* Tabela lekcji bez przewijania w poziomie: godziny pod datą, forma pod statusem, temat się zawija */
 body.dyd-portal #dyd-table-lekcje .table-responsive{overflow-x:visible}
@@ -244,7 +245,7 @@ body.dyd-portal .lek-in-time{display:block!important;white-space:nowrap;font-wei
 body.dyd-portal .lek-in-forma{display:flex!important;align-items:center;gap:.3rem;font-size:.76rem;color:#374151;margin-top:.15rem}
 
 /* Globalny przełącznik grupy w pasku górnym: nazwa bieżącej grupy na przycisku */
-body.dyd-portal .pu-top .dyd-cs-btn{display:inline-flex;align-items:center;gap:.45rem;min-height:44px;padding:.4rem .8rem;border:1px solid #D1D5DB;border-radius:10px;background:#fff;color:#1D1D1A;font-weight:600;max-width:15rem}
+body.dyd-portal .pu-top .dyd-cs-btn{display:inline-flex;align-items:center;gap:.45rem;min-height:44px;padding:.4rem .8rem;border:1px solid #D9DDE3;border-radius:10px;background:#fff;color:#1D1D1A;font-weight:600;max-width:15rem}
 body.dyd-portal .pu-top .dyd-cs-btn:hover{border-color:#1E6DFF;background:#EEF4FF}
 body.dyd-portal .pu-top .dyd-cs-name{display:inline!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 body.dyd-portal .pu-top .pu-brand{flex-shrink:1;min-width:0}
@@ -252,3 +253,80 @@ body.dyd-portal .pu-top .pu-tools{flex-shrink:0}
 body.dyd-portal .pu-top .pu-brand span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 body.dyd-portal .pu-top .dyd-cs-btn{max-width:13rem}
 @media (max-width:1499.98px){body.dyd-portal .pu-tools:has(.dyd-cs-btn) .pu-user{display:none}}
+
+/* ══ Porządki 2026-12-12: szerokość, stany przycisków, telefon, wysoki kontrast ══ */
+/* Treść panelu szersza niż w portalu (tabele dziennika i list): 88rem zamiast 72rem */
+html body.dyd-portal .pu-wrap { max-width:88rem; }
+@media (min-width: 1200px) { html body.dyd-portal .pu-wrap { padding:0 1.5rem; } }
+html body.dyd-portal main img { max-width:100%; height:auto; }
+
+/* Przyciski obrysowe w kolorach stanów: tekst ≥ 4,5:1 na bieli (żółty Bootstrapa miał 1,6:1) */
+html body.dyd-portal .btn-outline-warning { color:#7A4D00; border-color:#B26B00; background:#fff; }
+html body.dyd-portal .btn-outline-warning:hover, html body.dyd-portal .btn-outline-warning:focus { background:#FFF1D6; color:#5C3A00; border-color:#B26B00; }
+html body.dyd-portal .btn-outline-danger { color:#B42318; border-color:#B42318; background:#fff; }
+html body.dyd-portal .btn-outline-danger:hover, html body.dyd-portal .btn-outline-danger:focus { background:#FDE7E7; color:#8A1C1C; border-color:#8A1C1C; }
+html body.dyd-portal .btn-outline-success { color:#0F5323; border-color:#1E7A3C; background:#fff; }
+html body.dyd-portal .btn-outline-success:hover, html body.dyd-portal .btn-outline-success:focus { background:#E3F4E8; color:#0F5323; border-color:#0F5323; }
+html body.dyd-portal .btn-outline-info { color:#173E9B; border-color:#173E9B; background:#fff; }
+html body.dyd-portal .btn-outline-info:hover, html body.dyd-portal .btn-outline-info:focus { background:#EEF3FF; color:#173E9B; }
+html body.dyd-portal .btn-warning { background:#FFC940; border-color:#B26B00; color:#1D1D1A; }
+html body.dyd-portal .btn-success { background:#1E7A3C; border-color:#1E7A3C; color:#fff; }
+html body.dyd-portal .btn-success:hover, html body.dyd-portal .btn-success:focus { background:#0F5323; border-color:#0F5323; color:#fff; }
+html body.dyd-portal .btn-danger { background:#B42318; border-color:#B42318; color:#fff; }
+html body.dyd-portal .btn-danger:hover, html body.dyd-portal .btn-danger:focus { background:#8A1C1C; border-color:#8A1C1C; color:#fff; }
+/* Wybrana opcja w przełącznikach z przycisków: ciemne wypełnienie (białe tło obrysowych zacierało zaznaczenie) */
+html body.dyd-portal .btn-check:checked + .btn,
+html body.dyd-portal .btn.active:not(.dropdown-toggle),
+html body.dyd-portal .btn[aria-pressed="true"] { background:#1D1D1A !important; border-color:#1D1D1A !important; color:#fff !important; }
+html body.dyd-portal .btn:disabled, html body.dyd-portal .btn.disabled { opacity:.55; cursor:not-allowed; }
+
+/* Telefon i tablet: tabela lekcji przewija się w swojej ramce, nie rozpycha strony */
+@media (max-width: 991.98px) {
+  body.dyd-portal #dyd-table-lekcje .table-responsive { overflow-x:auto; }
+  html body.dyd-portal main .table > :not(caption) > * > * { padding:.5rem .55rem; }
+  html body.dyd-portal .card-body { padding:1rem; }
+  html body.dyd-portal .modal-footer .btn { flex:1 1 auto; }
+}
+@media (max-width: 575.98px) {
+  html body.dyd-portal main h1, html body.dyd-portal main .h1 { font-size:1.45rem; overflow-wrap:anywhere; }
+  body.dyd-portal .pu-top .dyd-cs-btn { max-width:9rem; padding:.4rem .6rem; }
+  body.dyd-portal .dyd-tiles, body.dyd-portal .dyd-bigtiles, .dyd-pt-tiles { grid-template-columns:repeat(2, minmax(0, 1fr)) !important; }
+  body.dyd-portal .dyd-bt, body.dyd-portal .dyd-tile { min-height:104px; padding:.8rem .5rem !important; }
+  html body.dyd-portal a.dyd-pt-tile { flex-direction:column; gap:.4rem; padding:.9rem; }
+  .dyd-pt-next .dyd-pt-when { min-width:0; flex:1 1 100%; }
+}
+/* Ekran dotykowy: małe przyciski mają pole dotyku 44 px */
+@media (pointer: coarse) {
+  html body.dyd-portal .btn-sm, body.dyd-portal .lek-acts .btn, body.dyd-portal .lek-toolbar .btn { min-height:2.75rem; min-width:2.75rem; }
+  html body.dyd-portal .form-control-sm, html body.dyd-portal .form-select-sm { min-height:2.75rem; }
+  html body.dyd-portal .dropdown-item { min-height:2.75rem; display:flex; align-items:center; }
+}
+
+/* Wysoki kontrast w treści panelu (dotąd przełączała się tylko ramka; linki były żółte na białych kartach) */
+html.pu-hc body.dyd-portal {
+  --pu-ink:#FFD400; --pu-muted:#FFD400; --pu-line:#FFD400; --pu-bg:#000; --pu-blue:#FFD400; --pu-blue-d:#FFD400;
+  --bs-body-color:#FFD400; --bs-body-bg:#000; --bs-border-color:#FFD400; --bs-secondary-color:#FFD400;
+  --bs-link-color:#FFD400; --bs-link-color-rgb:255,212,0; --bs-link-hover-color:#fff; --k:#FFD400 !important;
+  background:#000 !important; color:#FFD400 !important;
+}
+html.pu-hc body.dyd-portal :is(.card, .card-header, .card-footer, .modal-content, .modal-header, .modal-footer, .dropdown-menu, .dropdown-item, .list-group-item,
+  .alert, .dyd-pt-tile, .dyd-pt-today, .dyd-pt-card, .dyd-bt, .dyd-tile, .ti-panel-foot, .accordion-item, .accordion-button, .offcanvas, .input-group-text, .lek-ev,
+  .bg-light, .bg-white, .bg-body, .bg-body-tertiary, .bg-body-secondary, .nav-link, .page-link, .dyd-cs-btn) { background:#000 !important; color:#FFD400 !important; border-color:#FFD400 !important; }
+html.pu-hc body.dyd-portal main .table, html.pu-hc body.dyd-portal main .table > :not(caption) > * > *,
+html.pu-hc body.dyd-portal main .table thead th { background:#000 !important; color:#FFD400 !important; border-color:#FFD400 !important; box-shadow:none !important; }
+html.pu-hc body.dyd-portal .btn { background:#000 !important; color:#FFD400 !important; border:2px solid #FFD400 !important; }
+html.pu-hc body.dyd-portal :is(.btn-primary, .btn-success, .btn-danger, .btn-warning, .btn.active, .btn[aria-pressed="true"]),
+html.pu-hc body.dyd-portal .btn-check:checked + .btn,
+html.pu-hc body.dyd-portal .btn:not(.btn-link):hover,
+html.pu-hc body.dyd-portal main .badge,
+html.pu-hc body.dyd-portal .nav-link.active,
+html.pu-hc body.dyd-portal .page-item.active .page-link { background:#FFD400 !important; color:#000 !important; border-color:#FFD400 !important; }
+html.pu-hc body.dyd-portal a:not(.btn):not(.nav-link):not(.page-link) { color:#FFD400 !important; text-decoration:underline !important; }
+html.pu-hc body.dyd-portal :is(h1, h2, h3, h4, h5, h6, small, label, legend, .text-body-secondary, .text-muted, .text-danger, .text-success, .text-warning, .text-primary,
+  .text-dark, .text-body, .form-label, .form-text, .lek-dot, .lek-in-time, .lek-in-forma, .lek-ev-g, .dyd-tile-l, .dyd-tile-s, .dyd-tile-n, .dyd-bt-h, .dyd-bt span, .dyd-bt small, .dyd-pf-sub) { color:#FFD400 !important; }
+html.pu-hc body.dyd-portal :is(.form-control, .form-select) { background-color:#000 !important; color:#fff !important; border-color:#FFD400 !important; }
+html.pu-hc body.dyd-portal .form-check-input:not(:checked) { background-color:#000; border-color:#FFD400; }
+html.pu-hc body.dyd-portal .dyd-bt .bi, html.pu-hc body.dyd-portal .dyd-tile-ic { background:#000 !important; color:#FFD400 !important; border:2px solid #FFD400; }
+html.pu-hc body.dyd-portal .alert { border:2px solid #FFD400 !important; }
+html.pu-hc body.dyd-portal .progress { background:#000; outline:1px solid #FFD400; }
+html.pu-hc body.dyd-portal .progress-bar { background-color:#FFD400 !important; }

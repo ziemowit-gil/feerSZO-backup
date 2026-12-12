@@ -32,7 +32,7 @@ function dyd_pf_header(array $tb): void {
     <?php if ($name !== ''): ?><span class="pu-user"><span class="visually-hidden">Zalogowano jako </span><?= h($name) ?></span><?php endif; ?>
     <?php if (!empty($tb['notifications'])): ?><span class="dyd-pf-notif d-flex align-items-center gap-2"><?= $tb['notifications'] ?></span><?php endif; ?>
     <div class="pu-a11y">
-      <button type="button" class="pu-btn-plain" id="pu-a11y-btn" aria-expanded="false" aria-controls="pu-a11y-pop"><i class="bi bi-universal-access" aria-hidden="true"></i>Ułatwienia dostępu</button>
+      <button type="button" class="pu-btn-plain" id="pu-a11y-btn" aria-expanded="false" aria-controls="pu-a11y-pop"><i class="bi bi-universal-access" aria-hidden="true"></i><span class="pu-btn-l">Ułatwienia dostępu</span></button>
       <div class="pu-a11y-pop" id="pu-a11y-pop" hidden>
         <fieldset><legend>Rozmiar tekstu</legend><div class="pu-seg" data-pu-size>
           <button type="button" data-v="1" aria-pressed="false">A<span class="visually-hidden"> normalny</span></button>
@@ -44,7 +44,7 @@ function dyd_pf_header(array $tb): void {
     </div>
     <?php if ($um): ?>
     <div class="dropdown">
-      <button type="button" class="pu-btn-plain dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-person-circle" aria-hidden="true"></i>Moje konto</button>
+      <button type="button" class="pu-btn-plain dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-person-circle" aria-hidden="true"></i><span class="pu-btn-l">Moje konto</span></button>
       <ul class="dropdown-menu dropdown-menu-end" style="min-width:17rem">
         <?php foreach (($um['switches'] ?? []) as $sw): ?>
         <li><div class="dropdown-header"><?= h($sw['title']) ?></div></li>
@@ -59,7 +59,7 @@ function dyd_pf_header(array $tb): void {
       </ul>
     </div>
     <?php endif; ?>
-    <?php if (!empty($tb['logout'])): ?><a class="pu-btn-plain" href="<?= h($tb['logout']) ?>"><i class="bi bi-box-arrow-right" aria-hidden="true"></i>Wyloguj</a><?php endif; ?>
+    <?php if (!empty($tb['logout'])): ?><a class="pu-btn-plain" href="<?= h($tb['logout']) ?>"><i class="bi bi-box-arrow-right" aria-hidden="true"></i><span class="pu-btn-l">Wyloguj</span></a><?php endif; ?>
   </div>
 </div></header>
 <div class="pu-wrap"><div class="pu-layout dyd-pl">

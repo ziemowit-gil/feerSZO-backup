@@ -152,7 +152,7 @@ function portal_page_start(string $title, ?array $contact = null): void {
   <div class="pu-tools">
     <?php if ($contact): ?><span class="pu-user"><span class="visually-hidden">Zalogowano jako </span><?= h($contact['imie_nazwisko']) ?></span><?php endif; ?>
     <div class="pu-a11y">
-      <button type="button" class="pu-btn-plain" id="pu-a11y-btn" aria-expanded="false" aria-controls="pu-a11y-pop"><i class="bi bi-universal-access" aria-hidden="true"></i>Ułatwienia dostępu</button>
+      <button type="button" class="pu-btn-plain" id="pu-a11y-btn" aria-expanded="false" aria-controls="pu-a11y-pop"><i class="bi bi-universal-access" aria-hidden="true"></i><span class="pu-btn-l">Ułatwienia dostępu</span></button>
       <div class="pu-a11y-pop" id="pu-a11y-pop" hidden>
         <fieldset><legend>Rozmiar tekstu</legend><div class="pu-seg" data-pu-size>
           <button type="button" data-v="1" aria-pressed="false">A<span class="visually-hidden"> normalny</span></button>
@@ -162,7 +162,7 @@ function portal_page_start(string $title, ?array $contact = null): void {
           <button type="button" id="pu-hc-btn" aria-pressed="false">Wysoki kontrast</button></div></fieldset>
       </div>
     </div>
-    <?php if ($contact): ?><a class="pu-btn-plain" href="<?= h(crm_portal_url('wyloguj.php')) ?>"><i class="bi bi-box-arrow-right" aria-hidden="true"></i>Wyloguj</a><?php endif; ?>
+    <?php if ($contact): ?><a class="pu-btn-plain" href="<?= h(crm_portal_url('wyloguj.php')) ?>"><i class="bi bi-box-arrow-right" aria-hidden="true"></i><span class="pu-btn-l">Wyloguj</span></a><?php endif; ?>
   </div>
 </div></header>
 <div class="pu-wrap"><div class="<?= $nav ? 'pu-layout' : '' ?>">
