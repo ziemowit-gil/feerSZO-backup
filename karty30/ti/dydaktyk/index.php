@@ -748,6 +748,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $notes = trim($_POST['notes'] ?? '');
         $hw    = !empty($_POST['has_homework']) ? 1 : 0;
         $spr   = !empty($_POST['self_prep_remote']) ? 1 : 0;
+        // Metoda „Praca własna prowadzącego” = przełącznik self_prep_remote (bez metody, sali i linku)
+        $lm_pw = ($_POST['lesson_method'] ?? '') === 'praca_wlasna';
+        if ($lm_pw) $spr = 1;
         $lm    = in_array($_POST['lesson_method'] ?? '', ['stacjonarna','zdalna_zoom','zdalna_bbb','zdalna_inne'], true) ? $_POST['lesson_method'] : '';
         $dflag = in_array($_POST['date_flag'] ?? '', ['tentative','change_possible'], true) ? $_POST['date_flag'] : '';
         $meet_url = in_array($lm, ['zdalna_zoom','zdalna_bbb','zdalna_inne'], true) ? trim($_POST['meeting_url'] ?? '') : '';
@@ -771,12 +774,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $meet_url = in_array($lm, ['zdalna_zoom', 'zdalna_bbb', 'zdalna_inne'], true) ? trim($_POST['meeting_url'] ?? '') : '';
         }
         if (in_array($lm, ['zdalna_zoom', 'zdalna_bbb', 'zdalna_inne'], true) && $room_id) { $room_id = 0; flash_set('info', 'Lekcja zdalna nie ma sali — usunięto wybraną salę.'); }
+        if ($lm_pw) $room_id = 0;
         if ($lm === 'zdalna_bbb' && $meet_url === '' && $_cid_h) {   // BigBlueButton: stały pokój grupy (modules/ti_bbb)
             require_once dirname(__DIR__, 3) . '/modules/ti_bbb/lib/TiBbb.php';
             $meet_url = TiBbb::ensureRoom($_cid_h);
         }
         if ($_cid_h && !$is_draft && ti_course_is_hybrid($_cid_h)) {
-            if ($lm === '') { flash_set('danger', 'Kurs hybrydowy: wybierz metodę lekcji (stacjonarna / zdalna) — od niej zależy stawka.'); header('Location: ' . dyd_back($course_id, 'lekcje')); exit; }
+            if ($lm === '' && !$lm_pw) { flash_set('danger', 'Kurs hybrydowy: wybierz metodę lekcji (stacjonarna / zdalna) — od niej zależy stawka.'); header('Location: ' . dyd_back($course_id, 'lekcje')); exit; }
             if ($lm === 'stacjonarna' && !$room_id && !$is_reservation) { flash_set('danger', 'Lekcja stacjonarna wymaga sali. Wybierz salę albo zapisz termin jako rezerwację (do czasu ustalenia sali).'); header('Location: ' . dyd_back($course_id, 'lekcje')); exit; }
         }
         // Rezerwacja „na PESEL" — blokada terminu dla beneficjenta PFRON jeszcze
@@ -1023,6 +1027,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $tt    = trim($_POST['time_to'] ?? '');
         $topic = trim($_POST['topic'] ?? '');
         $ser_lm       = in_array($_POST['lesson_method'] ?? '', ['stacjonarna','zdalna_zoom','zdalna_bbb','zdalna_inne'], true) ? $_POST['lesson_method'] : '';
+        $ser_pw       = ($_POST['lesson_method'] ?? '') === 'praca_wlasna';
         $ser_meet_url = in_array($ser_lm, ['zdalna_zoom','zdalna_bbb','zdalna_inne'], true) ? trim($_POST['meeting_url'] ?? '') : '';
         $ser_room_id  = max(0, (int)($_POST['room_id'] ?? 0));
         $ser_dflag    = in_array($_POST['date_flag'] ?? '', ['tentative','change_possible'], true) ? $_POST['date_flag'] : '';
@@ -1032,12 +1037,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         require_once dirname(dirname(dirname(__DIR__))) . '/modules/ti_scheduler/logic/schedulerValidator.php';
         $_scid = (int)($_POST['course_id'] ?? 0);
         if (in_array($ser_lm, ['zdalna_zoom', 'zdalna_bbb', 'zdalna_inne'], true) && $ser_room_id) { $ser_room_id = 0; flash_set('info', 'Lekcje zdalne nie mają sali — usunięto wybraną salę.'); }
+        if ($ser_pw) $ser_room_id = 0;
         if ($ser_lm === 'zdalna_bbb' && $ser_meet_url === '' && $_scid) {   // BigBlueButton: stały pokój grupy (modules/ti_bbb)
             require_once dirname(__DIR__, 3) . '/modules/ti_bbb/lib/TiBbb.php';
             $ser_meet_url = TiBbb::ensureRoom($_scid);
         }
         if ($_scid && !$ser_draft && ti_course_is_hybrid($_scid)) {
-            if ($ser_lm === '') { flash_set('danger', 'Kurs hybrydowy: wybierz metodę lekcji dla całej serii — od niej zależy stawka.'); header('Location: ' . dyd_back($_scid, 'lekcje')); exit; }
+            if ($ser_lm === '' && !$ser_pw) { flash_set('danger', 'Kurs hybrydowy: wybierz metodę lekcji dla całej serii — od niej zależy stawka.'); header('Location: ' . dyd_back($_scid, 'lekcje')); exit; }
             if ($ser_lm === 'stacjonarna' && !$ser_room_id && !$ser_reservation) { flash_set('danger', 'Seria stacjonarna wymaga sali. Wybierz salę albo zapisz serię jako rezerwację terminów.'); header('Location: ' . dyd_back($_scid, 'lekcje')); exit; }
         }
         $ser_notes = '';
@@ -1124,7 +1130,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'course_id' => $course_id, 'lesson_date' => $d, 'time_from' => $tf, 'time_to' => $tt,
                 'duration_min' => $dur, 'status' => $ser_status, 'topic' => $topic, 'notes' => $ser_notes,
                 'lesson_method' => $ser_lm, 'meeting_url' => $ser_meet_url, 'instructor_id' => $sess_instr ?: null,
-                'room_id' => $ser_room_id ?: null, 'date_flag' => $ser_dflag,
+                'room_id' => $ser_room_id ?: null, 'date_flag' => $ser_dflag, 'self_prep_remote' => $ser_pw ? 1 : 0,
                 'created_by' => $uid, 'created_at' => date('Y-m-d H:i:s'),
             ]);
             foreach ($enrollees as $e) {
@@ -2362,16 +2368,19 @@ $lessonFormHtml = function(?array $r, string $pfx) use ($cur_course, $course) {
         <div class="col-12 col-md-6 col-xl-4">
           <section class="dyd-tile p-3 mb-3">
             <h6 class="text-uppercase text-body-secondary small fw-bold mb-3"><i class="bi bi-geo-alt me-1" aria-hidden="true"></i>Forma i miejsce</h6>
-      <?php $_lm_val = $r['lesson_method'] ?? ''; $_lm_zdalna = in_array($_lm_val, ['zdalna_zoom','zdalna_bbb','zdalna_inne'], true); ?>
+      <?php $_lm_val = $r['lesson_method'] ?? ''; $_lm_zdalna = in_array($_lm_val, ['zdalna_zoom','zdalna_bbb','zdalna_inne'], true);
+            if ($_lm_val === '' && !empty($r['self_prep_remote'])) $_lm_val = 'praca_wlasna';
+            $_lm_room = $_lm_val === 'stacjonarna' || ($_lm_val === '' && !empty($r['room_id'])); ?>
       <div class="mb-2">
         <label class="form-label" for="<?= $pfx ?>_method">Metoda lekcji</label>
         <select class="form-select" id="<?= $pfx ?>_method" name="lesson_method"<?= $_hyb_lock ? ' disabled aria-disabled="true"' : '' ?>
-                onchange="(function(v){var w=document.getElementById('<?= $pfx ?>_meeturl_wrap');w.style.display=(v==='zdalna_zoom'||v==='zdalna_bbb'||v==='zdalna_inne')?'':'none';})(this.value)">
+                data-prev="<?= h($_lm_val) ?>" onchange="dydLessonMethod(this, '<?= $pfx ?>')">
           <option value="" <?= $_lm_val===''?'selected':'' ?>>— nie wybrano —</option>
           <option value="stacjonarna" <?= $_lm_val==='stacjonarna'?'selected':'' ?>>Stacjonarna</option>
           <option value="zdalna_zoom" <?= $_lm_val==='zdalna_zoom'?'selected':'' ?>>Zdalna — Zoom</option>
           <option value="zdalna_bbb" <?= $_lm_val==='zdalna_bbb'?'selected':'' ?>>Zdalna — BigBlueButton</option>
           <option value="zdalna_inne" <?= $_lm_val==='zdalna_inne'?'selected':'' ?>>Zdalna — Inne</option>
+          <option value="praca_wlasna" <?= $_lm_val==='praca_wlasna'?'selected':'' ?>>Praca własna prowadzącego</option>
         </select>
       </div>
       <div class="mb-2" id="<?= $pfx ?>_meeturl_wrap" style="display:<?= $_lm_zdalna?'':'none' ?>">
@@ -2382,7 +2391,7 @@ $lessonFormHtml = function(?array $r, string $pfx) use ($cur_course, $course) {
                value="<?= h($r['meeting_url'] ?? '') ?>" placeholder="https://zoom.us/j/…">
         <div class="form-text">Link widoczny kursantom — pojawi się przycisk „Dołącz" przed lekcją.</div>
       </div>
-      <div class="mb-2">
+      <div class="mb-2" id="<?= $pfx ?>_room_wrap"<?= $_lm_room ? '' : ' hidden' ?>>
         <label class="form-label" for="<?= $pfx ?>_room">
           <i class="bi bi-geo-alt me-1" aria-hidden="true"></i>Sala / lokalizacja
         </label>
@@ -2494,7 +2503,7 @@ $lessonFormHtml = function(?array $r, string $pfx) use ($cur_course, $course) {
         </div>
         <div class="form-check form-switch mb-0">
           <input class="form-check-input" type="checkbox" role="switch"
-                 id="<?= $pfx ?>_spr" name="self_prep_remote" value="1"
+                 id="<?= $pfx ?>_spr" name="self_prep_remote" value="1" onchange="dydSelfPrep(this, '<?= $pfx ?>')"
                  <?= !empty($r['self_prep_remote']) ? 'checked' : '' ?>>
           <label class="form-check-label" for="<?= $pfx ?>_spr">
             <i class="bi bi-laptop me-1 text-info" aria-hidden="true"></i>Praca prowadzącego — przygotowanie materiałów
@@ -4567,5 +4576,25 @@ document.getElementById('dyd-sms-week-trigger')?.addEventListener('click', funct
     urlModal.show();
   };
 })();
+</script>
+<script>
+function dydLessonMethod(sel, pfx) {
+  var v = sel.value, prev = sel.getAttribute('data-prev') || '';
+  var meet = document.getElementById(pfx + '_meeturl_wrap');
+  if (meet) meet.style.display = (v === 'zdalna_zoom' || v === 'zdalna_bbb' || v === 'zdalna_inne') ? '' : 'none';
+  var room = document.getElementById(pfx + '_room_wrap'), rs = document.getElementById(pfx + '_room');
+  if (room) { room.hidden = v !== 'stacjonarna'; if (room.hidden && rs) rs.value = '0'; }
+  var spr = document.getElementById(pfx + '_spr');
+  if (spr) { if (v === 'praca_wlasna') spr.checked = true; else if (prev === 'praca_wlasna') spr.checked = false; }
+  sel.setAttribute('data-prev', v);
+}
+function dydSelfPrep(cb, pfx) {
+  var sel = document.getElementById(pfx + '_method');
+  if (!sel || sel.disabled) return;
+  if (cb.checked && sel.value === '') sel.value = 'praca_wlasna';
+  else if (!cb.checked && sel.value === 'praca_wlasna') sel.value = '';
+  else return;
+  dydLessonMethod(sel, pfx);
+}
 </script>
 <?php include dirname(__DIR__) . '/kursant/_layout_foot.php'; ?>

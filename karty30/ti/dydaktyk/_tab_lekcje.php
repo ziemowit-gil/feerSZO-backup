@@ -1184,13 +1184,13 @@ foreach ($_ext_for_wiz as $_we) {
         <?php endif; ?>
         <div class="mb-2">
           <label class="form-label" for="series_method">Metoda lekcji</label>
-          <select class="form-select" id="series_method" name="lesson_method"
-                  onchange="(function(v){var w=document.getElementById('series_meeturl_wrap');w.style.display=(v==='zdalna_zoom'||v==='zdalna_bbb'||v==='zdalna_inne')?'':'none';})(this.value)">
+          <select class="form-select" id="series_method" name="lesson_method" onchange="dydLessonMethod(this, 'series')">
             <option value="">— nie wybrano —</option>
             <option value="stacjonarna">Stacjonarna</option>
             <option value="zdalna_zoom">Zdalna — Zoom</option>
             <option value="zdalna_bbb">Zdalna — BigBlueButton</option>
             <option value="zdalna_inne">Zdalna — Inne</option>
+            <option value="praca_wlasna">Praca własna prowadzącego</option>
           </select>
         </div>
         <div class="mb-2" id="series_meeturl_wrap" style="display:none">
@@ -1200,7 +1200,7 @@ foreach ($_ext_for_wiz as $_we) {
           <input type="url" class="form-control" id="series_meeturl" name="meeting_url" placeholder="https://zoom.us/j/…">
           <div class="form-text">Wspólny link dla wszystkich lekcji w serii — można zmienić per-lekcja po utworzeniu.</div>
         </div>
-        <div class="mb-2">
+        <div class="mb-2" id="series_room_wrap" hidden>
           <label class="form-label" for="series_room">Sala / lokalizacja</label>
           <select class="form-select" id="series_room" name="room_id">
             <option value="0">— nie wybrano —</option>
