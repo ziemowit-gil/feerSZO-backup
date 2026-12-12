@@ -70,7 +70,7 @@ $_guide = [
 ];
 
 if (dyd_is_staff()) {
-    $_guide['Kierownik'] = [
+    $_guide['Kierownik — najważniejsze'] = [
         ['Przegląd grup',           $_g('grupy'),        'Wszystkie grupy w placówce z podstawowymi liczbami.', ''],
         ['Rozliczenia grupy',       $_ct('rozliczenia'),          'Rozliczenia kursantów wybranej grupy.', ''],
         ['Rozliczenia kursantów',   'billing.php',      'Rozliczenia wszystkich kursantów, niezależnie od grupy.', ''],
@@ -137,6 +137,27 @@ if (dyd_is_staff()) {
   </div>
 </div>
 <?php endforeach; ?>
+
+<?php if (dyd_is_staff() && function_exists('dydMenuSections')):
+  $_kier = array_values(array_filter(dydMenuSections(), fn($_s) => !empty($_s['staff']))); ?>
+<div class="card">
+  <div class="card-header">Kierownik — całe menu</div>
+  <div class="card-body">
+    <div class="row g-3">
+      <?php foreach ($_kier as $_s): ?>
+      <div class="col-sm-6 col-lg-4">
+        <h2 class="h6 fw-bold mb-1"><?= h($_s['label']) ?></h2>
+        <ul class="list-unstyled small mb-0">
+          <?php foreach ($_s['items'] as $_i): if ($_i['js'] !== '' || $_i['href'] === '#') continue; ?>
+          <li><a href="<?= h($_i['href']) ?>"<?= $_i['blank'] ? ' target="_blank" rel="noopener"' : '' ?>><?= h($_i['label']) ?></a></li>
+          <?php endforeach; ?>
+        </ul>
+      </div>
+      <?php endforeach; ?>
+    </div>
+  </div>
+</div>
+<?php endif; ?>
 
 <div class="card">
   <div class="card-header">Czego tu nie ma</div>
