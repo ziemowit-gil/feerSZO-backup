@@ -11,55 +11,76 @@
 $_c = (int)$cur_course;
 $_ct = fn(string $tab) => $_c ? 'index.php?course=' . $_c . '&tab=' . $tab : 'index.php?tab=' . $tab;
 $_g  = fn(string $tab) => 'index.php?tab=' . $tab;
+require_once dirname(__DIR__, 3) . '/modules/it_portal/lib/itPortalLink.php';
 
-// [nazwa, adres, co robi, „dawniej” / uwaga]
+// [nazwa, adres, co robi, uwaga] — grupy i kolejność jak w menu po lewej (modules/ti_dyd_menu/logic/dydMenu.php)
 $_guide = [
+    'Na co dzień' => [
+        ['Start',               'start.php',      'Dzisiejsze zajęcia, skróty do najczęstszych rzeczy, najbliższe terminy i Twoje grupy.', ''],
+        ['Moje zajęcia i plan', 'zajecia.php',    'Twoje zajęcia we wszystkich grupach i plan tygodnia.', ''],
+        ['Lista obecności',     'obecnosc.php',   'Obecność na wybranej lekcji.', ''],
+        ['Oceny i zadania',     'oceny.php',      'Oceny bieżące i zadania domowe grupy.', ''],
+        ['Materiały',           'materialy.php',  'Pliki i linki dla grupy.', ''],
+        ['Komunikaty do grupy', 'komunikaty.php', 'Ogłoszenia, które wysyłasz swojej grupie.', ''],
+        ['Wiadomości',          $_g('wiadomosci'), 'Rozmowy z kursantami, opiekunami i administracją.', ''],
+    ],
     'Mój panel' => [
-        ['Pulpit',         $_g('pulpit'), 'Co czeka na dziś: zajęcia, obecności do uzupełnienia, protokoły bez zatwierdzenia, nieprzeczytane wiadomości.', 'Dawniej kafelki i wykresy — teraz zestawienia w tabelach.'],
-        ['Gdzie co jest',  $_g('pomoc'),  'Ta strona: spis wszystkich funkcji panelu z opisem i wejściem.', ''],
-        ['Frekwencja grup', $_g('frekwencja_grup'), 'Zestawienie frekwencji we wszystkich Twoich grupach.', 'Dawniej w sekcji „Planowanie” — sekcja zniknęła, pozycja została.'],
-        ['Dostępność',      $_g('dostepnosc'),      'Twoje okna godzinowe w tygodniu — zajęcia można ustawiać tylko w nich.', 'Dawniej siedem kafelków dni; teraz jedna tabela z sumą godzin.'],
-        ['Zapisy na zajęcia', 'rekrutacja.php',      'Zapisy kursantów na wolne terminy i tury zajęć.', ''],
-        ['Wydruki',         $_g('wydruki'),         'Twój plan zajęć (PDF, DOCX, siatka, kalendarz .ics) i wydruki grupy: plan dla ucznia, lista obecności, raport miesięczny.', ''],
+        ['Pulpit',              $_g('pulpit'),     'Co czeka na dziś: zajęcia, obecności do uzupełnienia, protokoły bez zatwierdzenia, nieprzeczytane wiadomości.', ''],
+        ['Komunikaty placówki', $_g('komunikaty'), 'Ogłoszenia placówki. Nieprzeczytany komunikat pokazuje się na całą stronę przy wejściu do panelu.', 'Dawniej w grupie „Komunikacja”.'],
+        ['Moje protokoły',      'protokoly_moje.php' . ($_c ? '?course=' . $_c : ''), 'Zatwierdzanie i podpis protokołów miesięcznych: sprawdzasz listę godzin, podpisujesz certyfikatem albo kluczem bezpieczeństwa. Powstają: protokół zajęć, lista godzin, lista godzin do umowy zlecenie (e-ewidencja — po Twojej zgodzie na przepisanie godzin), lista obecności do umowy i dziennik zajęć za miesiąc. Bez umowy w systemie dokumenty do umowy też się generują — z „----” w polach umowy. Po podpisaniu widać numer sprawy w EZD.', 'Tabelę ocen końcowych grupy prowadzi kierownik.'],
+        ['Protokoły zajęć',     'protokoly_zajec.php', 'Protokoły ze spotkań kursu: tworzenie, punkty i zatwierdzenie.', ''],
+        ['Moje wpisy',          'kontrolaWpisow.php',  'Twoje lekcje ze statusem kontroli wpisów i uwagami audytora.', ''],
+        ['Frekwencja grup',     $_g('frekwencja_grup'), 'Zestawienie frekwencji we wszystkich Twoich grupach.', ''],
+        ['Hospitacje',          'hospitacje.php',      'Twoje hospitacje i wizytacje: arkusz do wglądu i potwierdzenie zapoznania się z komentarzem.', ''],
+        ['Nowi z naboru',       'nabor.php?_route=/prowadzacy', 'Osoby z naboru przypisane do Twoich grup.', ''],
+        ['Wydruki',             $_g('wydruki'),        'Twój plan zajęć (PDF, DOCX, siatka, kalendarz .ics) i wydruki grupy: plan dla ucznia, lista obecności, raport miesięczny.', ''],
         ...(dyd_plan_cykliczny_enabled() ? [['Plan cykliczny', $_g('cykliczne'), 'Zajęcia stałe: reguły powtarzania i generowanie terminów.', '']] : []),
     ],
+    'Moje sprawy' => [
+        ['Moja dostępność',     $_g('dostepnosc'),    'Twoje okna godzinowe w tygodniu — zajęcia można ustawiać tylko w nich.', ''],
+        ['Moje godziny',        'godziny.php',        'Twoje godziny zajęć w miesiącach.', ''],
+        ['Moje zgłoszenia',     'mojeZgloszenia.php', 'Zgłoszenia niedostępności i zmiany terminu zajęć.', ''],
+        ['Moje noclegi',        'noclegi.php',        'Noclegi przy szkoleniach stacjonarnych: noc przed pierwszą lekcją i po ostatniej.', ''],
+        ['Zgłoszenia noclegów', 'mojeNoclegi.php',    'Zgłaszasz nocleg, widzisz status, pokój i instrukcję zameldowania.', 'Dostępne, gdy umowa przewiduje noclegi.'],
+        ['Umowa',               'index.php?tab=formalnosci#umowa', 'Twoje umowy i dokumenty związane z prowadzeniem zajęć, a także umowa zlecenie z e-ewidencją godzin.', 'Część zakładki „Formalności”.'],
+        ['Mój certyfikat',      'moj_certyfikat.php', 'Certyfikat, którym podpisujesz protokoły.', ''],
+    ],
     'Kurs — praca z grupą' => [
-        ['Zajęcia',       $_ct('lekcje'),      'Terminy zajęć: dodawanie, edycja, obecność, odwołanie i zmiana terminu. Klik w datę (albo „Wejdź”) otwiera kartę lekcji z listą obecności.', 'Dawniej dwa widoki (lista i tabela) — został jeden, tabelaryczny.'],
-        ['Uczestnicy',    $_ct('uczestnicy'),  'Kartoteka grupy: kontakt, frekwencja liczona z zajęć odbytych, liczba ocen i średnia.', 'Nowa zakładka — wcześniej dane były rozsypane po innych ekranach.'],
-        ['Plan zajęć',    $_ct('plan'),        'Siatka tygodnia i wykaz terminów w miesiącu — zestawienie do wglądu, bez edycji.', 'Nowa zakładka.'],
-        ['Protokoły',     'protokoly_moje.php' . ($_c ? '?course=' . $_c : ''), 'Zatwierdzanie i podpis protokołów miesięcznych: sprawdzasz listę godzin, podpisujesz certyfikatem albo kluczem bezpieczeństwa. Powstają: protokół zajęć, lista godzin, lista godzin do umowy zlecenie (e-ewidencja — po Twojej zgodzie na przepisanie godzin), lista obecności do umowy i dziennik zajęć za miesiąc. Bez umowy w systemie dokumenty do umowy też się generują — z „----” w polach umowy. Po podpisaniu widać numer sprawy w EZD.', 'Tabelę ocen końcowych grupy prowadzi teraz kierownik.'],
+        ['Zajęcia',       $_ct('lekcje'),      'Terminy zajęć: dodawanie, edycja, obecność, odwołanie i zmiana terminu. Klik w datę (albo „Wejdź”) otwiera kartę lekcji z listą obecności.', ''],
+        ['Uczestnicy',    $_ct('uczestnicy'),  'Kartoteka grupy: kontakt, frekwencja liczona z zajęć odbytych, liczba ocen i średnia.', ''],
+        ['Plan zajęć',    $_ct('plan'),        'Siatka tygodnia i wykaz terminów w miesiącu — zestawienie do wglądu, bez edycji.', ''],
         ['Oceny',         $_ct('oceny'),       'E-dziennik: oceny bieżące z kategoriami i wagami, średnia ważona.', 'Ocenę końcową wystawia kierownik w protokole ocen grupy.'],
         ['Zadania',       $_ct('zadania'),     'Zadania domowe: wystawianie, sprawdzanie oddanych prac i ocenianie.', ''],
         ['Materiały',     $_ct('materialy'),   'Materiały dla kursantów (eLearning): pliki i linki.', ''],
         ['Nieobecności',  $_ct('nieobecnosci'),'Usprawiedliwienia i prośby kursantów o odwołanie udziału do rozpatrzenia.', ''],
-        ['Sylabus',       $_ct('program'),     'Tematy realizowane w tym kursie i ich powiązanie z zajęciami.', 'Dawniej „Program zajęć” — ta sama rzecz i te same dane, zmieniła się nazwa. Wzorzec przedmiotu prowadzi administracja.'],
+        ['Sylabus',       $_ct('program'),     'Tematy realizowane w tym kursie i ich powiązanie z zajęciami.', 'Wzorzec przedmiotu prowadzi administracja.'],
         ['Testy',         $_ct('testy'),       'Testy i quizy: budowanie, udostępnianie, wyniki.', ''],
-    ],
-    'Komunikacja' => [
-        ['Wiadomości', $_g('wiadomosci'), 'Rozmowy z kursantami, opiekunami i administracją.', ''],
-        ['Komunikaty', $_g('komunikaty'), 'Ogłoszenia placówki. Nieprzeczytany komunikat pokazuje się na całą stronę przy wejściu do panelu.', ''],
+        ['Formalności',   $_g('formalnosci'),  'Twoje umowy i dokumenty związane z prowadzeniem zajęć.', ''],
     ],
     'Zasoby' => [
-        ['Mój dysk',       $_g('dysk'), 'Twoje pliki w chmurze organizacji.', 'Dawniej w sekcji „Moje sprawy”.'],
-        ['Zajętość Zoom',  $_g('zoom'), 'Kalendarz zajętości konta Zoom i wyjaśnienie, dlaczego termin bywa zablokowany.', 'Dawniej w sekcji „Planowanie” — sekcja zniknęła, pozycja została.'],
-        ['Pełny moduł TI', rtrim(APP_URL, '/') . '/karty30/ti/index.php', 'Moduł administracyjny Zajęć TI — otwiera się w nowej karcie.', 'Wymaga uprawnień do modułu.'],
+        ['Mój dysk',              $_g('dysk'), 'Twoje pliki w chmurze organizacji.', ''],
+        ['Zajętość Zoom',         $_g('zoom'), 'Kalendarz zajętości konta Zoom i wyjaśnienie, dlaczego termin bywa zablokowany.', ''],
+        ['Biblioteka materiałów', '../ext/index.php?as=dyd', 'Wspólne materiały do wykorzystania na zajęciach.', ''],
+        ['Sale / lokalizacje',    'sale.php',  'Wykaz sal i lokalizacji; możesz dodać i poprawić salę.', ''],
+    ],
+    'Pomoc i ustawienia' => [
+        ['Gdzie co jest', $_g('pomoc'), 'Ta strona: spis funkcji panelu z opisem i wejściem.', ''],
+        ['Usługi IT', itPortalPublicUrl(), 'Instrukcje, awarie i kontakt do IT — otwiera się na osobnej stronie.', ''],
     ],
 ];
-// Formalności to sprawa prowadzącego, ale w nawigacji stoi w sekcji Kurs
-$_guide['Kurs — praca z grupą'][] = ['Formalności', $_g('formalnosci'), 'Twoje umowy i dokumenty związane z prowadzeniem zajęć, a także umowa zlecenie z e-ewidencją godzin (miesiące, wpisy, PDF-y z podpisanych protokołów).', 'Dawna strona „Umowa” jest teraz częścią Formalności.'];
 
 if (dyd_is_staff()) {
-    $_guide['Kierownik — tylko pracownicy D3'] = [
+    $_guide['Kierownik'] = [
         ['Przegląd grup',           $_g('grupy'),        'Wszystkie grupy w placówce z podstawowymi liczbami.', ''],
         ['Rozliczenia grupy',       $_ct('rozliczenia'),          'Rozliczenia kursantów wybranej grupy.', ''],
-        ['Rozliczenia kursantów',   $_g('billing'),      'Rozliczenia wszystkich kursantów, niezależnie od grupy.', ''],
+        ['Rozliczenia kursantów',   'billing.php',      'Rozliczenia wszystkich kursantów, niezależnie od grupy.', ''],
         ['Protokoły ocen grupy',    $_ct('protokol'),    'Oceny końcowe całej grupy w jednej tabeli, zatwierdzenie i wydruk z ewidencją godzin oraz naliczeniem wypłaty.', 'Dawniej widoczne też dla prowadzących.'],
         ['Zaległe protokoły',       'protokoly.php',     'Protokoły za zakończone okresy, których prowadzący nie zdążył zatwierdzić — do zatwierdzenia pojedynczo albo wszystkie naraz.', ''],
         ['Program poleceń',        'polecenia.php',     'Ustawienia rabatu za polecenie (X%/Y%/Z okresów) i lista wszystkich poleceń.', ''],
         ['Zarządzanie kursami',     $_g('kursy'),        'Zakładanie i edycja kursów oraz przypisywanie prowadzących.', ''],
         ['Wypłaty prowadzących',    $_g('wypłaty'),      'Naliczenia wypłat za zajęcia — te same liczby, które trafiają na protokół.', ''],
         ['Praca własna',            $_g('praca_wlasna'), 'Zajęcia typu „praca własna prowadzącego” i ich rozliczenie.', ''],
-        ['Komunikacja',             $_g('komunikacja'),  'Masowa wysyłka e-mail i SMS do grup i prowadzących.', ''],
+        ['SMS i mailing',           $_g('komunikacja'),  'Masowa wysyłka e-mail i SMS do grup i prowadzących.', ''],
         ['Pełny panel TI',          '../index.php',               'Moduł administracyjny Zajęć TI: sylabusy, okresy nauczania, dziennik ocen, raporty.', 'Tam zamyka się okres nauczania — wymaga zatwierdzonych protokołów.'],
     ];
 }
@@ -73,13 +94,12 @@ if (dyd_is_staff()) {
 <div class="card">
   <div class="card-body py-2">
     <p class="small mb-1">
-      Cała nawigacja jest <strong>u góry</strong>, w dwóch rzędach — panel nie ma już menu po lewej.
-      W pierwszym rzędzie wybierasz <strong>sekcję</strong> (Mój panel, Kurs, Komunikacja,
-      Zasoby<?= dyd_is_staff() ? ', Kierownik' : '' ?>), w drugim — <strong>pozycję</strong> tej sekcji.
-      Pod nimi <strong>okruszki</strong> pokazują, gdzie jesteś.
+      Menu jest <strong>po lewej</strong> (na telefonie pod przyciskiem „Menu panelu”). Na górze są rzeczy na co dzień,
+      niżej rozwijane grupy: Mój panel, Moje sprawy, Kurs, Zasoby, Pomoc i ustawienia<?= dyd_is_staff() ? ' oraz Kierownik z podgrupami' : '' ?>.
+      Otwarta jest jedna grupa naraz.
     </p>
     <p class="small mb-0">
-      Pozycje sekcji <strong>Kurs</strong> dotyczą grupy wybranej w pasku użytkownika, na samej górze
+      Pozycje grupy <strong>Kurs</strong> dotyczą grupy wybranej w pasku u góry
       <?= !empty($course['name']) ? '(teraz: <strong>' . h($course['name']) . '</strong>)' : '(żadna nie jest wybrana)' ?>.
       Liczby przy pozycjach to liczniki — np. nieprzeczytane wiadomości albo nieobecności do rozpatrzenia.
     </p>
@@ -123,7 +143,7 @@ if (dyd_is_staff()) {
   <div class="card-body">
     <ul class="small mb-0">
       <li><strong>Wybór wyglądu panelu</strong> — panel ma jeden układ; przełącznik widoku został wycofany.</li>
-      <li><strong>Menu po lewej</strong> — nawigacja przeniosła się na górę, do dwóch rzędów paska.</li>
+      <li><strong>Grupa „Komunikacja”</strong> — „Wiadomości” są na górze menu, a ogłoszenia placówki w „Moim panelu”.</li>
       <li><strong>Sylabusy przedmiotów i okresy nauczania</strong> — prowadzi je administracja w module Zajęć TI. W panelu widzisz tematy tego kursu (zakładka Sylabus) i protokoły za okresy.</li>
       <li><strong>Zakładanie kont kursantom</strong> — po stronie administracji.</li>
     </ul>
