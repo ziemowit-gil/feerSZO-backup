@@ -196,6 +196,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $ku_can_write) {
         if (in_array($act, ['plan_out', 'plan_launch'], true) && $note === '') {
             $_SESSION['dyd_flash'] = ['type' => 'warning', 'msg' => 'Podaj uzasadnienie — status planowania grupy go wymaga.']; header($back); exit;
         }
+        if ($act === 'close_year') {
+            $cyType = ($_POST['year_type'] ?? '') === 'kalendarzowy' ? 'kalendarzowy' : 'szkolny';
+            $cyYear = (int)($_POST['year'] ?? 0);
+            if ($cyYear < 2000 || $cyYear > 2100) { $_SESSION['dyd_flash'] = ['type' => 'warning', 'msg' => 'Wybierz rok do zamknięcia.']; header($back); exit; }
+            require_once dirname(__DIR__, 3) . '/modules/tiCloseYear/logic/closeYear.php';
+            @set_time_limit(600);
+            $rr = TiCloseYear::runMany($ids, $cyType, $cyYear, (int)($uid ?? 0), $who, (string)($me['email'] ?? ''));
+            $prot = array_sum(array_map(fn($d) => $d['protocols']['approved'], $rr['done']));
+            $bad  = [];
+            foreach ($rr['done'] as $d) if ($d['protocols']['skipped']) $bad[] = $d['name'] . ': ' . implode('; ', $d['protocols']['skipped']);
+            $msg = 'Zamknięto rok dla grup: ' . count($rr['done']) . '. Zatwierdzone protokoły: ' . $prot . '. '
+                . ($rr['sent'] ? 'Zbiorcze zestawienie wysłane na Twój adres, prowadzący dostali zestawienia swoich grup.' : 'Nie wysłano zbiorczego zestawienia (brak Twojego adresu e-mail).')
+                . ($rr['skipped'] ? ' Pominięto: ' . implode('; ', $rr['skipped']) . '.' : '')
+                . ($bad ? ' Nie zatwierdzono protokołów: ' . implode(' | ', array_slice($bad, 0, 5)) : '');
+            $_SESSION['dyd_flash'] = ['type' => ($rr['skipped'] || $bad || !$rr['sent']) ? 'warning' : 'success', 'msg' => $msg];
+            header($back); exit;
+        }
         $n = 0; $skipped = [];
         foreach ($ids as $cid) {
             $g = db_one("SELECT id, name, status, is_active, closed_at,

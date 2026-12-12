@@ -177,6 +177,7 @@ $_dow = ['Mon'=>'Pn','Tue'=>'Wt','Wed'=>'Śr','Thu'=>'Cz','Fri'=>'Pt','Sat'=>'Sb
       'plan_clear'  => ['Usuń oznaczenie planu', 'Zdejmuje status „Planowana do wygaszenia / uruchomienia” wraz z uzasadnieniem.'],
       'deactivate'  => ['Dezaktywuj', 'Grupa znika z list aktywnych (bez archiwizacji i blokady); historia zostaje. Można ją potem aktywować.'],
       'activate'    => ['Aktywuj', 'Przywraca nieaktywną (niezarchiwizowaną) grupę do list aktywnych.'],
+      'close_year'  => ['Zamknij rok', 'Zatwierdza protokoły z wybranego roku, wysyła prowadzącym zestawienia godzin ich grup, a Tobie jedno zbiorcze (miesiące, kwartały, półrocza, statusy), potem zamyka i archiwizuje grupy. Działa także przy przyszłych lekcjach.'],
       'restore'     => ['Przywróć z archiwum', 'Odblokowuje zamkniętą lub zarchiwizowaną grupę i ustawia ją jako aktywną.'],
   ]; ?>
 <form method="post" action="index.php?tab=kursy" id="gr-bulk" class="card card-body py-2 px-3 mb-3 d-flex flex-row flex-wrap align-items-end gap-2"
@@ -196,6 +197,22 @@ $_dow = ['Mon'=>'Pn','Tue'=>'Wt','Wed'=>'Śr','Thu'=>'Cz','Fri'=>'Pt','Sat'=>'Sb
     <label class="form-label small mb-0" for="gr-bulk-note">Uzasadnienie (wymagane)</label>
     <input type="text" class="form-control form-control-sm" id="gr-bulk-note" name="bulk_note" maxlength="500" style="min-width:16rem">
   </div>
+  <?php $gr_cy_def = (int)date('n') >= 9 ? (int)date('Y') : (int)date('Y') - 1; ?>
+  <div id="gr-bulk-year-wrap" class="d-flex gap-2" hidden>
+    <div>
+      <label class="form-label small mb-0" for="gr-bulk-ytype">Rodzaj roku</label>
+      <select class="form-select form-select-sm" id="gr-bulk-ytype" name="year_type">
+        <option value="szkolny">szkolny (IX–VIII)</option>
+        <option value="kalendarzowy">kalendarzowy (I–XII)</option>
+      </select>
+    </div>
+    <div>
+      <label class="form-label small mb-0" for="gr-bulk-year">Rok (początek)</label>
+      <select class="form-select form-select-sm" id="gr-bulk-year" name="year">
+        <?php for ($y = $gr_cy_def + 1; $y >= $gr_cy_def - 4; $y--): ?><option value="<?= $y ?>"<?= $y === $gr_cy_def ? ' selected' : '' ?>><?= $y ?></option><?php endfor; ?>
+      </select>
+    </div>
+  </div>
   <label class="form-check small mb-1" id="gr-bulk-fut-wrap" hidden><input type="checkbox" class="form-check-input" name="include_future" value="1"> <span class="form-check-label">także z przyszłymi lekcjami</span></label>
   <button class="btn btn-sm btn-primary mb-0"><i class="bi bi-check2-square me-1" aria-hidden="true"></i>Wykonaj</button>
   <p class="small text-body-secondary mb-0 w-100" id="gr-bulk-desc">Zaznacz grupy na liście (pole wyboru przy nazwie), wybierz akcję — tu pojawi się jej opis.</p>
@@ -205,7 +222,8 @@ function grBulkCount(){ var n=document.querySelectorAll('input[name="ids[]"][for
 function grBulkDesc(){ var s=document.getElementById('gr-bulk-act'), o=s.options[s.selectedIndex];
   document.getElementById('gr-bulk-desc').textContent = o.getAttribute('data-desc') || 'Zaznacz grupy na liście (pole wyboru przy nazwie), wybierz akcję — tu pojawi się jej opis.';
   var needNote = s.value==='plan_out' || s.value==='plan_launch'; document.getElementById('gr-bulk-note-wrap').hidden=!needNote; document.getElementById('gr-bulk-note').required=needNote;
-  document.getElementById('gr-bulk-fut-wrap').hidden = s.value!=='close'; }
+  document.getElementById('gr-bulk-fut-wrap').hidden = s.value!=='close';
+  document.getElementById('gr-bulk-year-wrap').hidden = s.value!=='close_year'; }
 document.addEventListener('change', function(e){ if (e.target.matches('input[name="ids[]"][form=gr-bulk]')) grBulkCount(); });
 </script>
 <?php endif; ?>

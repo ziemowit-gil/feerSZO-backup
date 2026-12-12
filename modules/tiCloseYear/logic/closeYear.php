@@ -233,10 +233,10 @@ class TiCloseYear
      * Cały proces. $year — początek roku (szkolny: rok września).
      * @return array{protocols:array, sent:list<string>, closed:bool, file:?string, error:?string}
      */
-    public static function run(int $courseId, string $type, int $year, int $by, string $byName, string $byEmail): array
+    public static function run(int $courseId, string $type, int $year, int $by, string $byName, string $byEmail, bool $mailManager = true): array
     {
         ti_course_close_migrate();
-        $res = ['protocols' => ['approved' => 0, 'skipped' => []], 'sent' => [], 'closed' => false, 'file' => null, 'error' => null];
+        $res = ['protocols' => ['approved' => 0, 'skipped' => []], 'sent' => [], 'closed' => false, 'file' => null, 'error' => null, 'name' => '', 'instructor' => '', 'att' => [], 'held' => 0.0, 'total' => 0.0, 'n' => 0];
         $course = db_one(
             "SELECT c.id, c.name, c.instructor_id, c.closed_at, COALESCE(u.name,'') AS instructor_name, COALESCE(u.email,'') AS instructor_email
                FROM k30_ti_courses c LEFT JOIN users u ON u.id=c.instructor_id WHERE c.id=?",
@@ -245,6 +245,8 @@ class TiCloseYear
         if (!$course) { $res['error'] = 'Grupa nie istnieje.'; return $res; }
         if (!empty($course['closed_at'])) { $res['error'] = 'Grupa jest już zamknięta — najpierw przywróć ją z archiwum.'; return $res; }
         $r = self::range($type, $year);
+        $res['name'] = (string)$course['name'];
+        $res['instructor'] = (string)$course['instructor_name'];
 
         $res['protocols'] = self::closeProtocols($courseId, $r['from'], $r['to'], $by, $byName);
         $sum = self::summary($courseId, $r['from'], $r['to']);
@@ -256,12 +258,17 @@ class TiCloseYear
         $html = self::html($course, $r['label'], $sum, $res['protocols'], $byName);
         $subject = 'Zamknięcie roku: ' . $course['name'] . ' (' . $r['label'] . ') — zestawienie godzin';
         $to = [];
-        if (filter_var($byEmail, FILTER_VALIDATE_EMAIL)) $to[strtolower($byEmail)] = $byName;
+        if ($mailManager && filter_var($byEmail, FILTER_VALIDATE_EMAIL)) $to[strtolower($byEmail)] = $byName;
         if (filter_var($course['instructor_email'], FILTER_VALIDATE_EMAIL)) $to[strtolower($course['instructor_email'])] = $course['instructor_name'];
         foreach ($to as $addr => $nm) {
             try { mail_queue_add($addr, (string)$nm, $subject, $html, '', 'ti_close_year', $courseId, '', false, $att); $res['sent'][] = $addr; }
             catch (\Throwable $e) { error_log('TiCloseYear mail ' . $addr . ': ' . $e->getMessage()); }
         }
+
+        $res['att'] = $att;
+        $res['held'] = $sum['total']['held'];
+        $res['total'] = $sum['total']['total'];
+        $res['n'] = $sum['total']['n'];
 
         ti_course_close($courseId, $by, $byName);
         $res['closed'] = true;
@@ -269,5 +276,48 @@ class TiCloseYear
             . ', zestawienie godzin wysłane do ' . (count($res['sent']) ?: 0) . ' adresów', $by, $byName);
         if (function_exists('audit_log')) audit_log('ti.course_close_year', ['course_id' => $courseId, 'range' => $r, 'protocols' => $res['protocols'], 'sent' => $res['sent']], $by ?: null);
         return $res;
+    }
+
+    /**
+     * Zbiorcze zamknięcie roku: każda grupa jak run() (prowadzący dostaje swoje zestawienie),
+     * kierownik — jeden mail z podsumowaniem grup i wszystkimi plikami XLSX.
+     * @return array{done:list<array>, skipped:list<string>, sent:bool}
+     */
+    public static function runMany(array $courseIds, string $type, int $year, int $by, string $byName, string $byEmail): array
+    {
+        $out = ['done' => [], 'skipped' => [], 'sent' => false];
+        foreach (array_values(array_unique(array_map('intval', $courseIds))) as $cid) {
+            $r = self::run($cid, $type, $year, $by, $byName, $byEmail, false);
+            if ($r['error']) { $out['skipped'][] = ($r['name'] ?: '#' . $cid) . ' (' . $r['error'] . ')'; continue; }
+            $out['done'][] = $r;
+        }
+        if (!$out['done'] || !filter_var($byEmail, FILTER_VALIDATE_EMAIL)) return $out;
+        $range = self::range($type, $year);
+        $th = 'style="border:1px solid #ccc;padding:4px 6px;background:#f3f4f6;text-align:left"';
+        $td = 'style="border:1px solid #ccc;padding:4px 6px;text-align:right"';
+        $tl = 'style="border:1px solid #ccc;padding:4px 6px"';
+        $rows = '';
+        $att = [];
+        $sumH = 0.0; $sumT = 0.0; $sumN = 0; $sumP = 0;
+        foreach ($out['done'] as $d) {
+            $rows .= '<tr><th scope="row" ' . $tl . '>' . h($d['name']) . '</th><td ' . $tl . '>' . h($d['instructor']) . '</td><td ' . $td . '>' . self::fmt($d['held'])
+                . '</td><td ' . $td . '>' . self::fmt($d['total']) . '</td><td ' . $td . '>' . $d['n'] . '</td><td ' . $td . '>' . $d['protocols']['approved'] . '</td><td ' . $tl . '>'
+                . ($d['protocols']['skipped'] ? h(implode('; ', $d['protocols']['skipped'])) : '') . '</td></tr>';
+            $att = array_merge($att, $d['att']);
+            $sumH += $d['held']; $sumT += $d['total']; $sumN += $d['n']; $sumP += $d['protocols']['approved'];
+        }
+        $rows .= '<tr><th scope="row" ' . $tl . '>Razem</th><td ' . $tl . '></td><td ' . $td . '><strong>' . self::fmt($sumH) . '</strong></td><td ' . $td . '>' . self::fmt($sumT)
+            . '</td><td ' . $td . '>' . $sumN . '</td><td ' . $td . '>' . $sumP . '</td><td ' . $tl . '></td></tr>';
+        $html = '<div style="font-family:Arial,sans-serif;color:#111"><p>Zamknięto ' . h($range['label']) . ', liczba grup: ' . count($out['done']) . '. Grupy są zamknięte i zarchiwizowane, a prowadzący dostali zestawienia swoich grup.</p>'
+            . ($out['skipped'] ? '<p>Pominięte: ' . h(implode('; ', $out['skipped'])) . '.</p>' : '')
+            . '<table style="border-collapse:collapse;font-size:13px"><thead><tr><th scope="col" ' . $th . '>Grupa</th><th scope="col" ' . $th . '>Prowadzący</th><th scope="col" ' . $th . '>Godz. odbyte</th><th scope="col" ' . $th . '>Godz. razem</th><th scope="col" ' . $th . '>Lekcje</th><th scope="col" ' . $th . '>Protokoły</th><th scope="col" ' . $th . '>Uwagi</th></tr></thead><tbody>'
+            . $rows . '</tbody></table>'
+            . '<p style="font-size:12px;color:#555">Zestawienia godzin każdej grupy (miesiące, kwartały, półrocza, statusy) w załącznikach. Zamknął: ' . h($byName) . ', ' . date('d.m.Y H:i') . '.</p></div>';
+        if (!function_exists('mail_queue_add')) require_once dirname(__DIR__, 3) . '/includes/mail_queue.php';
+        try {
+            mail_queue_add($byEmail, $byName, 'Zamknięcie roku (' . $range['label'] . '), grupy: ' . count($out['done']) . ' — zestawienie godzin', $html, '', 'ti_close_year', null, '', false, $att);
+            $out['sent'] = true;
+        } catch (\Throwable $e) { error_log('TiCloseYear runMany mail: ' . $e->getMessage()); }
+        return $out;
     }
 }
