@@ -638,6 +638,13 @@ if ($_sms_enabled && $cur_course) {
           $att_present= (int)$s['attended_count'];
           $_mat_url   = trim((string)($s['material_url'] ?? ''));
           $_meet_url  = ti_bbb_staff_link(trim((string)($s['meeting_url'] ?: ($s['default_meeting_url'] ?? ''))));
+          // Forma do wyświetlenia: zapisana, a gdy lekcja jej nie ma — wywnioskowana z sali albo z linku do spotkania (niczego nie zapisuje)
+          $_lm_eff = (string)($s['lesson_method'] ?? '');
+          if ($_lm_eff === '') {
+              $_lm_raw = strtolower(trim((string)($s['meeting_url'] ?: ($s['default_meeting_url'] ?? ''))));
+              $_lm_eff = !empty($s['room_id']) ? 'stacjonarna'
+                       : ($_lm_raw === '' ? '' : (str_contains($_lm_raw, 'zoom.') ? 'zdalna_zoom' : (preg_match('~bbb|bigbluebutton~', $_lm_raw) ? 'zdalna_bbb' : 'zdalna_inne')));
+          }
         ?>
         <?php
           // Sekcja w widoku „Sekcje”: odwołane / do uzupełnienia (minione zaplanowane
@@ -665,7 +672,7 @@ if ($_sms_enabled && $cur_course) {
           </td>
           <td class="lek-c-status">
             <span class="lek-dot" style="--st:<?= h($st['color']) ?>"><?= h($st['label']) ?></span>
-            <?php $_lm1 = $_LEK_FORMS[(string)($s['lesson_method'] ?? '')] ?? null; if ($_lm1): ?><span class="lek-in-forma" style="display:none"><i class="bi bi-<?= $_lm1[0] ?>" style="color:<?= $_lm1[1] ?>" aria-hidden="true"></i><?= h($_lm1[2]) ?></span><?php endif; ?>
+            <?php $_lm1 = $_LEK_FORMS[$_lm_eff] ?? null; if ($_lm1): ?><span class="lek-in-forma" style="display:none"><i class="bi bi-<?= $_lm1[0] ?>" style="color:<?= $_lm1[1] ?>" aria-hidden="true"></i><?= h($_lm1[2]) ?></span><?php endif; ?>
             <?php
               // Odznaki dodatkowe — jako ikony w jednej linii zamiast osobnych bloków,
               // żeby wiersz nie rozciągał się na kilka linii (pełny opis w title/tooltip).
@@ -695,9 +702,9 @@ if ($_sms_enabled && $cur_course) {
             <?php endif; ?>
           </td>
           <td class="lek-c-forma">
-            <?php $_lm2 = $_LEK_FORMS[(string)($s['lesson_method'] ?? '')] ?? null; if ($_lm2): ?>
+            <?php $_lm2 = $_LEK_FORMS[$_lm_eff] ?? null; if ($_lm2): ?>
             <span class="lek-forma"><i class="bi bi-<?= $_lm2[0] ?>" style="color:<?= $_lm2[1] ?>" aria-hidden="true"></i><?= h($_lm2[2]) ?></span>
-            <?php $_rid = (int)($s['room_id'] ?? 0); if ($s['lesson_method'] === 'stacjonarna' && isset($_lek_rooms[$_rid])): ?>
+            <?php $_rid = (int)($s['room_id'] ?? 0); if ($_lm_eff === 'stacjonarna' && isset($_lek_rooms[$_rid])): ?>
             <span class="lek-room">sala: <?= h($_lek_rooms[$_rid]) ?></span>
             <?php endif; ?>
             <?php else: ?>
@@ -733,7 +740,7 @@ if ($_sms_enabled && $cur_course) {
               <?php endif; ?>
               <?php if ($_meet_url && $s['status'] !== 'cancelled' && ($s['lesson_method'] ?? '') !== 'stacjonarna'): // stacjonarne — bez linku do spotkania ?>
               <a href="<?= h($_meet_url) ?>" class="btn btn-sm btn-outline-primary py-0 px-2"
-                 target="_blank" rel="noopener noreferrer" <?php $_m_bbb = ($s['lesson_method'] ?? '') === 'zdalna_bbb'; $_m_lbl = $_m_bbb ? 'Spotkanie BigBlueButton' : (($s['lesson_method'] ?? '') === 'zdalna_zoom' ? 'Spotkanie Zoom' : 'Spotkanie online'); ?>
+                 target="_blank" rel="noopener noreferrer" <?php $_m_bbb = $_lm_eff === 'zdalna_bbb'; $_m_lbl = $_m_bbb ? 'Spotkanie BigBlueButton' : ($_lm_eff === 'zdalna_zoom' ? 'Spotkanie Zoom' : 'Spotkanie online'); ?>
                  aria-label="<?= $_m_lbl ?> (nowa karta)" title="<?= $_m_lbl ?>">
                 <i class="bi bi-<?= $_m_bbb ? 'easel2-fill' : 'camera-video-fill' ?>" aria-hidden="true"></i>
               </a>
