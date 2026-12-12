@@ -177,7 +177,7 @@ $_dow = ['Mon'=>'Pn','Tue'=>'Wt','Wed'=>'Śr','Thu'=>'Cz','Fri'=>'Pt','Sat'=>'Sb
       'plan_clear'  => ['Usuń oznaczenie planu', 'Zdejmuje status „Planowana do wygaszenia / uruchomienia” wraz z uzasadnieniem.'],
       'deactivate'  => ['Dezaktywuj', 'Grupa znika z list aktywnych (bez archiwizacji i blokady); historia zostaje. Można ją potem aktywować.'],
       'activate'    => ['Aktywuj', 'Przywraca nieaktywną (niezarchiwizowaną) grupę do list aktywnych.'],
-      'close_year'  => ['Zamknij rok', 'Zatwierdza protokoły z wybranego roku, wysyła prowadzącym zestawienia godzin ich grup, a Tobie jedno zbiorcze (miesiące, kwartały, półrocza, statusy), potem zamyka i archiwizuje grupy. Działa także przy przyszłych lekcjach.'],
+      'close_year'  => ['Zamknij rok', 'Zatwierdza protokoły z wybranego roku, wysyła prowadzącym zestawienia godzin ich grup, a Tobie jedno zbiorcze; uczestnicy i rodzice dostają podziękowania z podsumowaniem roku (można wyłączyć) (miesiące, kwartały, półrocza, statusy), potem zamyka i archiwizuje grupy. Działa także przy przyszłych lekcjach.'],
       'restore'     => ['Przywróć z archiwum', 'Odblokowuje zamkniętą lub zarchiwizowaną grupę i ustawia ją jako aktywną.'],
   ]; ?>
 <form method="post" action="index.php?tab=kursy" id="gr-bulk" class="card card-body py-2 px-3 mb-3 d-flex flex-row flex-wrap align-items-end gap-2"
@@ -212,6 +212,7 @@ $_dow = ['Mon'=>'Pn','Tue'=>'Wt','Wed'=>'Śr','Thu'=>'Cz','Fri'=>'Pt','Sat'=>'Sb
         <?php for ($y = $gr_cy_def + 1; $y >= $gr_cy_def - 4; $y--): ?><option value="<?= $y ?>"<?= $y === $gr_cy_def ? ' selected' : '' ?>><?= $y ?></option><?php endfor; ?>
       </select>
     </div>
+    <label class="form-check small align-self-end mb-1"><input type="checkbox" class="form-check-input" name="thanks" value="1" checked> <span class="form-check-label">podziękowania dla uczestników i rodziców</span></label>
   </div>
   <label class="form-check small mb-1" id="gr-bulk-fut-wrap" hidden><input type="checkbox" class="form-check-input" name="include_future" value="1"> <span class="form-check-label">także z przyszłymi lekcjami</span></label>
   <button class="btn btn-sm btn-primary mb-0"><i class="bi bi-check2-square me-1" aria-hidden="true"></i>Wykonaj</button>

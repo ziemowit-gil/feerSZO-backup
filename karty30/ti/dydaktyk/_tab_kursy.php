@@ -163,12 +163,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $ku_can_write) {
         $year = (int)($_POST['year'] ?? 0);
         if ($cid && $year >= 2000 && $year <= 2100) {
             require_once dirname(__DIR__, 3) . '/modules/tiCloseYear/logic/closeYear.php';
-            $rr = TiCloseYear::run($cid, $type, $year, (int)($uid ?? 0), (string)($me['name'] ?? ''), (string)($me['email'] ?? ''));
+            $rr = TiCloseYear::run($cid, $type, $year, (int)($uid ?? 0), (string)($me['name'] ?? ''), (string)($me['email'] ?? ''), true, !empty($_POST['thanks']));
             if ($rr['error']) {
                 $_SESSION['dyd_flash'] = ['type' => 'danger', 'msg' => $rr['error']];
             } else {
                 $msg = 'Rok zamknięty. Zatwierdzone protokoły: ' . $rr['protocols']['approved'] . '. Zestawienie godzin wysłane do: '
-                    . ($rr['sent'] ? implode(', ', $rr['sent']) : 'nikogo (brak adresów e-mail)') . '. Grupa zamknięta i zarchiwizowana.';
+                    . ($rr['sent'] ? implode(', ', $rr['sent']) : 'nikogo (brak adresów e-mail)') . '. Podziękowania: uczestnicy ' . $rr['thanks']['participants'] . ', rodzice ' . $rr['thanks']['parents'] . '. Grupa zamknięta i zarchiwizowana.';
                 if ($rr['protocols']['skipped']) $msg .= ' Nie zatwierdzono: ' . implode('; ', array_slice($rr['protocols']['skipped'], 0, 5));
                 $_SESSION['dyd_flash'] = ['type' => $rr['protocols']['skipped'] || !$rr['sent'] ? 'warning' : 'success', 'msg' => $msg];
             }
@@ -202,11 +202,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $ku_can_write) {
             if ($cyYear < 2000 || $cyYear > 2100) { $_SESSION['dyd_flash'] = ['type' => 'warning', 'msg' => 'Wybierz rok do zamknięcia.']; header($back); exit; }
             require_once dirname(__DIR__, 3) . '/modules/tiCloseYear/logic/closeYear.php';
             @set_time_limit(600);
-            $rr = TiCloseYear::runMany($ids, $cyType, $cyYear, (int)($uid ?? 0), $who, (string)($me['email'] ?? ''));
+            $rr = TiCloseYear::runMany($ids, $cyType, $cyYear, (int)($uid ?? 0), $who, (string)($me['email'] ?? ''), !empty($_POST['thanks']));
             $prot = array_sum(array_map(fn($d) => $d['protocols']['approved'], $rr['done']));
             $bad  = [];
             foreach ($rr['done'] as $d) if ($d['protocols']['skipped']) $bad[] = $d['name'] . ': ' . implode('; ', $d['protocols']['skipped']);
-            $msg = 'Zamknięto rok dla grup: ' . count($rr['done']) . '. Zatwierdzone protokoły: ' . $prot . '. '
+            $thx  = array_sum(array_map(fn($d) => $d['thanks']['participants'], $rr['done'])) . '/' . array_sum(array_map(fn($d) => $d['thanks']['parents'], $rr['done']));
+            $msg = 'Zamknięto rok dla grup: ' . count($rr['done']) . '. Zatwierdzone protokoły: ' . $prot . '. Podziękowania (uczestnicy/rodzice): ' . $thx . '. '
                 . ($rr['sent'] ? 'Zbiorcze zestawienie wysłane na Twój adres, prowadzący dostali zestawienia swoich grup.' : 'Nie wysłano zbiorczego zestawienia (brak Twojego adresu e-mail).')
                 . ($rr['skipped'] ? ' Pominięto: ' . implode('; ', $rr['skipped']) . '.' : '')
                 . ($bad ? ' Nie zatwierdzono protokołów: ' . implode(' | ', array_slice($bad, 0, 5)) : '');
@@ -1672,6 +1673,10 @@ function dydKuMoveOpen(fromId, fromName) {
           <li>wyśle Tobie i prowadzącemu zestawienie godzin (miesiące, kwartały, półrocza, statusy lekcji) z plikiem Excel,</li>
           <li>zamknie i zarchiwizuje grupę.</li>
         </ul>
+        <div class="form-check mb-3">
+          <input class="form-check-input" type="checkbox" name="thanks" value="1" id="cyThanks" checked>
+          <label class="form-check-label" for="cyThanks">Wyślij podziękowania z podsumowaniem roku uczestnikom i rodzicom niepełnoletnich</label>
+        </div>
         <div class="alert alert-warning small mb-0" role="note">
           Zamknięcie działa także wtedy, gdy grupa ma zaplanowane przyszłe lekcje. Protokoły i zmiany w grupie zostaną zablokowane; odblokowuje je „Przywróć z archiwum”.
         </div>

@@ -229,14 +229,139 @@ class TiCloseYear
         return 'Zestawienie_godzin_' . trim($base, '_') . '.xlsx';
     }
 
+    private static function queue(string $to, string $name, string $subject, string $html, int $courseId, array $att, array &$res): void
+    {
+        if (!function_exists('mail_queue_add')) require_once dirname(__DIR__, 3) . '/includes/mail_queue.php';
+        try { mail_queue_add($to, $name, $subject, $html, '', 'ti_close_year', $courseId, '', false, $att); $res['sent'][] = $to; }
+        catch (\Throwable $e) { error_log('TiCloseYear mail ' . $to . ': ' . $e->getMessage()); }
+    }
+
+    /** Liczby do maili: godziny odbyte, spotkania odbyte, odwołane, średnia obecność grupy (%). */
+    public static function stats(int $courseId, string $from, string $to): array
+    {
+        $held = "'" . implode("','", K30_TI_HELD_STATUSES) . "'";
+        $att  = "'" . implode("','", K30_TI_ATTENDANCE_STATUSES) . "'";
+        $s = db_one(
+            "SELECT SUM(CASE WHEN s.status IN ($held) THEN " . self::HOURS . " ELSE 0 END) AS h,
+                    SUM(CASE WHEN s.status IN ($held) THEN 1 ELSE 0 END) AS held_n,
+                    SUM(CASE WHEN s.status='cancelled' THEN 1 ELSE 0 END) AS cancelled_n
+               FROM k30_ti_sessions s WHERE s.course_id=? AND s.draft_id IS NULL AND s.lesson_date BETWEEN ? AND ?",
+            [$courseId, $from, $to]
+        ) ?: [];
+        $a = db_one(
+            "SELECT COUNT(*) AS n, SUM(CASE WHEN a.attended=1 THEN 1 ELSE 0 END) AS p
+               FROM k30_ti_attendance a JOIN k30_ti_sessions s ON s.id=a.session_id
+              WHERE s.course_id=? AND s.draft_id IS NULL AND s.status IN ($att) AND s.lesson_date BETWEEN ? AND ?",
+            [$courseId, $from, $to]
+        ) ?: [];
+        return ['hours' => (float)($s['h'] ?? 0), 'held_n' => (int)($s['held_n'] ?? 0), 'cancelled_n' => (int)($s['cancelled_n'] ?? 0),
+                'attendance' => (int)($a['n'] ?? 0) ? (int)round(100 * (int)$a['p'] / (int)$a['n']) : null];
+    }
+
+    /** Obecność jednego uczestnika (%) albo null, gdy nie ma wpisów. */
+    private static function clientAttendance(int $courseId, int $clientId, string $from, string $to): ?int
+    {
+        $att = "'" . implode("','", K30_TI_ATTENDANCE_STATUSES) . "'";
+        $a = db_one(
+            "SELECT COUNT(*) AS n, SUM(CASE WHEN a.attended=1 THEN 1 ELSE 0 END) AS p
+               FROM k30_ti_attendance a JOIN k30_ti_sessions s ON s.id=a.session_id
+              WHERE s.course_id=? AND a.client_id=? AND s.draft_id IS NULL AND s.status IN ($att) AND s.lesson_date BETWEEN ? AND ?",
+            [$courseId, $clientId, $from, $to]
+        ) ?: [];
+        return (int)($a['n'] ?? 0) ? (int)round(100 * (int)$a['p'] / (int)$a['n']) : null;
+    }
+
+    private static function hoursTxt(float $h): string
+    {
+        return rtrim(rtrim(number_format($h, 1, ',', ' '), '0'), ',');
+    }
+
+    private static function statsList(array $st, ?string $lastLabel, ?int $lastPct): string
+    {
+        $li = fn(string $t) => '<li>' . $t . '</li>';
+        return '<ul>' . $li('godziny zajęć: ' . self::hoursTxt($st['hours'])) . $li('spotkania, które się odbyły: ' . $st['held_n'])
+            . $li('odwołane zajęcia: ' . $st['cancelled_n'])
+            . ($lastPct !== null ? $li(h((string)$lastLabel) . ': ' . $lastPct . '%') : '') . '</ul>';
+    }
+
+    private static function wrap(string $body): string
+    {
+        return '<div style="font-family:Arial,sans-serif;color:#111;line-height:1.5">' . $body
+            . '<p>Życzymy zdrowych i spokojnych Świąt. Do zobaczenia w nowym roku!</p><p>Pozdrawiamy<br>Zespół Fundacji</p></div>';
+    }
+
+    public static function participantHtml(array $course, array $st): string
+    {
+        $g = h((string)$course['name']);
+        return self::wrap('<p>Dzień dobry,</p><p>dziękujemy za udział w tegorocznych zajęciach Fundacji. Cieszymy się, że spotykaliśmy się przez cały rok.</p>'
+            . '<p>Tak wyglądał ten rok w grupie ' . $g . ':</p>' . self::statsList($st, 'średnia obecność w grupie', $st['attendance'])
+            . '<p>Zamknęliśmy już ten rok w dzienniku, a razem z nim grupę ' . $g . '. Od nowego roku będziesz w nowej grupie. Zmieniamy to tylko w systemie, więc dla Ciebie nic się nie zmienia.</p>');
+    }
+
+    public static function parentHtml(array $course, array $st, string $child, ?int $childPct): string
+    {
+        $g = h((string)$course['name']);
+        $c = h($child);
+        return self::wrap('<p>Dzień dobry,</p><p>dziękujemy, że ' . $c . ' uczestniczył/a w tym roku w zajęciach Fundacji, a Państwu dziękujemy za współpracę.</p>'
+            . '<p>Tak wyglądał ten rok w grupie ' . $g . ':</p>' . self::statsList($st, 'obecność (' . $child . ')', $childPct)
+            . '<p>Zamknęliśmy już ten rok w dzienniku i grupę ' . $g . '. Od nowego roku ' . $c . ' będzie w nowej grupie. Zmieniamy to tylko w systemie, więc dla Państwa i dziecka nic się nie zmienia.</p>');
+    }
+
+    public static function instructorHtml(array $course, array $st): string
+    {
+        $g = h((string)$course['name']);
+        return self::wrap('<p>Dzień dobry,</p><p>dziękujemy za prowadzenie zajęć w grupie ' . $g . ' w tym roku.</p>'
+            . '<p>Rok w liczbach:</p>' . self::statsList($st, 'średnia obecność w grupie', $st['attendance'])
+            . '<p>Zamknęliśmy ten rok w dzienniku i zatwierdziliśmy protokoły. Grupa ' . $g . ' jest zarchiwizowana, więc nie można już w niej niczego zmieniać. '
+            . 'Pełne zestawienie godzin (miesiące, kwartały, półrocza, statusy lekcji) jest poniżej i w załączniku. Jeśli coś się w nim nie zgadza, prosimy o wiadomość. '
+            . 'Kierownik może przywrócić grupę z archiwum i nanieść poprawkę.</p><p>Od nowego roku uczestnicy będą w nowej grupie. To zmiana tylko w systemie.</p>');
+    }
+
+    /**
+     * Podziękowania do aktywnych uczestników grupy: uczestnik na swój adres, rodzic/opiekun
+     * niepełnoletniego (guardian_email) — osobną wersję z obecnością dziecka.
+     * @return array{participants:int, parents:int}
+     */
+    public static function sendThanks(array $course, array $st, string $from, string $to): array
+    {
+        $out = ['participants' => 0, 'parents' => 0];
+        $cid = (int)$course['id'];
+        $subject = 'Podsumowanie roku w grupie ' . $course['name'];
+        $pHtml = self::participantHtml($course, $st);
+        $seen = [];
+        $dummy = ['sent' => []];
+        foreach (db_all(
+            "SELECT cl.id, cl.name, cl.email, COALESCE(a.is_minor,0) AS is_minor, COALESCE(a.guardian_email,'') AS guardian_email
+               FROM k30_ti_enrollments e JOIN k30_clients cl ON cl.id=e.client_id
+               LEFT JOIN k30_ti_student_accounts a ON a.client_id=cl.id AND a.is_active=1
+              WHERE e.course_id=? AND e.status='active' ORDER BY cl.name",
+            [$cid]
+        ) as $u) {
+            $em = strtolower(trim((string)$u['email']));
+            if (filter_var($em, FILTER_VALIDATE_EMAIL) && !isset($seen[$em])) {
+                $seen[$em] = 1;
+                self::queue($em, (string)$u['name'], $subject, $pHtml, $cid, [], $dummy);
+                $out['participants']++;
+            }
+            $ge = strtolower(trim((string)$u['guardian_email']));
+            if ((int)$u['is_minor'] && filter_var($ge, FILTER_VALIDATE_EMAIL) && !isset($seen[$ge . '|' . $u['id']]) && $ge !== $em) {
+                $seen[$ge . '|' . $u['id']] = 1;
+                self::queue($ge, '', $subject . ' (' . $u['name'] . ')',
+                    self::parentHtml($course, $st, (string)$u['name'], self::clientAttendance($cid, (int)$u['id'], $from, $to)), $cid, [], $dummy);
+                $out['parents']++;
+            }
+        }
+        return $out;
+    }
+
     /**
      * Cały proces. $year — początek roku (szkolny: rok września).
      * @return array{protocols:array, sent:list<string>, closed:bool, file:?string, error:?string}
      */
-    public static function run(int $courseId, string $type, int $year, int $by, string $byName, string $byEmail, bool $mailManager = true): array
+    public static function run(int $courseId, string $type, int $year, int $by, string $byName, string $byEmail, bool $mailManager = true, bool $thanks = true): array
     {
         ti_course_close_migrate();
-        $res = ['protocols' => ['approved' => 0, 'skipped' => []], 'sent' => [], 'closed' => false, 'file' => null, 'error' => null, 'name' => '', 'instructor' => '', 'att' => [], 'held' => 0.0, 'total' => 0.0, 'n' => 0];
+        $res = ['protocols' => ['approved' => 0, 'skipped' => []], 'sent' => [], 'closed' => false, 'file' => null, 'error' => null, 'name' => '', 'instructor' => '', 'att' => [], 'held' => 0.0, 'total' => 0.0, 'n' => 0, 'thanks' => ['participants' => 0, 'parents' => 0]];
         $course = db_one(
             "SELECT c.id, c.name, c.instructor_id, c.closed_at, COALESCE(u.name,'') AS instructor_name, COALESCE(u.email,'') AS instructor_email
                FROM k30_ti_courses c LEFT JOIN users u ON u.id=c.instructor_id WHERE c.id=?",
@@ -257,13 +382,15 @@ class TiCloseYear
             'mime' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'size' => (int)@filesize(UPLOAD_DIR . $res['file'])]] : [];
         $html = self::html($course, $r['label'], $sum, $res['protocols'], $byName);
         $subject = 'Zamknięcie roku: ' . $course['name'] . ' (' . $r['label'] . ') — zestawienie godzin';
-        $to = [];
-        if ($mailManager && filter_var($byEmail, FILTER_VALIDATE_EMAIL)) $to[strtolower($byEmail)] = $byName;
-        if (filter_var($course['instructor_email'], FILTER_VALIDATE_EMAIL)) $to[strtolower($course['instructor_email'])] = $course['instructor_name'];
-        foreach ($to as $addr => $nm) {
-            try { mail_queue_add($addr, (string)$nm, $subject, $html, '', 'ti_close_year', $courseId, '', false, $att); $res['sent'][] = $addr; }
-            catch (\Throwable $e) { error_log('TiCloseYear mail ' . $addr . ': ' . $e->getMessage()); }
+        $stats = self::stats($courseId, $r['from'], $r['to']);
+        $mgr = strtolower($byEmail);
+        if ($mailManager && filter_var($byEmail, FILTER_VALIDATE_EMAIL)) self::queue($byEmail, $byName, $subject, $html, $courseId, $att, $res);
+        $ins = strtolower((string)$course['instructor_email']);
+        if (filter_var($ins, FILTER_VALIDATE_EMAIL) && !($mailManager && $ins === $mgr)) {
+            self::queue($ins, (string)$course['instructor_name'], 'Podsumowanie roku w grupie ' . $course['name'],
+                self::instructorHtml($course, $stats) . '<hr style="border:0;border-top:1px solid #ddd;margin:20px 0">' . $html, $courseId, $att, $res);
         }
+        if ($thanks && $stats['held_n'] > 0) $res['thanks'] = self::sendThanks($course, $stats, $r['from'], $r['to']);
 
         $res['att'] = $att;
         $res['held'] = $sum['total']['held'];
@@ -273,7 +400,8 @@ class TiCloseYear
         ti_course_close($courseId, $by, $byName);
         $res['closed'] = true;
         ti_course_log($courseId, 'close_year', $r['label'] . ': protokoły ' . $res['protocols']['approved']
-            . ', zestawienie godzin wysłane do ' . (count($res['sent']) ?: 0) . ' adresów', $by, $byName);
+            . ', zestawienie godzin wysłane do ' . count($res['sent']) . ' adresów, podziękowania: uczestnicy ' . $res['thanks']['participants']
+            . ', rodzice ' . $res['thanks']['parents'], $by, $byName);
         if (function_exists('audit_log')) audit_log('ti.course_close_year', ['course_id' => $courseId, 'range' => $r, 'protocols' => $res['protocols'], 'sent' => $res['sent']], $by ?: null);
         return $res;
     }
@@ -283,11 +411,11 @@ class TiCloseYear
      * kierownik — jeden mail z podsumowaniem grup i wszystkimi plikami XLSX.
      * @return array{done:list<array>, skipped:list<string>, sent:bool}
      */
-    public static function runMany(array $courseIds, string $type, int $year, int $by, string $byName, string $byEmail): array
+    public static function runMany(array $courseIds, string $type, int $year, int $by, string $byName, string $byEmail, bool $thanks = true): array
     {
         $out = ['done' => [], 'skipped' => [], 'sent' => false];
         foreach (array_values(array_unique(array_map('intval', $courseIds))) as $cid) {
-            $r = self::run($cid, $type, $year, $by, $byName, $byEmail, false);
+            $r = self::run($cid, $type, $year, $by, $byName, $byEmail, false, $thanks);
             if ($r['error']) { $out['skipped'][] = ($r['name'] ?: '#' . $cid) . ' (' . $r['error'] . ')'; continue; }
             $out['done'][] = $r;
         }
