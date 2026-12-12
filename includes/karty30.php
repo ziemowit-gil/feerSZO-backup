@@ -2601,6 +2601,7 @@ const K30_TI_COURSE_LOG_ACTIONS = [
     'restore'    => ['label' => 'Przywrócono',               'icon' => 'arrow-counterclockwise','color' => 'success'],
     'archive'    => ['label' => 'Zarchiwizowano',            'icon' => 'archive',               'color' => 'secondary'],
     'close'      => ['label' => 'Zamknięto i zarchiwizowano', 'icon' => 'lock',                 'color' => 'dark'],
+    'close_year' => ['label' => 'Zamknięto rok',              'icon' => 'calendar-check',       'color' => 'dark'],
     'transfer_out' => ['label' => 'Przeniesiono zajęcia/link', 'icon' => 'box-arrow-right',   'color' => 'info'],
     'transfer_in'  => ['label' => 'Przyjęto zajęcia/link',     'icon' => 'box-arrow-in-left', 'color' => 'info'],
     'convert_type' => ['label' => 'Zmieniono typ kursu',        'icon' => 'arrow-left-right',  'color' => 'warning'],

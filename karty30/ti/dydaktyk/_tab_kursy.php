@@ -156,6 +156,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $ku_can_write) {
             . '. Zamknięte grupy są zarchiwizowane i zablokowane — odblokowuje je „Przywróć z archiwum”.'];
         header('Location: index.php?tab=kursy' . (($_GET['v'] ?? '') === 'karty' ? '&v=karty' : '')); exit;
     }
+    // „Zamknij rok” — protokoły roku, zestawienie godzin do kierownika i prowadzącego, zamknięcie grupy (modules/tiCloseYear)
+    if ($ku_op === 'close_year' && $ku_can_write) {
+        $cid  = (int)($_POST['course_id'] ?? 0);
+        $type = ($_POST['year_type'] ?? '') === 'kalendarzowy' ? 'kalendarzowy' : 'szkolny';
+        $year = (int)($_POST['year'] ?? 0);
+        if ($cid && $year >= 2000 && $year <= 2100) {
+            require_once dirname(__DIR__, 3) . '/modules/tiCloseYear/logic/closeYear.php';
+            $rr = TiCloseYear::run($cid, $type, $year, (int)($uid ?? 0), (string)($me['name'] ?? ''), (string)($me['email'] ?? ''));
+            if ($rr['error']) {
+                $_SESSION['dyd_flash'] = ['type' => 'danger', 'msg' => $rr['error']];
+            } else {
+                $msg = 'Rok zamknięty. Zatwierdzone protokoły: ' . $rr['protocols']['approved'] . '. Zestawienie godzin wysłane do: '
+                    . ($rr['sent'] ? implode(', ', $rr['sent']) : 'nikogo (brak adresów e-mail)') . '. Grupa zamknięta i zarchiwizowana.';
+                if ($rr['protocols']['skipped']) $msg .= ' Nie zatwierdzono: ' . implode('; ', array_slice($rr['protocols']['skipped'], 0, 5));
+                $_SESSION['dyd_flash'] = ['type' => $rr['protocols']['skipped'] || !$rr['sent'] ? 'warning' : 'success', 'msg' => $msg];
+            }
+        } else {
+            $_SESSION['dyd_flash'] = ['type' => 'warning', 'msg' => 'Wybierz rok do zamknięcia.'];
+        }
+        header('Location: index.php?tab=kursy' . (($_GET['v'] ?? '') === 'karty' ? '&v=karty' : '')); exit;
+    }
     if ($ku_op === 'close_course' && $ku_can_write) {
         $cid = (int)($_POST['course_id'] ?? 0);
         if ($cid) {
@@ -1169,6 +1190,10 @@ function dydKuMoveOpen(fromId, fromName) {
                 <i class="bi bi-archive" aria-hidden="true"></i><span class="dyd-ku-lbl">Archiwizuj</span>
               </button>
             </form>
+            <button type="button" class="btn btn-sm btn-outline-dark py-0 px-2" data-bs-toggle="modal" data-bs-target="#closeYearModal"
+                    data-course-id="<?= $cid ?>" data-course-name="<?= h($c['name']) ?>" title="Zamknij rok: protokoły, zestawienie godzin, archiwizacja">
+              <i class="bi bi-calendar-check" aria-hidden="true"></i><span class="dyd-ku-lbl">Zamknij rok</span>
+            </button>
             <form method="post" class="d-inline"
                   onsubmit="return confirm('Zamknąć i zarchiwizować grupę „<?= h(addslashes($c['name'])) ?>&quot;?\n\nGrupa trafi do Zarchiwizowanych, a protokoły i wszelkie zmiany (lekcje, obecności, oceny, zadania, uczestnicy) zostaną zablokowane. Odblokowuje tylko „Przywróć z archiwum”.')">
               <input type="hidden" name="_token" value="<?= dyd_token() ?>">
@@ -1393,6 +1418,10 @@ function dydKuMoveOpen(fromId, fromName) {
       </button>
     </form>
     <!-- Zamknij i archiwizuj (blokuje protokoły i modyfikacje) -->
+    <button type="button" class="btn btn-sm btn-outline-dark py-0 px-2" data-bs-toggle="modal" data-bs-target="#closeYearModal"
+            data-course-id="<?= $cid ?>" data-course-name="<?= h($c['name']) ?>" title="Zamknij rok: protokoły, zestawienie godzin, archiwizacja">
+      <i class="bi bi-calendar-check" aria-hidden="true"></i><span class="visually-hidden">Zamknij rok</span>
+    </button>
     <form method="post" class="flex-shrink-0"
           onsubmit="return confirm('Zamknąć i zarchiwizować grupę „<?= h(addslashes($c['name'])) ?>"?\n\nGrupa trafi do Zarchiwizowanych, a protokoły i wszelkie zmiany (lekcje, obecności, oceny, zadania, uczestnicy) zostaną zablokowane. Odblokowuje tylko „Przywróć z archiwum”.')">
       <input type="hidden" name="_token" value="<?= dyd_token() ?>">
@@ -1497,6 +1526,10 @@ function dydKuMoveOpen(fromId, fromName) {
         <i class="bi bi-archive" aria-hidden="true"></i><span class="visually-hidden">Archiwizuj</span>
       </button>
     </form>
+    <button type="button" class="btn btn-sm btn-outline-dark py-0 px-2" data-bs-toggle="modal" data-bs-target="#closeYearModal"
+            data-course-id="<?= $cid ?>" data-course-name="<?= h($c['name']) ?>" title="Zamknij rok: protokoły, zestawienie godzin, archiwizacja">
+      <i class="bi bi-calendar-check" aria-hidden="true"></i><span class="visually-hidden">Zamknij rok</span>
+    </button>
     <form method="post" class="flex-shrink-0"
           onsubmit="return confirm('Zamknąć i zarchiwizować grupę „<?= h(addslashes($c['name'])) ?>"?\n\nGrupa trafi do Zarchiwizowanych, a protokoły i wszelkie zmiany (lekcje, obecności, oceny, zadania, uczestnicy) zostaną zablokowane. Odblokowuje tylko „Przywróć z archiwum”.')">
       <input type="hidden" name="_token" value="<?= dyd_token() ?>">
@@ -1586,5 +1619,60 @@ function dydKuMoveOpen(fromId, fromName) {
 <?php endif; ?>
 
 <?php endif; /* widok karty / tabela */ ?>
+
+<?php if ($ku_can_write): $cy_def = (int)date('n') >= 9 ? (int)date('Y') : (int)date('Y') - 1; ?>
+<div class="modal fade" id="closeYearModal" tabindex="-1" aria-labelledby="closeYearTitle" aria-hidden="true">
+  <div class="modal-dialog">
+    <form method="post" class="modal-content">
+      <input type="hidden" name="_token" value="<?= dyd_token() ?>">
+      <input type="hidden" name="_op" value="close_year">
+      <input type="hidden" name="course_id" id="cyCourseId" value="">
+      <div class="modal-header">
+        <h2 class="modal-title h5" id="closeYearTitle">Zamknij rok: <span id="cyCourseName"></span></h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zamknij okno"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-2 mb-3">
+          <div class="col-6">
+            <label for="cyType" class="form-label">Rodzaj roku</label>
+            <select name="year_type" id="cyType" class="form-select">
+              <option value="szkolny">szkolny (wrzesień–sierpień)</option>
+              <option value="kalendarzowy">kalendarzowy (styczeń–grudzień)</option>
+            </select>
+          </div>
+          <div class="col-6">
+            <label for="cyYear" class="form-label">Rok (początek)</label>
+            <select name="year" id="cyYear" class="form-select">
+              <?php for ($y = $cy_def + 1; $y >= $cy_def - 4; $y--): ?>
+              <option value="<?= $y ?>"<?= $y === $cy_def ? ' selected' : '' ?>><?= $y ?></option>
+              <?php endfor; ?>
+            </select>
+          </div>
+        </div>
+        <p class="mb-1">Po zatwierdzeniu system:</p>
+        <ul class="mb-3">
+          <li>zatwierdzi otwarte protokoły grupy z tego roku,</li>
+          <li>wyśle Tobie i prowadzącemu zestawienie godzin (miesiące, kwartały, półrocza, statusy lekcji) z plikiem Excel,</li>
+          <li>zamknie i zarchiwizuje grupę.</li>
+        </ul>
+        <div class="alert alert-warning small mb-0" role="note">
+          Zamknięcie działa także wtedy, gdy grupa ma zaplanowane przyszłe lekcje. Protokoły i zmiany w grupie zostaną zablokowane; odblokowuje je „Przywróć z archiwum”.
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Anuluj</button>
+        <button type="submit" class="btn btn-dark"><i class="bi bi-calendar-check me-1" aria-hidden="true"></i>Zamknij rok</button>
+      </div>
+    </form>
+  </div>
+</div>
+<script>
+document.getElementById('closeYearModal').addEventListener('show.bs.modal', function (e) {
+  var b = e.relatedTarget; if (!b) return;
+  document.getElementById('cyCourseId').value = b.getAttribute('data-course-id');
+  document.getElementById('cyCourseName').textContent = b.getAttribute('data-course-name');
+});
+</script>
+<?php endif; ?>
 
 </section>
