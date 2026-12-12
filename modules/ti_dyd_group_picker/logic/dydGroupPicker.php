@@ -59,6 +59,8 @@ function dydGroupPickerRender(array $courses, array $archived, array $mineSet, b
     $defMine = $split && (!$curRow || $curRow['mine']);
     $stLabels = ['active' => 'Aktywne', 'inactive' => 'Nieaktywne', 'archived' => 'Archiwum'];
     $stIcons  = ['active' => 'people', 'inactive' => 'pause-circle', 'archived' => 'archive'];
+    // Krótka lista samych aktywnych grup: bez wyszukiwarki i przełączników — zwykłe menu wyboru
+    $few = !$split && count($rows) <= 8 && !array_filter($rows, fn($r) => $r['st'] !== 'active');
 
     ob_start(); ?>
 <div class="dyd-cs">
@@ -67,7 +69,7 @@ function dydGroupPickerRender(array $courses, array $archived, array $mineSet, b
     <i class="bi bi-collection" aria-hidden="true"></i><span class="dyd-cs-name" style="display:none" aria-hidden="true"><?= h($curRow ? $curRow['name'] : 'Wybierz grupę') ?></span><i class="bi bi-chevron-down dyd-cs-chev" aria-hidden="true"></i>
     <span class="visually-hidden"><?= h($_cs_lbl) ?></span>
   </button>
-  <dialog id="dydGp" class="dgp" aria-labelledby="dydGpTitle">
+  <dialog id="dydGp" class="dgp<?= $few ? ' dgp-few' : '' ?>" aria-labelledby="dydGpTitle">
     <div class="dgp-head">
       <h2 id="dydGpTitle" class="dgp-title">Zmień grupę</h2>
       <button type="button" class="dgp-x" data-dgp-close aria-label="Zamknij"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
@@ -96,7 +98,7 @@ function dydGroupPickerRender(array $courses, array $archived, array $mineSet, b
     <ul class="dgp-list" aria-label="Grupy">
       <?php foreach ($rows as $r):
           $act  = $r['id'] === $cur;
-          $who  = $staff ? ($r['mine'] && $split ? 'ja' : ($r['who'] !== '' ? $r['who'] : '—')) : ($r['co'] ? 'współprowadzę' : '');
+          $who  = $staff ? ($r['mine'] && $split ? 'ja' : $r['who']) : ($r['co'] ? 'współprowadzę' : '');
           $srch = mb_strtolower($r['name'] . ' ' . $r['who']); ?>
       <li data-st="<?= $r['st'] ?>" data-mine="<?= $r['mine'] ? 1 : 0 ?>" data-search="<?= h($srch) ?>">
         <a class="dgp-item<?= $act ? ' is-cur' : '' ?><?= $r['st'] !== 'active' ? ' is-off' : '' ?>" href="<?= h($hrefOf((int)$r['id'])) ?>"<?= $act ? ' aria-current="page"' : '' ?>>
@@ -178,8 +180,14 @@ function dydGroupPickerRender(array $courses, array $archived, array $mineSet, b
   function visible() { return lis.filter(function (li) { return !li.hidden; }).map(function (li) { return li.firstElementChild; }); }
   btn.addEventListener('click', function () {
     apply(); dlg.showModal(); btn.setAttribute('aria-expanded', 'true');
+    // Menu rozwijane pod przyciskiem (widok portalu): prawa krawędź równo z przyciskiem, na wąskim ekranie na całą szerokość
+    if (document.body.classList.contains('dyd-portal')) {
+      var r = btn.getBoundingClientRect(), w = dlg.offsetWidth, left = Math.max(16, Math.min(r.right - w, window.innerWidth - w - 16));
+      dlg.style.top = Math.round(r.bottom + 6) + 'px'; dlg.style.left = Math.round(left) + 'px';
+      dlg.style.maxHeight = 'calc(100vh - ' + Math.round(r.bottom + 22) + 'px)';
+    }
     var c = dlg.querySelector('.dgp-item.is-cur'); if (c && !c.parentElement.hidden) c.scrollIntoView({block: 'nearest'});
-    q.focus();
+    if (dlg.classList.contains('dgp-few')) { (c || dlg.querySelector('.dgp-item') || q).focus(); } else { q.focus(); }
   });
   dlg.addEventListener('close', function () { btn.setAttribute('aria-expanded', 'false'); btn.focus(); });
   dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });   // klik w tło

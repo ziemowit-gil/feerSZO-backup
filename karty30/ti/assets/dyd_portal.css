@@ -428,3 +428,20 @@ html.pu-hc body.dyd-portal .dgp-radio:checked + label, html.pu-hc body.dyd-porta
   .dyd-lk-info dl.row > dt { flex:0 0 auto; width:9.5rem; }
   .dyd-lk-info dl.row > dd { flex:0 0 auto; width:calc(100% - 9.5rem); }
 }
+/* Selektor grupy jako menu rozwijane pod przyciskiem w pasku (zamiast okna na środku): wąskie, bez przyciemnienia strony, bez nagłówka */
+body.dyd-portal .dgp { position:fixed; margin:0; width:min(24rem, calc(100vw - 2rem)); border-radius:10px; box-shadow:0 .6rem 1.6rem rgba(0,0,0,.16); font-size:.9rem; }
+body.dyd-portal .dgp::backdrop { background:transparent; }
+body.dyd-portal .dgp-head { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); padding:0; border:0; }
+body.dyd-portal .dgp-tools { padding:.6rem .6rem .5rem; gap:.4rem; }
+body.dyd-portal .dgp-q { min-height:2.5rem; font-size:.9rem; }
+body.dyd-portal .dgp-seg { flex:1 1 100%; }
+body.dyd-portal .dgp-seg label { flex:1 1 0; justify-content:center; font-size:.82rem; padding:.3rem .4rem; min-height:2.25rem; }
+body.dyd-portal .dgp-seg label .bi { display:none; }
+body.dyd-portal .dgp-seg-sm { margin-left:0; }
+body.dyd-portal .dgp-few .dgp-tools { display:none; }
+body.dyd-portal .dgp-list { padding:.3rem; min-height:0; }
+body.dyd-portal .dgp-item { grid-template-columns:1.1rem minmax(0, 1fr) auto; padding:.45rem .6rem; min-height:2.5rem; border-left:0; border-radius:8px; gap:.5rem; }
+body.dyd-portal .dgp-item .dgp-who { grid-column:2; grid-row:2; max-width:none; font-size:.78rem; }
+body.dyd-portal .dgp-item .dgp-meta { grid-column:3; grid-row:1; }
+body.dyd-portal .dgp-name { white-space:normal; overflow-wrap:anywhere; }
+body.dyd-portal .dgp-meta { font-size:.8rem; }
