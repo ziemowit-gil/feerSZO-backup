@@ -169,6 +169,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $ku_can_write) {
             } else {
                 $msg = 'Rok zamknięty. Zatwierdzone protokoły: ' . $rr['protocols']['approved'] . '. Zestawienie godzin wysłane do: '
                     . ($rr['sent'] ? implode(', ', $rr['sent']) : 'nikogo (brak adresów e-mail)') . '. Podziękowania: uczestnicy ' . $rr['thanks']['participants'] . ', rodzice ' . $rr['thanks']['parents'] . '. Grupa zamknięta i zarchiwizowana.';
+                if ($rr['async']['lessons']) $msg .= ' Zostało zaplanowanej pracy asynchronicznej: ' . $rr['async']['lessons'] . ' zaj. Listę (Excel i PDF) dostali: '
+                    . ($rr['async']['performers'] ? implode(', ', $rr['async']['performers']) : 'nikt (brak adresu prowadzącego)') . '. Informacja o trybie asynchronicznym: ' . $rr['async']['notified'] . ' adresów.';
                 if ($rr['protocols']['skipped']) $msg .= ' Nie zatwierdzono: ' . implode('; ', array_slice($rr['protocols']['skipped'], 0, 5));
                 $_SESSION['dyd_flash'] = ['type' => $rr['protocols']['skipped'] || !$rr['sent'] ? 'warning' : 'success', 'msg' => $msg];
             }
@@ -206,9 +208,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $ku_can_write) {
             $prot = array_sum(array_map(fn($d) => $d['protocols']['approved'], $rr['done']));
             $bad  = [];
             foreach ($rr['done'] as $d) if ($d['protocols']['skipped']) $bad[] = $d['name'] . ': ' . implode('; ', $d['protocols']['skipped']);
+            $asy  = array_sum(array_map(fn($d) => $d['async']['lessons'], $rr['done']));
             $thx  = array_sum(array_map(fn($d) => $d['thanks']['participants'], $rr['done'])) . '/' . array_sum(array_map(fn($d) => $d['thanks']['parents'], $rr['done']));
             $msg = 'Zamknięto rok dla grup: ' . count($rr['done']) . '. Zatwierdzone protokoły: ' . $prot . '. Podziękowania (uczestnicy/rodzice): ' . $thx . '. '
                 . ($rr['sent'] ? 'Zbiorcze zestawienie wysłane na Twój adres, prowadzący dostali zestawienia swoich grup.' : 'Nie wysłano zbiorczego zestawienia (brak Twojego adresu e-mail).')
+                . ($asy ? ' Zaplanowana praca asynchroniczna do zrobienia: ' . $asy . ' zaj. (listy wysłane prowadzącym, uczestnicy dostali informację o trybie asynchronicznym).' : '')
                 . ($rr['skipped'] ? ' Pominięto: ' . implode('; ', $rr['skipped']) . '.' : '')
                 . ($bad ? ' Nie zatwierdzono protokołów: ' . implode(' | ', array_slice($bad, 0, 5)) : '');
             $_SESSION['dyd_flash'] = ['type' => ($rr['skipped'] || $bad || !$rr['sent']) ? 'warning' : 'success', 'msg' => $msg];
@@ -1671,11 +1675,12 @@ function dydKuMoveOpen(fromId, fromName) {
         <ul class="mb-3">
           <li>zatwierdzi otwarte protokoły grupy z tego roku,</li>
           <li>wyśle Tobie i prowadzącemu zestawienie godzin (miesiące, kwartały, półrocza, statusy lekcji) z plikiem Excel,</li>
+          <li>jeśli w grupie jest zaplanowana praca asynchroniczna, wyśle jej wykonawcy listę do zrobienia (Excel i PDF),</li>
           <li>zamknie i zarchiwizuje grupę.</li>
         </ul>
         <div class="form-check mb-3">
           <input class="form-check-input" type="checkbox" name="thanks" value="1" id="cyThanks" checked>
-          <label class="form-check-label" for="cyThanks">Wyślij podziękowania z podsumowaniem roku uczestnikom i rodzicom niepełnoletnich</label>
+          <label class="form-check-label" for="cyThanks">Wyślij uczestnikom i rodzicom niepełnoletnich podsumowanie roku oraz, jeśli w grupie jest zaplanowana praca asynchroniczna, informację o niej</label>
         </div>
         <div class="alert alert-warning small mb-0" role="note">
           Zamknięcie działa także wtedy, gdy grupa ma zaplanowane przyszłe lekcje. Protokoły i zmiany w grupie zostaną zablokowane; odblokowuje je „Przywróć z archiwum”.

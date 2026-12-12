@@ -354,6 +354,160 @@ class TiCloseYear
         return $out;
     }
 
+    /** Zaplanowana, jeszcze niewykonana praca własna prowadzącego (zajęcia asynchroniczne) w grupie. */
+    public static function asyncPending(int $courseId): array
+    {
+        return db_all(
+            "SELECT s.id, s.lesson_date, s.time_from, s.time_to, s.topic, s.notes, s.status, " . self::HOURS . " AS h,
+                    COALESCE(s.instructor_id, c.instructor_id) AS performer_id, COALESCE(u.name,'') AS performer_name, COALESCE(u.email,'') AS performer_email
+               FROM k30_ti_sessions s JOIN k30_ti_courses c ON c.id=s.course_id
+               LEFT JOIN users u ON u.id=COALESCE(s.instructor_id, c.instructor_id)
+              WHERE s.course_id=? AND s.draft_id IS NULL AND COALESCE(s.self_prep_remote,0)=1 AND s.status IN ('planned','reserved')
+              ORDER BY s.lesson_date, s.time_from",
+            [$courseId]
+        );
+    }
+
+    private static function asyncRow(array $l): array
+    {
+        return [date('d.m.Y', strtotime((string)$l['lesson_date'])),
+            trim(substr((string)$l['time_from'], 0, 5) . ' do ' . substr((string)$l['time_to'], 0, 5), ' do'),
+            round((float)$l['h'], 2), (string)$l['topic'], K30_TI_SESSION_STATUSES[(string)$l['status']]['label'] ?? (string)$l['status'], (string)$l['notes']];
+    }
+
+    private const ASYNC_HEAD = ['Data', 'Godziny', 'Godz.', 'Temat', 'Status', 'Notatki'];
+
+    /** XLSX i PDF z listą pracy do zrobienia jednego wykonawcy; zwraca załączniki mail_queue. */
+    private static function asyncFiles(array $course, string $performer, array $rows, string $byName): array
+    {
+        $dir = UPLOAD_DIR . 'ti_close_year/';
+        if (!is_dir($dir)) @mkdir($dir, 0775, true);
+        $stamp = (int)$course['id'] . '_' . substr(md5($performer . microtime()), 0, 6) . '_' . date('Ymd_His');
+        $title = 'Praca asynchroniczna do zrobienia: ' . $course['name'];
+        $sub   = 'Prowadzący: ' . $performer . ', stan na ' . date('d.m.Y');
+        $sumH  = array_sum(array_map(fn($l) => (float)$l['h'], $rows));
+        $base  = 'Praca_asynchroniczna_' . trim(preg_replace('/[^A-Za-z0-9_-]+/', '_', iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $course['name'] . ' ' . $performer) ?: 'grupa'), '_');
+        $att = [];
+
+        require_once dirname(__DIR__, 3) . '/includes/xlsx.php';
+        $x = new XlsxWriter();
+        $x->addSheet('Do zrobienia');
+        $x->writeRow([$title], ['header', 'text']);
+        $x->writeRow([$sub], ['text']);
+        $x->writeRow([]);
+        $x->writeRow(self::ASYNC_HEAD, ['header', 'text']);
+        foreach ($rows as $l) $x->writeRow(self::asyncRow($l), ['text']);
+        $x->writeRow(['Razem', count($rows) . ' zaj.', round($sumH, 2)], ['header', 'text']);
+        $x->writeRow([]);
+        $x->writeRow(['Wygenerowano: ' . date('d.m.Y H:i') . ' przez ' . $byName], ['text']);
+        $rel = 'ti_close_year/async_' . $stamp . '.xlsx';
+        if ($x->save(UPLOAD_DIR . $rel)) $att[] = ['path' => $rel, 'name' => $base . '.xlsx', 'mime' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'size' => (int)@filesize(UPLOAD_DIR . $rel)];
+
+        try {
+            require_once dirname(__DIR__, 3) . '/includes/fpdf/fpdf.php';
+            require_once dirname(__DIR__, 3) . '/modules/ti_pdf/logic/TiPdf.php';
+            $pl = fn($t) => TiPdf::pl((string)$t);
+            $pdf = new \TiPdf('L', 'mm', 'A4');
+            $pdf->SetMargins(10, 10, 10);
+            $pdf->SetAutoPageBreak(true, 14);
+            $pdf->AddPage();
+            $pdf->SetFont('Helvetica', 'B', 13);
+            $pdf->Cell(0, 8, $pl($title), 0, 1);
+            $pdf->SetFont('Helvetica', '', 9);
+            $pdf->Cell(0, 6, $pl($sub . ', zajęć: ' . count($rows) . ', godzin: ' . self::hoursTxt($sumH)), 0, 1);
+            $pdf->Ln(2);
+            $w = [24, 28, 14, 95, 30, 86];
+            $head = function () use ($pdf, $w, $pl) {
+                $pdf->SetFont('Helvetica', 'B', 9);
+                $pdf->SetFillColor(230, 232, 236);
+                foreach (self::ASYNC_HEAD as $i => $h) $pdf->Cell($w[$i], 7, $pl($h), 1, 0, 'L', true);
+                $pdf->Ln();
+                $pdf->SetFont('Helvetica', '', 8.5);
+            };
+            $head();
+            foreach ($rows as $l) {
+                if ($pdf->GetY() > $pdf->GetPageHeight() - 22) { $pdf->AddPage(); $head(); }
+                $c = self::asyncRow($l);
+                $c[2] = str_replace('.', ',', (string)$c[2]);
+                foreach ($c as $i => $v) $pdf->Cell($w[$i], 6.5, $pl(mb_strimwidth((string)$v, 0, $i === 3 ? 62 : ($i === 5 ? 56 : 30), '…')), 1);
+                $pdf->Ln();
+            }
+            $pdf->Ln(3);
+            $pdf->SetFont('Helvetica', '', 8);
+            $pdf->Cell(0, 5, $pl('Wygenerowano: ' . date('d.m.Y H:i') . ' przez ' . $byName), 0, 1);
+            $relP = 'ti_close_year/async_' . $stamp . '.pdf';
+            if (@file_put_contents(UPLOAD_DIR . $relP, $pdf->Output('S')) !== false) {
+                $att[] = ['path' => $relP, 'name' => $base . '.pdf', 'mime' => 'application/pdf', 'size' => (int)@filesize(UPLOAD_DIR . $relP)];
+            }
+        } catch (\Throwable $e) { error_log('TiCloseYear async PDF: ' . $e->getMessage()); }
+        return $att;
+    }
+
+    public static function asyncParticipantHtml(): string
+    {
+        return '<div style="font-family:Arial,sans-serif;color:#111;line-height:1.5"><p>Dzień dobry,</p>'
+            . '<p>tegoroczne spotkania na żywo już się skończyły. Do końca roku prowadzący prześle jeszcze dodatkowe zadania, nad którymi będziemy pracować asynchronicznie, każdy we własnym czasie.</p>'
+            . '<p>Sprawdzaj regularnie skrzynkę e-mail, żeby niczego nie przegapić.</p><p>Pozdrawiamy<br>Zespół Fundacji</p></div>';
+    }
+
+    public static function asyncParentHtml(): string
+    {
+        return '<div style="font-family:Arial,sans-serif;color:#111;line-height:1.5"><p>Dzień dobry,</p>'
+            . '<p>tegoroczne spotkania na żywo w ramach zajęć Fundacji już się skończyły. Do końca roku Państwa dziecko dostanie jeszcze od prowadzącego dodatkowe zadania '
+            . 'i będzie nad nimi pracować asynchronicznie, we własnym czasie. Rozliczymy je zgodnie z wcześniejszymi ustaleniami.</p>'
+            . '<p>Prosimy o regularne sprawdzanie skrzynki e-mail, żeby nie przegapić przesyłanych materiałów.</p><p>Pozdrawiamy<br>Zespół Fundacji</p></div>';
+    }
+
+    /**
+     * Pozostała praca asynchroniczna: każdy wykonawca dostaje listę (XLSX + PDF), a uczestnicy i rodzice
+     * (gdy $notify) informację, że dalej pracujemy asynchronicznie.
+     */
+    public static function asyncRemaining(array $course, bool $notify, string $byName): array
+    {
+        $out = ['lessons' => 0, 'hours' => 0.0, 'performers' => [], 'notified' => 0];
+        $rows = self::asyncPending((int)$course['id']);
+        if (!$rows) return $out;
+        $out['lessons'] = count($rows);
+        $out['hours'] = array_sum(array_map(fn($l) => (float)$l['h'], $rows));
+        $dummy = ['sent' => []];
+        $cid = (int)$course['id'];
+        $by = [];
+        foreach ($rows as $l) $by[(int)$l['performer_id']][] = $l;
+        foreach ($by as $rs) {
+            $name = (string)$rs[0]['performer_name'];
+            $em = strtolower(trim((string)$rs[0]['performer_email']));
+            $att = self::asyncFiles($course, $name !== '' ? $name : 'prowadzący', $rs, $byName);
+            if (!filter_var($em, FILTER_VALIDATE_EMAIL)) continue;
+            $h = array_sum(array_map(fn($l) => (float)$l['h'], $rs));
+            $html = '<div style="font-family:Arial,sans-serif;color:#111;line-height:1.5"><p>Dzień dobry,</p>'
+                . '<p>w grupie ' . h((string)$course['name']) . ' zostały zaplanowane zajęcia asynchroniczne (praca własna prowadzącego): ' . count($rs) . ', razem ' . self::hoursTxt($h) . ' godz. '
+                . 'Lista z datami i tematami jest w załącznikach, w pliku Excel i PDF.</p>'
+                . ($notify ? '<p>Uczestnicy dostali wiadomość, że do końca roku dostaną jeszcze zadania od prowadzącego i będą pracować asynchronicznie.</p>' : '')
+                . '<p>Pozdrawiamy<br>Zespół Fundacji</p></div>';
+            self::queue($em, $name, 'Praca asynchroniczna do zrobienia: ' . $course['name'], $html, $cid, $att, $dummy);
+            $out['performers'][] = $em;
+        }
+        if ($notify) {
+            $seen = [];
+            $pHtml = self::asyncParticipantHtml();
+            $gHtml = self::asyncParentHtml();
+            $subject = 'Dalsza praca w grupie ' . $course['name'] . ': tryb asynchroniczny';
+            foreach (db_all(
+                "SELECT cl.name, cl.email, COALESCE(a.is_minor,0) AS is_minor, COALESCE(a.guardian_email,'') AS guardian_email
+                   FROM k30_ti_enrollments e JOIN k30_clients cl ON cl.id=e.client_id
+                   LEFT JOIN k30_ti_student_accounts a ON a.client_id=cl.id AND a.is_active=1
+                  WHERE e.course_id=? AND e.status='active'", [$cid]) as $u) {
+                foreach ([strtolower(trim((string)$u['email'])), (int)$u['is_minor'] ? strtolower(trim((string)$u['guardian_email'])) : ''] as $i => $addr) {
+                    if (!filter_var($addr, FILTER_VALIDATE_EMAIL) || isset($seen[$addr])) continue;
+                    $seen[$addr] = 1;
+                    self::queue($addr, $i === 0 ? (string)$u['name'] : '', $i === 0 ? $subject : $subject . ' (' . $u['name'] . ')', $i === 0 ? $pHtml : $gHtml, $cid, [], $dummy);
+                    $out['notified']++;
+                }
+            }
+        }
+        return $out;
+    }
+
     /**
      * Cały proces. $year — początek roku (szkolny: rok września).
      * @return array{protocols:array, sent:list<string>, closed:bool, file:?string, error:?string}
@@ -361,7 +515,7 @@ class TiCloseYear
     public static function run(int $courseId, string $type, int $year, int $by, string $byName, string $byEmail, bool $mailManager = true, bool $thanks = true): array
     {
         ti_course_close_migrate();
-        $res = ['protocols' => ['approved' => 0, 'skipped' => []], 'sent' => [], 'closed' => false, 'file' => null, 'error' => null, 'name' => '', 'instructor' => '', 'att' => [], 'held' => 0.0, 'total' => 0.0, 'n' => 0, 'thanks' => ['participants' => 0, 'parents' => 0]];
+        $res = ['protocols' => ['approved' => 0, 'skipped' => []], 'sent' => [], 'closed' => false, 'file' => null, 'error' => null, 'name' => '', 'instructor' => '', 'att' => [], 'held' => 0.0, 'total' => 0.0, 'n' => 0, 'thanks' => ['participants' => 0, 'parents' => 0], 'async' => ['lessons' => 0, 'hours' => 0.0, 'performers' => [], 'notified' => 0]];
         $course = db_one(
             "SELECT c.id, c.name, c.instructor_id, c.closed_at, COALESCE(u.name,'') AS instructor_name, COALESCE(u.email,'') AS instructor_email
                FROM k30_ti_courses c LEFT JOIN users u ON u.id=c.instructor_id WHERE c.id=?",
@@ -391,6 +545,7 @@ class TiCloseYear
                 self::instructorHtml($course, $stats) . '<hr style="border:0;border-top:1px solid #ddd;margin:20px 0">' . $html, $courseId, $att, $res);
         }
         if ($thanks && $stats['held_n'] > 0) $res['thanks'] = self::sendThanks($course, $stats, $r['from'], $r['to']);
+        $res['async'] = self::asyncRemaining($course, $thanks, $byName);
 
         $res['att'] = $att;
         $res['held'] = $sum['total']['held'];
@@ -401,7 +556,8 @@ class TiCloseYear
         $res['closed'] = true;
         ti_course_log($courseId, 'close_year', $r['label'] . ': protokoły ' . $res['protocols']['approved']
             . ', zestawienie godzin wysłane do ' . count($res['sent']) . ' adresów, podziękowania: uczestnicy ' . $res['thanks']['participants']
-            . ', rodzice ' . $res['thanks']['parents'], $by, $byName);
+            . ', rodzice ' . $res['thanks']['parents']
+            . ($res['async']['lessons'] ? ', praca asynchroniczna do zrobienia: ' . $res['async']['lessons'] . ' zaj.' : ''), $by, $byName);
         if (function_exists('audit_log')) audit_log('ti.course_close_year', ['course_id' => $courseId, 'range' => $r, 'protocols' => $res['protocols'], 'sent' => $res['sent']], $by ?: null);
         return $res;
     }
@@ -430,7 +586,8 @@ class TiCloseYear
         foreach ($out['done'] as $d) {
             $rows .= '<tr><th scope="row" ' . $tl . '>' . h($d['name']) . '</th><td ' . $tl . '>' . h($d['instructor']) . '</td><td ' . $td . '>' . self::fmt($d['held'])
                 . '</td><td ' . $td . '>' . self::fmt($d['total']) . '</td><td ' . $td . '>' . $d['n'] . '</td><td ' . $td . '>' . $d['protocols']['approved'] . '</td><td ' . $tl . '>'
-                . ($d['protocols']['skipped'] ? h(implode('; ', $d['protocols']['skipped'])) : '') . '</td></tr>';
+                . h(implode('; ', array_filter([$d['protocols']['skipped'] ? implode('; ', $d['protocols']['skipped']) : '',
+                    $d['async']['lessons'] ? 'praca asynchroniczna do zrobienia: ' . $d['async']['lessons'] . ' (' . self::hoursTxt($d['async']['hours']) . ' godz.)' : '']))) . '</td></tr>';
             $att = array_merge($att, $d['att']);
             $sumH += $d['held']; $sumT += $d['total']; $sumN += $d['n']; $sumP += $d['protocols']['approved'];
         }

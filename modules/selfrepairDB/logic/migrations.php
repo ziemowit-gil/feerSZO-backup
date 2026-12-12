@@ -3060,4 +3060,13 @@ return [
             itPortalDydaktykApply(ITP_SZO_URL);
         },
     ],
+    // Portal Usług IT: „Zamknięcie roku” — zaplanowana praca asynchroniczna (lista dla prowadzącego, maile do uczestników i rodziców) — 2026-12-12.
+    '2026-12_it_portal_dydaktyk_async' => [
+        'desc' => 'Portal Usług IT: Panel dydaktyka, zamknięcie roku i praca asynchroniczna',
+        'run'  => static function () use ($ROOT): void {
+            require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
+            require_once $ROOT . '/modules/it_portal/lib/itPortalDydaktykSeed.php';
+            itPortalDydaktykApply(ITP_SZO_URL);
+        },
+    ],
 ];

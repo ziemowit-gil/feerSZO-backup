@@ -61,13 +61,13 @@ function itPortalDydaktykArticles(string $app): array {
                 $step('Otwórz Zarządzanie kursami', '<p>W <a href="' . $dyd . '?tab=kursy">panelu dydaktyka</a> wybierz w menu Kierownik pozycję „Zarządzanie kursami”.</p>'),
                 $step('Kliknij „Zamknij rok” przy grupie', '<p>Przycisk z ikoną kalendarza jest przy każdej aktywnej grupie, obok „Archiwizuj” i „Zamknij”.</p>'),
                 $step('Wybierz rok', '<p>Rok szkolny trwa od września do sierpnia, kalendarzowy od stycznia do grudnia. W polu „Rok” wybierasz rok, w którym się zaczyna. Domyślnie ustawiony jest bieżący rok szkolny.</p>'),
-                $step('Zdecyduj o podziękowaniach', '<p>Pole „Wyślij podziękowania…” jest zaznaczone. Odznacz je, jeśli uczestnicy i rodzice nie mają dostać maila.</p>'),
+                $step('Zdecyduj o podziękowaniach', '<p>Pole „Wyślij uczestnikom i rodzicom…” jest zaznaczone. Odznacz je, jeśli uczestnicy i rodzice nie mają dostać maili.</p>'),
                 $step('Zatwierdź', '<p>Kliknij „Zamknij rok”. Komunikat na górze strony poda, ile protokołów zatwierdzono, do kogo poszło zestawienie i ile podziękowań wysłano.</p>'),
             ]],
             ['type' => 'wizard', 'title' => 'Wiele grup naraz', 'intro' => '', 'steps' => [
                 $step('Otwórz Przegląd grup', '<p>W <a href="' . $dyd . '?tab=grupy">panelu dydaktyka</a> wybierz w menu Kierownik pozycję „Przegląd grup”.</p>'),
                 $step('Zaznacz grupy', '<p>Zaznacz pole wyboru przy nazwie każdej grupy albo „zaznacz wszystkie”.</p>'),
-                $step('Wybierz akcję „Zamknij rok”', '<p>W polu „Akcja dla zaznaczonych” wybierz „Zamknij rok”. Pojawią się pola rodzaju roku, roku i podziękowań, takie same jak przy jednej grupie.</p>'),
+                $step('Wybierz akcję „Zamknij rok”', '<p>W polu „Akcja dla zaznaczonych” wybierz „Zamknij rok”. Pojawią się pola rodzaju roku, roku i maili do uczestników, takie same jak przy jednej grupie.</p>'),
                 $step('Kliknij „Wykonaj”', '<p>Potwierdź w okienku. Grupy już zamknięte system pominie i wymieni w komunikacie.</p>'),
             ]],
             ['type' => 'text', 'html' => '<h2>Kto dostaje maile</h2>'
@@ -76,6 +76,13 @@ function itPortalDydaktykArticles(string $app): array {
                 . '<p>Uczestnicy zapisani do grupy dostają podziękowanie z liczbą godzin zajęć, spotkań, które się odbyły, odwołanych zajęć i ze średnią obecnością w grupie. '
                 . 'Rodzic niepełnoletniego uczestnika dostaje to samo na adres opiekuna z konta kursanta, tylko zamiast średniej grupy widzi obecność dziecka.</p>'
                 . '<p>Grupa, która w tym roku nie miała żadnej odbytej lekcji, nie wysyła podziękowań.</p>'],
+            ['type' => 'text', 'html' => '<h2>Zaplanowana praca asynchroniczna</h2>'
+                . '<p>Gdy grupa ma jeszcze zaplanowaną pracę własną prowadzącego (zajęcia asynchroniczne), system przygotowuje listę tych zajęć z datami, godzinami i tematami. '
+                . 'Prowadzący, który ma je wykonać, dostaje ją mailem w pliku Excel i PDF.</p>'
+                . '<p>Uczestnicy dostają wtedy dodatkowy mail, że spotkania na żywo się skończyły, a do końca roku przyjdą jeszcze zadania do pracy we własnym czasie. '
+                . 'Rodzice niepełnoletnich dostają swoją wersję, z informacją, że te zadania zostaną rozliczone zgodnie z wcześniejszymi ustaleniami. '
+                . 'Te maile wychodzą razem z podziękowaniami, więc odznaczenie pola maili do uczestników wyłącza też je. Lista dla prowadzącego wychodzi zawsze.</p>'
+                . '<p>W grupie bez zaplanowanej pracy asynchronicznej nic z tego się nie dzieje.</p>'],
             ['type' => 'text', 'html' => '<h2>Co jest w zestawieniu godzin</h2>'
                 . '<p>Zestawienie pokazuje godziny zegarowe lekcji w podziale na miesiące, kwartały, półrocza i cały rok. Każdy status lekcji ma swoją kolumnę: odbyła się, zajęcia indywidualne, odwołana i pozostałe, które wystąpiły w grupie. '
                 . 'Osobna kolumna „Razem odbyte” sumuje lekcje liczone do rozliczeń.</p>'

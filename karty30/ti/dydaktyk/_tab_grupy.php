@@ -212,7 +212,7 @@ $_dow = ['Mon'=>'Pn','Tue'=>'Wt','Wed'=>'Śr','Thu'=>'Cz','Fri'=>'Pt','Sat'=>'Sb
         <?php for ($y = $gr_cy_def + 1; $y >= $gr_cy_def - 4; $y--): ?><option value="<?= $y ?>"<?= $y === $gr_cy_def ? ' selected' : '' ?>><?= $y ?></option><?php endfor; ?>
       </select>
     </div>
-    <label class="form-check small align-self-end mb-1"><input type="checkbox" class="form-check-input" name="thanks" value="1" checked> <span class="form-check-label">podziękowania dla uczestników i rodziców</span></label>
+    <label class="form-check small align-self-end mb-1"><input type="checkbox" class="form-check-input" name="thanks" value="1" checked> <span class="form-check-label">maile do uczestników i rodziców</span></label>
   </div>
   <label class="form-check small mb-1" id="gr-bulk-fut-wrap" hidden><input type="checkbox" class="form-check-input" name="include_future" value="1"> <span class="form-check-label">także z przyszłymi lekcjami</span></label>
   <button class="btn btn-sm btn-primary mb-0"><i class="bi bi-check2-square me-1" aria-hidden="true"></i>Wykonaj</button>
