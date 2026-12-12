@@ -254,7 +254,7 @@ code { font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; back
       <fieldset>
         <legend>Gdzie chcesz mieć kalendarz i kontakty?</legend>
         <div class="opts">
-          <?php $first = true; foreach ($purposes as $key => $o): if (!empty($o['hidden'])) continue; ?>
+          <?php $first = true; foreach ($purposes as $key => $o): ?>
           <label class="opt"><input type="radio" name="purpose" value="<?= h($key) ?>"<?= $first ? ' checked' : '' ?>><span><b><?= h($o['label']) ?></b><span><?= h($o['hint']) ?></span></span></label>
           <?php $first = false; endforeach; ?>
         </div>

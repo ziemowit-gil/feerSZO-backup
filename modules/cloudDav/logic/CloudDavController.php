@@ -44,8 +44,6 @@ final class CloudDavController
                           'hint' => 'Program, który obsługuje CalDAV i CardDAV.'],
             'baza'    => ['label' => 'Kontakty w programach – baza', 'client' => 'Dane CalDAV i CardDAV (SZO)',
                           'hint' => 'Same dane do wpisania: serwer, adresy CalDAV i CardDAV, login i hasło. Bez instrukcji.'],
-            'thunderbird' => ['label' => 'Thunderbird z dodatkiem FEER', 'client' => 'Thunderbird, dodatek FEER (SZO)',
-                          'hint' => 'Konfigurator /thunderbird: poczta, stopka, kontakty, kalendarze i duże załączniki.', 'hidden' => true],
         ];
     }
 
@@ -53,9 +51,6 @@ final class CloudDavController
     {
         $ctx = $this->context();
         $st = $this->state();
-        if (($st['purpose'] ?? '') === 'thunderbird' && !empty($st['result']) && !isset($_GET['zostan'])) {
-            return Router::redirect(rtrim(APP_URL, '/') . '/thunderbird');
-        }
         $flash = function_exists('flash_get') ? flash_get() : null;
         // kalendarze i kontakty z Microsoft 365 (PimImport): zadania dla kont Microsoft tej osoby
         $pim = null;
@@ -189,7 +184,7 @@ final class CloudDavController
     // ── pomocnicze ─────────────────────────────────────────────────────────────
 
     /** @return array{userId:int, email:string, name:string, cloudUid:string, cloudUrl:string, org:string} */
-    public function context(): array
+    private function context(): array
     {
         $me = current_user();
         $u = db_one("SELECT id, email, name, first_name FROM users WHERE id=?", [(int)($me['id'] ?? 0)]) ?: [];
@@ -206,7 +201,7 @@ final class CloudDavController
     }
 
     /** Stan z sesji bez przeterminowanych części (logowanie po 20 minutach, hasło po RESULT_TTL). */
-    public function state(): array
+    private function state(): array
     {
         $st = (array)($_SESSION[self::SESSION_KEY] ?? []);
         if (!empty($st['pending']) && (int)$st['pending']['at'] < time() - NcLoginFlow::TTL) unset($st['pending']);
