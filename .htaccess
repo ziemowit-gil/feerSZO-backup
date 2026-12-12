@@ -105,6 +105,8 @@ RewriteRule ^ssoadmin(/.*)?$ /modules/sso_logto/router.php [QSA,L]
 RewriteRule ^sso(/.*)?$      /modules/sso_logto/router.php [QSA,L]
 # Kalendarz i kontakty z chmury (CalDAV, CardDAV) w dPoczcie, telefonie i programach: /kalendarz-kontakty/… (modules/cloudDav)
 RewriteRule ^kalendarz-kontakty(/.*)?$ /modules/cloudDav/router.php [QSA,L]
+# Konfigurator Thunderbirda i Betterbirda (poczta dPoczta, stopka, chmura): /thunderbird/… (modules/tbConfig)
+RewriteRule ^thunderbird(/.*)?$ /modules/tbConfig/router.php [QSA,L]
 
 # ── Nabór do grup TI: /nabor → publiczny formularz zgłoszenia (modules/ti/router.php) ──
 # Krótki adres na każdym hoście (szo.feer.org.pl/nabor, ti.feer.org.pl/nabor). Trasa idzie w ?_route=
