@@ -3101,4 +3101,13 @@ return [
             itPortalDydaktykApply(ITP_SZO_URL);
         },
     ],
+    // Portal Usług IT: praca asynchroniczna od razu odbyta — 2026-12-12.
+    '2026-12_it_portal_dydaktyk_async_odbyta' => [
+        'desc' => 'Portal Usług IT: Panel dydaktyka, praca asynchroniczna zapisuje się jako odbyta',
+        'run'  => static function () use ($ROOT): void {
+            require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
+            require_once $ROOT . '/modules/it_portal/lib/itPortalDydaktykSeed.php';
+            itPortalDydaktykApply(ITP_SZO_URL);
+        },
+    ],
 ];

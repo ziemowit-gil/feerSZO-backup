@@ -883,6 +883,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             k30_ti_session_set_curriculum($sid, (array)($_POST['curriculum_ids'] ?? []));
             k30_ti_session_set_async((int)$sid, $a_kind, $a_scope, $a_client);
+            if ($lm_pw && !$is_draft) k30_ti_session_async_done((int)$sid);
             if ($st === 'remote_material') {
                 // Praca własna prowadzącego = wszyscy obecni bez ręcznego sprawdzania
                 db()->prepare("UPDATE k30_ti_attendance SET attended=1 WHERE session_id=? AND COALESCE(cancelled,0)=0 AND COALESCE(no_show,0)=0")->execute([$sid]);
@@ -912,6 +913,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 catch (\Throwable $ex) {}
             }
             k30_ti_session_set_async((int)$sid, $a_kind, $a_scope, $a_client);
+            if ($lm_pw && !$is_draft) k30_ti_session_async_done((int)$sid);
             if ($is_reservation) {
                 flash_set('success', 'Rezerwacja terminu utworzona — termin jest zablokowany, ale kursanci jej nie widzą, dopóki nie zostanie potwierdzona.' . $zw);
             } elseif ($is_draft) {
@@ -1153,6 +1155,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 try { db_insert('k30_ti_attendance', ['session_id' => $sid, 'client_id' => (int)$e['client_id'], 'attended' => 0]); }
                 catch (\Throwable $ex) {}
             }
+            if ($ser_pw && !$ser_draft) k30_ti_session_async_done((int)$sid);
             $created++;
         }
         $ser_kind = $ser_reservation ? ' (rezerwacja terminu)' : ($ser_draft ? ' (wersja robocza)' : '');
@@ -2363,7 +2366,7 @@ $lessonFormHtml = function(?array $r, string $pfx) use ($cur_course, $course) {
       </div>
 
       <div class="p-3 mb-3 dyd-async-box" id="<?= $pfx ?>_async_wrap"<?= $_kind === 'asynchroniczna' ? '' : ' hidden' ?>>
-        <p class="small mb-2"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>Prowadzący pracuje bez spotkania na żywo. Godziny liczą się do wypłaty i frekwencji jak zwykła lekcja, a uczestnik widzi tę pracę w planie.</p>
+        <p class="small mb-2"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>Prowadzący pracuje bez spotkania na żywo. Po zapisie praca od razu jest odbyta, a uczestnicy z listy obecni. Godziny liczą się do wypłaty i frekwencji jak zwykła lekcja.</p>
         <div class="row g-2">
           <div class="col-md-6">
             <label class="form-label" for="<?= $pfx ?>_akind">Co robisz</label>

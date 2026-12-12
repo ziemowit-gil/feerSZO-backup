@@ -2573,6 +2573,17 @@ function k30_ti_session_set_async(int $sid, string $kind, string $scope, int $cl
     }
 }
 
+/**
+ * Praca asynchroniczna jest po zapisie zawsze wykonana: status „odbyta”, a uczestnicy z listy
+ * obecności obecni (bez odwołanych i nieobecnych z wyprzedzeniem). Nie dotyczy wersji roboczej ani odwołanej lekcji.
+ */
+function k30_ti_session_async_done(int $sid): void {
+    $s = db_one("SELECT status, lesson_method FROM k30_ti_sessions WHERE id=?", [$sid]);
+    if (!$s || (string)$s['lesson_method'] !== 'asynchroniczna' || !in_array((string)$s['status'], ['planned', 'reserved', 'held'], true)) return;
+    db()->prepare("UPDATE k30_ti_sessions SET status='held', updated_at=datetime('now') WHERE id=? AND status IN ('planned','reserved')")->execute([$sid]);
+    db()->prepare("UPDATE k30_ti_attendance SET attended=1 WHERE session_id=? AND COALESCE(cancelled,0)=0 AND COALESCE(no_show,0)=0")->execute([$sid]);
+}
+
 const K30_TI_DATE_FLAGS = [
     ''                => ['label' => 'Termin ustalony',        'badge' => '!',      'class' => 'text-bg-secondary'],
     'tentative'       => ['label' => 'Termin niepewny',        'badge' => '?',      'class' => 'text-bg-warning'],

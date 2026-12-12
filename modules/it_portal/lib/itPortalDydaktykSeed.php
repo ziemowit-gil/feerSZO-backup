@@ -107,7 +107,7 @@ function itPortalDydaktykArticles(string $app): array {
                 $step('Opisz pracę', '<p>W polu „Co robisz” wybierz rodzaj pracy: przygotowanie materiałów dydaktycznych, przygotowanie prac domowych, sprawdzanie zadań uczestników, konsultacje mailowe lub tekstowe, nagrania instruktażowe albo inną pracę. '
                     . 'W „Zakresie pracy” wpisz krótko, co zrobisz. W polu „Dla kogo” zostaw „Cała grupa” albo wybierz jednego uczestnika.</p>'),
                 $step('Ustal czas', '<p>Wybierz dzień i godziny. Godziny wyznaczają tylko czas do rozliczenia, więc system nie sprawdza Twojej dostępności ani kolizji z innymi zajęciami.</p>'),
-                $step('Zapisz', '<p>Kliknij „Dodaj lekcję”. Gdy praca jest zrobiona, wpisz obecność jak przy zwykłej lekcji i lekcja zapisze się jako odbyta.</p>'),
+                $step('Zapisz', '<p>Kliknij „Dodaj lekcję”. Praca od razu zapisuje się jako odbyta, a uczestnicy z listy obecności dostają obecność. Nie musisz jej wpisywać ręcznie.</p>'),
             ]],
             ['type' => 'callout', 'kind' => 'info', 'html' => '<p>Praca dla jednego uczestnika ma na liście obecności tylko tę osobę. Pozostali uczestnicy grupy nie dostają wtedy nieobecności.</p>'],
             ['type' => 'text', 'html' => '<h2>Rozliczenie</h2>'
