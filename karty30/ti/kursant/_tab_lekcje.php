@@ -427,7 +427,7 @@
             <?php endif; ?>
             <td class="kp-kol-typ">
               <?php if (!empty($l['self_prep_remote'])): ?>
-              <span class="badge text-bg-info"><i class="bi bi-laptop me-1" aria-hidden="true"></i>Przygotowanie materiałów</span>
+              <span class="badge text-bg-info"><i class="bi bi-laptop me-1" aria-hidden="true"></i>Praca asynchroniczna</span>
               <?php else: ?>
               <span class="badge text-bg-secondary"><i class="bi bi-person-video3 me-1" aria-hidden="true"></i>Lekcja z uczestnikiem</span>
               <?php endif; ?>

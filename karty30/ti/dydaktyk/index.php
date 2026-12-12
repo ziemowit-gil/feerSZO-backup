@@ -2380,7 +2380,7 @@ $lessonFormHtml = function(?array $r, string $pfx) use ($cur_course, $course) {
           <option value="zdalna_zoom" <?= $_lm_val==='zdalna_zoom'?'selected':'' ?>>Zdalna — Zoom</option>
           <option value="zdalna_bbb" <?= $_lm_val==='zdalna_bbb'?'selected':'' ?>>Zdalna — BigBlueButton</option>
           <option value="zdalna_inne" <?= $_lm_val==='zdalna_inne'?'selected':'' ?>>Zdalna — Inne</option>
-          <option value="praca_wlasna" <?= $_lm_val==='praca_wlasna'?'selected':'' ?>>Praca własna prowadzącego</option>
+          <option value="praca_wlasna" <?= $_lm_val==='praca_wlasna'?'selected':'' ?>>Praca własna prowadzącego (asynchronicznie)</option>
         </select>
       </div>
       <div class="mb-2" id="<?= $pfx ?>_meeturl_wrap" style="display:<?= $_lm_zdalna?'':'none' ?>">

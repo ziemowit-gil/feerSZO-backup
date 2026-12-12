@@ -1190,7 +1190,7 @@ foreach ($_ext_for_wiz as $_we) {
             <option value="zdalna_zoom">Zdalna — Zoom</option>
             <option value="zdalna_bbb">Zdalna — BigBlueButton</option>
             <option value="zdalna_inne">Zdalna — Inne</option>
-            <option value="praca_wlasna">Praca własna prowadzącego</option>
+            <option value="praca_wlasna">Praca własna prowadzącego (asynchronicznie)</option>
           </select>
         </div>
         <div class="mb-2" id="series_meeturl_wrap" style="display:none">
