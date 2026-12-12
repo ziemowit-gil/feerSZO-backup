@@ -141,7 +141,7 @@ include dirname(__DIR__) . '/kursant/_layout_head.php';
   <ul class="dyd-pt-tiles" aria-labelledby="dyd-pt-grupy">
     <?php foreach ($own as $c): ?>
     <li><a class="dyd-pt-tile" href="index.php?course=<?= (int)$c['id'] ?>&amp;tab=lekcje"><i class="bi bi-people" aria-hidden="true"></i>
-      <span><strong><?= h($c['name']) ?></strong><small><?= (int)($c['enrolled_count'] ?? 0) ?> kursantów<?= !empty($c['is_co_instructor']) ? ' · współprowadzisz' : '' ?></small></span></a></li>
+      <span><strong><?= h($c['name']) ?></strong><small><?= (int)($c['enrolled_count'] ?? 0) ?> <?= (int)($c['enrolled_count'] ?? 0) === 1 ? 'kursant' : 'kursantów' ?><?= !empty($c['is_co_instructor']) ? ' · współprowadzisz' : '' ?></small></span></a></li>
     <?php endforeach; ?>
   </ul>
   <?php endif; ?>

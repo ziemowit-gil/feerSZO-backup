@@ -388,3 +388,9 @@ html body.dyd-portal a.dyd-pt-tile { gap:.5rem; padding:.5rem .65rem; border-rad
 /* skróty: sama ikona i nazwa, bez opisu pod spodem */
 [aria-labelledby="dyd-pt-skroty"] .dyd-pt-tile small { display:none; }
 @media (max-width: 575.98px) { html body.dyd-portal [aria-labelledby="dyd-pt-skroty"] a.dyd-pt-tile { flex-direction:row; align-items:center; } }
+/* Kafle: długie nazwy grup łamią się w kaflu zamiast wychodzić poza niego; licznik skrótu zawsze w jednej linii z nazwą, po prawej */
+.dyd-pt-tile > span { min-width:0; flex:1 1 auto; }
+.dyd-pt-tile strong { overflow-wrap:anywhere; }
+[aria-labelledby="dyd-pt-skroty"] .dyd-pt-tile strong { display:flex; align-items:center; justify-content:space-between; gap:.4rem; }
+[aria-labelledby="dyd-pt-skroty"] .dyd-pt-tile .badge { margin-left:0; flex:none; }
+[aria-labelledby="dyd-pt-grupy"].dyd-pt-tiles { grid-template-columns:repeat(auto-fill, minmax(14rem, 1fr)); }
