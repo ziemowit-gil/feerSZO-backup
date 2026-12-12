@@ -154,6 +154,28 @@ code { font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; back
     <?= $field('Nazwa użytkownika', (string)$result['login']) ?>
     <?= $field('Hasło', (string)$result['pass']) ?>
 
+  <?php elseif ($purpose === 'baza'): ?>
+    <h2>Dane CalDAV i CardDAV</h2>
+    <?php $bazaTxt = implode("\n", [
+        'Serwer: ' . $cloudHost,
+        'Adres DAV: ' . (string)$result['davRoot'],
+        'CalDAV (kalendarze): ' . (string)$result['calHome'],
+        'CardDAV (kontakty): ' . (string)$result['abHome'],
+        'Adres konta (principal): ' . (string)$result['principal'],
+        'Nazwa użytkownika: ' . (string)$result['login'],
+        'Hasło: ' . (string)$result['pass'],
+    ]); ?>
+    <div class="fld"><label for="cdBaza">Wszystkie dane naraz</label><div class="cp">
+      <textarea id="cdBaza" rows="7" readonly spellcheck="false" autocomplete="off" style="width:100%;font-family:ui-monospace,Consolas,monospace;font-size:13px"><?= h($bazaTxt) ?></textarea>
+      <button type="button" class="btn ghost js-copy" data-copy="cdBaza">Kopiuj<span class="sr"> wszystkie dane</span></button></div></div>
+    <?= $field('Serwer', $cloudHost) ?>
+    <?= $field('Adres CalDAV (kalendarze)', (string)$result['calHome']) ?>
+    <?= $field('Adres CardDAV (kontakty)', (string)$result['abHome']) ?>
+    <?= $field('Adres DAV, gdy program sam szuka kalendarzy i kontaktów', (string)$result['davRoot']) ?>
+    <?= $field('Adres konta (principal)', (string)$result['principal']) ?>
+    <?= $field('Nazwa użytkownika', (string)$result['login']) ?>
+    <?= $field('Hasło', (string)$result['pass']) ?>
+
   <?php else: ?>
     <h2>Thunderbird albo inny program</h2>
     <ol class="steps">

@@ -42,6 +42,8 @@ final class CloudDavController
                           'hint' => 'Kalendarz i kontakty przez aplikację DAVx5.'],
             'program' => ['label' => 'Thunderbird albo inny program na komputerze', 'client' => 'Thunderbird lub program (SZO)',
                           'hint' => 'Program, który obsługuje CalDAV i CardDAV.'],
+            'baza'    => ['label' => 'Kontakty w programach – baza', 'client' => 'Dane CalDAV i CardDAV (SZO)',
+                          'hint' => 'Same dane do wpisania: serwer, adresy CalDAV i CardDAV, login i hasło. Bez instrukcji.'],
         ];
     }
 
