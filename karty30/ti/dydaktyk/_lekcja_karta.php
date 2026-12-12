@@ -31,7 +31,7 @@ if ($open_ses):
         $_o_instr_name = (string)(db_one("SELECT name FROM users WHERE id=?", [$_o_instr_id])['name'] ?? '');
     }
 ?>
-<div class="card">
+<div class="card dyd-lk">
   <div class="card-header d-flex align-items-center flex-wrap gap-2">
     <span>Lekcja <?= h(date('d.m.Y', $_o_date)) ?><?= $open_ses['time_from'] ? ', ' . h(substr((string)$open_ses['time_from'],0,5)) : '' ?>
       <?= $open_ses['time_to'] ? '–' . h(substr((string)$open_ses['time_to'],0,5)) : '' ?></span>
@@ -40,7 +40,9 @@ if ($open_ses):
       <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Wróć do wykazu
     </a>
   </div>
-  <div class="card-body">
+  <?php /* Układ w dwóch kolumnach: dane i akcje lekcji po lewej, obecność po prawej; w wąskim oknie jedna pod drugą */ ?>
+  <div class="dyd-lk-grid">
+  <div class="card-body dyd-lk-info">
     <dl class="row small mb-3">
       <dt class="col-sm-3">Grupa</dt><dd class="col-sm-9"><?= h($open_ses['course_name']) ?></dd>
       <dt class="col-sm-3">Termin</dt>
@@ -144,7 +146,8 @@ if ($open_ses):
     // zapisanym stanem, żeby korekta niczego nie nadpisała po cichu.
     $_o_default_present = (string)$open_ses['status'] === 'planned';
   ?>
-  <div class="card-header border-top d-flex align-items-center flex-wrap gap-2">
+  <div class="dyd-lk-att">
+  <div class="card-header d-flex align-items-center flex-wrap gap-2">
     <span>Obecność</span>
     <div class="d-flex gap-2 ms-auto usos-noprint">
       <button type="button" class="btn btn-outline-success btn-sm py-0" onclick="dydAttSetAll('#att-form-<?= (int)$open_id ?>',true)">
@@ -202,10 +205,12 @@ if ($open_ses):
     document.querySelectorAll(formSel + ' .dyd-att-cb').forEach(function(cb){ cb.checked = val; });
   }
   </script>
+  </div>
   <?php elseif ((string)$open_ses['status'] === 'remote_material'): ?>
-  <div class="card-body border-top small text-body-secondary">
+  <div class="card-body dyd-lk-att small text-body-secondary">
     Praca własna prowadzącego — bez listy obecności, liczona do rozliczenia.
   </div>
   <?php endif; ?>
+  </div>
 </div>
 <?php endif; ?>

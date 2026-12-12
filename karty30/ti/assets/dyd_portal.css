@@ -416,3 +416,15 @@ body.dyd-portal .dgp-who, body.dyd-portal .dgp-meta, body.dyd-portal .dgp-empty 
 html.pu-hc body.dyd-portal .dgp, html.pu-hc body.dyd-portal .dgp-head, html.pu-hc body.dyd-portal .dgp-seg label, html.pu-hc body.dyd-portal .dgp-item { background:#000; color:#FFD400; border-color:#FFD400; }
 html.pu-hc body.dyd-portal .dgp-x, html.pu-hc body.dyd-portal .dgp-who, html.pu-hc body.dyd-portal .dgp-meta { color:#FFD400; }
 html.pu-hc body.dyd-portal .dgp-radio:checked + label, html.pu-hc body.dyd-portal .dgp-item.is-cur, html.pu-hc body.dyd-portal .dgp-item:hover { background:#FFD400; color:#000; }
+/* Karta lekcji (_lekcja_karta.php): dane i akcje po lewej, obecność po prawej; poniżej ~48rem szerokości karty jedna kolumna */
+.dyd-lk { margin-bottom:1rem; }
+.dyd-lk > .card-header > span:first-child { font-size:1.1rem; font-weight:700; }
+.dyd-lk-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); }
+.dyd-lk-att { display:flex; flex-direction:column; min-width:0; box-shadow:-1px 0 0 var(--pu-line, #D9DDE3), 0 -1px 0 var(--pu-line, #D9DDE3); }
+.dyd-lk-att > .card-header { border-radius:0 !important; background:transparent; }
+.dyd-lk-att > form { display:flex; flex-direction:column; flex:1 1 auto; }
+.dyd-lk-att > form > .table-responsive { flex:1 1 auto; }
+@media (min-width: 576px) {
+  .dyd-lk-info dl.row > dt { flex:0 0 auto; width:9.5rem; }
+  .dyd-lk-info dl.row > dd { flex:0 0 auto; width:calc(100% - 9.5rem); }
+}

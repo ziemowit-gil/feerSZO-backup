@@ -132,6 +132,11 @@ if ($_sms_enabled && $cur_course) {
 })();
 </script>
 <?php endif; ?>
+<?php
+  // Karta otwartej lekcji (?lesson=<id>) na samej górze, nad narzędziami wykazu — potrzebuje $STATUS, $_days_pl, $uid, $cur_course
+  $_days_pl = $_days_pl ?? ['Nd','Pn','Wt','Śr','Cz','Pt','So'];
+  include __DIR__ . '/_lekcja_karta.php';
+?>
 <?php if ($cur_course): // Masowa zmiana parametrów terminów ?>
 <?php $_mm_rooms = pl_rooms_list(['is_active' => 1]); $_mm_staff = dyd_is_staff(); $_mm_instrs = $_mm_staff ? k30_ti_instructors() : []; ?>
 <button type="button" class="btn btn-outline-primary btn-sm mb-3" data-bs-toggle="modal" data-bs-target="#mmModal" id="mmOpen"><i class="bi bi-sliders me-1" aria-hidden="true"></i>Masowa zmiana typu i parametrów terminów</button>
@@ -217,11 +222,6 @@ if ($_sms_enabled && $cur_course) {
 })();
 </script>
 <?php endif; ?>
-<?php
-  // Karta otwartej lekcji (?lesson=<id>) — potrzebuje $STATUS, $_days_pl, $uid, $cur_course
-  $_days_pl = $_days_pl ?? ['Nd','Pn','Wt','Śr','Cz','Pt','So'];
-  include __DIR__ . '/_lekcja_karta.php';
-?>
 <div class="card border-0 shadow-sm">
   <div class="card-header bg-transparent d-flex align-items-center flex-wrap gap-2">
     <span class="fw-semibold"><i class="bi bi-calendar-week me-2"></i>Lekcje</span>
