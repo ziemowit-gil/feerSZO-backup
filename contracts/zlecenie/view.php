@@ -539,7 +539,9 @@ $_ts_pending_tab = count(array_filter($_ts_rows, fn($r) => $r['status'] === 'zł
 $_ts_approved    = ts_total_approved($id, 'zlecenie');
 $_ts_total_h     = ts_total_all($id, 'zlecenie');
 // ── Ewidencja dzienna / e-dziennik / przesunięcia / saldo ─────────────────────
-$_zl_months   = zl_ew_months($row);                 // do poprzedniego miesiąca (saldo, rachunki)
+// Do poprzedniego miesiąca (saldo, rachunki). W grudniu do bieżącego: rok rozlicza się przed końcem grudnia,
+// więc widok domyślnie pokazuje odbyte godziny grudnia zamiast listopada.
+$_zl_months   = zl_ew_months($row, date('m') === '12' ? date('Y-m') : null);
 $_zl_months_h = zl_ew_months($row, date('Y-m'));    // + bieżący (selektor ewidencji godzin)
 $_zl_ym       = (isset($_GET['ym']) && zl_ew_ym_valid((string)$_GET['ym'])) ? (string)$_GET['ym'] : ($_zl_months[0] ?? rachunek_target_month());
 $_zl_zrodlo   = zl_ew_zrodlo($row);
