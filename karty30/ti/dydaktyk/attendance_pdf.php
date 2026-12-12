@@ -111,6 +111,7 @@ foreach ($sessions as $s) {
         'zdalna_zoom' => 'ZZ',
         'zdalna_bbb'  => 'ZB',
         'zdalna_inne' => 'ZI',
+        'asynchroniczna' => 'A',
         default => '',
     };
     $hdr_text = $lm_abbr !== '' ? $dd . "\n" . $lm_abbr : $dd;
@@ -206,7 +207,7 @@ $pdf->SetFont('Helvetica', '', 7);
 $pdf->SetTextColor(80, 80, 80);
 $pdf->Cell($PW, 5, _att_txt('+  obecny     -  nieobecny     x  odwołany udział     %  odsetek lekcji z obecnością (bez odwołanych)'), 0, 1, 'L');
 $pdf->Cell($PW, 4, _att_txt('Wizerunek: [W] = zgoda   [bez W] = BRAK zgody — nie fotografować ani nie nagrywać tej osoby   [W?] = brak informacji o zgodzie'), 0, 1, 'L');
-$pdf->Cell($PW, 4, _att_txt('Metoda lekcji w naglowku: S = stacjonarna     ZZ = zdalna Zoom     ZI = zdalna inne     (brak symbolu = nie wybrano)'), 0, 1, 'L');
+$pdf->Cell($PW, 4, _att_txt('Metoda lekcji w naglowku: S = stacjonarna     ZZ = zdalna Zoom     ZI = zdalna inne     A = praca asynchroniczna     (brak symbolu = nie wybrano)'), 0, 1, 'L');
 if ($show_cancelled) {
     $pdf->Cell($PW, 4, _att_txt('Widok: wszystkie lekcje (w tym odwołane).'), 0, 1, 'L');
 }

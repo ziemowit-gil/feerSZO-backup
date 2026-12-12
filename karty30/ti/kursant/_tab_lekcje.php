@@ -440,6 +440,8 @@
               <br><small class="text-primary"><i class="bi bi-camera-video me-1" aria-hidden="true"></i>Zdalna — BigBlueButton</small>
               <?php elseif ($_sl === 'zdalna_inne'): ?>
               <br><small style="color:#6B21A8"><i class="bi bi-display me-1" aria-hidden="true"></i>Zdalna — Inne</small>
+              <?php elseif ($_sl === 'asynchroniczna'): ?>
+              <br><small style="color:#0E7490"><i class="bi bi-laptop me-1" aria-hidden="true"></i>We własnym czasie</small>
               <?php endif; ?>
             </td>
             <?php $att_cancelled = (int)($l['att_cancelled'] ?? 0) === 1; $att_pending = (int)($l['att_cancel_pending'] ?? 0) === 1; ?>

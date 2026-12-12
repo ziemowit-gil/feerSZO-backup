@@ -310,7 +310,7 @@ function ti_appr_approve(int $course_id, array $ids, bool $send_mail, int $uid):
 
 /* ── Masowa zmiana wszystkich parametrów terminu ──────────────────────────── */
 
-const TI_MM_METHODS = ['' => '— bez formy —', 'stacjonarna' => 'Stacjonarna', 'zdalna_zoom' => 'Zdalna — Zoom', 'zdalna_bbb' => 'Zdalna — BigBlueButton', 'zdalna_inne' => 'Zdalna — inna (link własny)'];
+const TI_MM_METHODS = ['' => '— bez formy —', 'stacjonarna' => 'Stacjonarna', 'zdalna_zoom' => 'Zdalna — Zoom', 'zdalna_bbb' => 'Zdalna — BigBlueButton', 'zdalna_inne' => 'Zdalna — inna (link własny)', 'asynchroniczna' => 'Praca asynchroniczna'];
 const TI_MM_STATUSES = ['draft' => 'Wersja robocza', 'reserved' => 'Rezerwacja', 'planned' => 'Zaplanowana'];
 /** Pola do zmiany: nazwa pola formularza (chg_<nazwa> = „zmień to pole"). */
 const TI_MM_FIELDS = ['status', 'lesson_method', 'meeting_url', 'room_id', 'time_from', 'time_to', 'shift_days',

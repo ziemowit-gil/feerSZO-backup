@@ -96,5 +96,25 @@ function itPortalDydaktykArticles(string $app): array {
                 . '<p>W „Zarządzaniu kursami”, w sekcji „Zarchiwizowane”, kliknij przy grupie „Przywróć z archiwum”. W „Przeglądzie grup” jest też akcja „Przywróć z archiwum” dla zaznaczonych. '
                 . 'Grupa wraca do aktywnych i znowu można ją zmieniać. Zatwierdzone protokoły zostają zatwierdzone, a każdy z nich odblokowuje się osobno.</p>'],
         ], true],
+        'praca-asynchroniczna' => ['Praca asynchroniczna',
+            'praca asynchroniczna, asynchronicznie, praca własna, praca własna prowadzącego, przygotowanie materiałów, prace domowe, sprawdzanie zadań, konsultacje mailowe, nagrania, bez spotkania, rodzaj zajęć, nowa lekcja, formularz lekcji',
+            [
+            ['type' => 'text', 'html' => '<p>Pracę asynchroniczną dodajesz tak jak lekcję. To czas, w którym prowadzący pracuje dla grupy bez spotkania na żywo, na przykład przygotowuje materiały albo sprawdza zadania. '
+                . 'Liczy się do godzin, wypłaty i frekwencji tak samo jak lekcja, a uczestnik widzi ją w planie i w kalendarzu jako pracę asynchroniczną.</p>'],
+            ['type' => 'wizard', 'title' => 'Dodanie pracy asynchronicznej', 'intro' => '', 'steps' => [
+                $step('Otwórz formularz', '<p>W <a href="' . htmlspecialchars($dyd, ENT_QUOTES) . '">panelu dydaktyka</a> wybierz grupę, przejdź do zakładki „Lekcje” i kliknij „Dodaj lekcję”.</p>'),
+                $step('Wybierz rodzaj zajęć', '<p>Na górze formularza kliknij kafel „Praca asynchroniczna”. Pole sali i linku do spotkania znika.</p>'),
+                $step('Opisz pracę', '<p>W polu „Co robisz” wybierz rodzaj pracy: przygotowanie materiałów dydaktycznych, przygotowanie prac domowych, sprawdzanie zadań uczestników, konsultacje mailowe lub tekstowe, nagrania instruktażowe albo inną pracę. '
+                    . 'W „Zakresie pracy” wpisz krótko, co zrobisz. W polu „Dla kogo” zostaw „Cała grupa” albo wybierz jednego uczestnika.</p>'),
+                $step('Ustal czas', '<p>Wybierz dzień i godziny. Godziny wyznaczają tylko czas do rozliczenia, więc system nie sprawdza Twojej dostępności ani kolizji z innymi zajęciami.</p>'),
+                $step('Zapisz', '<p>Kliknij „Dodaj lekcję”. Gdy praca jest zrobiona, wpisz obecność jak przy zwykłej lekcji i lekcja zapisze się jako odbyta.</p>'),
+            ]],
+            ['type' => 'callout', 'kind' => 'info', 'html' => '<p>Praca dla jednego uczestnika ma na liście obecności tylko tę osobę. Pozostali uczestnicy grupy nie dostają wtedy nieobecności.</p>'],
+            ['type' => 'text', 'html' => '<h2>Rozliczenie</h2>'
+                . '<p>Pracę asynchroniczną rozlicza się według stawki za zajęcia online, w wypłacie bez składek ZUS i podatku, tak jak dotychczasową pracę własną prowadzącego. Wlicza się do miesięcznych, tygodniowych i dziennych limitów godzin z planisty.</p>'
+                . '<p>W raporcie „Moje godziny” w zestawieniu grup praca asynchroniczna ma osobną kolumnę obok zajęć stacjonarnych i online na żywo, a w „Formach zajęć” osobny wiersz.</p>'],
+            ['type' => 'text', 'html' => '<h2>Pozostałe opcje formularza</h2>'
+                . '<p>Rzadziej używane pola, czyli notatki, przedmiot, punkty planu nauczania, pewność terminu, rezerwacja, wersja robocza, zastępstwo i indywidualna stawka, są w części „Więcej opcji” na dole formularza.</p>'],
+        ], false],
     ];
 }

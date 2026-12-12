@@ -160,12 +160,13 @@ final class TiHoursInsights
         $rows = self::sessions($uid, $r); $g = [];
         foreach ($rows as $s) {
             $k = (int)$s['course_id'];
-            $g[$k] ??= ['name' => (string)$s['course_name'], 'type' => (string)$s['class_type'], 'held' => 0.0, 'held_n' => 0, 'planned' => 0.0, 'cancelled' => 0.0, 'online' => 0.0, 'stac' => 0.0, 'payout' => 0.0];
+            $g[$k] ??= ['name' => (string)$s['course_name'], 'type' => (string)$s['class_type'], 'held' => 0.0, 'held_n' => 0, 'planned' => 0.0, 'cancelled' => 0.0, 'online' => 0.0, 'stac' => 0.0, 'async' => 0.0, 'payout' => 0.0];
             $h = (float)$s['h'];
             if (self::isHeld($s)) { $g[$k]['held'] += $h; $g[$k]['held_n']++; $g[$k]['payout'] += (float)($s['lesson_payout_bb'] ?? 0); }
             elseif ($s['status'] === 'planned') $g[$k]['planned'] += $h;
             elseif ($s['status'] === 'cancelled') { $g[$k]['cancelled'] += $h; continue; }
-            if (str_starts_with((string)$s['lesson_method'], 'zdalna') || ($s['lesson_method'] === '' && (int)$s['is_online'] === 1)) $g[$k]['online'] += $h; else $g[$k]['stac'] += $h;
+            if ((string)$s['lesson_method'] === 'asynchroniczna') $g[$k]['async'] += $h;
+            elseif (str_starts_with((string)$s['lesson_method'], 'zdalna') || ($s['lesson_method'] === '' && (int)$s['is_online'] === 1)) $g[$k]['online'] += $h; else $g[$k]['stac'] += $h;
         }
         $totalPlan = array_sum(array_map(fn($x) => $x['held'] + $x['planned'], $g));
         uasort($g, fn($a, $b) => ($b['held'] + $b['planned']) <=> ($a['held'] + $a['planned']));
@@ -173,10 +174,10 @@ final class TiHoursInsights
         foreach ($g as $x) {
             $plan = $x['held'] + $x['planned'];
             $out[] = [$x['name'], $types[$x['type']] ?? $x['type'], round($x['held'], 1), $x['held_n'], round($x['planned'], 1), round($plan, 1), self::pct($plan, $totalPlan), round($x['cancelled'], 1),
-                      round($x['stac'], 1), round($x['online'], 1), $x['held_n'] ? (int)round($x['held'] * 60 / $x['held_n']) : null, round($x['payout'], 2)];
+                      round($x['stac'], 1), round($x['online'], 1), round($x['async'], 1), $x['held_n'] ? (int)round($x['held'] * 60 / $x['held_n']) : null, round($x['payout'], 2)];
         }
-        return ['subtitle' => 'posortowane wg godzin w planie', 'headers' => ['Grupa', 'Rodzaj', 'Odbyte (h)', 'Lekcje odbyte', 'Zaplanowane (h)', 'Razem w planie (h)', 'Udział %', 'Odwołane (h)', 'Stacjonarnie (h)', 'Online (h)', 'Śr. lekcja (min)', 'Wypłata BB (zł)'],
-                'rows' => $out, 'num' => [2, 3, 4, 5, 6, 7, 8, 9, 10, 11], 'dec' => [2 => 1, 4 => 1, 5 => 1, 6 => 1, 7 => 1, 8 => 1, 9 => 1, 11 => 2], 'sheet' => 'Grupy'];
+        return ['subtitle' => 'posortowane wg godzin w planie', 'headers' => ['Grupa', 'Rodzaj', 'Odbyte (h)', 'Lekcje odbyte', 'Zaplanowane (h)', 'Razem w planie (h)', 'Udział %', 'Odwołane (h)', 'Stacjonarnie (h)', 'Online na żywo (h)', 'Asynchronicznie (h)', 'Śr. lekcja (min)', 'Wypłata BB (zł)'],
+                'rows' => $out, 'num' => [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], 'dec' => [2 => 1, 4 => 1, 5 => 1, 6 => 1, 7 => 1, 8 => 1, 9 => 1, 10 => 1, 12 => 2], 'sheet' => 'Grupy'];
     }
 
     // ── 3. Tygodnie ──────────────────────────────────────────────────────────
@@ -224,9 +225,10 @@ final class TiHoursInsights
     {
         $rows = self::sessions($uid, $r, "AND s.status <> 'cancelled'"); $f = []; $tot = 0.0;
         $lbl = fn(array $s) => $s['status'] === 'remote_material' ? 'Praca własna prowadzącego (materiał zdalny)'
+            : ((string)$s['lesson_method'] === 'asynchroniczna' ? 'Praca asynchroniczna'
             : ($s['status'] === 'individual_change' ? 'Zajęcia indywidualne (zmiana)'
             : (str_starts_with((string)$s['lesson_method'], 'zdalna') ? 'Online' . ($s['lesson_method'] === 'zdalna_zoom' ? ' (Zoom)' : ($s['lesson_method'] === 'zdalna_bbb' ? ' (BBB)' : ' (inne)'))
-            : ((string)$s['lesson_method'] === 'stacjonarna' || (int)$s['is_online'] === 0 ? 'Stacjonarnie' : 'Online')));
+            : ((string)$s['lesson_method'] === 'stacjonarna' || (int)$s['is_online'] === 0 ? 'Stacjonarnie' : 'Online'))));
         foreach ($rows as $s) { $k = $lbl($s); $f[$k] ??= ['h' => 0.0, 'n' => 0, 'held' => 0.0]; $f[$k]['h'] += (float)$s['h']; $f[$k]['n']++; if (self::isHeld($s)) $f[$k]['held'] += (float)$s['h']; $tot += (float)$s['h']; }
         arsort($f); $out = [];
         foreach ($f as $k => $x) $out[] = [$k, round($x['h'], 1), self::pct($x['h'], $tot), $x['n'], round($x['held'], 1), $x['n'] ? (int)round($x['h'] * 60 / $x['n']) : null];
@@ -456,7 +458,7 @@ final class TiHoursInsights
             $facts[] = [
                 'miesiac' => (string)$r['m'], 'dzien' => $dn[(int)$r['dow']] ?? '?',
                 'status'  => in_array((string)$r['status'], K30_TI_HELD_STATUSES, true) ? 'odbyte' : ($r['status'] === 'planned' ? 'zaplanowane' : 'odwołane'),
-                'forma'   => $online ? 'online' : 'stacjonarnie', 'prowadzacy' => (string)$r['instr'], 'grupa' => (string)$r['course'],
+                'forma'   => (string)$r['lesson_method'] === 'asynchroniczna' ? 'asynchronicznie' : ($online ? 'online' : 'stacjonarnie'), 'prowadzacy' => (string)$r['instr'], 'grupa' => (string)$r['course'],
                 'godz' => round((float)$r['h'], 2), 'lekcje' => 1,
             ];
         }

@@ -532,6 +532,11 @@ function karty30_migrate(): void {
         // Indywidualna stawka za godzinę TEJ lekcji (zł) — nadpisuje stawkę z zapisu/zmiany ceny.
         // NULL = stawka standardowa wg trybu (stacjonarna / online). Ustawia tylko kierownik.
         "ALTER TABLE k30_ti_sessions ADD COLUMN rate_override REAL",
+        // Praca asynchroniczna (lesson_method='asynchroniczna'): rodzaj czynności, zakres i opcjonalnie
+        // jeden uczestnik (wtedy tylko on jest na liście obecności tej pracy).
+        "ALTER TABLE k30_ti_sessions ADD COLUMN async_kind TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE k30_ti_sessions ADD COLUMN async_scope TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE k30_ti_sessions ADD COLUMN async_client_id INTEGER",
         "ALTER TABLE k30_ti_sessions ADD COLUMN rate_override_note TEXT NOT NULL DEFAULT ''",
         // Pewność terminu w grafiku — niezależna od statusu lekcji. '' = ustalony,
         // tentative = niepewny (?), change_possible = możliwa zmiana terminu.
@@ -2543,6 +2548,31 @@ const K30_TI_HELD_STATUSES = ['held', 'individual_change', 'remote_material'];
  * (K30_TI_SESSION_STATUSES): lekcja może być np. „Zaplanowana" i jednocześnie
  * oznaczona jako termin niepewny. '' (brak wpisu) = termin ustalony.
  */
+/** Praca asynchroniczna (lesson_method='asynchroniczna'): rodzaje czynności prowadzącego. */
+const K30_TI_ASYNC_KINDS = [
+    ''            => 'Nie określono',
+    'materialy'   => 'Przygotowanie materiałów dydaktycznych',
+    'prace_domowe' => 'Przygotowanie prac domowych',
+    'sprawdzanie' => 'Sprawdzanie zadań uczestników',
+    'konsultacje' => 'Konsultacje mailowe lub tekstowe',
+    'nagrania'    => 'Nagrania instruktażowe',
+    'inne'        => 'Inna praca',
+];
+
+/**
+ * Zapis pól pracy asynchronicznej lekcji. Przy pracy dla jednego uczestnika lista obecności
+ * zawęża się do niego (puste wpisy pozostałych są usuwane, żeby nie liczyły się jako nieobecność).
+ */
+function k30_ti_session_set_async(int $sid, string $kind, string $scope, int $client_id): void {
+    if ($sid <= 0) return;
+    db()->prepare("UPDATE k30_ti_sessions SET async_kind=?, async_scope=?, async_client_id=? WHERE id=?")
+       ->execute([$kind, $scope, $client_id ?: null, $sid]);
+    if ($client_id) {
+        db()->prepare("DELETE FROM k30_ti_attendance WHERE session_id=? AND client_id<>? AND attended=0
+                        AND COALESCE(cancelled,0)=0 AND COALESCE(no_show,0)=0")->execute([$sid, $client_id]);
+    }
+}
+
 const K30_TI_DATE_FLAGS = [
     ''                => ['label' => 'Termin ustalony',        'badge' => '!',      'class' => 'text-bg-secondary'],
     'tentative'       => ['label' => 'Termin niepewny',        'badge' => '?',      'class' => 'text-bg-warning'],
@@ -4291,6 +4321,7 @@ function k30_ti_calendar_ics(int $client_id, string $cal_name = 'Lekcje TI'): st
             'zdalna_zoom' => 'Zdalna — Zoom',
             'zdalna_bbb'  => 'Zdalna — BigBlueButton',
             'zdalna_inne' => 'Zdalna — Inne',
+            'asynchroniczna' => 'Praca asynchroniczna',
             default       => '',
         };
 
@@ -4443,6 +4474,7 @@ function k30_ti_instructor_calendar_ics(int $user_id, string $cal_name = 'Lekcje
             'zdalna_zoom' => 'Zdalna — Zoom',
             'zdalna_bbb'  => 'Zdalna — BigBlueButton',
             'zdalna_inne' => 'Zdalna — Inne',
+            'asynchroniczna' => 'Praca asynchroniczna',
             default       => '',
         };
 
@@ -5254,14 +5286,15 @@ function k30_ti_rate_lesson(int $session_id, int $client_id, int $rating, string
 // Obecność — pobierz lub utwórz domyślną listę dla lekcji
 function k30_ti_session_attendance(int $session_id): array {
     // Pobierz zapisanych klientów kursu
-    $s = db_one("SELECT course_id FROM k30_ti_sessions WHERE id=?", [$session_id]);
+    $s = db_one("SELECT course_id, COALESCE(async_client_id,0) AS ac FROM k30_ti_sessions WHERE id=?", [$session_id]);
     if (!$s) return [];
+    // Praca asynchroniczna dla jednego uczestnika: na liście tylko on
     $enrolled = db_all(
         "SELECT e.client_id, cl.name AS client_name, cl.email AS client_email, e.hourly_rate
          FROM k30_ti_enrollments e
          JOIN k30_clients cl ON cl.id=e.client_id
-         WHERE e.course_id=? AND e.status='active' ORDER BY cl.name",
-        [(int)$s['course_id']]
+         WHERE e.course_id=? AND e.status='active' AND (CAST(? AS INTEGER)=0 OR e.client_id=CAST(? AS INTEGER)) ORDER BY cl.name",
+        [(int)$s['course_id'], (int)$s['ac'], (int)$s['ac']]
     );
     // Pobierz istniejącą obecność
     $att = db_all("SELECT * FROM k30_ti_attendance WHERE session_id=?", [$session_id]);

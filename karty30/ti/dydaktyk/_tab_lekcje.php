@@ -153,7 +153,7 @@ if ($_sms_enabled && $cur_course) {
         <div class="col-6 col-md-3"><label class="form-label small" for="mmFrom">Od dnia</label><input class="form-control form-control-sm" type="date" id="mmFrom" name="from" value="<?= date('Y-m-d') ?>"></div>
         <div class="col-6 col-md-3"><label class="form-label small" for="mmTo">Do dnia</label><input class="form-control form-control-sm" type="date" id="mmTo" name="to" value="<?= date('Y-m-d', strtotime('+90 days')) ?>"></div>
         <div class="col-6 col-md-3"><label class="form-label small" for="mmOm">Obecna forma</label>
-          <select class="form-select form-select-sm" id="mmOm" name="only_method"><option value="any">dowolna</option><option value="none">nie wybrano</option><option value="stacjonarna">stacjonarna</option><option value="zdalna_zoom">zdalna — Zoom</option><option value="zdalna_bbb">zdalna — BigBlueButton</option><option value="zdalna_inne">zdalna — inna</option></select></div>
+          <select class="form-select form-select-sm" id="mmOm" name="only_method"><option value="any">dowolna</option><option value="none">nie wybrano</option><option value="stacjonarna">stacjonarna</option><option value="zdalna_zoom">zdalna — Zoom</option><option value="zdalna_bbb">zdalna — BigBlueButton</option><option value="zdalna_inne">zdalna — inna</option><option value="asynchroniczna">praca asynchroniczna</option></select></div>
         <div class="col-6 col-md-3"><label class="form-label small" for="mmOs">Obecny typ terminu</label>
           <select class="form-select form-select-sm" id="mmOs" name="only_status"><option value="any">dowolny</option><option value="draft">wersja robocza</option><option value="reserved">rezerwacja</option><option value="planned">zaplanowana</option></select></div>
       </div>
@@ -597,7 +597,8 @@ if ($_sms_enabled && $cur_course) {
         $_LEK_FORMS = ['stacjonarna' => ['geo-alt-fill', '#065F46', 'Stacjonarnie'],
                        'zdalna_zoom' => ['camera-video-fill', '#1D4ED8', 'Zdalnie — Zoom'],
                        'zdalna_bbb'  => ['camera-video', '#1D4ED8', 'Zdalnie — BigBlueButton'],
-                       'zdalna_inne' => ['display', '#6B21A8', 'Zdalnie — inne']];
+                       'zdalna_inne' => ['display', '#6B21A8', 'Zdalnie — inne'],
+                       'asynchroniczna' => ['laptop', '#0E7490', 'Praca asynchroniczna']];
         // Sale (skrót, gdy jest) — dopisek przy formie stacjonarnej.
         $_lek_rooms = [];
         foreach (db_all("SELECT id, name, short_label FROM k30_pl_rooms") as $_rm)
@@ -1190,7 +1191,7 @@ foreach ($_ext_for_wiz as $_we) {
             <option value="zdalna_zoom">Zdalna — Zoom</option>
             <option value="zdalna_bbb">Zdalna — BigBlueButton</option>
             <option value="zdalna_inne">Zdalna — Inne</option>
-            <option value="praca_wlasna">Praca własna prowadzącego (asynchronicznie)</option>
+            <option value="asynchroniczna">Praca asynchroniczna</option>
           </select>
         </div>
         <div class="mb-2" id="series_meeturl_wrap" style="display:none">

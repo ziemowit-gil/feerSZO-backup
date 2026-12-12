@@ -3078,4 +3078,27 @@ return [
             itPortalDydaktykApply(ITP_SZO_URL);
         },
     ],
+    // Praca asynchroniczna jako metoda lekcji: dotychczasowa praca własna bez metody dostaje lesson_method — 2026-12-12.
+    '2026-12_ti_lesson_method_asynchroniczna' => [
+        'desc' => 'TI: lekcje z pracą własną prowadzącego bez metody oznaczone jako praca asynchroniczna',
+        'run'  => static function () use ($ROOT): void {
+            require_once $ROOT . '/includes/karty30.php';
+            foreach (["ALTER TABLE k30_ti_sessions ADD COLUMN async_kind TEXT NOT NULL DEFAULT ''",
+                      "ALTER TABLE k30_ti_sessions ADD COLUMN async_scope TEXT NOT NULL DEFAULT ''",
+                      "ALTER TABLE k30_ti_sessions ADD COLUMN async_client_id INTEGER"] as $q) {
+                try { db()->exec($q); } catch (\Throwable $e) {}
+            }
+            db()->exec("UPDATE k30_ti_sessions SET lesson_method='asynchroniczna'
+                         WHERE COALESCE(self_prep_remote,0)=1 AND COALESCE(lesson_method,'')=''");
+        },
+    ],
+    // Portal Usług IT: artykuł o pracy asynchronicznej — 2026-12-12.
+    '2026-12_it_portal_dydaktyk_praca_asynchroniczna' => [
+        'desc' => 'Portal Usług IT: Panel dydaktyka, artykuł o pracy asynchronicznej',
+        'run'  => static function () use ($ROOT): void {
+            require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
+            require_once $ROOT . '/modules/it_portal/lib/itPortalDydaktykSeed.php';
+            itPortalDydaktykApply(ITP_SZO_URL);
+        },
+    ],
 ];

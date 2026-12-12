@@ -23,7 +23,7 @@ if ($open_ses):
     $_o_mat   = trim((string)($open_ses['material_url'] ?? ''));
     $_o_past  = (string)$open_ses['lesson_date'] <= date('Y-m-d');
     $_o_min   = (int)($open_ses['duration_min'] ?? 0);
-    $_o_method = ['stacjonarna'=>'stacjonarne','zdalna_zoom'=>'zdalne — Zoom','zdalna_bbb'=>'zdalne — BigBlueButton','zdalna_inne'=>'zdalne — inne'][(string)($open_ses['lesson_method'] ?? '')] ?? '';
+    $_o_method = ['stacjonarna'=>'stacjonarne','zdalna_zoom'=>'zdalne — Zoom','zdalna_bbb'=>'zdalne — BigBlueButton','zdalna_inne'=>'zdalne — inne','asynchroniczna'=>'praca asynchroniczna'][(string)($open_ses['lesson_method'] ?? '')] ?? '';
     $_o_active = array_values(array_filter($_o_att, fn($a) => empty($a['cancelled']) && empty($a['cancel_pending'])));
     $_o_instr_id = (int)($open_ses['instructor_id'] ?? 0);
     $_o_instr_name = '';

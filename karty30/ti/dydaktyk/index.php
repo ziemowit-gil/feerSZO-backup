@@ -750,11 +750,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $topic = trim($_POST['topic'] ?? '');
         $notes = trim($_POST['notes'] ?? '');
         $hw    = !empty($_POST['has_homework']) ? 1 : 0;
-        $spr   = !empty($_POST['self_prep_remote']) ? 1 : 0;
-        // Metoda „Praca własna prowadzącego” = przełącznik self_prep_remote (bez metody, sali i linku)
-        $lm_pw = ($_POST['lesson_method'] ?? '') === 'praca_wlasna';
-        if ($lm_pw) $spr = 1;
-        $lm    = in_array($_POST['lesson_method'] ?? '', ['stacjonarna','zdalna_zoom','zdalna_bbb','zdalna_inne'], true) ? $_POST['lesson_method'] : '';
+        // Formularz lekcji: rodzaj zajęć (lesson_kind) + platforma online → lesson_method
+        if (isset($_POST['lesson_kind'])) {
+            $_POST['lesson_method'] = $_POST['lesson_kind'] === 'online' ? (string)($_POST['online_platform'] ?? 'zdalna_zoom') : (string)$_POST['lesson_kind'];
+        }
+        if (($_POST['lesson_method'] ?? '') === 'praca_wlasna') $_POST['lesson_method'] = 'asynchroniczna';
+        $lm    = in_array($_POST['lesson_method'] ?? '', ['stacjonarna','zdalna_zoom','zdalna_bbb','zdalna_inne','asynchroniczna'], true) ? $_POST['lesson_method'] : '';
+        // Praca asynchroniczna = self_prep_remote (wypłata bez ZUS/podatku, obecność jak na lekcji), bez sali i linku
+        $lm_pw = $lm === 'asynchroniczna';
+        $spr   = $lm_pw || (!isset($_POST['lesson_kind']) && !empty($_POST['self_prep_remote'])) ? 1 : 0;
+        if ($spr && $lm === '') { $lm = 'asynchroniczna'; $lm_pw = true; }
+        $a_kind   = $lm_pw && array_key_exists((string)($_POST['async_kind'] ?? ''), K30_TI_ASYNC_KINDS) ? (string)$_POST['async_kind'] : '';
+        $a_scope  = $lm_pw ? mb_substr(trim((string)($_POST['async_scope'] ?? '')), 0, 1000) : '';
+        $a_client = $lm_pw ? (int)($_POST['async_client_id'] ?? 0) : 0;
+        if ($a_client && !db_one("SELECT 1 FROM k30_ti_enrollments WHERE course_id=? AND client_id=?", [(int)($_POST['course_id'] ?? 0), $a_client])) $a_client = 0;
         $dflag = in_array($_POST['date_flag'] ?? '', ['tentative','change_possible'], true) ? $_POST['date_flag'] : '';
         $meet_url = in_array($lm, ['zdalna_zoom','zdalna_bbb','zdalna_inne'], true) ? trim($_POST['meeting_url'] ?? '') : '';
         $room_id = max(0, (int)($_POST['room_id'] ?? 0));
@@ -817,7 +826,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // Zajęcia tylko w dostępności prowadzącego (gdy zdefiniowana) — kierownik
         // może to świadomie ominąć (np. pilne zastępstwo poza zwykłymi godzinami)
         $skip_avail = dyd_is_staff() && !empty($_POST['skip_availability']);
-        if (!$skip_avail && !$nodate) {
+        if (!$skip_avail && !$nodate && !$lm_pw) {
             $av = ti_instructor_available_at($eff_instr, $date, $tf, $tt, (int)$course_id);
             if (!$av['ok']) { flash_set('danger', $av['reason']); header('Location: ' . dyd_back($course_id, 'lekcje')); exit; }
         }
@@ -841,7 +850,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         // Trener ma w tym czasie inne zajęcia (inna grupa) — blokada; kierownik może ominąć
         // tym samym przełącznikiem co dostępność (np. zajęcia łączone grup).
-        if ($eff_instr && !$skip_avail && !$is_draft && !$is_reservation) {
+        if ($eff_instr && !$skip_avail && !$is_draft && !$is_reservation && !$lm_pw) {
             require_once dirname(dirname(dirname(__DIR__))) . '/modules/ti_scheduler/logic/schedulerValidator.php';
             if ($ic = sc_instructor_overlaps($eff_instr, $date, $tf, $tt, $sid)) {
                 flash_set('danger', 'Trener ma w tym czasie inne zajęcia: ' . $ic[0]['course_name'] . ' (' . substr($ic[0]['time_from'], 0, 5) . '–' . substr($ic[0]['time_to'], 0, 5) . ').' . (dyd_is_staff() ? ' Kierownik może to ominąć opcją pomijania dostępności.' : ''));
@@ -873,6 +882,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 pl_audit('session', $sid, 'rate_override', [], ['rate' => $_ro_v > 0.005 ? $_ro_v : null], $uid);
             }
             k30_ti_session_set_curriculum($sid, (array)($_POST['curriculum_ids'] ?? []));
+            k30_ti_session_set_async((int)$sid, $a_kind, $a_scope, $a_client);
             if ($st === 'remote_material') {
                 // Praca własna prowadzącego = wszyscy obecni bez ręcznego sprawdzania
                 db()->prepare("UPDATE k30_ti_attendance SET attended=1 WHERE session_id=? AND COALESCE(cancelled,0)=0 AND COALESCE(no_show,0)=0")->execute([$sid]);
@@ -895,11 +905,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 pl_audit('session', (int)$sid, 'rate_override', [], ['rate' => $_ro_n], $uid);
             }
             k30_ti_session_set_curriculum($sid, (array)($_POST['curriculum_ids'] ?? []));
-            // Wstępna obecność dla aktywnych uczestników
+            // Wstępna obecność dla aktywnych uczestników (praca asynchroniczna dla jednej osoby: tylko ona)
             foreach (db_all("SELECT client_id FROM k30_ti_enrollments WHERE course_id=? AND status='active'", [$course_id]) as $e) {
+                if ($a_client && (int)$e['client_id'] !== $a_client) continue;
                 try { db_insert('k30_ti_attendance', ['session_id'=>$sid, 'client_id'=>(int)$e['client_id'], 'attended'=>0]); }
                 catch (\Throwable $ex) {}
             }
+            k30_ti_session_set_async((int)$sid, $a_kind, $a_scope, $a_client);
             if ($is_reservation) {
                 flash_set('success', 'Rezerwacja terminu utworzona — termin jest zablokowany, ale kursanci jej nie widzą, dopóki nie zostanie potwierdzona.' . $zw);
             } elseif ($is_draft) {
@@ -1029,8 +1041,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $tf    = trim($_POST['time_from'] ?? '');
         $tt    = trim($_POST['time_to'] ?? '');
         $topic = trim($_POST['topic'] ?? '');
-        $ser_lm       = in_array($_POST['lesson_method'] ?? '', ['stacjonarna','zdalna_zoom','zdalna_bbb','zdalna_inne'], true) ? $_POST['lesson_method'] : '';
-        $ser_pw       = ($_POST['lesson_method'] ?? '') === 'praca_wlasna';
+        $ser_lm       = in_array($_POST['lesson_method'] ?? '', ['stacjonarna','zdalna_zoom','zdalna_bbb','zdalna_inne','asynchroniczna'], true) ? $_POST['lesson_method'] : '';
+        if (($_POST['lesson_method'] ?? '') === 'praca_wlasna') $_POST['lesson_method'] = 'asynchroniczna';
+        $ser_pw       = ($_POST['lesson_method'] ?? '') === 'asynchroniczna';
         $ser_meet_url = in_array($ser_lm, ['zdalna_zoom','zdalna_bbb','zdalna_inne'], true) ? trim($_POST['meeting_url'] ?? '') : '';
         $ser_room_id  = max(0, (int)($_POST['room_id'] ?? 0));
         $ser_dflag    = in_array($_POST['date_flag'] ?? '', ['tentative','change_possible'], true) ? $_POST['date_flag'] : '';
@@ -1100,7 +1113,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // Cała seria ma tę samą godzinę — dostępność sprawdzamy na pierwszym wystąpieniu,
         // chyba że kierownik świadomie ją pomija (np. pilne zastępstwo poza zwykłymi godzinami)
         $ser_skip_avail = dyd_is_staff() && !empty($_POST['skip_availability']);
-        if (!$ser_skip_avail) {
+        if (!$ser_skip_avail && !$ser_pw) {
             $av = ti_instructor_available_at($eff_instr, $ser_dates[0], $tf, $tt, (int)$course_id);
             if (!$av['ok']) { flash_set('danger', $av['reason'] . ' Seria nie została utworzona.'); header('Location: ' . dyd_back($course_id, 'lekcje')); exit; }
         }
@@ -2267,12 +2280,15 @@ $lessonFormHtml = function(?array $r, string $pfx) use ($cur_course, $course) {
     ?>
   <style>
     /* METRO: płaskie kafle sekcji, zero zaokrągleń, cyjanowy akcent; 3 kolumny od xl, 2 od md, 1 na telefonie */
-    .dyd-lesson-form .dyd-tile { background:#f3f4f6; border:0; border-top:3px solid #1ba1e2; border-radius:0; }
-    .dyd-lesson-form .dyd-tile > h6 { color:#1d1d1d; letter-spacing:.06em; }
     .dyd-lesson-form .form-control, .dyd-lesson-form .form-select, .dyd-lesson-form .btn, .dyd-lesson-form .alert { border-radius:0; }
     .dyd-lesson-form .form-control:focus, .dyd-lesson-form .form-select:focus { border-color:#0f6fa8; box-shadow:0 0 0 .2rem rgba(15,111,168,.35); }
     .dyd-lesson-form .modal-header { border-bottom:3px solid #1ba1e2; }
     .dyd-lesson-form .modal-title { font-weight:600; }
+    .dyd-lesson-form .dyd-kind .btn { border-radius:0; }
+    .dyd-lesson-form .dyd-kind-async { border-color:#0E7490; color:#0E7490; }
+    .dyd-lesson-form .btn-check:checked + .dyd-kind-async { background:#0E7490; border-color:#0E7490; color:#fff; }
+    .dyd-lesson-form .btn-check:focus-visible + .btn { outline:3px solid #0f6fa8; outline-offset:2px; }
+    .dyd-lesson-form .dyd-async-box { background:#ECFEFF; border-left:4px solid #0E7490; }
   </style>
   <form method="post" class="dyd-lesson-form">
     <input type="hidden" name="_token" value="<?= h(dyd_token()) ?>">
@@ -2285,33 +2301,163 @@ $lessonFormHtml = function(?array $r, string $pfx) use ($cur_course, $course) {
       <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zamknij"></button>
     </div>
     <div class="modal-body">
-      <div class="row g-3">
-        <div class="col-12 col-md-6 col-xl-4">
-          <section class="dyd-tile p-3 mb-3">
-            <h6 class="text-uppercase text-body-secondary small fw-bold mb-3"><i class="bi bi-calendar-event me-1" aria-hidden="true"></i>Termin</h6>
-      <?php if ($isPast || $_hyb_lock): ?>
-      <div class="alert alert-secondary py-2 mb-3 small d-flex align-items-center gap-2">
-        <i class="bi bi-lock-fill"></i>
-        <span><?= $isPast ? 'Lekcja z przeszłości — zmiana terminu niedostępna.' : 'Kurs hybrydowy — termin, godziny i metodę lekcji zmienia kierownik (od nich zależy rozliczenie).' ?></span>
-        <input type="hidden" name="lesson_date" value="<?= h($r['lesson_date']) ?>">
-        <input type="hidden" name="time_from" value="<?= h($r['time_from'] ?? '') ?>">
-        <input type="hidden" name="time_to" value="<?= h($r['time_to'] ?? '') ?>">
+      <?php
+        $_lm_val = (string)($r['lesson_method'] ?? '');
+        if ($_lm_val === '' && !empty($r['self_prep_remote'])) $_lm_val = 'asynchroniczna';
+        $_kind = in_array($_lm_val, ['zdalna_zoom','zdalna_bbb','zdalna_inne'], true) ? 'online' : $_lm_val;
+        $_plat = $_kind === 'online' ? $_lm_val : 'zdalna_zoom';
+        $_course_online = !empty($course['is_online']);
+        $_kinds = [
+            ''               => ['bi-diagram-3', 'Jak w grupie', $_course_online ? 'online' : 'stacjonarnie'],
+            'stacjonarna'    => ['bi-geo-alt-fill', 'Stacjonarnie', 'w sali'],
+            'online'         => ['bi-camera-video-fill', 'Online na żywo', 'Zoom, BigBlueButton, inny link'],
+            'asynchroniczna' => ['bi-laptop', 'Praca asynchroniczna', 'bez spotkania, we własnym czasie'],
+        ];
+        $_isPast_or_lock = $isPast || $_hyb_lock;
+        $_enr = db_all("SELECT e.client_id, cl.name FROM k30_ti_enrollments e JOIN k30_clients cl ON cl.id=e.client_id
+                        WHERE e.course_id=? AND e.status='active' ORDER BY cl.name", [(int)$cur_course]);
+      ?>
+      <fieldset class="mb-3">
+        <legend class="form-label fw-semibold fs-6 mb-2">Rodzaj zajęć</legend>
+        <?php if ($_hyb_lock): ?>
+        <input type="hidden" name="lesson_kind" value="<?= h($_kind) ?>"><input type="hidden" name="online_platform" value="<?= h($_plat) ?>">
+        <?php endif; ?>
+        <div class="row g-2 dyd-kind" role="radiogroup">
+          <?php foreach ($_kinds as $_k => [$_ic, $_lb, $_ds]): ?>
+          <div class="col-6 col-lg-3">
+            <input type="radio" class="btn-check" name="lesson_kind" id="<?= $pfx ?>_k_<?= $_k ?: 'def' ?>" value="<?= h($_k) ?>"
+                   <?= $_kind === $_k ? 'checked' : '' ?><?= $_hyb_lock ? ' disabled' : '' ?> onchange="dydLessonKind('<?= $pfx ?>')">
+            <label class="btn btn-outline-primary w-100 h-100 text-start py-2<?= $_k === 'asynchroniczna' ? ' dyd-kind-async' : '' ?>" for="<?= $pfx ?>_k_<?= $_k ?: 'def' ?>">
+              <i class="bi <?= $_ic ?> me-1" aria-hidden="true"></i><span class="fw-semibold"><?= h($_lb) ?></span>
+              <span class="d-block small opacity-75"><?= h($_ds) ?></span>
+            </label>
+          </div>
+          <?php endforeach; ?>
+        </div>
+        <?php if ($_hyb_lock): ?><div class="form-text"><i class="bi bi-lock-fill me-1" aria-hidden="true"></i>Kurs hybrydowy: rodzaj zajęć i termin zmienia kierownik.</div><?php endif; ?>
+      </fieldset>
+
+      <div class="row g-2 mb-2" id="<?= $pfx ?>_online_wrap"<?= $_kind === 'online' ? '' : ' hidden' ?>>
+        <div class="col-md-4">
+          <label class="form-label" for="<?= $pfx ?>_plat">Platforma</label>
+          <select class="form-select" id="<?= $pfx ?>_plat" name="online_platform"<?= $_hyb_lock ? ' disabled' : '' ?>>
+            <option value="zdalna_zoom" <?= $_plat === 'zdalna_zoom' ? 'selected' : '' ?>>Zoom</option>
+            <option value="zdalna_bbb" <?= $_plat === 'zdalna_bbb' ? 'selected' : '' ?>>BigBlueButton</option>
+            <option value="zdalna_inne" <?= $_plat === 'zdalna_inne' ? 'selected' : '' ?>>Inny link</option>
+          </select>
+        </div>
+        <div class="col-md-8">
+          <label class="form-label" for="<?= $pfx ?>_meeturl">Link do spotkania <span class="text-body-secondary small">(opcjonalnie, domyślnie link grupy)</span></label>
+          <input type="url" class="form-control" id="<?= $pfx ?>_meeturl" name="meeting_url" value="<?= h($r['meeting_url'] ?? '') ?>" placeholder="https://">
+        </div>
       </div>
-      <?php else: ?>
-      <div class="mb-2">
-        <label class="form-label fw-semibold" for="<?= $pfx ?>_date">Data <span class="text-body-secondary small">(wymagana poza wersją roboczą)</span></label>
-        <input type="date" class="form-control" id="<?= $pfx ?>_date" name="lesson_date" value="<?= h(array_key_exists('lesson_date', (array)$r) ? $r['lesson_date'] : date('Y-m-d')) ?>" aria-describedby="<?= $pfx ?>_datehint">
-        <div class="form-text" id="<?= $pfx ?>_datehint">Data jest wymagana, chyba że zapisujesz wersję roboczą (szkic) — ta może być bez terminu i godzin; uzupełnisz je przed zatwierdzeniem.</div>
+
+      <div class="mb-2" id="<?= $pfx ?>_room_wrap"<?= $_kind === 'stacjonarna' ? '' : ' hidden' ?>>
+        <label class="form-label" for="<?= $pfx ?>_room">Sala</label>
+        <select class="form-select" id="<?= $pfx ?>_room" name="room_id">
+          <option value="0">nie wybrano</option>
+          <?php foreach (pl_rooms_list(['is_active' => 1]) as $_room): ?>
+          <option value="<?= (int)$_room['id'] ?>" <?= (int)($r['room_id'] ?? 0) === (int)$_room['id'] ? 'selected' : '' ?>><?= h($_room['name']) ?><?= trim((string)$_room['location']) !== '' ? ', ' . h($_room['location']) : '' ?></option>
+          <?php endforeach; ?>
+        </select>
       </div>
-      <div class="row g-2">
-        <div class="col-6 mb-2">
+
+      <div class="p-3 mb-3 dyd-async-box" id="<?= $pfx ?>_async_wrap"<?= $_kind === 'asynchroniczna' ? '' : ' hidden' ?>>
+        <p class="small mb-2"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>Prowadzący pracuje bez spotkania na żywo. Godziny liczą się do wypłaty i frekwencji jak zwykła lekcja, a uczestnik widzi tę pracę w planie.</p>
+        <div class="row g-2">
+          <div class="col-md-6">
+            <label class="form-label" for="<?= $pfx ?>_akind">Co robisz</label>
+            <select class="form-select" id="<?= $pfx ?>_akind" name="async_kind">
+              <?php foreach (K30_TI_ASYNC_KINDS as $_ak => $_al): ?>
+              <option value="<?= h($_ak) ?>" <?= (string)($r['async_kind'] ?? '') === $_ak ? 'selected' : '' ?>><?= h($_al) ?></option>
+              <?php endforeach; ?>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="<?= $pfx ?>_aclient">Dla kogo</label>
+            <select class="form-select" id="<?= $pfx ?>_aclient" name="async_client_id" aria-describedby="<?= $pfx ?>_aclient_h">
+              <option value="0">Cała grupa</option>
+              <?php foreach ($_enr as $_e): ?>
+              <option value="<?= (int)$_e['client_id'] ?>" <?= (int)($r['async_client_id'] ?? 0) === (int)$_e['client_id'] ? 'selected' : '' ?>><?= h($_e['name']) ?></option>
+              <?php endforeach; ?>
+            </select>
+            <div class="form-text" id="<?= $pfx ?>_aclient_h">Przy jednej osobie tylko ona jest na liście obecności.</div>
+          </div>
+          <div class="col-12">
+            <label class="form-label" for="<?= $pfx ?>_ascope">Zakres pracy</label>
+            <textarea class="form-control" id="<?= $pfx ?>_ascope" name="async_scope" rows="2" maxlength="1000" placeholder="np. sprawdzenie projektów z modułu 3 i informacja zwrotna"><?= h($r['async_scope'] ?? '') ?></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="row g-2 mb-2">
+        <?php if ($_isPast_or_lock): ?>
+        <div class="col-12">
+          <div class="alert alert-secondary py-2 mb-0 small"><i class="bi bi-lock-fill me-1" aria-hidden="true"></i><?= $isPast ? 'Lekcja z przeszłości, termin bez zmian' : 'Termin zmienia kierownik' ?>: <?= h(date('d.m.Y', strtotime((string)$r['lesson_date']))) ?>, <?= h(substr((string)($r['time_from'] ?? ''), 0, 5)) ?>–<?= h(substr((string)($r['time_to'] ?? ''), 0, 5)) ?></div>
+          <input type="hidden" name="lesson_date" value="<?= h($r['lesson_date']) ?>">
+          <input type="hidden" name="time_from" value="<?= h($r['time_from'] ?? '') ?>">
+          <input type="hidden" name="time_to" value="<?= h($r['time_to'] ?? '') ?>">
+        </div>
+        <?php else: ?>
+        <div class="col-md-6">
+          <label class="form-label" for="<?= $pfx ?>_date"><span data-kind-label="<?= $pfx ?>" data-sync="Data" data-async="Dzień pracy"><?= $_kind === 'asynchroniczna' ? 'Dzień pracy' : 'Data' ?></span></label>
+          <input type="date" class="form-control" id="<?= $pfx ?>_date" name="lesson_date" value="<?= h(array_key_exists('lesson_date', (array)$r) ? $r['lesson_date'] : date('Y-m-d')) ?>">
+        </div>
+        <div class="col-6 col-md-3">
           <label class="form-label" for="<?= $pfx ?>_from">Od</label>
           <select class="form-select" id="<?= $pfx ?>_from" name="time_from"><?= ti_time_options($r['time_from'] ?? '') ?></select>
         </div>
-        <div class="col-6 mb-2">
+        <div class="col-6 col-md-3">
           <label class="form-label" for="<?= $pfx ?>_to">Do</label>
           <select class="form-select" id="<?= $pfx ?>_to" name="time_to"><?= ti_time_options($r['time_to'] ?? '') ?></select>
         </div>
+        <div class="col-12 form-text mt-0" id="<?= $pfx ?>_async_time"<?= $_kind === 'asynchroniczna' ? '' : ' hidden' ?>>Przy pracy asynchronicznej godziny wyznaczają tylko czas do rozliczenia. Nie sprawdzamy dostępności ani kolizji z innymi zajęciami.</div>
+        <?php endif; ?>
+      </div>
+
+      <div class="mb-2">
+        <label class="form-label" for="<?= $pfx ?>_topic">Temat</label>
+        <input type="text" class="form-control" id="<?= $pfx ?>_topic" name="topic" list="ti_topic_options" value="<?= h($r['topic'] ?? '') ?>">
+      </div>
+      <div class="form-check form-switch mb-3">
+        <input class="form-check-input" type="checkbox" role="switch" id="<?= $pfx ?>_hw" name="has_homework" value="1" <?= !empty($r['has_homework']) ? 'checked' : '' ?>>
+        <label class="form-check-label" for="<?= $pfx ?>_hw">Zadanie domowe</label>
+      </div>
+      <?php if (!$isEdit): ?>
+      <div class="form-check form-switch mb-3">
+        <input class="form-check-input" type="checkbox" role="switch" name="notify" id="<?= $pfx ?>_notify" value="1">
+        <label class="form-check-label" for="<?= $pfx ?>_notify">Powiadom uczestników SMS-em</label>
+      </div>
+      <?php endif; ?>
+
+      <details class="border-top pt-2"<?= $isEdit && (($r['status'] ?? '') === 'reserved' || ($r['status'] ?? '') === 'draft' || !empty($r['rate_override'])) ? ' open' : '' ?>>
+        <summary class="fw-semibold py-1" style="cursor:pointer">Więcej opcji</summary>
+        <div class="pt-2">
+      <div class="mb-2">
+        <label class="form-label" for="<?= $pfx ?>_notes">Notatki</label>
+        <textarea class="form-control" id="<?= $pfx ?>_notes" name="notes" rows="2"><?= h($r['notes'] ?? '') ?></textarea>
+      </div>
+      <?php $_subj_opts = k30_ti_course_subject_options((int)$cur_course); if (count($_subj_opts) > 1): ?>
+      <div class="mb-2">
+        <label class="form-label" for="<?= $pfx ?>_subject">Przedmiot</label>
+        <select class="form-select" id="<?= $pfx ?>_subject" name="subject_type_id">
+          <?php foreach ($_subj_opts as $_so): ?>
+          <option value="<?= $_so['is_default'] ? 0 : (int)$_so['id'] ?>" <?= (int)($r['subject_type_id'] ?? 0) === (int)$_so['id'] ? 'selected' : '' ?>><?= h($_so['abbreviation']) ?>, <?= h($_so['name']) ?><?= $_so['is_default'] ? ' (domyślny)' : '' ?></option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+      <?php endif; ?>
+      <?php $_sel = $isEdit ? k30_ti_session_curriculum_ids((int)$r['id']) : []; if ($_curr): $_bySec = []; foreach ($_curr as $ci) { $_bySec[(string)$ci['section']][] = $ci; } ?>
+      <div class="mb-2">
+        <label class="form-label" for="<?= $pfx ?>_curr">Punkty planu nauczania</label>
+        <select class="form-select" name="curriculum_ids[]" id="<?= $pfx ?>_curr" multiple size="<?= min(6, max(3, count($_curr))) ?>" aria-describedby="<?= $pfx ?>_curr_hint">
+          <?php foreach ($_bySec as $sec => $list): ?>
+          <optgroup label="<?= h($sec !== '' ? $sec : 'Bez działu') ?>">
+            <?php foreach ($list as $ci): ?><option value="<?= (int)$ci['id'] ?>" <?= in_array((int)$ci['id'], $_sel, true) ? 'selected' : '' ?>><?= h($ci['title']) ?></option><?php endforeach; ?>
+          </optgroup>
+          <?php endforeach; ?>
+        </select>
+        <div class="form-text" id="<?= $pfx ?>_curr_hint">Kilka pozycji: Ctrl lub Cmd i kliknięcie, z klawiatury strzałki i spacja.</div>
       </div>
       <?php endif; ?>
       <?php if (!$isPast): ?>
@@ -2322,103 +2468,33 @@ $lessonFormHtml = function(?array $r, string $pfx) use ($cur_course, $course) {
           <option value="<?= h($_dfk) ?>" <?= (string)($r['date_flag'] ?? '') === $_dfk ? 'selected' : '' ?>><?= h($_dfv['label']) ?></option>
           <?php endforeach; ?>
         </select>
-        <div class="form-text">Widoczne w Planie zajęć obok terminu — niezależne od statusu lekcji.</div>
+      </div>
+      <?php $isReserved = $isEdit && ($r['status'] ?? '') === 'reserved'; $isDraft = $isEdit && ($r['status'] ?? '') === 'draft'; ?>
+      <div class="form-check form-switch mb-1">
+        <input class="form-check-input" type="checkbox" role="switch" id="<?= $pfx ?>_reservation" name="is_reservation" value="1" <?= $isReserved ? 'checked' : '' ?>
+               aria-describedby="<?= $pfx ?>_res_h"
+               onchange="document.getElementById('<?= $pfx ?>_pesel_wrap').hidden=!this.checked; if(this.checked){var d=document.getElementById('<?= $pfx ?>_draft'); if(d) d.checked=false;}">
+        <label class="form-check-label" for="<?= $pfx ?>_reservation">Rezerwacja terminu</label>
+        <div class="form-text mt-0" id="<?= $pfx ?>_res_h">Blokuje termin, uczestnicy nie widzą go do potwierdzenia.</div>
+      </div>
+      <div class="mb-2 ms-4" id="<?= $pfx ?>_pesel_wrap"<?= $isReserved ? '' : ' hidden' ?>>
+        <?php $_pesel_val = ''; if (preg_match('/PESEL:\s*(\d{11})/', (string)($r['notes'] ?? ''), $_pm)) $_pesel_val = $_pm[1]; ?>
+        <label class="form-label small mb-1" for="<?= $pfx ?>_pesel">PESEL beneficjenta PFRON (opcjonalnie)</label>
+        <input type="text" class="form-control form-control-sm" id="<?= $pfx ?>_pesel" name="pfron_pesel" maxlength="11" inputmode="numeric" value="<?= h($_pesel_val) ?>">
+      </div>
+      <div class="form-check form-switch mb-2">
+        <input class="form-check-input" type="checkbox" role="switch" id="<?= $pfx ?>_draft" name="is_draft" value="1" <?= $isDraft ? 'checked' : '' ?>
+               aria-describedby="<?= $pfx ?>_dr_h"
+               onchange="if(this.checked){var rv=document.getElementById('<?= $pfx ?>_reservation'); if(rv && rv.checked){rv.checked=false; document.getElementById('<?= $pfx ?>_pesel_wrap').hidden=true;}}">
+        <label class="form-check-label" for="<?= $pfx ?>_draft">Wersja robocza</label>
+        <div class="form-text mt-0" id="<?= $pfx ?>_dr_h">Nie liczy się do frekwencji ani rozliczeń. Może nie mieć terminu.</div>
       </div>
       <?php endif; ?>
-      <?php if (!$isPast): $isReserved = $isEdit && ($r['status'] ?? '') === 'reserved'; ?>
-      <div class="mb-2 p-2 rounded" style="background:#EFF6FF">
-        <div class="form-check form-switch mb-0">
-        <input class="form-check-input" type="checkbox" role="switch"
-               id="<?= $pfx ?>_reservation" name="is_reservation" value="1" <?= $isReserved ? 'checked' : '' ?>
-               onchange="document.getElementById('<?= $pfx ?>_pesel_wrap').style.display=this.checked?'':'none'; if(this.checked){var d=document.getElementById('<?= $pfx ?>_draft'); if(d) d.checked=false;}">
-        <label class="form-check-label" for="<?= $pfx ?>_reservation">
-          <i class="bi bi-bookmark-star me-1" aria-hidden="true"></i>To jest rezerwacja terminu (nie ostateczna lekcja)
-        </label>
-        </div>
-        <div class="form-text mb-0">
-          Termin zostaje zablokowany tak samo jak zwykła lekcja (nikt inny go nie zajmie), ale kursanci jej
-          nie zobaczą, dopóki nie zostanie potwierdzona przyciskiem „Potwierdź rezerwację” na liście lekcji.
-        </div>
-        <div class="mt-2" id="<?= $pfx ?>_pesel_wrap" style="display:<?= $isReserved ? '' : 'none' ?>">
-          <label class="form-label small mb-1" for="<?= $pfx ?>_pesel">PESEL beneficjenta PFRON (opcjonalnie)</label>
-          <?php $_pesel_val = ''; if (preg_match('/PESEL:\s*(\d{11})/', (string)($r['notes'] ?? ''), $_pm)) $_pesel_val = $_pm[1]; ?>
-          <input type="text" class="form-control form-control-sm" id="<?= $pfx ?>_pesel" name="pfron_pesel"
-                 maxlength="11" inputmode="numeric" placeholder="11 cyfr" value="<?= h($_pesel_val) ?>">
-          <div class="form-text mb-0">
-            Blokada terminu dla osoby jeszcze bez zapisu w systemie — bez zakładania kursanta. Temat lekcji
-            ustawi się automatycznie jako „PFRON-XXX” (3 ostatnie cyfry PESEL), pełny PESEL trafi do notatek.
-          </div>
-        </div>
-      </div>
-      <?php $isDraft = $isEdit && ($r['status'] ?? '') === 'draft'; ?>
-      <div class="mb-2 p-2 rounded" style="background:#F9FAFB">
-        <div class="form-check form-switch mb-0">
-        <input class="form-check-input" type="checkbox" role="switch"
-               id="<?= $pfx ?>_draft" name="is_draft" value="1" <?= $isDraft ? 'checked' : '' ?>
-               onchange="if(this.checked){var rv=document.getElementById('<?= $pfx ?>_reservation'); if(rv && rv.checked){rv.checked=false; document.getElementById('<?= $pfx ?>_pesel_wrap').style.display='none';}}">
-        <label class="form-check-label" for="<?= $pfx ?>_draft">
-          <i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Zapisz jako wersję roboczą (szkic)
-        </label>
-        </div>
-        <div class="form-text mb-0">
-          Termin widoczny tylko w panelu, nie liczy się do frekwencji ani rozliczeń — do czasu, aż ktoś
-          zmieni status na „Zaplanowana".
-        </div>
-      </div>
-      <?php endif; ?>
-          </section>
-        </div>
-        <div class="col-12 col-md-6 col-xl-4">
-          <section class="dyd-tile p-3 mb-3">
-            <h6 class="text-uppercase text-body-secondary small fw-bold mb-3"><i class="bi bi-geo-alt me-1" aria-hidden="true"></i>Forma i miejsce</h6>
-      <?php $_lm_val = $r['lesson_method'] ?? ''; $_lm_zdalna = in_array($_lm_val, ['zdalna_zoom','zdalna_bbb','zdalna_inne'], true);
-            if ($_lm_val === '' && !empty($r['self_prep_remote'])) $_lm_val = 'praca_wlasna';
-            $_lm_room = $_lm_val === 'stacjonarna' || ($_lm_val === '' && !empty($r['room_id'])); ?>
+      <?php if (dyd_is_staff()): $_les_instrs = k30_ti_instructors(); $_ro = $r['rate_override'] ?? null; ?>
       <div class="mb-2">
-        <label class="form-label" for="<?= $pfx ?>_method">Metoda lekcji</label>
-        <select class="form-select" id="<?= $pfx ?>_method" name="lesson_method"<?= $_hyb_lock ? ' disabled aria-disabled="true"' : '' ?>
-                data-prev="<?= h($_lm_val) ?>" onchange="dydLessonMethod(this, '<?= $pfx ?>')">
-          <option value="" <?= $_lm_val===''?'selected':'' ?>>— nie wybrano —</option>
-          <option value="stacjonarna" <?= $_lm_val==='stacjonarna'?'selected':'' ?>>Stacjonarna</option>
-          <option value="zdalna_zoom" <?= $_lm_val==='zdalna_zoom'?'selected':'' ?>>Zdalna — Zoom</option>
-          <option value="zdalna_bbb" <?= $_lm_val==='zdalna_bbb'?'selected':'' ?>>Zdalna — BigBlueButton</option>
-          <option value="zdalna_inne" <?= $_lm_val==='zdalna_inne'?'selected':'' ?>>Zdalna — Inne</option>
-          <option value="praca_wlasna" <?= $_lm_val==='praca_wlasna'?'selected':'' ?>>Praca własna prowadzącego (asynchronicznie)</option>
-        </select>
-      </div>
-      <div class="mb-2" id="<?= $pfx ?>_meeturl_wrap" style="display:<?= $_lm_zdalna?'':'none' ?>">
-        <label class="form-label" for="<?= $pfx ?>_meeturl">
-          <i class="bi bi-camera-video me-1 text-primary" aria-hidden="true"></i>Link do spotkania
-        </label>
-        <input type="url" class="form-control" id="<?= $pfx ?>_meeturl" name="meeting_url"
-               value="<?= h($r['meeting_url'] ?? '') ?>" placeholder="https://zoom.us/j/…">
-        <div class="form-text">Link widoczny kursantom — pojawi się przycisk „Dołącz" przed lekcją.</div>
-      </div>
-      <div class="mb-2" id="<?= $pfx ?>_room_wrap"<?= $_lm_room ? '' : ' hidden' ?>>
-        <label class="form-label" for="<?= $pfx ?>_room">
-          <i class="bi bi-geo-alt me-1" aria-hidden="true"></i>Sala / lokalizacja
-        </label>
-        <select class="form-select" id="<?= $pfx ?>_room" name="room_id">
-          <option value="0">— nie wybrano —</option>
-          <?php foreach (pl_rooms_list(['is_active' => 1]) as $_room): ?>
-          <option value="<?= (int)$_room['id'] ?>" <?= (int)($r['room_id'] ?? 0) === (int)$_room['id'] ? 'selected' : '' ?>>
-            <?= h($_room['name']) ?><?= trim((string)$_room['location']) !== '' ? ' — ' . h($_room['location']) : '' ?>
-          </option>
-          <?php endforeach; ?>
-        </select>
-        <div class="form-text">Sale zarządzane w <a href="sale.php" target="_blank">wykazie sal</a>.</div>
-      </div>
-          </section>
-          <?php if (dyd_is_staff()): // prowadzenie (zastępstwo, dostępność) ustawia tylko kierownik ?>
-          <section class="dyd-tile p-3 mb-3">
-            <h6 class="text-uppercase text-body-secondary small fw-bold mb-3"><i class="bi bi-person-badge me-1" aria-hidden="true"></i>Prowadzenie</h6>
-      <?php if (dyd_is_staff()): $_les_instrs = k30_ti_instructors(); ?>
-      <div class="mb-2">
-        <label class="form-label" for="<?= $pfx ?>_instr">
-          Prowadzący <span class="text-body-secondary fw-normal small">(zastępstwo — opcjonalnie, wpływa na wypłatę)</span>
-        </label>
+        <label class="form-label" for="<?= $pfx ?>_instr">Prowadzący (zastępstwo)</label>
         <select class="form-select" id="<?= $pfx ?>_instr" name="instructor_id">
-          <option value="0">— domyślny: <?= h($course['instructor_name'] ?? '') ?: 'brak przypisania' ?> —</option>
+          <option value="0">domyślny: <?= h($course['instructor_name'] ?? '') ?: 'brak przypisania' ?></option>
           <?php foreach ($_les_instrs as $ins): ?>
           <option value="<?= (int)$ins['id'] ?>" <?= (int)($r['instructor_id'] ?? 0) === (int)$ins['id'] ? 'selected' : '' ?>><?= h($ins['name']) ?></option>
           <?php endforeach; ?>
@@ -2426,141 +2502,35 @@ $lessonFormHtml = function(?array $r, string $pfx) use ($cur_course, $course) {
       </div>
       <div class="form-check mb-2">
         <input class="form-check-input" type="checkbox" id="<?= $pfx ?>_skipavail" name="skip_availability" value="1">
-        <label class="form-check-label" for="<?= $pfx ?>_skipavail">
-          Nie sprawdzaj dostępności prowadzącego
-        </label>
-        <div class="form-text mb-0">
-          Zapisz mimo zdefiniowanych okien dostępności prowadzącego dla tego terminu — np. wyjątkowa zgoda
-          albo pilne zastępstwo poza zwykłymi godzinami. Pozostałe blokady (Zoom, sala, zamknięty okres) działają normalnie.
-        </div>
-      </div>
-      <?php endif; ?>
-          </section>
-          <?php endif; ?>
-        </div>
-        <div class="col-12 col-xl-4">
-          <section class="dyd-tile p-3 mb-3">
-            <h6 class="text-uppercase text-body-secondary small fw-bold mb-3"><i class="bi bi-journal-text me-1" aria-hidden="true"></i>Treść zajęć</h6>
-      <?php $_subj_opts = k30_ti_course_subject_options((int)$cur_course);
-      if (count($_subj_opts) > 1): ?>
-      <div class="mb-2">
-        <label class="form-label fw-semibold" for="<?= $pfx ?>_subject">Przedmiot lekcji</label>
-        <select class="form-select" id="<?= $pfx ?>_subject" name="subject_type_id">
-          <?php foreach ($_subj_opts as $_so): $_sel = (int)($r['subject_type_id'] ?? 0) === (int)$_so['id']; ?>
-          <option value="<?= $_so['is_default'] ? 0 : (int)$_so['id'] ?>" <?= $_sel ? 'selected' : '' ?>>
-            <?= h($_so['abbreviation']) ?> — <?= h($_so['name']) ?><?= $_so['is_default'] ? ' (domyślny)' : '' ?></option>
-          <?php endforeach; ?>
-        </select>
-      </div>
-      <?php endif; ?>
-      <div class="mb-2">
-        <label class="form-label fw-semibold" for="<?= $pfx ?>_topic">Temat lekcji</label>
-        <input type="text" class="form-control" id="<?= $pfx ?>_topic" name="topic" list="ti_topic_options"
-               value="<?= h($r['topic'] ?? '') ?>" placeholder="np. Podstawy HTML — zacznij pisać, aby wybrać z planu nauczania">
-        <?php if ($_curr): ?>
-        <div class="form-text">Podpowiedzi z <a href="index.php?course=<?= $cur_course ?>&tab=program" target="_blank">planu nauczania</a> kursu — można też wpisać własny temat.</div>
-        <?php endif; ?>
+        <label class="form-check-label" for="<?= $pfx ?>_skipavail">Nie sprawdzaj dostępności prowadzącego</label>
       </div>
       <div class="mb-2">
-        <label class="form-label" for="<?= $pfx ?>_notes">Notatki</label>
-        <textarea class="form-control" id="<?= $pfx ?>_notes" name="notes" rows="2"><?= h($r['notes'] ?? '') ?></textarea>
-      </div>
-      <?php
-        // Realizowane punkty planu nauczania — progressive disclosure (rozwijane),
-        // natywny multi-select dla pełnej obsługi klawiaturą i czytnikiem ekranu.
-        // ($_curr pobrane wcześniej — patrz podpowiedzi tematu lekcji powyżej.)
-        $_sel = $isEdit ? k30_ti_session_curriculum_ids((int)$r['id']) : [];
-      ?>
-      <div class="mb-2">
-        <?php if ($_curr): ?>
-        <details<?= $_sel ? ' open' : '' ?>>
-          <summary class="form-label fw-semibold mb-1" style="cursor:pointer">
-            Realizowane punkty planu <span class="badge bg-secondary"><?= count($_sel) ?></span>
-          </summary>
-          <div class="form-text mb-1" id="<?= $pfx ?>_curr_hint">Zaznacz punkty planu realizowane na tej lekcji. Klawiatura: strzałki + spacja (wielokrotny wybór).</div>
-          <?php $_bySec = []; foreach ($_curr as $ci) { $_bySec[(string)$ci['section']][] = $ci; } ?>
-          <select class="form-select" name="curriculum_ids[]" id="<?= $pfx ?>_curr" multiple
-                  size="<?= min(10, max(4, count($_curr))) ?>"
-                  aria-describedby="<?= $pfx ?>_curr_hint" aria-label="Realizowane punkty planu nauczania">
-            <?php foreach ($_bySec as $sec=>$list): ?>
-            <optgroup label="<?= h($sec !== '' ? $sec : 'Bez działu') ?>">
-              <?php foreach ($list as $ci): ?>
-              <option value="<?= (int)$ci['id'] ?>" <?= in_array((int)$ci['id'],$_sel,true)?'selected':'' ?>><?= h($ci['title']) ?></option>
-              <?php endforeach; ?>
-            </optgroup>
-            <?php endforeach; ?>
-          </select>
-        </details>
-        <?php else: ?>
-        <div class="form-text"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>Brak zdefiniowanego planu nauczania dla tego kursu — punkty planu doda administrator.</div>
-        <?php endif; ?>
-      </div>
-      <div class="border rounded p-2 mb-2 bg-body-tertiary">
-        <div class="form-check form-switch mb-1">
-          <input class="form-check-input" type="checkbox" role="switch"
-                 id="<?= $pfx ?>_hw" name="has_homework" value="1"
-                 <?= !empty($r['has_homework']) ? 'checked' : '' ?>>
-          <label class="form-check-label" for="<?= $pfx ?>_hw">
-            <i class="bi bi-pencil-square me-1 text-warning" aria-hidden="true"></i>Zadano zadanie domowe
-          </label>
-        </div>
-        <div class="form-check form-switch mb-0">
-          <input class="form-check-input" type="checkbox" role="switch"
-                 id="<?= $pfx ?>_spr" name="self_prep_remote" value="1" onchange="dydSelfPrep(this, '<?= $pfx ?>')"
-                 <?= !empty($r['self_prep_remote']) ? 'checked' : '' ?>>
-          <label class="form-check-label" for="<?= $pfx ?>_spr">
-            <i class="bi bi-laptop me-1 text-info" aria-hidden="true"></i>Praca prowadzącego — przygotowanie materiałów
-          </label>
-        </div>
-      </div>
-          </section>
-          <section class="dyd-tile p-3 mb-3">
-            <h6 class="text-uppercase text-body-secondary small fw-bold mb-3"><i class="bi bi-cash-coin me-1" aria-hidden="true"></i>Rozliczenie i powiadomienia</h6>
-      <?php if (dyd_is_staff()): $_ro = $r['rate_override'] ?? null; ?>
-      <div class="mb-2 p-2 rounded" style="background:#FFFBEB">
-        <label class="form-label mb-1" for="<?= $pfx ?>_rate"><i class="bi bi-cash-coin me-1" aria-hidden="true"></i>Indywidualna stawka za godzinę tej lekcji (zł)</label>
+        <label class="form-label" for="<?= $pfx ?>_rate">Indywidualna stawka za godzinę (zł)</label>
         <div class="d-flex gap-2">
-          <input type="number" step="0.01" min="0" class="form-control" style="max-width:9rem" id="<?= $pfx ?>_rate" name="rate_override"
-                 value="<?= ($_ro !== null && (float)$_ro > 0.005) ? h((string)$_ro) : '' ?>" placeholder="standardowa">
-          <input type="text" class="form-control" name="rate_override_note" maxlength="200" value="<?= h($r['rate_override_note'] ?? '') ?>" placeholder="uzasadnienie / ustalenie" aria-label="Uzasadnienie stawki indywidualnej">
+          <input type="number" step="0.01" min="0" class="form-control" style="max-width:9rem" id="<?= $pfx ?>_rate" name="rate_override" value="<?= ($_ro !== null && (float)$_ro > 0.005) ? h((string)$_ro) : '' ?>" placeholder="standardowa">
+          <input type="text" class="form-control" name="rate_override_note" maxlength="200" value="<?= h($r['rate_override_note'] ?? '') ?>" placeholder="uzasadnienie" aria-label="Uzasadnienie stawki indywidualnej">
         </div>
-        <div class="form-text mb-0">Puste = stawka z zapisu wg trybu (stacjonarna lub online). Wpisana kwota liczy się za każdą rozliczaną godzinę tej lekcji w rozliczeniach, fakturach i saldzie.</div>
-      </div>
-      <?php endif; ?>
-      <?php if ($isEdit && !dyd_is_admin()): ?>
-      <div class="mb-1 small text-body-secondary">
-        <i class="bi bi-lock me-1" aria-hidden="true"></i>Status lekcji zmienia tylko administrator — lekcja staje się odbyta po zapisaniu obecności.
       </div>
       <?php endif; ?>
       <?php if ($isEdit && dyd_is_admin()): ?>
-      <div class="mb-1">
+      <div class="mb-2">
         <label class="form-label" for="<?= $pfx ?>_status">Status</label>
-        <select class="form-select" id="<?= $pfx ?>_status" name="status"
-                onchange="document.getElementById('<?= $pfx ?>_maturl_wrap').style.display=(this.value==='remote_material')?'':'none'">
+        <select class="form-select" id="<?= $pfx ?>_status" name="status" onchange="document.getElementById('<?= $pfx ?>_maturl_wrap').hidden=(this.value!=='remote_material')">
           <option value="planned" <?= ($r['status']??'')==='planned'?'selected':'' ?>>Zaplanowana</option>
           <option value="held" <?= ($r['status']??'')==='held'?'selected':'' ?>>Odbyła się</option>
-          <option value="individual_change" <?= ($r['status']??'')==='individual_change'?'selected':'' ?>>Odbyła się (zmieniony skład / indywidualnie)</option>
+          <option value="individual_change" <?= ($r['status']??'')==='individual_change'?'selected':'' ?>>Odbyła się (zmieniony skład)</option>
           <option value="remote_material" <?= ($r['status']??'')==='remote_material'?'selected':'' ?>>Praca prowadzącego (materiał zdalny)</option>
         </select>
-        <?php if (($r['status']??'')==='cancelled'): ?><div class="form-text text-warning">Lekcja odwołana — zapis zmieni status.</div><?php endif; ?>
       </div>
-      <div class="mb-1" id="<?= $pfx ?>_maturl_wrap" style="display:<?= ($r['status']??'')==='remote_material'?'':'none' ?>">
-        <label class="form-label" for="<?= $pfx ?>_maturl">
-          <i class="bi bi-link-45deg me-1 text-info" aria-hidden="true"></i>Link do materiału
-        </label>
-        <input type="url" class="form-control" id="<?= $pfx ?>_maturl" name="material_url"
-               value="<?= h($r['material_url'] ?? '') ?>" placeholder="https://…">
-        <div class="form-text">Link do dokumentu, pliku lub zasobu online — widoczny na liście lekcji.</div>
+      <div class="mb-2" id="<?= $pfx ?>_maturl_wrap"<?= ($r['status']??'')==='remote_material' ? '' : ' hidden' ?>>
+        <label class="form-label" for="<?= $pfx ?>_maturl">Link do materiału</label>
+        <input type="url" class="form-control" id="<?= $pfx ?>_maturl" name="material_url" value="<?= h($r['material_url'] ?? '') ?>" placeholder="https://">
       </div>
-      <?php elseif (!$isEdit): ?>
-      <div class="form-check form-switch mb-1">
-        <input class="form-check-input" type="checkbox" name="notify" id="<?= $pfx ?>_notify" value="1">
-        <label class="form-check-label" for="<?= $pfx ?>_notify">Powiadom kursantów SMS o nowych zajęciach</label>
-      </div>
+      <?php elseif ($isEdit): ?>
+      <p class="small text-body-secondary mb-0">Status zmienia administrator. Lekcja staje się odbyta po zapisaniu obecności.</p>
       <?php endif; ?>
-          </section>
         </div>
-      </div>
+      </details>
     </div>
     <div class="modal-footer">
       <?php if (!$isEdit): ?>
@@ -4584,23 +4554,21 @@ document.getElementById('dyd-sms-week-trigger')?.addEventListener('click', funct
 })();
 </script>
 <script>
+function dydLessonKind(pfx) {
+  var c = document.querySelector('input[name="lesson_kind"][id^="' + pfx + '_k_"]:checked');
+  var k = c ? c.value : '';
+  var t = function (id, show) { var e = document.getElementById(pfx + id); if (e) e.hidden = !show; };
+  t('_online_wrap', k === 'online'); t('_room_wrap', k === 'stacjonarna'); t('_async_wrap', k === 'asynchroniczna'); t('_async_time', k === 'asynchroniczna');
+  if (k !== 'stacjonarna') { var rs = document.getElementById(pfx + '_room'); if (rs) rs.value = '0'; }
+  document.querySelectorAll('[data-kind-label="' + pfx + '"]').forEach(function (l) { l.textContent = k === 'asynchroniczna' ? l.dataset.async : l.dataset.sync; });
+}
 function dydLessonMethod(sel, pfx) {
   var v = sel.value, prev = sel.getAttribute('data-prev') || '';
   var meet = document.getElementById(pfx + '_meeturl_wrap');
   if (meet) meet.style.display = (v === 'zdalna_zoom' || v === 'zdalna_bbb' || v === 'zdalna_inne') ? '' : 'none';
   var room = document.getElementById(pfx + '_room_wrap'), rs = document.getElementById(pfx + '_room');
   if (room) { room.hidden = v !== 'stacjonarna'; if (room.hidden && rs) rs.value = '0'; }
-  var spr = document.getElementById(pfx + '_spr');
-  if (spr) { if (v === 'praca_wlasna') spr.checked = true; else if (prev === 'praca_wlasna') spr.checked = false; }
   sel.setAttribute('data-prev', v);
-}
-function dydSelfPrep(cb, pfx) {
-  var sel = document.getElementById(pfx + '_method');
-  if (!sel || sel.disabled) return;
-  if (cb.checked && sel.value === '') sel.value = 'praca_wlasna';
-  else if (!cb.checked && sel.value === 'praca_wlasna') sel.value = '';
-  else return;
-  dydLessonMethod(sel, pfx);
 }
 </script>
 <?php include dirname(__DIR__) . '/kursant/_layout_foot.php'; ?>

@@ -2566,6 +2566,7 @@ document.addEventListener('DOMContentLoaded', function() {
         'zdalna_zoom' => '<i class="bi bi-camera-video me-1 text-primary" aria-hidden="true"></i>Zdalna — Zoom',
         'zdalna_bbb'  => '<i class="bi bi-camera-video me-1 text-primary" aria-hidden="true"></i>Zdalna — BigBlueButton',
         'zdalna_inne' => '<i class="bi bi-display me-1" style="color:#6B21A8" aria-hidden="true"></i>Zdalna — Inne',
+        'asynchroniczna' => '<i class="bi bi-laptop me-1" style="color:#0E7490" aria-hidden="true"></i>Praca asynchroniczna',
         default       => '',
     };
   ?>

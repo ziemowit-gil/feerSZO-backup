@@ -192,7 +192,7 @@ function sc_drafts_dataset(int $course_id): array {
     $hybrid = ti_course_is_hybrid($course_id);
     $TYPE = ['individual' => 'Indywidualny', 'group' => 'Grupowy', 'hybrid' => 'Hybryda (online + stacjonarnie)'];
     $DN = [1 => 'Pn', 2 => 'Wt', 3 => 'Śr', 4 => 'Czw', 5 => 'Pt', 6 => 'Sb', 7 => 'Nd'];
-    $M = ['stacjonarna' => 'stacjonarnie', 'zdalna_zoom' => 'online (Zoom)', 'zdalna_bbb' => 'online (BigBlueButton)', 'zdalna_inne' => 'online (inne)'];
+    $M = ['stacjonarna' => 'stacjonarnie', 'zdalna_zoom' => 'online (Zoom)', 'zdalna_bbb' => 'online (BigBlueButton)', 'zdalna_inne' => 'online (inne)', 'asynchroniczna' => 'praca asynchroniczna'];
     $rows = []; $n = 0; $min = 0; $by_mode = ['stacjonarnie' => 0, 'online' => 0, 'bez metody' => 0];
     foreach (db_all("SELECT s.lesson_date, s.time_from, s.time_to, s.duration_min, s.topic, s.notes, s.lesson_method, s.rate_override, COALESCE(r.name,'') AS room, COALESCE(u.name,'') AS iname
                        FROM k30_ti_sessions s LEFT JOIN k30_pl_rooms r ON r.id=s.room_id LEFT JOIN users u ON u.id=s.instructor_id
@@ -350,7 +350,7 @@ function sc_planner_dataset(array $o): array {
     $feed = sc_feed($from, $to, $scn);
     $types = []; foreach (db_all("SELECT id, class_type FROM k30_ti_courses") as $c) $types[(int)$c['id']] = TI_EXPORT_TYPE_LABELS[(string)$c['class_type']] ?? '';
     $DN = [1 => 'Pn', 2 => 'Wt', 3 => 'Śr', 4 => 'Czw', 5 => 'Pt', 6 => 'Sb', 7 => 'Nd'];
-    $M = ['stacjonarna' => 'stacjonarnie', 'zdalna_zoom' => 'online (Zoom)', 'zdalna_bbb' => 'online (BigBlueButton)', 'zdalna_inne' => 'online (inne)'];
+    $M = ['stacjonarna' => 'stacjonarnie', 'zdalna_zoom' => 'online (Zoom)', 'zdalna_bbb' => 'online (BigBlueButton)', 'zdalna_inne' => 'online (inne)', 'asynchroniczna' => 'praca asynchroniczna'];
     $list = array_values(array_filter($feed['sessions'], fn($s) =>
         ($with_cancelled || $s['status'] !== 'cancelled') && (!$cid || $s['course_id'] === $cid) && (!$iid || $s['instructor_id'] === $iid) && (!$rid || $s['room_id'] === $rid)));
     $gkey = fn(array $s): string => match ($group) {

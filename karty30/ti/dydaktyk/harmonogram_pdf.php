@@ -90,6 +90,7 @@ try {
                         'zdalna_zoom' => 'zdalnie (Zoom)',
                         'zdalna_bbb'  => 'zdalnie (BigBlueButton)',
                         'zdalna_inne' => 'zdalnie',
+                        'asynchroniczna' => 'asynchronicznie',
                         default => '',
                     };
                     $pdf->SetFillColor(220, 238, 220);
