@@ -4246,7 +4246,6 @@ function k30_ti_calendar_ics(int $client_id, string $cal_name = 'Lekcje TI'): st
     $now = gmdate('Ymd\THis\Z');
 
     foreach ($lessons as $l) {
-        if (!empty($l['self_prep_remote'])) continue; // praca własna prowadzącego — nie lekcja kursanta
         $date = (string)($l['lesson_date'] ?? '');
         if ($date === '') continue;
 
@@ -4278,6 +4277,7 @@ function k30_ti_calendar_ics(int $client_id, string $cal_name = 'Lekcje TI'): st
         $topic   = trim((string)($l['topic'] ?? ''));
         $summary = $course !== '' ? $course : 'Lekcja TI';
         if ($topic !== '') $summary .= ' — ' . $topic;
+        if (!empty($l['self_prep_remote'])) $summary .= ' (praca asynchroniczna)';
 
         $lm = (string)($l['lesson_method'] ?? '');
         $enroll_link = trim((string)($l['enrollment_meeting_url'] ?? ''));

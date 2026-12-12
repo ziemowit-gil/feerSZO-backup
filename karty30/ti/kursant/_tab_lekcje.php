@@ -420,7 +420,7 @@
                 </a>
                 <?php endforeach; ?>
               </div>
-              <?php elseif (($l['has_homework'] ?? 0) && empty($l['self_prep_remote'])): ?>
+              <?php elseif ($l['has_homework'] ?? 0): ?>
               <a href="?tab=zadania" class="badge text-bg-warning text-decoration-none">do oddania</a>
               <?php else: ?><span class="text-body-secondary">—</span><?php endif; ?>
             </td>

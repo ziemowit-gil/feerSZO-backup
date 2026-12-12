@@ -1186,8 +1186,7 @@ $pct = $fr_lessons > 0 ? round($attended_count / $fr_lessons * 100) : 0;
 $homework_lessons = array_values(array_filter($lessons, fn($l) =>
     !empty($l['has_homework'])
     && ($l['status'] ?? '') === 'held'
-    && (int)($l['att_cancelled'] ?? 0) !== 1
-    && empty($l['self_prep_remote'])));
+    && (int)($l['att_cancelled'] ?? 0) !== 1));
 
 // Powiadomienia SMS o zajęciach — zgoda beneficjenta (opt-in)
 $sms_pref       = (int)($account['notify_sms_lessons'] ?? 0);
