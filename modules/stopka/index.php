@@ -112,6 +112,8 @@ $tabs = is_admin() ? ['stopka' => 'moja stopka', 'organizacja' => 'organizacja',
       <h2 id="h-prev" class="mt-h2">Podgląd <b>stopki</b></h2>
       <div class="tw-p-4 tw-overflow-x-auto tw-bg-white" x-html="html()" aria-live="polite"></div>
       <button type="button" @click="copy()" class="<?= $btn ?>"><i class="bi bi-clipboard" aria-hidden="true"></i><span x-text="copied ? 'Skopiowano ✔' : 'Kopiuj stopkę do schowka'"></span></button>
+      <button type="button" @click="copyCode()" class="<?= $btnGhost ?>"><i class="bi bi-code-slash" aria-hidden="true"></i><span x-text="codeCopied ? 'Kod skopiowany ✔' : 'Kopiuj HTML'"></span></button>
+      <p class="tw-sr-only" role="status" x-text="copied || codeCopied ? 'Skopiowano do schowka' : ''"></p>
       <p class="tw-text-xs tw-text-slate-500" x-show="fail" x-cloak>Przeglądarka zablokowała schowek — zaznacz podgląd ręcznie i skopiuj (Ctrl+C).</p>
     </section>
   </div>
