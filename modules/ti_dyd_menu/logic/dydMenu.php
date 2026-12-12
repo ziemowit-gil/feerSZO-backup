@@ -127,34 +127,43 @@ function dydMenuSections(): array
             $it('', 'Login zastępczy', 'kontoZastepcze.php', 'key'),
         ]];
     } else {
+        // Trzy krótkie grupy zamiast jednej długiej (polecenie 2026-12-12 „uporządkuj menu”):
+        // „Mój panel” = bieżąca praca z dokumentacją, „Moje sprawy” = sprawy kadrowe prowadzącego, „Pomoc i ustawienia” na końcu
+        $portal = dydPortalOn();
         $start = [
             $it('pulpit',          'Pulpit',            $gt('pulpit'),          'house'),
-            $it('dostepnosc',      'Moja dostępność',   $gt('dostepnosc'),      'calendar-check', $nAvail),
+            // w widoku portalu „Wiadomości” są na górze menu, więc ogłoszenia placówki trafiają tutaj, a grupa „Komunikacja” znika
+            ...($portal ? [$it('komunikaty', 'Komunikaty placówki', $gt('komunikaty'), 'megaphone', $nNot, 'warning')] : []),
             $it('',                'Moje protokoły',    'protokoly_moje.php',   'clipboard-check', $nProt, 'warning'),
-            $it('',                'Moje wpisy',        'kontrolaWpisow.php',   'journal-check', $nLcMine, 'danger'),
-            $it('',                'Nowi z naboru',     'nabor.php?_route=/prowadzacy', 'person-plus'),
             $it('',                'Protokoły zajęć',   'protokoly_zajec.php',  'journal-check'),
-            $it('',                'Moje godziny',      'godziny.php',          'hourglass-split'),
-            $it('',                'Moje noclegi',      'noclegi.php',          'moon-stars'),
-            $it('',                'Zgłoszenia noclegów','mojeNoclegi.php',      'house-door'),
+            $it('',                'Moje wpisy',        'kontrolaWpisow.php',   'journal-check', $nLcMine, 'danger'),
             $it('frekwencja_grup', 'Frekwencja grup',   $gt('frekwencja_grup'), 'graph-up'),
-            $it('wydruki',         'Wydruki',           $gt('wydruki'),         'printer'),
-            $it('',                'Moje zgłoszenia',   'mojeZgloszenia.php',   'inbox'),
             $it('',                'Hospitacje',        'hospitacje.php',       'clipboard2-pulse'),
-            $it('',                'Umowa',             'index.php?tab=formalnosci#umowa', 'file-earmark-text', $nContr, 'success'),
-            $it('',                'Mój certyfikat',    'moj_certyfikat.php',   'shield-check', $nCert, 'danger'),
+            $it('',                'Nowi z naboru',     'nabor.php?_route=/prowadzacy', 'person-plus'),
+            $it('wydruki',         'Wydruki',           $gt('wydruki'),         'printer'),
         ];
         if (function_exists('dyd_plan_cykliczny_enabled') && dyd_plan_cykliczny_enabled()) $start[] = $it('cykliczne', 'Plan cykliczny', $gt('cykliczne'), 'arrow-repeat');
         if ($canAn && !$staff) $start[] = $it('', 'Analityka TI', 'analityka.php', 'speedometer2');
-        $start[] = $it('pomoc', 'Gdzie co jest', $gt('pomoc'), 'signpost-split');
+        $sprawy = [
+            $it('dostepnosc',      'Moja dostępność',   $gt('dostepnosc'),      'calendar-check', $nAvail),
+            $it('',                'Moje godziny',      'godziny.php',          'hourglass-split'),
+            $it('',                'Moje zgłoszenia',   'mojeZgloszenia.php',   'inbox'),
+            $it('',                'Moje noclegi',      'noclegi.php',          'moon-stars'),
+            $it('',                'Zgłoszenia noclegów','mojeNoclegi.php',      'house-door'),
+            $it('',                'Umowa',             'index.php?tab=formalnosci#umowa', 'file-earmark-text', $nContr, 'success'),
+            $it('',                'Mój certyfikat',    'moj_certyfikat.php',   'shield-check', $nCert, 'danger'),
+        ];
         // Portal Usług IT (instrukcje, awarie, kontakt do IT) — nowy adres na hoście SZO, otwiera się w nowej karcie
         require_once dirname(__DIR__, 2) . '/it_portal/lib/itPortalLink.php';
-        $start[] = $it('', 'Usługi IT', itPortalPublicUrl(), 'life-preserver', 0, 'secondary', true);
-        $start[] = $it('', 'Powiadomienia',   '#', 'bell',     0, 'secondary', false, 'window.dydShowFlashPref && window.dydShowFlashPref()');
-        $start[] = $it('', 'Tour powitalny',  '#', 'signpost', 0, 'secondary', false, 'window.dydStartTour && window.dydStartTour()');
+        $pomoc = [
+            $it('pomoc', 'Gdzie co jest', $gt('pomoc'), 'signpost-split'),
+            $it('', 'Usługi IT', itPortalPublicUrl(), 'life-preserver', 0, 'secondary', true),
+            $it('', 'Powiadomienia',   '#', 'bell',     0, 'secondary', false, 'window.dydShowFlashPref && window.dydShowFlashPref()'),
+            $it('', 'Tour powitalny',  '#', 'signpost', 0, 'secondary', false, 'window.dydStartTour && window.dydStartTour()'),
+        ];
         // Widok „portal”: na górze własne wersje najczęstszych rzeczy prowadzącego (strony w stylu Portalu beneficjenta),
-        // pod nimi wszystkie ekrany panelu 1:1 w tych samych grupach co w menu bocznym
-        if (dydPortalOn()) {
+        // pod nimi pozostałe ekrany panelu w grupach
+        if ($portal) {
             $sec[] = ['key' => 'codzien', 'label' => 'Na co dzień', 'flat' => true, 'items' => [
                 $it('', 'Start', 'start.php', 'house'),
                 $it('', 'Moje zajęcia i plan', 'zajecia.php', 'calendar-week'),
@@ -166,6 +175,7 @@ function dydMenuSections(): array
             ]];
         }
         $sec[] = ['key' => 'start', 'label' => 'Mój panel', 'items' => $start];
+        $sec[] = ['key' => 'sprawy', 'label' => 'Moje sprawy', 'items' => $sprawy];
 
         // Kurs: zakładki bieżącej grupy z licznikami (index.php: $_sb_ctabs), poza index.php — same wejścia
         $kurs = [];
@@ -185,7 +195,7 @@ function dydMenuSections(): array
         $kurs[] = $it('formalnosci', 'Formalności', $gt('formalnosci'), 'folder-check');
         $sec[] = ['key' => 'kurs', 'label' => 'Kurs', 'sub' => (string)($g['course']['name'] ?? ''), 'items' => $kurs];
 
-        $sec[] = ['key' => 'komunikacja', 'label' => 'Komunikacja', 'items' => [
+        if (!$portal) $sec[] = ['key' => 'komunikacja', 'label' => 'Komunikacja', 'items' => [
             $it('wiadomosci', 'Wiadomości', $gt('wiadomosci'), 'chat-dots', $nMsg, 'danger'),
             $it('komunikaty', 'Komunikaty', $gt('komunikaty'), 'megaphone', $nNot, 'warning'),
         ]];
@@ -204,6 +214,7 @@ function dydMenuSections(): array
         }
         $zasoby[] = $it('', 'PFR1 — informacja PFRON', 'wnioskiDop.php?_route=%2Fpfr1', 'file-earmark-medical');
         $sec[] = ['key' => 'zasoby', 'label' => 'Zasoby', 'items' => $zasoby];
+        $sec[] = ['key' => 'pomoc', 'label' => 'Pomoc i ustawienia', 'items' => $pomoc];
     }
 
     if (!$staff) return $sec;
