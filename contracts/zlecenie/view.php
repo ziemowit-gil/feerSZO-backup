@@ -239,7 +239,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && can_edit() && isset($_POST['_zl_ew'
     csrf_check();
     $_zl_act  = (string)$_POST['_zl_ew'];
     $_zl_uid  = (int)current_user()['id'];
-    $_zl_tab  = in_array($_zl_act, ['zamknij','rozlicz_grudzien','otworz','wyplata','naleznosc','korekta','korekta_del','rach_ym','rach_podzial'], true) ? 'rozliczenia' : 'godziny';
+    $_zl_tab  = in_array($_zl_act, ['zamknij','rozlicz_grudzien','wycofaj_grudzien','otworz','wyplata','naleznosc','korekta','korekta_del','rach_ym','rach_podzial'], true) ? 'rozliczenia' : 'godziny';
     $_zl_ym   = trim((string)($_POST['ym'] ?? ''));
     $_zl_num  = fn($k) => (float)str_replace([',', ' '], ['.', ''], (string)($_POST[$k] ?? '0'));
     try {
@@ -285,9 +285,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && can_edit() && isset($_POST['_zl_ew'
                     $_sync_msg = (string)(zl_ew_karty30_sync($row, $_zl_ym, $_zl_uid, true)['message'] ?? '');
                 }
                 $_h = zl_rozl_month_hours($id, $_zl_ym);
-                zl_rozl_month_close($id, $_zl_ym, $_zl_uid, null, 'Rozliczenie godzin przed końcem grudnia (' . date('d.m.Y') . '). Powód: ' . $_pw);
+                zl_rozl_month_close($id, $_zl_ym, $_zl_uid, null, ZL_DEC_SETTLE_NOTE . ' (' . date('d.m.Y') . '). Powód: ' . $_pw);
                 zl_ew_log($id, 'rozliczenie_grudzien', 'Rozliczono godziny grudnia (odbyte i zaplanowane) przed końcem miesiąca: ' . number_format($_h, 2, ',', ' ') . ' h. Powód: ' . $_pw, $_zl_uid);
                 flash_set('success', 'Rozliczono godziny za ' . zl_ew_ym_label($_zl_ym) . ': ' . number_format($_h, 2, ',', ' ') . ' h (odbyte i zaplanowane do końca grudnia). Miesiąc zamknięty w saldzie.' . ($_sync_msg !== '' ? ' ' . $_sync_msg : ''));
+                break;
+            case 'wycofaj_grudzien':
+                // Wycofanie rozliczenia grudnia z góry: miesiąc wraca do otwartych, w ewidencji zostają tylko lekcje odbyte.
+                $_pw = trim((string)($_POST['powod'] ?? ''));
+                if (mb_strlen($_pw) < 5) throw new InvalidArgumentException('Podaj powód wycofania rozliczenia (min. 5 znaków).');
+                $_mr = zl_rozl_month_row($id, $_zl_ym);
+                if (!$_mr || $_mr['status'] !== 'zamkniety' || !str_starts_with((string)$_mr['uwagi'], ZL_DEC_SETTLE_NOTE)) throw new InvalidArgumentException('Ten miesiąc nie był rozliczony przyciskiem „Rozlicz godziny”.');
+                zl_rozl_month_reopen($id, $_zl_ym, $_zl_uid, 'Wycofanie rozliczenia grudnia: ' . $_pw);
+                db_exec("UPDATE zlecenie_rozliczenie_miesiace SET uwagi=NULL, updated_at=datetime('now') WHERE id=?", [(int)$_mr['id']]);
+                $_sync_msg = '';
+                if (zl_ew_uses_karty30($row) && zl_ew_karty30_available() && (int)($row['ti_instructor_user_id'] ?? 0) > 0) {
+                    $_sync_msg = (string)(zl_ew_karty30_sync($row, $_zl_ym, $_zl_uid)['message'] ?? '');
+                }
+                zl_ew_log($id, 'rozliczenie_grudzien_wycofaj', 'Wycofano rozliczenie godzin za ' . zl_ew_ym_label($_zl_ym) . '. Powód: ' . $_pw, $_zl_uid);
+                flash_set('success', 'Wycofano rozliczenie za ' . zl_ew_ym_label($_zl_ym) . '. Miesiąc jest znowu otwarty, w ewidencji zostały tylko lekcje odbyte.' . ($_sync_msg !== '' ? ' ' . $_sync_msg : ''));
                 break;
             case 'zamknij':
                 $_wyp = trim((string)($_POST['wyplata'] ?? ''));
@@ -567,6 +582,7 @@ $_zl_grupy    = zl_ew_month_groups($id, $_zl_ym);
 $_zl_przes    = zl_przes_list($id);
 $_zl_przes_m  = zl_przes_month($id, $_zl_ym);
 $_zl_locked   = zl_rozl_month_locked($id, $_zl_ym);
+$_zl_dec_done = $_zl_locked && str_starts_with((string)(zl_rozl_month_row($id, $_zl_ym)['uwagi'] ?? ''), ZL_DEC_SETTLE_NOTE);
 $_zl_h_ewid   = zl_ew_month_hours($id, $_zl_ym, $_zl_h_zrodlo);
 $_zl_h_rozl   = zl_rozl_month_hours($id, $_zl_ym);
 $_zl_k30_prev = $_zl_k30_ok ? zl_ew_karty30_preview($row, $_zl_ym) : null;
@@ -2363,6 +2379,29 @@ require_once dirname(dirname(__DIR__)) . '/modules/contractIt/logic/ContractIt.p
   </div>
 </div>
 <?php endif; ?>
+<?php if (can_edit() && $_zl_dec_done): ?>
+<div class="modal fade" id="zlWycofajGrudzien" tabindex="-1" aria-labelledby="zlWycofajGrudzienH">
+  <div class="modal-dialog">
+    <form method="post" class="modal-content">
+      <input type="hidden" name="_csrf" value="<?= csrf_token() ?>"><input type="hidden" name="_zl_ew" value="wycofaj_grudzien"><input type="hidden" name="ym" value="<?= h($_zl_ym) ?>">
+      <div class="modal-header">
+        <h2 class="modal-title h5" id="zlWycofajGrudzienH">Wycofaj rozliczenie za <?= h(zl_ew_ym_label($_zl_ym)) ?></h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zamknij"></button>
+      </div>
+      <div class="modal-body">
+        <p class="small">Miesiąc wróci do otwartych. Lekcje zaplanowane zostaną usunięte z ewidencji, a zostaną tylko odbyte. Rachunków wystawionych za ten miesiąc to nie zmienia.</p>
+        <label class="form-label" for="zlWgPowod">Powód wycofania</label>
+        <textarea class="form-control" id="zlWgPowod" name="powod" rows="3" minlength="5" maxlength="500" required aria-describedby="zlWgPowodH"></textarea>
+        <div class="form-text" id="zlWgPowodH">Co najmniej 5 znaków. Powód trafi do historii umowy.</div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Anuluj</button>
+        <button type="submit" class="btn btn-danger"><i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Wycofaj rozliczenie</button>
+      </div>
+    </form>
+  </div>
+</div>
+<?php endif; ?>
 <div class="modal fade" id="deleteModal" tabindex="-1">
   <div class="modal-dialog">
     <div class="modal-content">
@@ -3376,6 +3415,16 @@ try {
         · rozliczane: <b class="text-primary"><?= number_format($_zl_h_rozl, 2, ',', ' ') ?> h</b>
       </span>
     </div>
+    <?php if (can_edit() && $_zl_dec_done): ?>
+    <div class="rounded p-3 mb-3" style="background:#FFF7ED;border:1px solid #FED7AA">
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <span class="small">Godziny za <?= h(zl_ew_ym_label($_zl_ym)) ?> są rozliczone z góry, razem z lekcjami zaplanowanymi do końca miesiąca.</span>
+        <button type="button" class="btn btn-sm btn-outline-danger ms-auto" data-bs-toggle="modal" data-bs-target="#zlWycofajGrudzien">
+          <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Wycofaj rozliczenie
+        </button>
+      </div>
+    </div>
+    <?php endif; ?>
     <?php if (can_edit() && date('m') === '12' && $_zl_ym === date('Y-m') && !$_zl_locked): ?>
     <div class="rounded p-3 mb-3" style="background:#FFF7ED;border:1px solid #FED7AA">
       <div class="d-flex flex-wrap align-items-center gap-2">

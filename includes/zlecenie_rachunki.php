@@ -1499,6 +1499,8 @@ const ZL_EW_ZRODLA = [
 
 /** Statusy sesji e-dziennika liczone do wynagrodzenia (jak w karty30.php / schedulerReports.php). */
 const ZL_EW_K30_PAYABLE = ['held', 'individual_change', 'remote_material'];
+/** Początek uwag miesiąca rozliczonego z góry przyciskiem „Rozlicz godziny” (grudzień); po nim rozpoznaje się, co można wycofać. */
+const ZL_DEC_SETTLE_NOTE = 'Rozliczenie godzin przed końcem grudnia';
 
 const ZL_EW_MONTHS_PL = ['styczeń','luty','marzec','kwiecień','maj','czerwiec','lipiec','sierpień','wrzesień','październik','listopad','grudzień'];
 
