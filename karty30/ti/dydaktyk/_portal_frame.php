@@ -82,27 +82,37 @@ function dyd_pf_nav(): string {
 <nav class="pu-side" aria-label="Panel prowadzącego" id="pu-menu" tabindex="-1">
   <button type="button" class="pu-btn-plain pu-nav-toggle" aria-expanded="false" aria-controls="pu-nav-list"><span>Menu panelu</span><i class="bi bi-list" aria-hidden="true"></i></button>
   <div id="pu-nav-list">
-  <?php $staffHead = false; foreach ($secs as $s):
-    $in = (bool)array_filter($s['items'], fn($i) => !empty($i['active']));
-    if (!empty($s['flat'])): ?>
-   <div class="pu-side-sec"><ul><?php foreach ($s['items'] as $i) echo $link($i); ?></ul></div>
-  <?php continue; endif;
-    if (!empty($s['staff']) && !$staffHead): $staffHead = true; ?>
-   <div class="pu-side-sec"><p class="pu-side-g">Kierownik</p></div>
-  <?php endif;
-    $sum = array_sum(array_map(fn($i) => (int)$i['n'], $s['items'])); $id = 'pu-sub-' . h($s['key']); ?>
+  <?php
+  // Jedna grupa menu (akordeon) albo sekcja płaska
+  $sec = function (array $s) use ($link): string {
+      if (!empty($s['flat'])) return '<div class="pu-side-sec"><ul>' . implode('', array_map($link, $s['items'])) . '</ul></div>';
+      $in  = (bool)array_filter($s['items'], fn($i) => !empty($i['active']));
+      $sum = array_sum(array_map(fn($i) => (int)$i['n'], $s['items'])); $id = 'pu-sub-' . h($s['key']);
+      return '<div class="pu-side-sec"><div class="pu-sub-head' . ($in ? ' is-in' : '') . '">'
+          . '<button type="button" class="pu-sub-btn pu-sub-full" aria-expanded="' . ($in ? 'true' : 'false') . '" aria-controls="' . $id . '">'
+          . '<span class="pu-sub-lbl">' . h($s['label']) . ($sum > 0 ? ' <span class="badge dyd-pf-n dyd-pf-n-warning">' . $sum . '<span class="visually-hidden"> do uwagi</span></span>' : '')
+          . '</span><i class="bi bi-chevron-down" aria-hidden="true"></i></button></div>'
+          . '<ul class="pu-subnav" id="' . $id . '"' . ($in ? '' : ' hidden') . '>'
+          . (($s['sub'] ?? '') !== '' ? '<li class="dyd-pf-sub">' . h($s['sub']) . '</li>' : '')
+          . implode('', array_map($link, $s['items'])) . '</ul></div>';
+  };
+  $staff = array_values(array_filter($secs, fn($s) => !empty($s['staff'])));
+  foreach ($secs as $s) if (empty($s['staff'])) echo $sec($s);
+  // Sekcja „Kierownik”: jedna rozwijana grupa z podgrupami w środku (2026-12-12); otwarta, gdy bieżąca strona do niej należy
+  if ($staff):
+    $kIn  = (bool)array_filter($staff, fn($s) => (bool)array_filter($s['items'], fn($i) => !empty($i['active'])));
+    $kSum = array_sum(array_map(fn($s) => array_sum(array_map(fn($i) => (int)$i['n'], $s['items'])), $staff)); ?>
    <div class="pu-side-sec">
-    <div class="pu-sub-head<?= $in ? ' is-in' : '' ?>">
-      <button type="button" class="pu-sub-btn pu-sub-full" aria-expanded="<?= $in ? 'true' : 'false' ?>" aria-controls="<?= $id ?>">
-        <span class="pu-sub-lbl"><?= h($s['label']) ?><?php if ($sum > 0): ?> <span class="badge dyd-pf-n dyd-pf-n-warning"><?= $sum ?><span class="visually-hidden"> do uwagi</span></span><?php endif; ?></span><i class="bi bi-chevron-down" aria-hidden="true"></i>
+    <div class="pu-sub-head<?= $kIn ? ' is-in' : '' ?>">
+      <button type="button" class="pu-sub-btn pu-sub-full" aria-expanded="<?= $kIn ? 'true' : 'false' ?>" aria-controls="pu-sub-kierownik">
+        <i class="bi bi-briefcase pu-sub-ic" aria-hidden="true"></i><span class="pu-sub-lbl">Kierownik<?php if ($kSum > 0): ?> <span class="badge dyd-pf-n dyd-pf-n-warning"><?= $kSum ?><span class="visually-hidden"> do uwagi</span></span><?php endif; ?></span><i class="bi bi-chevron-down" aria-hidden="true"></i>
       </button>
     </div>
-    <ul class="pu-subnav" id="<?= $id ?>"<?= $in ? '' : ' hidden' ?>>
-      <?php if (($s['sub'] ?? '') !== ''): ?><li class="dyd-pf-sub"><?= h($s['sub']) ?></li><?php endif; ?>
-      <?php foreach ($s['items'] as $i) echo $link($i); ?>
-    </ul>
+    <div class="dyd-pf-kier" id="pu-sub-kierownik"<?= $kIn ? '' : ' hidden' ?>>
+      <?php foreach ($staff as $s) echo $sec($s); ?>
+    </div>
    </div>
-  <?php endforeach; ?>
+  <?php endif; ?>
   </div>
 </nav>
 <?php

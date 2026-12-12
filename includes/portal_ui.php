@@ -311,7 +311,8 @@ function portal_ui_js(): string { ob_start(); ?>
     var fit=function(){ side.classList.remove('pu-side-tall'); if(side.offsetHeight>window.innerHeight-32) side.classList.add('pu-side-tall'); };
     side.querySelectorAll('.pu-sub-btn').forEach(function(b){ b.addEventListener('click',function(){
       if(side.closest('.dyd-pl')&&b.getAttribute('aria-expanded')==='true') side.querySelectorAll('.pu-sub-btn[aria-expanded="true"]').forEach(function(o){
-        if(o===b) return; o.setAttribute('aria-expanded','false'); var l=document.getElementById(o.getAttribute('aria-controls')); if(l) l.hidden=true; });
+        var l=document.getElementById(o.getAttribute('aria-controls')); if(o===b||(l&&l.contains(b))) return;   // grupa nadrzędna zostaje otwarta
+        o.setAttribute('aria-expanded','false'); if(l) l.hidden=true; });
       fit(); }); });
     window.addEventListener('resize',fit); fit();
   }

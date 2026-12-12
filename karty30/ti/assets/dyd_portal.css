@@ -332,3 +332,13 @@ html.pu-hc body.dyd-portal .dyd-bt .bi, html.pu-hc body.dyd-portal .dyd-tile-ic 
 html.pu-hc body.dyd-portal .alert { border:2px solid #FFD400 !important; }
 html.pu-hc body.dyd-portal .progress { background:#000; outline:1px solid #FFD400; }
 html.pu-hc body.dyd-portal .progress-bar { background-color:#FFD400 !important; }
+
+/* Menu: sekcja „Kierownik” jako jedna grupa, podgrupy wcięte na linii prowadzącej */
+.dyd-pf-kier { margin:.2rem 0 .35rem .85rem; padding-left:.35rem; border-left:2px solid var(--pu-line); }
+.dyd-pf-kier .pu-side-sec { border-top:0 !important; margin-top:0 !important; padding-top:0 !important; }
+.dyd-pf-kier .pu-sub-btn.pu-sub-full { min-height:2.5rem; padding:.35rem .6rem; font-size:.95rem; }
+html body.dyd-portal .dyd-pf-kier ul.pu-subnav { margin-left:.75rem; }
+/* Menu panelu zwarte, żeby mieściło się w oknie bez przewijania (pozycje 42 px zamiast 47 px, ciaśniejsze odstępy grup) */
+html body.dyd-portal .pu-side a { min-height:2.5rem; padding:.35rem .85rem; }
+html body.dyd-portal .pu-side .pu-sub-btn.pu-sub-full { min-height:2.5rem; padding:.35rem .8rem; }
+html body.dyd-portal .pu-side .pu-side-sec + .pu-side-sec { margin-top:.25rem; padding-top:.2rem; }
