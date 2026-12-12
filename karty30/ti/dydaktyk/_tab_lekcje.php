@@ -584,10 +584,10 @@ if ($_sms_enabled && $cur_course) {
           <tr>
             <th scope="col" style="width:92px">Data</th>
             <th scope="col" style="width:96px">Godziny</th>
+            <th scope="col">Temat zajęć</th>
             <th scope="col" style="width:130px">Status</th>
             <th scope="col" style="width:120px">Forma</th>
-            <th scope="col">Temat zajęć</th>
-            <th scope="col" class="text-center" style="width:96px">Obecność<br><span class="fw-normal text-body-secondary" style="font-size:.66rem">obecni / wszyscy</span></th>
+            <th scope="col" class="text-center" style="width:96px">Obecność<span class="visually-hidden"> (obecni / wszyscy)</span></th>
             <th scope="col" class="text-end"    style="width:210px">Akcje</th>
           </tr>
         </thead>
@@ -670,6 +670,12 @@ if ($_sms_enabled && $cur_course) {
             <?= h(substr((string)$s['time_from'],0,5)) ?><?= $s['time_to'] ? '–'.h(substr((string)$s['time_to'],0,5)) : '' ?>
             <?php else: ?><span class="text-body-tertiary">—</span><?php endif; ?>
           </td>
+          <td class="lek-c-topic text-truncate" style="max-width:0;font-size:.83rem">
+            <?php if (!empty($s['topic'])): ?><?= h($s['topic']) ?>
+            <?php elseif (!empty($_lek_plan[(int)$s['id']])): $_plt = implode('; ', $_lek_plan[(int)$s['id']]); ?>
+            <span class="lek-plan" title="<?= h('Planowane wg planu nauczania: ' . $_plt) ?>">planowane: <?= h($_plt) ?></span>
+            <?php else: ?><span class="lek-notopic">brak tematu</span><?php endif; ?>
+          </td>
           <td class="lek-c-status">
             <span class="lek-dot" style="--st:<?= h($st['color']) ?>"><?= h($st['label']) ?></span>
             <?php $_lm1 = $_LEK_FORMS[$_lm_eff] ?? null; if ($_lm1): ?><span class="lek-in-forma" style="display:none"><i class="bi bi-<?= $_lm1[0] ?>" style="color:<?= $_lm1[1] ?>" aria-hidden="true"></i><?= h($_lm1[2]) ?></span><?php endif; ?>
@@ -710,12 +716,6 @@ if ($_sms_enabled && $cur_course) {
             <?php else: ?>
             <span class="text-body-tertiary" aria-hidden="true">—</span><span class="visually-hidden">forma nieokreślona</span>
             <?php endif; ?>
-          </td>
-          <td class="lek-c-topic text-truncate" style="max-width:0;font-size:.83rem">
-            <?php if (!empty($s['topic'])): ?><?= h($s['topic']) ?>
-            <?php elseif (!empty($_lek_plan[(int)$s['id']])): $_plt = implode('; ', $_lek_plan[(int)$s['id']]); ?>
-            <span class="lek-plan" title="<?= h('Planowane wg planu nauczania: ' . $_plt) ?>">planowane: <?= h($_plt) ?></span>
-            <?php else: ?><span class="visually-hidden">brak tematu</span><?php endif; ?>
           </td>
           <td class="lek-c-att text-center" style="font-size:.82rem">
             <?php if ($s['status'] === 'remote_material' || (int)($course['track_attendance'] ?? 1) === 0): ?>

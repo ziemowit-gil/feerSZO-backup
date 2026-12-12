@@ -233,10 +233,10 @@ body.dyd-portal #dydLekcjeCalendar .fc-daygrid-more-link{font-size:.75rem;font-w
 body.dyd-portal #dyd-table-lekcje .table-responsive{overflow-x:visible}
 body.dyd-portal #dyd-table-lekcje table{width:100%}
 body.dyd-portal #dyd-table-lekcje th:nth-child(2),body.dyd-portal #dyd-table-lekcje td.lek-c-time,
-body.dyd-portal #dyd-table-lekcje th:nth-child(4),body.dyd-portal #dyd-table-lekcje td.lek-c-forma{display:none}
+body.dyd-portal #dyd-table-lekcje th:nth-child(5),body.dyd-portal #dyd-table-lekcje td.lek-c-forma{display:none}
 body.dyd-portal #dyd-table-lekcje th:nth-child(1){width:104px!important}
-body.dyd-portal #dyd-table-lekcje th:nth-child(3){width:190px!important}
-body.dyd-portal #dyd-table-lekcje th:nth-child(5){width:auto!important}
+body.dyd-portal #dyd-table-lekcje th:nth-child(4){width:200px!important}
+body.dyd-portal #dyd-table-lekcje th:nth-child(3){width:auto!important}
 body.dyd-portal #dyd-table-lekcje th:nth-child(6){width:84px!important;hyphens:none;word-break:normal;font-size:.8rem}
 body.dyd-portal #dyd-table-lekcje th:nth-child(7){width:1%!important}
 body.dyd-portal #dyd-table-lekcje td.lek-c-topic{word-break:break-word;hyphens:auto}
@@ -445,3 +445,31 @@ body.dyd-portal .dgp-item .dgp-who { grid-column:2; grid-row:2; max-width:none; 
 body.dyd-portal .dgp-item .dgp-meta { grid-column:3; grid-row:1; }
 body.dyd-portal .dgp-name { white-space:normal; overflow-wrap:anywhere; }
 body.dyd-portal .dgp-meta { font-size:.8rem; }
+/* Wykaz lekcji, układ 2026-12-12: Data | Temat (główna kolumna) | Status i forma | Obecność | Akcje; odznaki obok statusu, nagłówek w jednej linii */
+body.dyd-portal #dyd-table-lekcje thead th { vertical-align:bottom; font-size:.8rem; text-transform:none; white-space:nowrap; padding-top:.5rem; padding-bottom:.5rem; }
+body.dyd-portal #dyd-table-lekcje td.lek-c-topic { font-size:.95rem !important; font-weight:600; color:var(--pu-ink); }
+body.dyd-portal #dyd-table-lekcje .lek-notopic, body.dyd-portal #dyd-table-lekcje .lek-plan { font-weight:400; color:var(--pu-muted); }
+body.dyd-portal #dyd-table-lekcje td.lek-c-status .lek-dot { font-weight:500; }
+body.dyd-portal #dyd-table-lekcje td.lek-c-status > .mt-1 { display:inline-block; margin-top:0 !important; margin-left:.35rem; vertical-align:middle; }
+body.dyd-portal #dyd-table-lekcje tr[data-filter-item] > td { padding-top:.5rem; padding-bottom:.5rem; }
+/* Przyciski w wierszu: jedna wysokość i kształt; zwykłe akcje neutralne, „Uzupełnij” jako jedyna wypełniona */
+body.dyd-portal #dyd-table-lekcje .lek-acts .btn { min-height:2.25rem; min-width:2.25rem; padding:.3rem .65rem !important; border-radius:8px !important; font-size:.88rem; font-weight:600;
+  display:inline-flex; align-items:center; justify-content:center; line-height:1.2; }
+body.dyd-portal #dyd-table-lekcje .lek-acts .btn-outline-secondary, body.dyd-portal #dyd-table-lekcje .lek-acts .btn-outline-primary {
+  background:#fff !important; color:var(--pu-ink) !important; border:1px solid var(--pu-line) !important; }
+body.dyd-portal #dyd-table-lekcje .lek-acts .btn-outline-secondary:hover, body.dyd-portal #dyd-table-lekcje .lek-acts .btn-outline-primary:hover {
+  background:#EEF4FF !important; border-color:var(--pu-blue) !important; color:var(--pu-blue-d) !important; }
+body.dyd-portal #dyd-table-lekcje .lek-acts .btn-outline-primary .bi { color:var(--pu-blue-d); }
+body.dyd-portal #dyd-table-lekcje .lek-acts .btn-success, body.dyd-portal #dyd-table-lekcje .lek-acts .btn-outline-danger {
+  background:var(--pu-blue-d) !important; color:#fff !important; border:1px solid var(--pu-blue-d) !important; }
+body.dyd-portal #dyd-table-lekcje .lek-acts .btn-success:hover, body.dyd-portal #dyd-table-lekcje .lek-acts .btn-outline-danger:hover { background:#083C9C !important; border-color:#083C9C !important; }
+/* Przełącznik widoków jako jedna zwarta grupa, przyciski paska narzędzi tej samej wysokości */
+body.dyd-portal .lek-views { gap:0 !important; }
+body.dyd-portal .lek-views > .btn { border-radius:0 !important; margin-left:-1px; border:1px solid var(--pu-line) !important; background:#fff !important; color:var(--pu-ink) !important; min-height:2.5rem; }
+body.dyd-portal .lek-views > .btn:first-of-type { border-radius:8px 0 0 8px !important; margin-left:0; }
+body.dyd-portal .lek-views > .btn:last-of-type { border-radius:0 8px 8px 0 !important; }
+body.dyd-portal .lek-views > .btn-check:checked + .btn { background:var(--pu-ink) !important; border-color:var(--pu-ink) !important; color:#fff !important; position:relative; z-index:1; }
+html.pu-hc body.dyd-portal #dyd-table-lekcje .lek-acts .btn, html.pu-hc body.dyd-portal .lek-views > .btn { background:#000 !important; color:#FFD400 !important; border-color:#FFD400 !important; }
+html.pu-hc body.dyd-portal #dyd-table-lekcje .lek-acts .btn .bi { color:inherit; }
+html.pu-hc body.dyd-portal #dyd-table-lekcje .lek-acts .btn-success, html.pu-hc body.dyd-portal #dyd-table-lekcje .lek-acts .btn-outline-danger,
+html.pu-hc body.dyd-portal .lek-views > .btn-check:checked + .btn { background:#FFD400 !important; color:#000 !important; }
