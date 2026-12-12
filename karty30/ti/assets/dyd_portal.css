@@ -342,3 +342,34 @@ html body.dyd-portal .dyd-pf-kier ul.pu-subnav { margin-left:.75rem; }
 html body.dyd-portal .pu-side a { min-height:2.5rem; padding:.35rem .85rem; }
 html body.dyd-portal .pu-side .pu-sub-btn.pu-sub-full { min-height:2.5rem; padding:.35rem .8rem; }
 html body.dyd-portal .pu-side .pu-side-sec + .pu-side-sec { margin-top:.25rem; padding-top:.2rem; }
+/* Gęstość panelu roboczego: tekst bazowy 15 px zamiast 17 px (portal beneficjenta zostaje przy 17 px); „Ułatwienia dostępu” dalej powiększają */
+html:has(body.dyd-portal) { font-size:93.75%; }
+html[data-size="2"]:has(body.dyd-portal) { font-size:106.25%; }
+html[data-size="3"]:has(body.dyd-portal) { font-size:118.75%; }
+/* Formularze i okna: etykiety jednej wagi i wielkości, nagłówek i stopka okna oddzielone linią, ciaśniejsze odstępy pól */
+html body.dyd-portal .form-label, html body.dyd-portal .modal label:not(.form-check-label):not(.btn) { font-weight:600; font-size:.92rem; margin-bottom:.25rem; }
+html body.dyd-portal .form-text { font-size:.85rem; color:var(--pu-muted); }
+html body.dyd-portal .modal-header { border-bottom:1px solid var(--pu-line); padding:.9rem 1.25rem; }
+html body.dyd-portal .modal-title { font-size:1.15rem; font-weight:700; }
+html body.dyd-portal .modal-body { padding:1rem 1.25rem; }
+html body.dyd-portal .modal-footer { border-top:1px solid var(--pu-line); padding:.75rem 1.25rem; }
+html body.dyd-portal .modal .mb-3 { margin-bottom:.8rem !important; }
+/* Mniejsze karty: kafle Startu i pulpitu niższe i węższe, ciaśniejsze wnętrza kart */
+.dyd-pt-tiles { grid-template-columns:repeat(auto-fill, minmax(12.5rem, 1fr)); gap:.6rem; }
+html body.dyd-portal a.dyd-pt-tile { gap:.65rem; padding:.7rem .85rem; border-radius:10px; align-items:center; }
+.dyd-pt-tile > .bi { font-size:1.3rem; }
+.dyd-pt-tile strong { font-size:.95rem; line-height:1.3; }
+.dyd-pt-tile small { font-size:.82rem; line-height:1.35; }
+.dyd-pt-h2 { margin:1.4rem 0 .6rem; font-size:1.05rem; }
+.dyd-pt-card, .dyd-pt-today { padding:.85rem 1rem; border-radius:10px; }
+.dyd-pt-next li { padding:.4rem 0; }
+html body.dyd-portal .card { border-radius:10px !important; }
+html body.dyd-portal .card-header { padding:.6rem .9rem; border-radius:10px 10px 0 0 !important; }
+html body.dyd-portal .card-body { padding:.85rem .9rem; }
+html body.dyd-portal .card-footer { padding:.6rem .9rem; border-radius:0 0 10px 10px !important; }
+body.dyd-portal .dyd-tiles, body.dyd-portal .dyd-bigtiles { gap:.6rem !important; }
+body.dyd-portal .dyd-bt, body.dyd-portal .dyd-tile { min-height:92px; padding:.7rem .6rem !important; border-radius:10px !important; gap:.3rem; }
+body.dyd-portal .dyd-bt .bi, body.dyd-portal .dyd-tile-ic { width:2.4rem; height:2.4rem; font-size:1.15rem !important; }
+body.dyd-portal .dyd-tile-n { font-size:1.7rem !important; }
+body.dyd-portal .dyd-bt span { font-size:.9rem; }
+@media (max-width: 575.98px) { html body.dyd-portal a.dyd-pt-tile { align-items:flex-start; padding:.7rem; } }
