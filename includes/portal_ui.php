@@ -262,6 +262,9 @@ html.pu-hc .pu-tabs { border-color:#FFD400; }
 html.pu-hc .pu-tabs a[aria-current="page"] { border-bottom-color:#FFD400 !important; text-decoration:underline; }
 html.pu-hc .pu-bar { background:#000; outline:1px solid #FFD400; }
 html.pu-hc .pu-tacts .btn[data-tip]::before { border-top-color:#FFD400; }
+/* Płynne przewijanie (Lenis, portal_ui_js): bez reguły blokującej ramki iframe — edytor treści i podglądy PDF muszą reagować na mysz */
+html.lenis, html.lenis body { height:auto; }
+.lenis.lenis-stopped { overflow:clip; }
 @media (prefers-reduced-motion: reduce) { * { transition:none !important; animation:none !important; scroll-behavior:auto !important; } }
 <?php return (string)ob_get_clean(); }
 function portal_ui_js_menu(): string { ob_start(); ?>
@@ -334,6 +337,19 @@ function portal_ui_js(): string { ob_start(); ?>
   });
   // Pola wymagane: dopisek dla czytników
   document.querySelectorAll('main input[required], main textarea[required], main select[required]').forEach(function(f){ f.setAttribute('aria-required','true'); });
+})();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/lenis@1.3.30/dist/lenis.min.js"></script>
+<script>
+/* Płynne przewijanie strony kółkiem myszy (Lenis). Wyłączone przy systemowym „ogranicz ruch”; w oknach, menu bocznym
+   i innych przewijanych polach zostaje zwykłe przewijanie przeglądarki. Dotyk przewija natywnie. */
+(function(){
+  if(!window.Lenis) return;
+  if(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  try {
+    window.puLenis = new Lenis({ autoRaf:true, anchors:true, allowNestedScroll:true, lerp:.14,
+      prevent:function(n){ return !!(n.closest && n.closest('.modal, dialog, .offcanvas, .dropdown-menu, .pu-side, .pu-a11y-pop, [data-lenis-prevent]')); } });
+  } catch(e) {}
 })();
 </script>
 <?php return (string)ob_get_clean(); }
