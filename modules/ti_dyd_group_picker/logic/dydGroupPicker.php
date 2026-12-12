@@ -161,7 +161,7 @@ function dydGroupPickerRender(array $courses, array $archived, array $mineSet, b
   document.body.appendChild(dlg);   // poza granatowym paskiem: bez dziedziczenia kolorów/czcionek nagłówka
   var q = dlg.querySelector('.dgp-q'), lis = Array.prototype.slice.call(dlg.querySelectorAll('.dgp-list > li')),
       cnt = dlg.querySelector('.dgp-count'), empty = dlg.querySelector('.dgp-empty');
-  var stNames = {active: 'aktywnych', inactive: 'nieaktywnych', archived: 'w archiwum'};
+  var stNames = {active: 'aktywne', inactive: 'nieaktywne', archived: 'w archiwum'};
   function val(name) { var r = dlg.querySelector('input[name="' + name + '"]:checked'); return r ? r.value : null; }
   function apply() {
     var t = q.value.trim().toLowerCase(), st = val('dgp_st'), mine = val('dgp_mine'), n = {active: 0, inactive: 0, archived: 0}, shown = 0;
@@ -172,8 +172,7 @@ function dydGroupPickerRender(array $courses, array $archived, array $mineSet, b
       if (!li.hidden) shown++;
     });
     Object.keys(n).forEach(function (k) { dlg.querySelector('[data-dgp-n="' + k + '"]').textContent = n[k]; });
-    cnt.textContent = 'Pokazano ' + shown + ' ' + (shown === 1 ? 'grupę' : (shown % 10 >= 2 && shown % 10 <= 4 && (shown % 100 < 10 || shown % 100 >= 20) ? 'grupy' : 'grup'))
-      + ' ' + stNames[st] + (mine === '1' ? ' (moje)' : '') + (t ? ' pasujących do „' + q.value.trim() + '”' : '') + '.';
+    cnt.textContent = 'Grupy ' + stNames[st] + (mine === '1' ? ' (moje)' : '') + (t ? ' pasujące do „' + q.value.trim() + '”' : '') + ': ' + shown + '.';
     empty.hidden = shown > 0;
   }
   function visible() { return lis.filter(function (li) { return !li.hidden; }).map(function (li) { return li.firstElementChild; }); }

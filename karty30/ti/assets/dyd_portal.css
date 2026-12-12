@@ -394,3 +394,25 @@ html body.dyd-portal a.dyd-pt-tile { gap:.5rem; padding:.5rem .65rem; border-rad
 [aria-labelledby="dyd-pt-skroty"] .dyd-pt-tile strong { display:flex; align-items:center; justify-content:space-between; gap:.4rem; }
 [aria-labelledby="dyd-pt-skroty"] .dyd-pt-tile .badge { margin-left:0; flex:none; }
 [aria-labelledby="dyd-pt-grupy"].dyd-pt-tiles { grid-template-columns:repeat(auto-fill, minmax(14rem, 1fr)); }
+/* Okno „Zmień grupę” (modules/ti_dyd_group_picker) w wyglądzie portalu: jasny nagłówek, zaokrąglenia, kolor FEER; bez liczników na przełącznikach */
+body.dyd-portal .dgp { border:1px solid var(--pu-line); border-radius:12px; color:var(--pu-ink); font-size:.95rem; box-shadow:0 1rem 2.5rem rgba(0,0,0,.18); overflow:hidden; }
+body.dyd-portal .dgp::backdrop { background:rgba(29,29,26,.45); }
+body.dyd-portal .dgp-head { background:#fff; color:var(--pu-ink); border-bottom:1px solid var(--pu-line); padding:.8rem 1.1rem; }
+body.dyd-portal .dgp-title { font-size:1.1rem; }
+body.dyd-portal .dgp-x { color:var(--pu-ink); min-width:2.5rem; min-height:2.5rem; border-radius:8px; }
+body.dyd-portal .dgp-x:hover { background:var(--pu-bg); }
+body.dyd-portal .dgp-tools { padding:.9rem 1.1rem .7rem; border-bottom-color:var(--pu-line); }
+body.dyd-portal .dgp-seg label { border-color:var(--pu-line); color:var(--pu-ink); font-size:.9rem; padding:.4rem .8rem; min-height:2.5rem; }
+body.dyd-portal .dgp-seg label:first-of-type { border-radius:8px 0 0 8px; }
+body.dyd-portal .dgp-seg label:last-of-type { border-radius:0 8px 8px 0; }
+body.dyd-portal .dgp-radio:checked + label { background:var(--pu-ink); border-color:var(--pu-ink); color:#fff; }
+body.dyd-portal .dgp-n { display:none; }
+body.dyd-portal .dgp-count { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; padding:0; }
+body.dyd-portal .dgp-list { padding:.4rem 0; }
+body.dyd-portal .dgp-item { color:var(--pu-ink); padding:.6rem 1.1rem; min-height:2.75rem; }
+body.dyd-portal .dgp-item:hover, body.dyd-portal .dgp-item:focus-visible { background:var(--pu-bg); color:var(--pu-ink); }
+body.dyd-portal .dgp-item.is-cur { background:#EEF4FF; border-left-color:var(--pu-blue); color:var(--pu-blue-d); }
+body.dyd-portal .dgp-who, body.dyd-portal .dgp-meta, body.dyd-portal .dgp-empty { color:var(--pu-muted); font-size:.85rem; }
+html.pu-hc body.dyd-portal .dgp, html.pu-hc body.dyd-portal .dgp-head, html.pu-hc body.dyd-portal .dgp-seg label, html.pu-hc body.dyd-portal .dgp-item { background:#000; color:#FFD400; border-color:#FFD400; }
+html.pu-hc body.dyd-portal .dgp-x, html.pu-hc body.dyd-portal .dgp-who, html.pu-hc body.dyd-portal .dgp-meta { color:#FFD400; }
+html.pu-hc body.dyd-portal .dgp-radio:checked + label, html.pu-hc body.dyd-portal .dgp-item.is-cur, html.pu-hc body.dyd-portal .dgp-item:hover { background:#FFD400; color:#000; }
