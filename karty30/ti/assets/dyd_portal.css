@@ -379,3 +379,12 @@ body.dyd-portal .dyd-bt span { font-size:.9rem; }
 .dyd-pick .dyd-pick-next { color:#0F5323; font-weight:600; margin-top:.15rem; }
 .dyd-pick .dyd-pick-off > .bi { color:var(--pu-muted); }
 html.pu-hc .dyd-pick .dyd-pick-next { color:#FFD400; }
+/* Jeszcze mniejsze kafle (2026-12-12): pięć–sześć w rzędzie na szerokim ekranie */
+.dyd-pt-tiles { grid-template-columns:repeat(auto-fill, minmax(10.5rem, 1fr)); gap:.5rem; }
+html body.dyd-portal a.dyd-pt-tile { gap:.5rem; padding:.5rem .65rem; border-radius:8px; min-height:2.75rem; }
+.dyd-pt-tile > .bi { font-size:1.1rem; }
+.dyd-pt-tile strong { font-size:.9rem; }
+.dyd-pt-tile small { font-size:.78rem; }
+/* skróty: sama ikona i nazwa, bez opisu pod spodem */
+[aria-labelledby="dyd-pt-skroty"] .dyd-pt-tile small { display:none; }
+@media (max-width: 575.98px) { html body.dyd-portal [aria-labelledby="dyd-pt-skroty"] a.dyd-pt-tile { flex-direction:row; align-items:center; } }
