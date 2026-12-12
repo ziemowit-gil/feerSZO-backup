@@ -3050,4 +3050,14 @@ return [
             itPortalRustdeskApply(ITP_SZO_URL);
         },
     ],
+    // Portal Usług IT: usługa „Panel dydaktyka” z artykułem „Zamknięcie roku w grupie” — polecenie 2026-12-12.
+    // modules/it_portal/lib/itPortalDydaktykSeed.php.
+    '2026-12_it_portal_dydaktyk_zamkniecie_roku' => [
+        'desc' => 'Portal Usług IT: Panel dydaktyka, zamknięcie roku w grupie',
+        'run'  => static function () use ($ROOT): void {
+            require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
+            require_once $ROOT . '/modules/it_portal/lib/itPortalDydaktykSeed.php';
+            itPortalDydaktykApply(ITP_SZO_URL);
+        },
+    ],
 ];

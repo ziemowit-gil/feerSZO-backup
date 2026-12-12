@@ -1,0 +1,92 @@
+<?php
+/**
+ * modules/it_portal/lib/itPortalDydaktykSeed.php — usługa „Panel dydaktyka” w Portalu Usług IT (/uslugi-it/uslugi/panel-dydaktyka).
+ * Polecenie 2026-12-12 „dodaj artykuł o zamykaniu roku w /uslugi-it”. Tekst prostym językiem (skill humanizer).
+ * Źródła faktów: modules/tiCloseYear/logic/closeYear.php (TiCloseYear::run/runMany/sendThanks), karty30/ti/dydaktyk/_tab_kursy.php
+ * (op close_year, okno #closeYearModal), _tab_grupy.php (akcja zbiorcza close_year), includes/karty30.php (ti_course_close, ti_course_reopen).
+ * Używa migracja '2026-12_it_portal_dydaktyk_zamkniecie_roku'.
+ */
+
+function itPortalDydaktykApply(string $app): array {
+    require_once dirname(__DIR__) . '/logic/itPortal.php';
+    itPortalMigrate();
+    $app = rtrim($app, '/');
+    $rep = ['category' => '', 'created' => [], 'updated' => []];
+    $intro = itPortalSanitizeHtml('<p>Panel dydaktyka to miejsce pracy prowadzących i kierowników zajęć TI: lekcje, obecności, oceny, protokoły i grupy. '
+        . 'Otwierasz go z <a href="' . $app . '/karty30/ti/dydaktyk/index.php">tego adresu</a> albo z kafla „Panel dydaktyka” w SZO.</p>');
+    $aud = array_column(itPortalAudiences(), 'id', 'name');
+    $audIds = array_values(array_filter(array_map(fn($n) => (int)($aud[$n] ?? 0), ['Pracownik', 'IT'])));
+
+    $cat = db_one("SELECT id FROM itp_categories WHERE slug = 'panel-dydaktyka'");
+    if ($cat) {
+        $catId = (int)$cat['id'];
+        $rep['category'] = 'wstęp nadpisany';
+        db_exec("UPDATE itp_categories SET intro_html = ?, intro_blocks = '', intro_plain = ?, audiences = ?, is_active = 1, updated_at = datetime('now') WHERE id = ?",
+                [$intro, itPortalPlain($intro), json_encode($audIds), $catId]);
+    } else {
+        $rep['category'] = 'usługa utworzona';
+        $catId = itPortalCategorySave(['name' => 'Panel dydaktyka', 'slug' => 'panel-dydaktyka', 'icon' => 'graduation', 'sort_order' => 64, 'is_active' => 1,
+            'audiences' => $audIds, 'intro_html' => $intro]);
+    }
+
+    $i = 0;
+    foreach (itPortalDydaktykArticles($app) as $slug => [$title, $keywords, $blocks, $pinned]) {
+        $old = db_one("SELECT id FROM itp_articles WHERE category_id = ? AND slug = ?", [$catId, $slug]);
+        $rep[$old ? 'updated' : 'created'][] = "panel-dydaktyka/{$slug}: {$title}";
+        itPortalArticleSave(['title' => $title, 'slug' => $slug, 'category_id' => $catId, 'keywords' => $keywords,
+            'blocks' => json_encode($blocks, JSON_UNESCAPED_UNICODE), 'is_published' => 1, 'is_pinned' => $pinned ? 1 : 0,
+            'sort_order' => (++$i) * 10], $old ? (int)$old['id'] : 0);
+    }
+    return $rep;
+}
+
+/** @return array<string, array{0:string,1:string,2:array,3:bool}> */
+function itPortalDydaktykArticles(string $app): array {
+    $dyd   = $app . '/karty30/ti/dydaktyk/index.php';
+    $step  = static fn(string $t, string $h): array => ['title' => $t, 'html' => $h, 'images' => []];
+
+    return [
+        'zamkniecie-roku' => ['Zamknięcie roku w grupie',
+            'zamknij rok, zamknięcie roku, koniec roku, rok szkolny, rok kalendarzowy, archiwizacja grupy, zamknij grupę, protokoły, zatwierdzenie protokołów, zestawienie godzin, godziny, kwartały, półrocza, statusy lekcji, podziękowania, uczestnicy, rodzice, prowadzący, kierownik, przegląd grup, zarządzanie kursami, przywróć z archiwum', [
+            ['type' => 'text', 'html' => '<p>Na koniec roku zamykasz grupę jednym przyciskiem „Zamknij rok”. System wtedy:</p><ul>'
+                . '<li>zatwierdza otwarte protokoły grupy z tego roku,</li>'
+                . '<li>wysyła Tobie i prowadzącemu zestawienie godzin z plikiem Excel,</li>'
+                . '<li>wysyła uczestnikom i rodzicom niepełnoletnich podziękowanie z podsumowaniem roku,</li>'
+                . '<li>zamyka i archiwizuje grupę.</li></ul>'
+                . '<p>Przycisk widzi kierownik. Prowadzący go nie ma.</p>'],
+            ['type' => 'callout', 'kind' => 'important', 'html' => '<p>Zamknięta grupa jest zablokowana. Nie zmienisz w niej lekcji, obecności, ocen, protokołów ani listy uczestników. '
+                . 'Grupę da się zamknąć także wtedy, gdy ma zaplanowane przyszłe lekcje. System ich nie odwołuje, ale nie da się już ich zmienić.</p>'
+                . '<p>Maile wychodzą od razu po zatwierdzeniu, więc tego kroku nie cofniesz.</p>'],
+            ['type' => 'wizard', 'title' => 'Jedna grupa', 'intro' => '', 'steps' => [
+                $step('Otwórz Zarządzanie kursami', '<p>W <a href="' . $dyd . '?tab=kursy">panelu dydaktyka</a> wybierz w menu Kierownik pozycję „Zarządzanie kursami”.</p>'),
+                $step('Kliknij „Zamknij rok” przy grupie', '<p>Przycisk z ikoną kalendarza jest przy każdej aktywnej grupie, obok „Archiwizuj” i „Zamknij”.</p>'),
+                $step('Wybierz rok', '<p>Rok szkolny trwa od września do sierpnia, kalendarzowy od stycznia do grudnia. W polu „Rok” wybierasz rok, w którym się zaczyna. Domyślnie ustawiony jest bieżący rok szkolny.</p>'),
+                $step('Zdecyduj o podziękowaniach', '<p>Pole „Wyślij podziękowania…” jest zaznaczone. Odznacz je, jeśli uczestnicy i rodzice nie mają dostać maila.</p>'),
+                $step('Zatwierdź', '<p>Kliknij „Zamknij rok”. Komunikat na górze strony poda, ile protokołów zatwierdzono, do kogo poszło zestawienie i ile podziękowań wysłano.</p>'),
+            ]],
+            ['type' => 'wizard', 'title' => 'Wiele grup naraz', 'intro' => '', 'steps' => [
+                $step('Otwórz Przegląd grup', '<p>W <a href="' . $dyd . '?tab=grupy">panelu dydaktyka</a> wybierz w menu Kierownik pozycję „Przegląd grup”.</p>'),
+                $step('Zaznacz grupy', '<p>Zaznacz pole wyboru przy nazwie każdej grupy albo „zaznacz wszystkie”.</p>'),
+                $step('Wybierz akcję „Zamknij rok”', '<p>W polu „Akcja dla zaznaczonych” wybierz „Zamknij rok”. Pojawią się pola rodzaju roku, roku i podziękowań, takie same jak przy jednej grupie.</p>'),
+                $step('Kliknij „Wykonaj”', '<p>Potwierdź w okienku. Grupy już zamknięte system pominie i wymieni w komunikacie.</p>'),
+            ]],
+            ['type' => 'text', 'html' => '<h2>Kto dostaje maile</h2>'
+                . '<p>Ty dostajesz zestawienie godzin z plikiem Excel. Gdy zamykasz kilka grup naraz, przychodzi jeden mail z podsumowaniem wszystkich grup i plikami każdej z nich.</p>'
+                . '<p>Prowadzący grupy dostaje podziękowanie z liczbami z roku i pełne zestawienie godzin swojej grupy.</p>'
+                . '<p>Uczestnicy zapisani do grupy dostają podziękowanie z liczbą godzin zajęć, spotkań, które się odbyły, odwołanych zajęć i ze średnią obecnością w grupie. '
+                . 'Rodzic niepełnoletniego uczestnika dostaje to samo na adres opiekuna z konta kursanta, tylko zamiast średniej grupy widzi obecność dziecka.</p>'
+                . '<p>Grupa, która w tym roku nie miała żadnej odbytej lekcji, nie wysyła podziękowań.</p>'],
+            ['type' => 'text', 'html' => '<h2>Co jest w zestawieniu godzin</h2>'
+                . '<p>Zestawienie pokazuje godziny zegarowe lekcji w podziale na miesiące, kwartały, półrocza i cały rok. Każdy status lekcji ma swoją kolumnę: odbyła się, zajęcia indywidualne, odwołana i pozostałe, które wystąpiły w grupie. '
+                . 'Osobna kolumna „Razem odbyte” sumuje lekcje liczone do rozliczeń.</p>'
+                . '<p>Kwartały i półrocza liczą się od początku wybranego roku. W roku szkolnym pierwszy kwartał to wrzesień, październik i listopad, a pierwsze półrocze trwa od września do lutego. '
+                . 'Plik Excel ma osobny arkusz na miesiące, kwartały, półrocza i cały rok.</p>'],
+            ['type' => 'text', 'html' => '<h2>Protokoły</h2>'
+                . '<p>System zatwierdza protokoły miesięczne za miesiące z odbytymi lekcjami oraz protokoły za okresy przypadające na ten rok. W protokole zapisuje się, że zatwierdziła je osoba zamykająca rok. '
+                . 'Jeśli któregoś protokołu nie da się zatwierdzić, na przykład gdy okres protokołów jest już zamknięty, komunikat poda który i dlaczego. Pozostałe protokoły i zamknięcie grupy przechodzą normalnie.</p>'],
+            ['type' => 'text', 'html' => '<h2>Jak odblokować grupę</h2>'
+                . '<p>W „Zarządzaniu kursami”, w sekcji „Zarchiwizowane”, kliknij przy grupie „Przywróć z archiwum”. W „Przeglądzie grup” jest też akcja „Przywróć z archiwum” dla zaznaczonych. '
+                . 'Grupa wraca do aktywnych i znowu można ją zmieniać. Zatwierdzone protokoły zostają zatwierdzone, a każdy z nich odblokowuje się osobno.</p>'],
+        ], true],
+    ];
+}
