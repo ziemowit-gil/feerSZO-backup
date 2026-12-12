@@ -398,6 +398,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['_rach_oryginal'])) {
     header('Location: view.php?id=' . $id . '&tab=rachunki'); exit;
 }
 
+// ── Roczne zestawienie należności i wypłat: podgląd PDF i wysyłka kierownikowi do podpisu ──
+if (isset($_GET['zestawienie_pdf']) && can_edit()) {
+    require_once __DIR__ . '/../../modules/zlZestawienie/lib/ZlZestawienie.php';
+    $_zy = max(2020, min((int)date('Y'), (int)$_GET['zestawienie_pdf']));
+    $_zs = supervisor_get('zlecenie', $id);
+    header('Content-Type: application/pdf');
+    header('Content-Disposition: inline; filename="zestawienie_' . $_zy . '_umowa_' . $id . '.pdf"');
+    echo ZlZestawienie::pdf($row, $_zy, (string)($_zs['user_name'] ?? 'Kierownik'));
+    exit;
+}
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['_zl_zestawienie']) && can_edit()) {
+    csrf_check();
+    require_once __DIR__ . '/../../modules/zlZestawienie/lib/ZlZestawienie.php';
+    $_zy = max(2020, min((int)date('Y'), (int)($_POST['rok'] ?? date('Y'))));
+    try {
+        $_cu = current_user();
+        ZlZestawienie::send($row, $_zy, ['id' => (int)$_cu['id'], 'name' => (string)($_cu['name'] ?? '')]);
+        flash_set('success', 'Zestawienie za ' . $_zy . ' wysłane kierownikowi do podpisu.');
+    } catch (\Throwable $e) {
+        flash_set('error', $e->getMessage());
+    }
+    header('Location: view.php?id=' . $id . '&tab=rozliczenia'); exit;
+}
+
 // ── Rachunki — dodanie rachunku do rejestru (+ powiadomienia) ─────────────────
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['_rach_add']) && can_edit()) {
     csrf_check();
@@ -1478,6 +1502,28 @@ require_once dirname(dirname(__DIR__)) . '/modules/contractIt/logic/ContractIt.p
     </span>
     <?php endif; ?>
   </div>
+  <?php if (can_edit()):
+    require_once __DIR__ . '/../../modules/zlZestawienie/lib/ZlZestawienie.php';
+    $_zy  = (int)date('Y');
+    $_zse = ZlZestawienie::envelope($id, $_zy);
+    $_zsu = supervisor_get('zlecenie', $id); ?>
+  <div class="d-flex flex-wrap align-items-center gap-2 px-3 py-2 border-bottom small" style="background:#F8FAFF">
+    <span><i class="bi bi-file-earmark-spreadsheet me-1" aria-hidden="true"></i>Zestawienie należności i wypłat za <?= $_zy ?> (wszystkie miesiące z grudniem)</span>
+    <?php if ($_zse): ?>
+    <span class="badge <?= $_zse['status'] === 'podpisana' ? 'text-bg-success' : ($_zse['status'] === 'w_toku' ? 'text-bg-warning' : 'text-bg-secondary') ?>"><?= h(ESign::STATUSES[$_zse['status']] ?? $_zse['status']) ?> · <?= h($_zse['public_code']) ?></span>
+    <?php endif; ?>
+    <span class="ms-auto d-flex gap-2">
+      <a class="btn btn-sm btn-outline-secondary" href="view.php?id=<?= $id ?>&amp;zestawienie_pdf=<?= $_zy ?>" target="_blank" rel="noopener">Podgląd PDF</a>
+      <?php if (!$_zse || !in_array($_zse['status'], ['w_toku', 'podpisana'], true)): ?>
+      <form method="post" class="d-inline" onsubmit="return confirm('Wysłać zestawienie za <?= $_zy ?> do podpisu: <?= h(addslashes((string)($_zsu['user_name'] ?? 'brak kierownika'))) ?>?')">
+        <input type="hidden" name="_csrf" value="<?= csrf_token() ?>"><input type="hidden" name="_zl_zestawienie" value="1"><input type="hidden" name="rok" value="<?= $_zy ?>">
+        <button type="submit" class="btn btn-sm btn-primary" <?= $_zsu ? '' : 'disabled aria-describedby="zlZsBrak"' ?>><i class="bi bi-pen me-1" aria-hidden="true"></i>Wyślij kierownikowi do podpisu</button>
+      </form>
+      <?php endif; ?>
+    </span>
+    <?php if (!$_zsu): ?><span id="zlZsBrak" class="w-100 text-danger">Umowa nie ma opiekuna (kierownika). Ustaw go, żeby wysłać zestawienie.</span><?php endif; ?>
+  </div>
+  <?php endif; ?>
 
   <?php if (!$_ksieg_addr): ?>
   <div class="card-body pb-0">
