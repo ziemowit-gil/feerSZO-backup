@@ -37,7 +37,9 @@ const CONTRACT_STATUS_GROUPS = [
 
 const CONTRACT_STATUS_DEFAULTS = [
     'projekt'                 => ['label' => 'Projekt',                 'class' => 'secondary', 'color' => '#4B5563', 'bg' => '#F3F4F6', 'icon' => 'bi-pencil-square',    'grupa' => 'draft',     'typy' => [...CONTRACT_STATUS_CIVIL, 'powierzenie'],
-                                  'next' => ['do podpisu', 'jednostronnie', 'w podpisie w instytucji', 'podpisana', 'anulowana']],
+                                  'next' => ['warunki do ustalenia', 'do podpisu', 'jednostronnie', 'w podpisie w instytucji', 'podpisana', 'anulowana']],
+    'warunki do ustalenia'    => ['label' => 'Warunki do ustalenia',    'class' => 'warning',   'color' => '#92400E', 'bg' => '#FFFBEB', 'icon' => 'bi-chat-left-dots',   'grupa' => 'draft',     'typy' => ['zlecenie'],
+                                  'next' => ['projekt', 'do podpisu', 'podpisana', 'anulowana']],
     'do podpisu'              => ['label' => 'Do podpisu',              'class' => 'teal',      'color' => '#0F766E', 'bg' => '#F0FDFA', 'icon' => 'bi-pen',              'grupa' => 'draft',     'typy' => CONTRACT_STATUS_CIVIL,
                                   'next' => ['podpisana', 'anulowana']],
     'jednostronnie'           => ['label' => 'Podpisana jednostronnie', 'class' => 'teal',      'color' => '#0F766E', 'bg' => '#F0FDFA', 'icon' => 'bi-pen',              'grupa' => 'draft',     'typy' => ['powierzenie'],

@@ -487,6 +487,29 @@ return [
         },
     ],
 
+    '2026-12_dictionary_umowy_statusy_warunki_do_ustalenia' => [
+        'desc' => 'Słownik Centralny: status zlecenia „Warunki do ustalenia” + przejście z „Projekt”',
+        'run'  => static function () use ($ROOT): void {
+            require_once $ROOT . '/modules/contract_status/lib/contractStatuses.php';
+            require_once $ROOT . '/modules/dictionary/lib/dictionaryApi.php';
+            $seed = json_decode(contractStatusesSeed(), true);
+            $seed['dictionaries'][0]['entries'] = array_values(array_filter($seed['dictionaries'][0]['entries'], fn($e) => $e['code'] === 'warunki_do_ustalenia'));
+            $res = dictTransfer()->import(json_encode($seed, JSON_UNESCAPED_UNICODE), 'json');
+            foreach ($res as $r) if ($r['errors']) throw new \RuntimeException('Słownik ' . $r['dictionary'] . ': ' . implode('; ', $r['errors']));
+            $repo = dictRepository();
+            $dict = $repo->findDictionaryByCode(CONTRACT_STATUS_DICT);
+            if (!$dict) return;
+            $e = $repo->findEntryByCode((int)$dict->id, 'projekt');
+            if (!$e) return;
+            $attr = (array)$e->attributes;
+            $next = is_array($attr['next'] ?? null) ? $attr['next'] : (is_string($attr['next'] ?? null) && $attr['next'] !== '' ? array_map('trim', explode(',', $attr['next'])) : []);
+            if (in_array('warunki do ustalenia', $next, true)) return;
+            array_unshift($next, 'warunki do ustalenia');
+            $attr['next'] = array_values($next);
+            $repo->updateEntry((int)$e->id, ['attributes' => json_encode($attr, JSON_UNESCAPED_UNICODE)]);
+        },
+    ],
+
     // Umowy: status o wartości `w realizacji` („W trakcie”) nazywa się „Aktywna” — zmiana TYLKO etykiety wpisu słownika;
     // wartość w danych i w regułach zostaje. Nie rusza etykiety zmienionej już ręcznie przez administratora na coś innego niż „W realizacji”.
     '2026-11_dictionary_umowy_statusy_w_realizacji_aktywna' => [
