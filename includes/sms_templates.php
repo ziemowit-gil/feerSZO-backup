@@ -197,7 +197,7 @@ function sms_tpl_registry(): array
             'vars'        => [
                 'org'    => ['label' => 'Nazwa organizacji', 'sample' => 'Dydaktyka TI'],
                 'course' => ['label' => 'Nazwa grupy', 'sample' => 'Angielski S1'],
-                'url'    => ['label' => 'Link do Wiadomości w panelu', 'sample' => 'https://kursant.feer.org.pl/index.php?tab=wiadomosci'],
+                'url'    => ['label' => 'Krótki link do komunikatu', 'sample' => 'https://kursant.feer.org.pl/kom/abc123'],
             ],
         ],
         'ti_course_closed' => [

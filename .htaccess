@@ -145,6 +145,9 @@ RewriteCond %{HTTP_HOST} ^(ti|szo|kurs)[^.]*\. [NC]
 RewriteRule ^plan/s/([0-9]+)/?$ /karty30/ti/dydaktyk/planPubliczny.php?s=$1 [QSA,L]
 RewriteCond %{HTTP_HOST} ^(ti|szo|kurs)[^.]*\. [NC]
 RewriteRule ^plan/s/online/?$ /karty30/ti/dydaktyk/planPubliczny.php?s=online [QSA,L]
+# /kom/<kod> → krótki link z SMS-a o komunikacie grupy (3 litery + 3 cyfry; przekierowuje do Wiadomości w panelu kursanta)
+RewriteCond %{HTTP_HOST} ^(ti|szo|kurs)[^.]*\. [NC]
+RewriteRule ^kom/([A-Za-z]{3}[0-9]{3})/?$ /karty30/ti/kursant/kom.php?c=$1 [QSA,L]
 # /dyzury → publiczna strona „Dyżury kierownika / Zarządu” (modules/ti_duty, wejście w /karty30/)
 RewriteCond %{HTTP_HOST} ^(ti|szo|kurs)[^.]*\. [NC]
 RewriteRule ^dyzury/?$ /karty30/ti/dydaktyk/dyzury.php [QSA,L]

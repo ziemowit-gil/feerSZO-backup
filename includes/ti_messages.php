@@ -173,7 +173,7 @@ function ti_msg_mark_read_for_staff(int $studentId): void {
  * Prowadzący → kursant. Zapisuje wiadomość i (opcjonalnie) wysyła powiadomienie
  * e-mail/SMS zgodnie z ustawieniami kursanta. Zwraca id wstawionej wiadomości.
  */
-function ti_msg_post_to_student(int $studentId, string $subject, string $body, ?int $byUserId, string $byName, bool $notify = true, ?string $groupName = null): int {
+function ti_msg_post_to_student(int $studentId, string $subject, string $body, ?int $byUserId, string $byName, bool $notify = true, ?string $groupName = null, string $linkCode = ''): int {
     $id = db_insert('k30_ti_messages', [
         'student_id'     => $studentId,
         'sender'         => 'staff',
@@ -185,7 +185,7 @@ function ti_msg_post_to_student(int $studentId, string $subject, string $body, ?
         'created_at'     => date('Y-m-d H:i:s'),
     ]);
     if ($notify) {
-        ti_msg_notify_student($studentId, $subject, $body, $groupName);
+        ti_msg_notify_student($studentId, $subject, $body, $groupName, $linkCode);
         ti_msg_notify_parent($studentId, $subject, $body);
     }
     return $id;
@@ -198,9 +198,10 @@ function ti_msg_post_to_student(int $studentId, string $subject, string $body, ?
  */
 function ti_msg_broadcast(array $accountIds, string $subject, string $body, ?int $byUserId, string $byName, ?string $groupName = null): int {
     $n = 0;
+    $code = $groupName !== null ? ti_msg_link_create($groupName, $subject, $byUserId) : '';   // krótki link /kom/<kod> do SMS-a
     foreach (array_unique(array_map('intval', $accountIds)) as $sid) {
         if ($sid <= 0) continue;
-        ti_msg_post_to_student($sid, $subject, $body, $byUserId, $byName, true, $groupName);
+        ti_msg_post_to_student($sid, $subject, $body, $byUserId, $byName, true, $groupName, $code);
         $n++;
     }
     return $n;
@@ -227,18 +228,52 @@ function ti_msg_student_reply(int $studentId, string $body, string $subject = ''
     return $id;
 }
 
+/** Tabela krótkich linków do komunikatów grupy: kod „abc123” (3 litery + 3 cyfry) → /kom/<kod> (karty30/ti/kursant/kom.php). */
+function ti_msg_links_migrate(): void {
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    try {
+        db()->exec("CREATE TABLE IF NOT EXISTS k30_ti_msg_links (
+            code       TEXT PRIMARY KEY,
+            group_name TEXT    NOT NULL DEFAULT '',
+            subject    TEXT    NOT NULL DEFAULT '',
+            created_by INTEGER,
+            created_at TEXT    NOT NULL DEFAULT (datetime('now')),
+            hits       INTEGER NOT NULL DEFAULT 0
+        )");
+    } catch (\Throwable $e) {}
+}
+
+/** Nowy kod krótkiego linku komunikatu grupy (jeden na komunikat, wspólny dla wszystkich adresatów); '' gdy zapis się nie udał. */
+function ti_msg_link_create(string $groupName, string $subject, ?int $byUserId): string {
+    ti_msg_links_migrate();
+    for ($i = 0; $i < 20; $i++) {
+        $code = '';
+        for ($j = 0; $j < 3; $j++) $code .= chr(random_int(97, 122));
+        $code .= str_pad((string)random_int(0, 999), 3, '0', STR_PAD_LEFT);
+        try {
+            db()->prepare("INSERT INTO k30_ti_msg_links (code, group_name, subject, created_by) VALUES (?, ?, ?, ?)")
+                ->execute([$code, mb_substr($groupName, 0, 200), mb_substr(trim($subject), 0, 200), $byUserId ?: null]);
+            return $code;
+        } catch (\Throwable $e) {}   // kod zajęty — losuj następny
+    }
+    return '';
+}
+
 /**
- * Krótki adres Wiadomości w panelu kursanta do SMS-ów: kursant.feer.org.pl serwuje panel w korzeniu
- * (modules/ti_panel_urls), więc link jest o ~20 znaków krótszy niż /karty30/ti/kursant/…; lokalnie APP_URL.
+ * Adres do SMS-a o komunikacie grupy: kursant.feer.org.pl/kom/<kod> (reguła w .htaccess → kursant/kom.php → Wiadomości).
+ * Bez kodu — krótki adres zakładki Wiadomości. Lokalnie (localhost) pełna ścieżka z APP_URL, bo tam nie ma przepisywania.
  */
-function ti_msg_sms_url(): string {
-    $app = defined('APP_URL') ? rtrim((string)APP_URL, '/') : '';
-    if (preg_match('#^https?://(localhost|127\.0\.0\.1)(:\d+)?$#i', $app)) return $app . '/karty30/ti/kursant/index.php?tab=wiadomosci';
-    return 'https://kursant.feer.org.pl/index.php?tab=wiadomosci';
+function ti_msg_sms_url(string $code = ''): string {
+    $app   = defined('APP_URL') ? rtrim((string)APP_URL, '/') : '';
+    $local = preg_match('#^https?://(localhost|127\.0\.0\.1)(:\d+)?$#i', $app) === 1;
+    if ($code !== '') return $local ? $app . '/karty30/ti/kursant/kom.php?c=' . $code : 'https://kursant.feer.org.pl/kom/' . $code;
+    return $local ? $app . '/karty30/ti/kursant/index.php?tab=wiadomosci' : 'https://kursant.feer.org.pl/index.php?tab=wiadomosci';
 }
 
 /** Wysyła powiadomienie do kursanta o nowej wiadomości (e-mail i/lub SMS wg ustawień). */
-function ti_msg_notify_student(int $studentId, string $subject, string $body, ?string $groupName = null): void {
+function ti_msg_notify_student(int $studentId, string $subject, string $body, ?string $groupName = null, string $linkCode = ''): void {
     $acc = db_one(
         "SELECT a.notify_email_messages, a.notify_sms_messages, a.notify_phone2, a.notify_phone2_verified, a.notify_phone3, a.notify_phone3_verified,
                 cl.name, cl.email, cl.phone
@@ -280,7 +315,7 @@ function ti_msg_notify_student(int $studentId, string $subject, string $body, ?s
         if (function_exists('sms_send') && function_exists('sms_is_enabled') && sms_is_enabled()) {
             if (!function_exists('sms_tpl_render')) require_once __DIR__ . '/sms_templates.php';
             $stpl = $isGroup ? sms_tpl_render('ti_group_message', ['org' => $org, 'course' => (string)$groupName,
-                                   'url' => ti_msg_sms_url()])
+                                   'url' => ti_msg_sms_url($linkCode)])
                              : sms_tpl_render('ti_new_message', ['org' => $org]);
             if ($stpl['enabled']) {
                 $nums = function_exists('k30_ti_sms_numbers') ? k30_ti_sms_numbers($acc) : array_filter([trim((string)($acc['phone'] ?? ''))]);
