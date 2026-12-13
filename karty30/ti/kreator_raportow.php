@@ -18,7 +18,7 @@ if (!(can_write('karty30') || is_admin())) { http_response_code(403); die('Brak 
 
 // ── Filtry ────────────────────────────────────────────────────────────────────
 $report         = in_array($_GET['report'] ?? '', ['zaleglosci','nadplaty','frekwencja','lekcje','prowadzacy','wynagrodzenia']) ? $_GET['report'] : 'zaleglosci';
-$preset         = $_GET['preset'] ?? 'school_year';
+$preset         = $_GET['preset'] ?? 'this_year';
 $course_id      = (int)($_GET['course_id'] ?? 0);
 $group_by       = in_array($_GET['group_by'] ?? '', ['month','quarter','year']) ? $_GET['group_by'] : 'month';
 $instructor_id  = (int)($_GET['instructor_id'] ?? 0);
@@ -28,17 +28,15 @@ $export         = ($_GET['export'] ?? '') === 'csv';
 // Okresy
 $now_y = (int)date('Y');
 $now_m = (int)date('n');
-$sy_start = $now_m >= 9 ? $now_y : $now_y - 1; // rok szkolny od września
 
 $presets = [
     'this_month'       => [sprintf('%d-%02d', $now_y, $now_m), sprintf('%d-%02d', $now_y, $now_m)],
     'this_year'        => [sprintf('%d-01', $now_y),            sprintf('%d-12', $now_y)],
-    'school_year'      => [sprintf('%d-09', $sy_start),         sprintf('%d-08', $sy_start + 1)],
-    'last_school_year' => [sprintf('%d-09', $sy_start - 1),     sprintf('%d-08', $sy_start)],
+    'last_year'        => [sprintf('%d-01', $now_y - 1),        sprintf('%d-12', $now_y - 1)],
     'custom'           => [$_GET['date_from'] ?? date('Y-m'), $_GET['date_to'] ?? date('Y-m')],
 ];
 $valid_presets = array_keys($presets);
-if (!in_array($preset, $valid_presets, true)) $preset = 'school_year';
+if (!in_array($preset, $valid_presets, true)) $preset = 'this_year';   // także dawne presety roku szkolnego
 [$date_from_str, $date_to_str] = $presets[$preset];
 
 // Normalizuj YYYY-MM do YYYY-MM-DD
@@ -546,9 +544,8 @@ function _kr_csv_url(): string {
 
 $preset_labels = [
     'this_month'       => 'Ten miesiąc',
-    'this_year'        => 'Ten rok',
-    'school_year'      => 'Rok szkolny ' . $sy_start . '/' . ($sy_start+1),
-    'last_school_year' => 'Rok szkolny ' . ($sy_start-1) . '/' . $sy_start,
+    'this_year'        => 'Rok ' . $now_y,
+    'last_year'        => 'Rok ' . ($now_y - 1),
     'custom'           => 'Własny zakres',
 ];
 ?>

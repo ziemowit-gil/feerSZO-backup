@@ -16,9 +16,8 @@ $cl = $client_id ? db_one("SELECT id, name FROM k30_clients WHERE id=?", [$clien
 if (!$cl) { http_response_code(404); die('Nie znaleziono kursanta.'); }
 
 $okd  = fn($v) => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)$v) ? (string)$v : '';
-$sy   = (int)date('Y') - ((int)date('n') < 9 ? 1 : 0);                 // rok szkolny: od 1 września
 $req  = $_POST + $_GET;   // nie $_REQUEST — zależy od request_order w php.ini
-$from = array_key_exists('from', $req) ? $okd($req['from']) : sprintf('%04d-09-01', $sy);
+$from = array_key_exists('from', $req) ? $okd($req['from']) : date('Y-01-01');   // rok kalendarzowy
 $to   = $okd($req['to'] ?? '');
 $qs   = fn(array $extra = []) => http_build_query(array_merge(['client_id' => $client_id, 'from' => $from, 'to' => $to], $extra));
 

@@ -853,7 +853,7 @@ $_skin_css = __DIR__ . '/../assets/ti_skin.css';
       <div class="col-12">
         <label class="form-label small mb-1">Uzasadnienie <span class="text-danger">*</span></label>
         <textarea name="reason" id="pc_reason" class="form-control form-control-sm" rows="2" required
-                  placeholder="np. Wzrost kosztów wynajmu sali od nowego roku szkolnego" oninput="pcUpdate()"></textarea>
+                  placeholder="np. Wzrost kosztów wynajmu sali od nowego roku" oninput="pcUpdate()"></textarea>
       </div>
 
       <div class="col-12"><hr class="my-1"></div>
@@ -1400,7 +1400,7 @@ $_ct_enr = (int)(db_one("SELECT COUNT(*) AS n FROM k30_ti_enrollments WHERE cour
         <label class="form-label small fw-semibold mb-1" for="ed_plan_note">Uzasadnienie <span class="text-danger">*</span></label>
         <textarea id="ed_plan_note" name="plan_note" class="form-control form-control-sm" rows="2"
                   maxlength="500" <?= !empty($course['plan_status']) ? 'required' : '' ?>
-                  placeholder="np. Niska liczba zapisów, decyzja o wygaszeniu od nowego roku szkolnego"><?= h((string)($course['plan_note'] ?? '')) ?></textarea>
+                  placeholder="np. Niska liczba zapisów, decyzja o wygaszeniu od nowego roku"><?= h((string)($course['plan_note'] ?? '')) ?></textarea>
       </div>
     </div>
    </div>

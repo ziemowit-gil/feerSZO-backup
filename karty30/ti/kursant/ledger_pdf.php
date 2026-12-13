@@ -2,7 +2,7 @@
 /**
  * karty30/ti/kursant/ledger_pdf.php — historia pobrań za lekcje (PDF) dla
  * kursanta albo opiekuna — wyłącznie własne dane (client_id z sesji / tokenu,
- * nigdy z URL). GET: ?from=Y-m-d&to=Y-m-d (domyślnie bieżący rok szkolny).
+ * nigdy z URL). GET: ?from=Y-m-d&to=Y-m-d (domyślnie bieżący rok kalendarzowy).
  * Logika: modules/ti_lesson_ledger/logic/lessonLedger.php.
  */
 require_once dirname(dirname(dirname(__DIR__))) . '/config.php';
@@ -18,8 +18,7 @@ if (!$who) { header('Location: login.php'); exit; }
 $client_id = (int)$who['client_id'];
 
 $okd  = fn($v) => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)$v) ? (string)$v : '';
-$sy   = (int)date('Y') - ((int)date('n') < 9 ? 1 : 0);
-$from = array_key_exists('from', $_GET) ? $okd($_GET['from']) : sprintf('%04d-09-01', $sy);
+$from = array_key_exists('from', $_GET) ? $okd($_GET['from']) : date('Y-01-01');
 $to   = $okd($_GET['to'] ?? '');
 
 try {

@@ -525,8 +525,8 @@ usort($pw_ops, fn($a, $b) => strcmp($b['date'], $a['date']));
 $pw_ledger_pdf = $pw_ledger_pdf ?? 'ledger_pdf.php';
 try {
     require_once dirname(dirname(dirname(__DIR__))) . '/modules/ti_lesson_ledger/logic/lessonLedger.php';
-    $pw_sy  = (int)date('Y') - ((int)date('n') < 9 ? 1 : 0);
-    $pw_L   = ti_lesson_ledger($pw_cid, sprintf('%04d-09-01', $pw_sy));
+    $pw_sy  = (int)date('Y');   // rok kalendarzowy
+    $pw_L   = ti_lesson_ledger($pw_cid, sprintf('%04d-01-01', $pw_sy));
     $pw_led = array_reverse(array_slice($pw_L['rows'], -12));
     $pw_zl  = fn(float $v): string => ($v < -0.005 ? '−' : '') . number_format(abs($v), 2, ',', ' ') . ' zł';
 } catch (\Throwable $e) { $pw_L = null; $pw_led = []; }
@@ -535,13 +535,13 @@ try {
 <div class="card mb-4">
   <div class="card-header fw-semibold bg-white d-flex align-items-center flex-wrap gap-2">
     <span><i class="bi bi-journal-text text-primary me-1" aria-hidden="true"></i>Pobrania za lekcje</span>
-    <span class="small text-body-secondary fw-normal">od 1 września <?= $pw_sy ?></span>
+    <span class="small text-body-secondary fw-normal">od 1 stycznia <?= $pw_sy ?></span>
     <a class="btn btn-sm btn-outline-primary ms-auto" href="<?= h($pw_ledger_pdf) ?>" target="_blank" rel="noopener">
       <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Pełna historia (PDF)</a>
   </div>
   <div class="card-body pb-2">
     <div class="row g-2 small mb-2">
-      <div class="col-6 col-md-3"><div class="text-body-secondary">Saldo 1 września</div><div class="fw-semibold"><?= $pw_zl($pw_L['opening']) ?></div></div>
+      <div class="col-6 col-md-3"><div class="text-body-secondary">Saldo 1 stycznia</div><div class="fw-semibold"><?= $pw_zl($pw_L['opening']) ?></div></div>
       <div class="col-6 col-md-3"><div class="text-body-secondary">Wpłaty</div><div class="fw-semibold text-success">+<?= number_format($pw_L['paid_in'], 2, ',', ' ') ?> zł</div></div>
       <div class="col-6 col-md-3"><div class="text-body-secondary">Pobrania za lekcje</div><div class="fw-semibold">−<?= number_format($pw_L['charged'], 2, ',', ' ') ?> zł</div></div>
       <div class="col-6 col-md-3"><div class="text-body-secondary">Saldo teraz</div>
@@ -554,7 +554,7 @@ try {
       <thead><tr><th scope="col">Data</th><th scope="col">Pozycja</th><th scope="col" class="text-end">Kwota</th><th scope="col" class="text-end">Saldo</th></tr></thead>
       <tbody>
       <?php if (!$pw_led): ?>
-        <tr><td colspan="4" class="text-center text-body-secondary py-3">W tym roku szkolnym nie było jeszcze lekcji ani wpłat — saldo przeniesione z poprzedniego okresu.</td></tr>
+        <tr><td colspan="4" class="text-center text-body-secondary py-3">W tym roku nie było jeszcze lekcji ani wpłat — saldo przeniesione z poprzedniego okresu.</td></tr>
       <?php endif; ?>
       <?php foreach ($pw_led as $r): ?>
         <tr<?= $r['unbilled'] ? ' class="table-warning"' : '' ?>>
