@@ -10,11 +10,32 @@
  *
  * Dane osobowe (data urodzenia, PESEL, opiekun) tylko na żądanie
  * ($opts['personal'] = true) — domyślnie wydruk bez nich.
+ * Dziennik obejmuje ROK KALENDARZOWY (TI nie operuje latami szkolnymi): $opts['year'] = RRRR,
+ * domyślnie ti_dziennik_year() — bieżący rok, a gdy grupa nie ma w nim lekcji, ostatni rok z lekcjami.
  * $opts['ym'] = 'RRRR-MM' — dziennik za jeden miesiąc (zajęcia tylko z tego miesiąca;
  * drukuje się razem z dokumentami protokołu miesięcznego).
  * Wywołanie: karty30/ti/dydaktyk/dziennik_pdf.php (tylko kierownik), protokol_pdf.php?dziennik=1 (prowadzący).
  */
 require_once __DIR__ . '/TiPdf.php';
+
+/** Lata kalendarzowe, w których grupa ma lekcje (rosnąco). */
+function ti_dziennik_years(int $course_id): array
+{
+    return array_map('intval', array_column(db_all(
+        "SELECT DISTINCT substr(lesson_date, 1, 4) AS y FROM k30_ti_sessions
+          WHERE course_id = ? AND status NOT IN ('draft', 'reserved') AND lesson_date != '' ORDER BY y", [$course_id]), 'y'));
+}
+
+/** Rok dziennika: podany, inaczej bieżący; gdy grupa nie ma w nim lekcji — ostatni wcześniejszy rok z lekcjami. */
+function ti_dziennik_year(int $course_id, int $year = 0): int
+{
+    if ($year >= 2000 && $year <= 2100) return $year;
+    $now   = (int)date('Y');
+    $years = ti_dziennik_years($course_id);
+    if (!$years || in_array($now, $years, true)) return $now;
+    $past = array_filter($years, fn($y) => $y < $now);
+    return $past ? max($past) : min($years);
+}
 
 function ti_dziennik_pdf(int $course_id, array $opts = []): ?string
 {
@@ -23,6 +44,7 @@ function ti_dziennik_pdf(int $course_id, array $opts = []): ?string
     if (!$c) return null;
     $personal = !empty($opts['personal']);
     $ym = preg_match('/^\d{4}-\d{2}$/', (string)($opts['ym'] ?? '')) ? (string)$opts['ym'] : '';
+    $year = $ym !== '' ? (int)substr($ym, 0, 4) : ti_dziennik_year($course_id, (int)($opts['year'] ?? 0));
     $pl  = [TiPdf::class, 'pl'];
     $org = (string)org_setting('org_name') ?: (defined('ORG_NAME') ? ORG_NAME : '');
     $adr = trim((string)org_setting('org_adres'));
@@ -46,8 +68,8 @@ function ti_dziennik_pdf(int $course_id, array $opts = []): ?string
            FROM k30_ti_sessions s
            LEFT JOIN users u  ON u.id = s.instructor_id
            LEFT JOIN users iu ON iu.id = ?
-          WHERE s.course_id = ? AND s.status NOT IN ('draft', 'reserved')" . ($ym !== '' ? " AND substr(s.lesson_date, 1, 7) = ?" : '') . "
-          ORDER BY s.lesson_date, s.time_from", array_merge([(int)$c['instructor_id'], $course_id], $ym !== '' ? [$ym] : [])
+          WHERE s.course_id = ? AND s.status NOT IN ('draft', 'reserved')" . ($ym !== '' ? " AND substr(s.lesson_date, 1, 7) = ?" : " AND substr(s.lesson_date, 1, 4) = ?") . "
+          ORDER BY s.lesson_date, s.time_from", [(int)$c['instructor_id'], $course_id, $ym !== '' ? $ym : (string)$year]
     );
     $att = [];
     foreach (db_all("SELECT a.* FROM k30_ti_attendance a JOIN k30_ti_sessions s ON s.id = a.session_id WHERE s.course_id = ?", [$course_id]) as $a) {
@@ -84,10 +106,6 @@ function ti_dziennik_pdf(int $course_id, array $opts = []): ?string
     }
     $certs = [];
     try { foreach (db_all("SELECT client_id FROM k30_ti_certs WHERE course_id = ? AND revoked_at IS NULL", [$course_id]) as $r) $certs[(int)$r['client_id']] = true; } catch (\Throwable $e) {}
-
-    $years = array_map(fn($s) => (int)substr((string)$s['lesson_date'], 0, 4) - ((int)substr((string)$s['lesson_date'], 5, 2) < 9 ? 1 : 0), $sessions);
-    $sy_from = $years ? min($years) : (int)date('Y') - ((int)date('n') < 9 ? 1 : 0);
-    $sy_to   = ($years ? max($years) : $sy_from) + 1;
 
     // ── PDF ─────────────────────────────────────────────────────────────────
     $pdf = new TiPdf('P', 'mm', 'A4');
@@ -154,7 +172,7 @@ function ti_dziennik_pdf(int $course_id, array $opts = []): ?string
     $pdf->SetFont('DejaVu', 'B', 28); $pdf->SetTextColor(29, 29, 29);
     $pdf->Cell($W(), 14, $pl('DZIENNIK ZAJĘĆ'), 0, 1, 'C');
     $pdf->SetFont('DejaVu', '', 15); $pdf->SetTextColor(0, 0, 0);
-    $pdf->Cell($W(), 10, $pl('Rok szkolny ' . $sy_from . '/' . $sy_to), 0, 1, 'C');
+    $pdf->Cell($W(), 10, $pl('Rok ' . $year), 0, 1, 'C');
     if ($ym !== '') {
         $mies = ['', 'styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec', 'lipiec', 'sierpień', 'wrzesień', 'październik', 'listopad', 'grudzień'];
         $pdf->SetFont('DejaVu', 'B', 13);

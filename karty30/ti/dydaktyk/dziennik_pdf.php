@@ -1,7 +1,7 @@
 <?php
 /**
  * karty30/ti/dydaktyk/dziennik_pdf.php — „Dziennik zajęć” grupy do druku (PDF).
- * Tylko kierownik (dyd_is_staff). GET: course_id; dane=1 — z danymi osobowymi
+ * Tylko kierownik (dyd_is_staff). GET: course_id; rok=RRRR — rok kalendarzowy (domyślnie ti_dziennik_year()); dane=1 — z danymi osobowymi
  * (data urodzenia, PESEL, opiekun). Generator: modules/ti_pdf/logic/dziennik.php.
  */
 require_once __DIR__ . '/auth.php';
@@ -17,11 +17,13 @@ $course    = $course_id ? k30_ti_course_get($course_id) : null;
 if (!$course) { http_response_code(404); exit('Nie znaleziono grupy.'); }
 $personal  = !empty($_GET['dane']);
 
-$pdf = ti_dziennik_pdf($course_id, ['personal' => $personal]);
+$year      = ti_dziennik_year($course_id, (int)($_GET['rok'] ?? 0));
+
+$pdf = ti_dziennik_pdf($course_id, ['personal' => $personal, 'year' => $year]);
 if ($pdf === null) { http_response_code(500); exit('Nie udało się wygenerować dziennika.'); }
 
-ti_print_log_add('dziennik_pdf', 'Dziennik zajęć — ' . $course['name'] . ($personal ? ' (z danymi osobowymi)' : ''), $course_id, 0, ['dane' => $personal ? 1 : 0], $me);
+ti_print_log_add('dziennik_pdf', 'Dziennik zajęć ' . $year . ' — ' . $course['name'] . ($personal ? ' (z danymi osobowymi)' : ''), $course_id, 0, ['dane' => $personal ? 1 : 0, 'rok' => $year], $me);
 header('Content-Type: application/pdf');
-header('Content-Disposition: inline; filename="' . ti_dziennik_filename($course) . '"');
+header('Content-Disposition: inline; filename="' . ti_dziennik_filename($course, (string)$year) . '"');
 header('Cache-Control: private, no-store');
 echo $pdf;

@@ -468,7 +468,7 @@ $_skin_css = __DIR__ . '/../assets/ti_skin.css';
         <tr>
           <td>
             <div class="fw-semibold"><i class="bi bi-journal-bookmark me-1 text-primary" aria-hidden="true"></i>Dziennik zajęć grupy</div>
-            <div class="small text-body-secondary">Pełny dziennik do druku: rozkład, uczestnicy, program, wykaz uczęszczania, realizacja programu (tematy), oceny, hospitacje, sprawozdanie z kursu.</div>
+            <div class="small text-body-secondary">Dziennik za rok kalendarzowy do druku: rozkład, uczestnicy, program, wykaz uczęszczania, realizacja programu (tematy), oceny, hospitacje, sprawozdanie z kursu.</div>
           </td>
           <td>
             <form action="dziennik_pdf.php" target="_blank" class="d-flex flex-wrap gap-2 align-items-center">
@@ -476,6 +476,10 @@ $_skin_css = __DIR__ . '/../assets/ti_skin.css';
               <select id="dz-course" name="course_id" class="form-select form-select-sm w-auto" style="min-width:14rem" required>
                 <option value="">— wybierz grupę —</option>
                 <?php foreach ($courses_all as $co): ?><option value="<?= (int)$co['id'] ?>"><?= h($co['name']) ?></option><?php endforeach; ?>
+              </select>
+              <label for="dz-rok" class="visually-hidden">Rok kalendarzowy</label>
+              <select id="dz-rok" name="rok" class="form-select form-select-sm w-auto">
+                <?php for ($_dz_y = (int)date('Y'); $_dz_y >= (int)date('Y') - 5; $_dz_y--): ?><option value="<?= $_dz_y ?>"><?= $_dz_y ?></option><?php endfor; ?>
               </select>
               <div class="form-check mb-0"><input class="form-check-input" type="checkbox" name="dane" value="1" id="dz-dane"><label class="form-check-label small" for="dz-dane">z danymi osobowymi (PESEL, data ur., opiekun)</label></div>
               <button class="btn btn-sm btn-primary"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>PDF</button>

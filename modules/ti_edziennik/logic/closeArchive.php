@@ -57,7 +57,10 @@ function tiCloseArchiveRegister(int $courseId, ?int $userId): ?int
             'owner_id'      => $uid ?: null,
             'rodzaj_medium' => 'inne',
         ], $uid);
-        _ti_prot_ezd_attach(ti_dziennik_pdf($courseId, ['personal' => false]), ti_dziennik_filename($c), $sid, $pid, $uid);
+        // Dziennik jest roczny (rok kalendarzowy) — grupa trwająca kilka lat dostaje osobny PDF za każdy rok
+        foreach (ti_dziennik_years($courseId) ?: [ti_dziennik_year($courseId)] as $y) {
+            _ti_prot_ezd_attach(ti_dziennik_pdf($courseId, ['personal' => false, 'year' => $y]), ti_dziennik_filename($c, (string)$y), $sid, $pid, $uid);
+        }
         return $sid;
     } catch (\Throwable $e) {
         error_log('tiCloseArchiveRegister #' . $courseId . ': ' . $e->getMessage());
