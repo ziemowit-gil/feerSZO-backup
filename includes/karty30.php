@@ -3453,6 +3453,36 @@ function ti_course_close(int $course_id, int $by, string $by_name): void {
         require_once dirname(__DIR__) . '/modules/ti_edziennik/logic/closeArchive.php';
         tiCloseArchiveRegister($course_id, $by ?: null);
     } catch (\Throwable $e) { error_log('ti_course_close EZD #' . $course_id . ': ' . $e->getMessage()); }
+    try { ti_course_close_sms($course_id); } catch (\Throwable $e) { error_log('ti_course_close SMS #' . $course_id . ': ' . $e->getMessage()); }
+}
+
+/**
+ * SMS o zamknięciu grupy do aktywnych uczestników i opiekunów małoletnich (szablon ti_course_closed).
+ * Każdy numer dostaje jeden SMS (rodzeństwo ze wspólnym opiekunem). Zwraca liczbę wysłanych.
+ */
+function ti_course_close_sms(int $course_id): int {
+    require_once __DIR__ . '/sms.php';
+    if (!function_exists('sms_channel_ready') || !sms_channel_ready()) return 0;
+    if (!function_exists('sms_tpl_render')) require_once __DIR__ . '/sms_templates.php';
+    $c = db_one("SELECT name FROM k30_ti_courses WHERE id=?", [$course_id]);
+    if (!$c) return 0;
+    $stpl = sms_tpl_render('ti_course_closed', ['org' => defined('ORG_NAME') ? ORG_NAME : 'TI', 'course' => (string)$c['name']]);
+    if (!$stpl['enabled']) return 0;
+    $nums = [];
+    foreach (db_all(
+        "SELECT cl.phone, a.is_minor, a.guardian_phone, a.notify_phone2, a.notify_phone2_verified, a.notify_phone3, a.notify_phone3_verified
+           FROM k30_ti_enrollments e JOIN k30_clients cl ON cl.id = e.client_id
+           LEFT JOIN k30_ti_student_accounts a ON a.client_id = cl.id AND COALESCE(a.is_active,1) = 1
+          WHERE e.course_id = ? AND e.status = 'active'", [$course_id]) as $r) {
+        foreach (k30_ti_sms_numbers($r) as $n) $nums[$n] = true;
+        $gp = trim((string)($r['guardian_phone'] ?? ''));
+        if (!empty($r['is_minor']) && $gp !== '') $nums[$gp] = true;
+    }
+    $sent = 0;
+    foreach (array_keys($nums) as $n) {
+        try { sms_send((string)$n, $stpl['message'], 'ti_course_closed'); $sent++; } catch (\Throwable $e) {}
+    }
+    return $sent;
 }
 
 /** Liczba grup ze statusem planowania „Planowana do wygaszenia” (plan_status='to_phase_out'), jeszcze nie zamkniętych. */

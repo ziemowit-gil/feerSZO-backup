@@ -187,6 +187,30 @@ function sms_tpl_registry(): array
                 'org' => ['label' => 'Nazwa organizacji', 'sample' => 'Dydaktyka TI'],
             ],
         ],
+        'ti_group_message' => [
+            'label'       => 'Nowy komunikat dla grupy',
+            'group'       => 'TI — Zajęcia',
+            'icon'        => 'bi-megaphone',
+            'auto'        => true,
+            'description' => 'Wysyłane do każdego beneficjenta grupy, gdy prowadzący albo kierownik wyśle komunikat do grupy — bez względu na ustawienie powiadomień SMS w panelu.',
+            'message'     => '{{org}}: nowy komunikat dla grupy {{course}}. Zaloguj sie do panelu, aby przeczytac.',
+            'vars'        => [
+                'org'    => ['label' => 'Nazwa organizacji', 'sample' => 'Dydaktyka TI'],
+                'course' => ['label' => 'Nazwa grupy', 'sample' => 'Angielski S1'],
+            ],
+        ],
+        'ti_course_closed' => [
+            'label'       => 'Zamknięcie grupy',
+            'group'       => 'TI — Zajęcia',
+            'icon'        => 'bi-archive',
+            'auto'        => true,
+            'description' => 'Wysyłane do uczestników grupy i opiekunów małoletnich, gdy grupa zostaje zamknięta (także przez „Zamknij rok”).',
+            'message'     => '{{org}}: grupa {{course}} zostala zamknieta. Dziekujemy za udzial w zajeciach.',
+            'vars'        => [
+                'org'    => ['label' => 'Nazwa organizacji', 'sample' => 'Dydaktyka TI'],
+                'course' => ['label' => 'Nazwa grupy', 'sample' => 'Angielski S1'],
+            ],
+        ],
         // ── Rozliczenie cykliczne licencji (kwota, forma, dzień miesiąca, rabat) ─────────────────────────
         'ti_license_billing_start' => [
             'label'       => 'Licencja: start rozliczenia — w dniu przypisania (do kursanta)',
