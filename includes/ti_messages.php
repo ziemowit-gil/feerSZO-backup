@@ -173,7 +173,7 @@ function ti_msg_mark_read_for_staff(int $studentId): void {
  * Prowadzący → kursant. Zapisuje wiadomość i (opcjonalnie) wysyła powiadomienie
  * e-mail/SMS zgodnie z ustawieniami kursanta. Zwraca id wstawionej wiadomości.
  */
-function ti_msg_post_to_student(int $studentId, string $subject, string $body, ?int $byUserId, string $byName, bool $notify = true): int {
+function ti_msg_post_to_student(int $studentId, string $subject, string $body, ?int $byUserId, string $byName, bool $notify = true, ?string $groupName = null): int {
     $id = db_insert('k30_ti_messages', [
         'student_id'     => $studentId,
         'sender'         => 'staff',
@@ -185,7 +185,7 @@ function ti_msg_post_to_student(int $studentId, string $subject, string $body, ?
         'created_at'     => date('Y-m-d H:i:s'),
     ]);
     if ($notify) {
-        ti_msg_notify_student($studentId, $subject, $body);
+        ti_msg_notify_student($studentId, $subject, $body, $groupName);
         ti_msg_notify_parent($studentId, $subject, $body);
     }
     return $id;
@@ -194,12 +194,13 @@ function ti_msg_post_to_student(int $studentId, string $subject, string $body, ?
 /**
  * Rozsyła wiadomość do wielu kursantów (po kontach). Zwraca liczbę adresatów.
  * $accountIds — tablica id z k30_ti_student_accounts.
+ * $groupName — komunikat dla grupy: każdy beneficjent dostaje SMS (szablon ti_group_message) bez względu na własne ustawienie powiadomień SMS.
  */
-function ti_msg_broadcast(array $accountIds, string $subject, string $body, ?int $byUserId, string $byName): int {
+function ti_msg_broadcast(array $accountIds, string $subject, string $body, ?int $byUserId, string $byName, ?string $groupName = null): int {
     $n = 0;
     foreach (array_unique(array_map('intval', $accountIds)) as $sid) {
         if ($sid <= 0) continue;
-        ti_msg_post_to_student($sid, $subject, $body, $byUserId, $byName, true);
+        ti_msg_post_to_student($sid, $subject, $body, $byUserId, $byName, true, $groupName);
         $n++;
     }
     return $n;
@@ -227,7 +228,7 @@ function ti_msg_student_reply(int $studentId, string $body, string $subject = ''
 }
 
 /** Wysyła powiadomienie do kursanta o nowej wiadomości (e-mail i/lub SMS wg ustawień). */
-function ti_msg_notify_student(int $studentId, string $subject, string $body): void {
+function ti_msg_notify_student(int $studentId, string $subject, string $body, ?string $groupName = null): void {
     $acc = db_one(
         "SELECT a.notify_email_messages, a.notify_sms_messages, a.notify_phone2, a.notify_phone2_verified, a.notify_phone3, a.notify_phone3_verified,
                 cl.name, cl.email, cl.phone
@@ -262,16 +263,19 @@ function ti_msg_notify_student(int $studentId, string $subject, string $body): v
         }
     }
 
-    // SMS
-    if (!empty($acc['notify_sms_messages'])) {
+    // SMS — komunikat dla grupy ($groupName) idzie zawsze, zwykła wiadomość tylko przy włączonych powiadomieniach SMS
+    $isGroup = $groupName !== null;
+    if ($isGroup || !empty($acc['notify_sms_messages'])) {
         if (!function_exists('sms_send')) @require_once __DIR__ . '/sms.php';
         if (function_exists('sms_send') && function_exists('sms_is_enabled') && sms_is_enabled()) {
             if (!function_exists('sms_tpl_render')) require_once __DIR__ . '/sms_templates.php';
-            $stpl = sms_tpl_render('ti_new_message', ['org' => $org]);
+            $stpl = $isGroup ? sms_tpl_render('ti_group_message', ['org' => $org, 'course' => (string)$groupName,
+                                   'url' => rtrim(defined('APP_URL') ? APP_URL : '', '/') . '/karty30/ti/kursant/index.php?tab=wiadomosci'])
+                             : sms_tpl_render('ti_new_message', ['org' => $org]);
             if ($stpl['enabled']) {
                 $nums = function_exists('k30_ti_sms_numbers') ? k30_ti_sms_numbers($acc) : array_filter([trim((string)($acc['phone'] ?? ''))]);
                 foreach ($nums as $num) {
-                    try { sms_send($num, $stpl['message'], 'ti_new_message'); } catch (\Throwable $e) {}
+                    try { $isGroup ? sms_send($num, $stpl['message'], 'ti_group_message') : sms_send($num, $stpl['message'], 'ti_new_message'); } catch (\Throwable $e) {}
                 }
             }
         }

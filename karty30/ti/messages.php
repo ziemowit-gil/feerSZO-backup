@@ -35,11 +35,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             header('Location: messages.php'); exit;
         }
         $ids = [];
+        $grpName = null;   // komunikat dla grupy → SMS do każdego beneficjenta
         if ($target === 'one') {
             $sid = (int)($_POST['account_id'] ?? 0);
             if ($sid) $ids[] = $sid;
         } elseif ($target === 'course') {
             $cid = (int)($_POST['course_id'] ?? 0);
+            $grpName = (string)(db_one("SELECT name FROM k30_ti_courses WHERE id=?", [$cid])['name'] ?? '');
             $ids = array_map(fn($r) => (int)$r['id'], db_all(
                 "SELECT a.id FROM k30_ti_student_accounts a
                  JOIN k30_ti_enrollments e ON e.client_id=a.client_id AND e.course_id=? AND e.status='active'
@@ -53,7 +55,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             flash_set('danger', 'Brak adresatów dla wybranej opcji.');
             header('Location: messages.php'); exit;
         }
-        $n = ti_msg_broadcast($ids, $subject, $body, $myId, $myNm);
+        $n = ti_msg_broadcast($ids, $subject, $body, $myId, $myNm, $grpName);
         flash_set('success', "Wiadomość wysłana do {$n} " . ($n === 1 ? 'kursanta' : 'kursantów') . '.');
         header('Location: messages.php' . ($target === 'one' && $ids ? '?student=' . (int)$ids[0] : '')); exit;
     }

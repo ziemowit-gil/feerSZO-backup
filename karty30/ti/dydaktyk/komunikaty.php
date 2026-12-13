@@ -2,7 +2,8 @@
 /**
  * karty30/ti/dydaktyk/komunikaty.php — „Komunikaty do grupy” w widoku „portal” (2026-12-05).
  * Jedna wiadomość do wszystkich aktywnych kursantów grupy: każdy dostaje ją w Wiadomościach (panel kursanta / Portal
- * beneficjenta) z powiadomieniem jak przy zwykłej wiadomości (ti_msg_broadcast → ti_msg_post_to_student). Odpowiedzi
+ * beneficjenta) z powiadomieniem jak przy zwykłej wiadomości (ti_msg_broadcast → ti_msg_post_to_student) oraz SMS
+ * do każdego beneficjenta (szablon ti_group_message, niezależnie od jego ustawień powiadomień). Odpowiedzi
  * wracają jako osobne rozmowy w zakładce Wiadomości. Wysyłka wymaga potwierdzenia. Pod formularzem — wysłane komunikaty.
  * Nie korzysta z ogłoszeń placówki (k30_ti_notices): te idą e-mailem do wszystkich, a portal pokazuje tylko ogólne.
  */
@@ -60,7 +61,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['_target'] ?? '') !== 'inst
         $acc = dyd_pf_group_accounts($cid);
         if (!$acc) $err = 'W grupie nie ma kursantów z kontem w panelu.';
         else {
-            $n = ti_msg_broadcast(array_column($acc, 'id'), mb_substr($subject, 0, 200), nl2br(h($body)), $uid, (string)($me['name'] ?? 'Prowadzący'));
+            $n = ti_msg_broadcast(array_column($acc, 'id'), mb_substr($subject, 0, 200), nl2br(h($body)), $uid, (string)($me['name'] ?? 'Prowadzący'),
+                (string)(array_column($courses, 'name', 'id')[$cid] ?? ''));   // nazwa grupy → SMS do każdego beneficjenta
             if (function_exists('audit_log')) audit_log('ti.group_message', ['course_id' => $cid, 'recipients' => $n, 'subject' => $subject], $uid ?: null);
             flash_set('success', 'Komunikat wysłany do ' . $n . ' ' . ($n === 1 ? 'kursanta' : 'kursantów') . '.');
             header('Location: komunikaty.php?course=' . $cid); exit;
@@ -110,7 +112,7 @@ if ($err !== ''): ?><div class="alert alert-danger" role="alert"><?= h($err) ?><
   <?php if (!$acc): ?>
   <p class="mb-0">W tej grupie nie ma kursantów z kontem w panelu, więc nie ma do kogo wysłać komunikatu.</p>
   <?php else: ?>
-  <p class="pu-muted">Komunikat dostanie <?= count($acc) ?> <?= count($acc) === 1 ? 'osoba' : 'osób' ?> z grupy, każda w swoich Wiadomościach, z powiadomieniem. Odpowiedzi zobaczysz w zakładce <a href="index.php?tab=wiadomosci">Wiadomości</a>.</p>
+  <p class="pu-muted">Komunikat dostanie <?= count($acc) ?> <?= count($acc) === 1 ? 'osoba' : 'osób' ?> z grupy, każda w swoich Wiadomościach, a do tego SMS-em informację o nowym komunikacie. Odpowiedzi zobaczysz w zakładce <a href="index.php?tab=wiadomosci">Wiadomości</a>.</p>
   <form method="post" action="komunikaty.php?course=<?= (int)$cur ?>">
     <input type="hidden" name="_token" value="<?= h(dyd_token()) ?>">
     <input type="hidden" name="course_id" value="<?= (int)$cur ?>">

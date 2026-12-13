@@ -193,10 +193,11 @@ function sms_tpl_registry(): array
             'icon'        => 'bi-megaphone',
             'auto'        => true,
             'description' => 'Wysyłane do każdego beneficjenta grupy, gdy prowadzący albo kierownik wyśle komunikat do grupy — bez względu na ustawienie powiadomień SMS w panelu.',
-            'message'     => '{{org}}: nowy komunikat dla grupy {{course}}. Zaloguj sie do panelu, aby przeczytac.',
+            'message'     => '{{org}}: nowy komunikat dla grupy {{course}}. Przeczytaj: {{url}}',
             'vars'        => [
                 'org'    => ['label' => 'Nazwa organizacji', 'sample' => 'Dydaktyka TI'],
                 'course' => ['label' => 'Nazwa grupy', 'sample' => 'Angielski S1'],
+                'url'    => ['label' => 'Link do Wiadomości w panelu', 'sample' => 'https://example.org/karty30/ti/kursant/index.php?tab=wiadomosci'],
             ],
         ],
         'ti_course_closed' => [
