@@ -3144,6 +3144,15 @@ return [
             itPortalDydaktykApply(ITP_SZO_URL);
         },
     ],
+    // Portal Usług IT: „Zamknięcie roku” tylko za rok kalendarzowy (TI nie operuje latami szkolnymi) — 2026-12-13.
+    '2026-12_it_portal_dydaktyk_rok_kalendarzowy' => [
+        'desc' => 'Portal Usług IT: Panel dydaktyka, zamknięcie roku tylko kalendarzowo',
+        'run'  => static function () use ($ROOT): void {
+            require_once $ROOT . '/modules/it_portal/lib/itPortalSzoLinks.php';
+            require_once $ROOT . '/modules/it_portal/lib/itPortalDydaktykSeed.php';
+            itPortalDydaktykApply(ITP_SZO_URL);
+        },
+    ],
     // Pomoc IT: artykuł „Thunderbird: konfigurator i dodatek FEER” — konfigurator w poczcie FEER (Roundcube, feer_thunderbird) — 2026-12-12.
     '2026-12_it_portal_thunderbird_rc' => [
         'desc' => 'Portal Usług IT, „Moja poczta”: artykuł o konfiguratorze Thunderbirda w poczcie FEER i dodatku FEER',

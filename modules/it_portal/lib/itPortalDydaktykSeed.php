@@ -47,7 +47,7 @@ function itPortalDydaktykArticles(string $app): array {
 
     return [
         'zamkniecie-roku' => ['Zamknięcie roku w grupie',
-            'zamknij rok, zamknięcie roku, koniec roku, rok szkolny, rok kalendarzowy, archiwizacja grupy, zamknij grupę, protokoły, zatwierdzenie protokołów, zestawienie godzin, godziny, kwartały, półrocza, statusy lekcji, podziękowania, uczestnicy, rodzice, prowadzący, kierownik, przegląd grup, zarządzanie kursami, przywróć z archiwum', [
+            'zamknij rok, zamknięcie roku, koniec roku, rok kalendarzowy, archiwizacja grupy, zamknij grupę, protokoły, zatwierdzenie protokołów, zestawienie godzin, godziny, kwartały, półrocza, statusy lekcji, podziękowania, uczestnicy, rodzice, prowadzący, kierownik, przegląd grup, zarządzanie kursami, przywróć z archiwum', [
             ['type' => 'text', 'html' => '<p>Na koniec roku zamykasz grupę jednym przyciskiem „Zamknij rok”. System wtedy:</p><ul>'
                 . '<li>zatwierdza otwarte protokoły grupy z tego roku,</li>'
                 . '<li>wysyła Tobie i prowadzącemu zestawienie godzin z plikiem Excel,</li>'
@@ -60,7 +60,7 @@ function itPortalDydaktykArticles(string $app): array {
             ['type' => 'wizard', 'title' => 'Jedna grupa', 'intro' => '', 'steps' => [
                 $step('Otwórz Zarządzanie kursami', '<p>W <a href="' . $dyd . '?tab=kursy">panelu dydaktyka</a> wybierz w menu Kierownik pozycję „Zarządzanie kursami”.</p>'),
                 $step('Kliknij „Zamknij rok” przy grupie', '<p>Przycisk z ikoną kalendarza jest przy każdej aktywnej grupie, obok „Archiwizuj” i „Zamknij”.</p>'),
-                $step('Wybierz rok', '<p>Rok szkolny trwa od września do sierpnia, kalendarzowy od stycznia do grudnia. W polu „Rok” wybierasz rok, w którym się zaczyna. Domyślnie ustawiony jest bieżący rok szkolny.</p>'),
+                $step('Wybierz rok', '<p>Rok zamykasz kalendarzowo, od stycznia do grudnia. W polu „Rok kalendarzowy” domyślnie ustawiony jest bieżący rok.</p>'),
                 $step('Zdecyduj o podziękowaniach', '<p>Pole „Wyślij uczestnikom i rodzicom…” jest zaznaczone. Odznacz je, jeśli uczestnicy i rodzice nie mają dostać maili.</p>'),
                 $step('Zatwierdź', '<p>Kliknij „Zamknij rok”. Komunikat na górze strony poda, ile protokołów zatwierdzono, do kogo poszło zestawienie i ile podziękowań wysłano.</p>'),
             ]],
@@ -87,7 +87,7 @@ function itPortalDydaktykArticles(string $app): array {
             ['type' => 'text', 'html' => '<h2>Co jest w zestawieniu godzin</h2>'
                 . '<p>Zestawienie pokazuje godziny zegarowe lekcji w podziale na miesiące, kwartały, półrocza i cały rok. Każdy status lekcji ma swoją kolumnę: odbyła się, zajęcia indywidualne, odwołana i pozostałe, które wystąpiły w grupie. '
                 . 'Osobna kolumna „Razem odbyte” sumuje lekcje liczone do rozliczeń.</p>'
-                . '<p>Kwartały i półrocza liczą się od początku wybranego roku. W roku szkolnym pierwszy kwartał to wrzesień, październik i listopad, a pierwsze półrocze trwa od września do lutego. '
+                . '<p>Kwartały i półrocza liczą się od stycznia. Pierwszy kwartał to styczeń, luty i marzec, a pierwsze półrocze trwa od stycznia do czerwca. '
                 . 'Plik Excel ma osobny arkusz na miesiące, kwartały, półrocza i cały rok.</p>'],
             ['type' => 'text', 'html' => '<h2>Protokoły</h2>'
                 . '<p>System zatwierdza protokoły miesięczne za miesiące z odbytymi lekcjami oraz protokoły za okresy przypadające na ten rok. W protokole zapisuje się, że zatwierdziła je osoba zamykająca rok. '

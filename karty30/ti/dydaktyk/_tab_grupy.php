@@ -187,7 +187,7 @@ $_dow = ['Mon'=>'Pn','Tue'=>'Wt','Wed'=>'Śr','Thu'=>'Cz','Fri'=>'Pt','Sat'=>'Sb
       'Koniec pracy grupy' => ['close_year', 'close'],
       'Archiwum'           => ['restore'],
   ];
-  $gr_cy_def = (int)date('n') >= 9 ? (int)date('Y') : (int)date('Y') - 1;
+  $gr_cy_def = (int)date('Y');
 ?>
 <style>
   #gr-bulk .gr-bulk-panel { background:#F8FAFC; border-left:4px solid #1E6DFF; }
@@ -230,14 +230,7 @@ $_dow = ['Mon'=>'Pn','Tue'=>'Wt','Wed'=>'Śr','Thu'=>'Cz','Fri'=>'Pt','Sat'=>'Sb
       </div>
       <div class="row g-2 mb-2" id="gr-bulk-year-wrap" hidden>
         <div class="col-auto">
-          <label class="form-label small mb-0" for="gr-bulk-ytype">Rodzaj roku</label>
-          <select class="form-select form-select-sm" id="gr-bulk-ytype" name="year_type">
-            <option value="szkolny">szkolny (IX–VIII)</option>
-            <option value="kalendarzowy">kalendarzowy (I–XII)</option>
-          </select>
-        </div>
-        <div class="col-auto">
-          <label class="form-label small mb-0" for="gr-bulk-year">Rok (początek)</label>
+          <label class="form-label small mb-0" for="gr-bulk-year">Rok kalendarzowy</label>
           <select class="form-select form-select-sm" id="gr-bulk-year" name="year">
             <?php for ($y = $gr_cy_def + 1; $y >= $gr_cy_def - 4; $y--): ?><option value="<?= $y ?>"<?= $y === $gr_cy_def ? ' selected' : '' ?>><?= $y ?></option><?php endfor; ?>
           </select>

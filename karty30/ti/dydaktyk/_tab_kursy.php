@@ -159,7 +159,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $ku_can_write) {
     // „Zamknij rok” — protokoły roku, zestawienie godzin do kierownika i prowadzącego, zamknięcie grupy (modules/tiCloseYear)
     if ($ku_op === 'close_year' && $ku_can_write) {
         $cid  = (int)($_POST['course_id'] ?? 0);
-        $type = ($_POST['year_type'] ?? '') === 'kalendarzowy' ? 'kalendarzowy' : 'szkolny';
+        $type = 'kalendarzowy';   // TI nie operuje latami szkolnymi
         $year = (int)($_POST['year'] ?? 0);
         if ($cid && $year >= 2000 && $year <= 2100) {
             require_once dirname(__DIR__, 3) . '/modules/tiCloseYear/logic/closeYear.php';
@@ -199,7 +199,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $ku_can_write) {
             $_SESSION['dyd_flash'] = ['type' => 'warning', 'msg' => 'Podaj uzasadnienie — status planowania grupy go wymaga.']; header($back); exit;
         }
         if ($act === 'close_year') {
-            $cyType = ($_POST['year_type'] ?? '') === 'kalendarzowy' ? 'kalendarzowy' : 'szkolny';
+            $cyType = 'kalendarzowy';
             $cyYear = (int)($_POST['year'] ?? 0);
             if ($cyYear < 2000 || $cyYear > 2100) { $_SESSION['dyd_flash'] = ['type' => 'warning', 'msg' => 'Wybierz rok do zamknięcia.']; header($back); exit; }
             require_once dirname(__DIR__, 3) . '/modules/tiCloseYear/logic/closeYear.php';
@@ -1642,7 +1642,7 @@ function dydKuMoveOpen(fromId, fromName) {
 
 <?php endif; /* widok karty / tabela */ ?>
 
-<?php if ($ku_can_write): $cy_def = (int)date('n') >= 9 ? (int)date('Y') : (int)date('Y') - 1; ?>
+<?php if ($ku_can_write): $cy_def = (int)date('Y'); ?>
 <div class="modal fade" id="closeYearModal" tabindex="-1" aria-labelledby="closeYearTitle" aria-hidden="true">
   <div class="modal-dialog">
     <form method="post" class="modal-content">
@@ -1656,14 +1656,7 @@ function dydKuMoveOpen(fromId, fromName) {
       <div class="modal-body">
         <div class="row g-2 mb-3">
           <div class="col-6">
-            <label for="cyType" class="form-label">Rodzaj roku</label>
-            <select name="year_type" id="cyType" class="form-select">
-              <option value="szkolny">szkolny (wrzesień–sierpień)</option>
-              <option value="kalendarzowy">kalendarzowy (styczeń–grudzień)</option>
-            </select>
-          </div>
-          <div class="col-6">
-            <label for="cyYear" class="form-label">Rok (początek)</label>
+            <label for="cyYear" class="form-label">Rok kalendarzowy</label>
             <select name="year" id="cyYear" class="form-select">
               <?php for ($y = $cy_def + 1; $y >= $cy_def - 4; $y--): ?>
               <option value="<?= $y ?>"<?= $y === $cy_def ? ' selected' : '' ?>><?= $y ?></option>

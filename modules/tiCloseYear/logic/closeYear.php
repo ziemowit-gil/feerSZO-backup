@@ -6,7 +6,7 @@
  *    zapisuje XLSX (uploads/ti_close_year/) i wysyła kierownikowi (osoba zamykająca)
  *    oraz prowadzącemu grupy,
  * 3) zamyka i archiwizuje grupę (ti_course_close).
- * Rok szkolny = 1 IX – 31 VIII, kalendarzowy = 1 I – 31 XII; kwartały i półrocza liczone od początku roku.
+ * Rok kalendarzowy = 1 I – 31 XII (TI nie operuje latami szkolnymi; panel zawsze podaje typ „kalendarzowy”); kwartały i półrocza liczone od początku roku.
  */
 
 require_once dirname(__DIR__, 3) . '/includes/karty30.php';
@@ -24,12 +24,6 @@ class TiCloseYear
     {
         if ($type === 'kalendarzowy') return ['from' => "$year-01-01", 'to' => "$year-12-31", 'label' => "rok $year"];
         return ['from' => "$year-09-01", 'to' => ($year + 1) . '-08-31', 'label' => "rok szkolny $year/" . ($year + 1)];
-    }
-
-    /** Domyślny rok szkolny: ten, w którym wypada dzisiejsza data. */
-    public static function defaultSchoolYear(): int
-    {
-        return (int)date('n') >= 9 ? (int)date('Y') : (int)date('Y') - 1;
     }
 
     /** Lista miesięcy zakresu: ['YYYY-MM', ...] (12 pozycji). */
