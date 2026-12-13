@@ -227,6 +227,16 @@ function ti_msg_student_reply(int $studentId, string $body, string $subject = ''
     return $id;
 }
 
+/**
+ * Krótki adres Wiadomości w panelu kursanta do SMS-ów: kursant.feer.org.pl serwuje panel w korzeniu
+ * (modules/ti_panel_urls), więc link jest o ~20 znaków krótszy niż /karty30/ti/kursant/…; lokalnie APP_URL.
+ */
+function ti_msg_sms_url(): string {
+    $app = defined('APP_URL') ? rtrim((string)APP_URL, '/') : '';
+    if (preg_match('#^https?://(localhost|127\.0\.0\.1)(:\d+)?$#i', $app)) return $app . '/karty30/ti/kursant/index.php?tab=wiadomosci';
+    return 'https://kursant.feer.org.pl/index.php?tab=wiadomosci';
+}
+
 /** Wysyła powiadomienie do kursanta o nowej wiadomości (e-mail i/lub SMS wg ustawień). */
 function ti_msg_notify_student(int $studentId, string $subject, string $body, ?string $groupName = null): void {
     $acc = db_one(
@@ -270,7 +280,7 @@ function ti_msg_notify_student(int $studentId, string $subject, string $body, ?s
         if (function_exists('sms_send') && function_exists('sms_is_enabled') && sms_is_enabled()) {
             if (!function_exists('sms_tpl_render')) require_once __DIR__ . '/sms_templates.php';
             $stpl = $isGroup ? sms_tpl_render('ti_group_message', ['org' => $org, 'course' => (string)$groupName,
-                                   'url' => rtrim(defined('APP_URL') ? APP_URL : '', '/') . '/karty30/ti/kursant/index.php?tab=wiadomosci'])
+                                   'url' => ti_msg_sms_url()])
                              : sms_tpl_render('ti_new_message', ['org' => $org]);
             if ($stpl['enabled']) {
                 $nums = function_exists('k30_ti_sms_numbers') ? k30_ti_sms_numbers($acc) : array_filter([trim((string)($acc['phone'] ?? ''))]);
