@@ -16,8 +16,11 @@ $_ezd_view = !empty($_ezd_shell) || str_contains($_SERVER['REQUEST_URI'] ?? '', 
       .ezd-footer{flex-wrap:wrap;justify-content:center!important;text-align:center;gap:.15rem .6rem}
     }
   </style>
+<?php else: ?>
+  </div><!-- /#szo-main -->
 <?php endif; ?>
   </div><!-- /content -->
+  <script>(function(){var m=document.getElementById('szo-main');if(m&&m.querySelector('main,[role="main"]'))m.removeAttribute('role');})();</script>
 
   <footer class="border-top text-muted small bg-white d-flex justify-content-between align-items-center<?= $_ezd_view ? ' ezd-footer' : ' py-2 px-4' ?>">
     <span>System Wspomagania Zarządzania Organizacją</span>

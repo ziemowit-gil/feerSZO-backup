@@ -483,6 +483,12 @@ require_once __DIR__ . '/table_overflow.php'; table_overflow_assets();
 ?>
 </head>
 <body>
+<style>
+.szo-skip{position:absolute;left:.5rem;top:-4rem;z-index:2000;padding:.6rem 1rem;background:#fff;color:#0b2a66;font-weight:600;border:3px solid #c50f1f;border-radius:.375rem;text-decoration:underline}
+.szo-skip:focus{top:.5rem;outline:0}
+#szo-main:focus{outline:0}
+</style>
+<a class="szo-skip" href="#szo-main">Przejdź do treści</a>
 <?= function_exists('ctx_banner_html') ? ctx_banner_html() : '' ?>
 <?= function_exists('helpdesk_intro_banner_html') ? helpdesk_intro_banner_html() : '' ?>
 
@@ -1347,10 +1353,11 @@ body.ezd-fs #ezd-fs-exit { display:inline-flex; }
 
 <div class="ezd-body">
 <?php require_once __DIR__ . '/ezd_sidebar.php'; ?>
-<div class="ezd-main">
+<div class="ezd-main" id="szo-main" role="main" tabindex="-1">
 <?= flash_html() ?>
 <?php else: ?>
   <div id="content">
+  <div id="szo-main" role="main" tabindex="-1">
   <?= flash_html() ?>
 <?php endif; ?>
 
