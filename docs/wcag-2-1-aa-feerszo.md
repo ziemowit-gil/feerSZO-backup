@@ -15,7 +15,7 @@ Kryteria z przypisem 1) w ustawie (2.4.1, 2.4.2, 2.4.5, 3.1.2, 3.2.3, 3.2.4, 4.1
 
 Wynik szybkiego przeglądu kodu, nie pełnego audytu.
 
-1. `includes/header.php` (główny układ SZO) nie ma linku „Przejdź do treści” ani znacznika `<main>`. Dotyczy 2.4.1 i 1.3.1, na wszystkich ekranach po zalogowaniu.
+1. Zrobione 2026-12-14: `includes/header.php` ma link „Przejdź do treści” (`.szo-skip`) i region `#szo-main` z `role="main"`, zamykany w `includes/footer.php`. Do sprawdzenia w przeglądarce, zwłaszcza w EZD.
 2. `autocomplete="off"` występuje około 416 razy. W polach z danymi osoby wypełniającej (imię, e-mail, telefon, adres) łamie 1.3.5.
 3. Skrót „?” (pomoc, `includes/header.php:705`) jest jednoznakowy. Musi być nieaktywny w polach tekstowych albo dać się wyłączyć (2.1.4).
 4. Poziom uwierzytelnienia w Tożsamości (`tz_session_timeout_check`, `includes/tz_auth.php:79`) spada bez ostrzeżenia. Jeśli użytkownik traci przez to wpisane dane, potrzebne jest ostrzeżenie i przedłużenie (2.2.1).
