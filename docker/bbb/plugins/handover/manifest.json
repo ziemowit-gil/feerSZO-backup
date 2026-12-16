@@ -1,0 +1,15 @@
+{
+  "requiredSdkVersion": "~1.0.0-beta.3",
+  "name": "FeerHandover",
+  "javascriptEntrypointUrl": "FeerHandover.js",
+  "dataChannels": [
+    {
+      "name": "handover-state",
+      "pushPermission": ["moderator"],
+      "replaceOrDeletePermission": ["moderator"]
+    }
+  ],
+  "settingsSchema": [
+    { "name": "blockMinutes", "type": "number", "required": false, "defaultValue": 15 }
+  ]
+}
