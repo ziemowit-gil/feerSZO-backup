@@ -4,7 +4,7 @@
  *
  * GET: start, end (ISO, dodawane automatycznie przez FullCalendar dla
  * widocznego zakresu) + opcjonalne filtry: cat (kategoria), resource
- * (konkretny zasób), status[] (lista statusów rezerwacji — domyślnie
+ * (konkretny zasób), user (rezerwujący), status[] (lista statusów rezerwacji — domyślnie
  * wszystkie oprócz odmowa/anulowana).
  */
 require_once dirname(__DIR__, 2) . '/config.php';
@@ -21,6 +21,7 @@ $start = substr((string)($_GET['start'] ?? ''), 0, 10) ?: date('Y-m-d');
 $end   = substr((string)($_GET['end']   ?? ''), 0, 10) ?: date('Y-m-d', strtotime('+7 days'));
 $cat   = (int)($_GET['cat'] ?? 0);
 $res_id = (int)($_GET['resource'] ?? 0);
+$uid    = (int)($_GET['user'] ?? 0);
 
 $statuses = array_filter((array)($_GET['status'] ?? []), fn($s) => isset(RES_STATUSES[$s]));
 if (!$statuses) $statuses = array_diff(array_keys(RES_STATUSES), ['odmowa', 'anulowana']);
@@ -34,6 +35,7 @@ array_push($params, ...array_values($statuses));
 
 if ($cat)    { $where[] = 'r.category_id=?'; $params[] = $cat; }
 if ($res_id) { $where[] = 'rr.resource_id=?'; $params[] = $res_id; }
+if ($uid)    { $where[] = 'rr.user_id=?'; $params[] = $uid; }
 
 $rows = db_all(
     "SELECT rr.id, rr.resource_id, rr.date_from, rr.date_to, rr.time_from, rr.time_to,
@@ -63,6 +65,7 @@ foreach ($rows as $r) {
         'extendedProps' => [
             'resource' => $r['res_name'],
             'user'     => $r['user_name'],
+            'purpose'  => (string)$r['purpose'],
             'status'   => $st['label'],
         ],
     ];
