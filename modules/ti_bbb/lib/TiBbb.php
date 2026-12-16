@@ -156,6 +156,18 @@ final class TiBbb
         return self::joinLink((string)$c['bbb_join_key']);
     }
 
+    /** Nazwa pokoju: przy jednym aktywnym uczestniku jego imię i nazwisko, inaczej nazwa wyświetlana albo nazwa grupy. */
+    public static function roomName(array $course): string
+    {
+        $who = db_all(
+            "SELECT k.name FROM k30_ti_enrollments e JOIN k30_clients k ON k.id=e.client_id WHERE e.course_id=? AND e.status='active' LIMIT 2",
+            [(int)$course['id']]
+        );
+        if (count($who) === 1 && trim((string)$who[0]['name']) !== '') return trim((string)$who[0]['name']);
+        $n = trim((string)($course['display_name'] ?? ''));
+        return $n !== '' ? $n : (string)$course['name'];
+    }
+
     /** Tworzy pokój na serwerze (idempotentnie) i zwraca adres dołączenia. */
     public static function joinRedirect(array $course, string $fullName, bool $moderator, string $userId = ''): string
     {
@@ -163,7 +175,7 @@ final class TiBbb
         $org = defined('ORG_NAME') ? ORG_NAME : 'TI';
         require_once __DIR__ . '/TiBbbPlugin.php';
         $r = $api->create((string)$course['bbb_meeting_id'], TiBbbPlugin::createMeta($course) + [
-            'name'        => mb_substr((string)$course['name'], 0, 200),
+            'name'        => mb_substr(self::roomName($course), 0, 200),
             'attendeePW'  => (string)$course['bbb_attendee_pw'],
             'moderatorPW' => (string)$course['bbb_moderator_pw'],
             'welcome'     => 'Witaj na zajęciach: ' . (string)$course['name'] . ' (' . $org . ').',
