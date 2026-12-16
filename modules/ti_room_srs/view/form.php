@@ -55,6 +55,9 @@ $radios = function (string $k, string $legend, array $opts) use ($trData, $fid) 
       <input class="form-control form-control-sm" type="time" id="trs_k_tf" name="tf" value="<?= h($trMeta['timeFrom']) ?>" required></div>
     <div class="col-md-2"><label class="form-label small fw-semibold" for="trs_k_tt">Do</label>
       <input class="form-control form-control-sm" type="time" id="trs_k_tt" name="tt" value="<?= h($trMeta['timeTo']) ?>" required></div>
+    <div class="col-12"><label class="form-label small fw-semibold" for="trs_k_topic">Cel rezerwacji i temat spotkania</label>
+      <textarea class="form-control form-control-sm" id="trs_k_topic" name="topic" rows="2" maxlength="2000" required aria-describedby="trs_k_topic_h"><?= h($trData['topic']) ?></textarea>
+      <div class="form-text" id="trs_k_topic_h">Trafi do wniosku operatora, np. „Konsultacje indywidualne z uczestnikami kursu”.</div></div>
     <div class="col-12"><button class="btn btn-sm btn-outline-primary"><?= $room ? 'Zmień salę / termin' : 'Dalej' ?></button>
       <?php if (!$trRooms): ?><span class="small text-danger ms-2">Żadna sala nie ma przypisanego wzoru operatora — ustawia to kierownik w „Sale ↔ SRS”.</span><?php endif; ?></div>
   </div>
@@ -163,7 +166,7 @@ $radios = function (string $k, string $legend, array $opts) use ($trData, $fid) 
     <?php $input('participants', 'Liczba uczestników', 'text', $trMode === 'course' ? 'Aktywni uczestnicy grupy: ' . (int)$trMeta['participants']['count'] . '.' : ''); ?>
     <div class="col-12">
       <label class="form-label small fw-semibold" for="trs_topic"><?= $tplKey === 'c10' ? 'Cel rezerwacji i temat spotkania' : 'Temat spotkania i krótki opis wydarzenia' ?></label>
-      <textarea class="form-control form-control-sm" id="trs_topic" name="topic" rows="3"><?= h($trData['topic']) ?></textarea>
+      <textarea class="form-control form-control-sm" id="trs_topic" name="topic" rows="3" required><?= h($trData['topic']) ?></textarea>
     </div>
     <?php $radios('minors', 'Spotkanie z udziałem dzieci lub młodzieży', ['tak' => 'tak', 'nie' => 'nie']); ?>
     <?php $radios('statement', 'Oświadczenie o ochronie małoletnich (ustawa z 13 maja 2016 r.)', ['tak' => 'tak', 'nie' => 'nie', 'nie_dotyczy' => 'nie dotyczy']); ?>

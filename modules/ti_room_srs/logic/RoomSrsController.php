@@ -106,6 +106,8 @@ final class RoomSrsController
         $time = fn($v) => preg_match('/^\d{2}:\d{2}$/', (string)$v) ? (string)$v : '';
         $date = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($_GET['date'] ?? '')) ? (string)$_GET['date'] : '';
         $d = tiRoomSrsAdhocDefaults((int)($_GET['room'] ?? 0), $date, $time($_GET['tf'] ?? ''), $time($_GET['tt'] ?? ''), $me['id'], $formId);
+        $topic = mb_substr(trim((string)($_GET['topic'] ?? '')), 0, 2000);
+        if ($topic !== '') $d['data']['topic'] = $topic;
         return Router::view(self::VIEW . 'form.php', [
             'me' => $me, 'trData' => $d['data'], 'trMeta' => $d['meta'], 'trMode' => 'adhoc',
             'trKey' => ['formId' => $formId], 'trAction' => route('trs.adhoc.save'), 'trRooms' => tiRoomSrsBookableRooms(),
