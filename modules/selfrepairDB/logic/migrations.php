@@ -3162,4 +3162,52 @@ return [
             itPortalThunderbirdApply(ITP_SZO_URL);   // to samo ręcznie: php cli/it_portal_thunderbird_seed.php [--dry-run]
         },
     ],
+    // Sale Centrum Obywatelskiego Centrum C 10 (c10.krakow.pl, nieodpłatne udostępnianie sal) — 2026-12-16.
+    '2026-12_ti_rooms_c10' => [
+        'desc' => 'Sale TI: budynek Centrum C10, sala coworkingowa 2 i szkoleniowa 6 ze wzorem C10 i zasobem SRS',
+        'run'  => static function () use ($ROOT): void {
+            require_once $ROOT . '/modules/ti_room_srs/logic/roomSrs.php';
+            ti_planner_ext_migrate();
+            tiRoomSrsMigrate();
+
+            $b = db_one("SELECT id FROM k30_pl_buildings WHERE name LIKE '%C10%' OR name LIKE '%C 10%' OR address LIKE '%Centrum C%10%' ORDER BY id LIMIT 1");
+            $buildingId = $b ? (int)$b['id'] : pl_building_save([
+                'name' => 'Centrum Obywatelskie Centrum C10', 'address' => 'os. Centrum C 10, Kraków',
+                'notes' => 'Nieodpłatne udostępnianie sal: https://c10.krakow.pl/244289,artykul,nieodplatne-udostepnianie-sal.html',
+            ]);
+
+            $open    = 'Pn 12:00–19:00; Wt 8:00–15:00; Śr 12:00–19:00; Cz 12:00–19:00; Pt 8:00–15:00; III sobota miesiąca 8:00–15:00';
+            $reserve = 'Pn 12:30–18:30; Wt 8:30–14:30; Śr 12:30–18:30; Cz 12:30–18:30; Pt 8:30–14:30; III sobota miesiąca 8:30–14:30';
+            $sale = [
+                ['szukaj' => 'cowork', 'opcja' => '2', 'room' => [
+                    'name' => 'Sala coworkingowa 2 — Centrum C10', 'short_label' => 'C10-2', 'operator_label' => 'sala nr 2 (coworkingowa)',
+                    'capacity' => 10, 'location' => 'os. Centrum C 10, Kraków',
+                    'notes' => 'Ok. 20 m², stanowiska komputerowe, Wi-Fi. Praca indywidualna i zespołowa, konsultacje, kameralne warsztaty.',
+                ]],
+                ['szukaj' => 'szkol', 'opcja' => '6', 'room' => [
+                    'name' => 'Sala szkoleniowa 6 — Centrum C10', 'short_label' => 'C10-6', 'operator_label' => 'sala szkoleniowo-konferencyjna',
+                    'capacity' => 30, 'has_projector' => 1, 'location' => 'os. Centrum C 10, Kraków',
+                    'notes' => 'Ok. 54 m², projektor, ekran, flipchart, Wi-Fi. Szkolenia, warsztaty, konferencje, spotkania.',
+                ]],
+            ];
+            foreach ($sale as $s) {
+                $ex = db_one(
+                    "SELECT r.id FROM k30_pl_rooms r LEFT JOIN k30_pl_buildings b ON b.id = r.building_id
+                      WHERE (r.name LIKE '%C10%' OR r.name LIKE '%C 10%' OR r.building_id = ?) AND lower(r.name || ' ' || r.operator_label) LIKE ?
+                      ORDER BY r.id LIMIT 1",
+                    [$buildingId, '%' . $s['szukaj'] . '%']
+                );
+                $roomId = $ex ? (int)$ex['id'] : pl_room_save($s['room'] + [
+                    'building_id' => $buildingId, 'mode_support' => 'onsite', 'open_hours' => $open, 'reserve_hours' => $reserve, 'is_active' => 1,
+                ]);
+                $m = db_one("SELECT resource_id, template FROM ti_room_srs_rooms WHERE room_id = ?", [$roomId]);
+                if (!$m || (string)$m['template'] === '' || (string)$m['template'] === '-') {
+                    tiRoomSrsSaveRoom($roomId, $m ? ((int)$m['resource_id'] ?: null) : null, 'c10', $s['opcja']);
+                }
+                $room = tiRoomSrsRoom($roomId);
+                if (!$room) throw new RuntimeException("Sala C10 #$roomId nie zapisała się.");
+                if (!(int)($room['resource_id'] ?? 0)) tiRoomSrsCreateResource($roomId, 0);
+            }
+        },
+    ],
 ];
