@@ -28,11 +28,44 @@ final class RoomSrsController
     {
         if (self::source() === 'dyd') {
             $me = dyd_require();
-            return ['id' => (int)$me['user_id'], 'name' => (string)($me['name'] ?? ''), 'staff' => dyd_is_staff()];
+            $out = ['id' => (int)$me['user_id'], 'name' => (string)($me['name'] ?? ''), 'staff' => dyd_is_staff()];
+        } else {
+            require_login();
+            $u = current_user();
+            $out = ['id' => (int)$u['id'], 'name' => (string)($u['name'] ?? ''), 'staff' => is_admin() || can_write('srs')];
         }
-        require_login();
-        $u = current_user();
-        return ['id' => (int)$u['id'], 'name' => (string)($u['name'] ?? ''), 'staff' => is_admin() || can_write('srs')];
+        tiRoomSrsViewer($out['id'], $out['staff']);
+        return $out;
+    }
+
+    /** „Twoje dane do wniosków”: PESEL i adres zamieszkania — wymagane przed rezerwowaniem (middleware trs.book). */
+    public function personal(): string
+    {
+        $me = self::me();
+        return Router::view(self::VIEW . 'personal.php', ['me' => $me, 'pd' => tiRoomSrsPersonalData($me['id']),
+            'back' => self::safeBack((string)($_GET['back'] ?? '')), 'error' => '']);
+    }
+
+    public function personalSave(): ?string
+    {
+        $me = self::me();
+        $back = self::safeBack((string)($_POST['back'] ?? ''));
+        try {
+            tiRoomSrsSavePersonal($me['id'], (string)($_POST['pesel'] ?? ''), (string)($_POST['address'] ?? ''));
+        } catch (RuntimeException $e) {
+            return Router::view(self::VIEW . 'personal.php', ['me' => $me, 'back' => $back, 'error' => $e->getMessage(),
+                'pd' => ['pesel' => (string)($_POST['pesel'] ?? ''), 'address' => (string)($_POST['address'] ?? '')]]);
+        }
+        flash_set('success', 'Zapisano PESEL i adres zamieszkania — będą wpisywane do wniosków o salę.');
+        return Router::redirect($back !== '' ? $back : route('trs.index'));
+    }
+
+    /** Adres powrotu tylko w obrębie tego modułu. */
+    private static function safeBack(string $back): string
+    {
+        $path = (string)parse_url($back, PHP_URL_PATH);
+        if ($back === '' || $back[0] !== '/' || str_starts_with($back, '//')) return '';
+        return str_contains($path, '/modules/ti_room_srs/') || str_contains($path, '/karty30/ti/dydaktyk/saleFormularz.php') ? $back : '';
     }
 
     /** Okres z parametrów (jak w „Wykazie sal do rezerwacji”). */

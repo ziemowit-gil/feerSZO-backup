@@ -185,10 +185,18 @@ $radios = function (string $k, string $legend, array $opts) use ($trData, $fid) 
   <div class="card mb-3"><div class="card-header fw-semibold">Osoba odpowiedzialna za spotkanie i użytkowanie sali</div><div class="card-body row g-3">
     <?php if ($trMode === 'course' && !$trMeta['instructor']): ?><div class="col-12 small text-warning-emphasis">Terminy nie mają przypisanego prowadzącego — uzupełnij dane ręcznie.</div><?php endif; ?>
     <?php $input('firstName', 'Imię'); $input('lastName', 'Nazwisko'); ?>
-    <?php $input('address', 'Adres zamieszkania', 'text', 'Wpisz ręcznie — trafia tylko do pobieranego pliku, nie jest zapisywany.'); ?>
+    <?php $pdHelp = 'Z konta osoby odpowiedzialnej' . ($trMode === 'adhoc' || (int)($trMeta['instructor']['id'] ?? 0) === (int)$me['id'] ? ' — <a href="' . h(route('trs.personal', ['back' => (string)($_SERVER['REQUEST_URI'] ?? '')])) . '">zmień swoje dane</a>' : '') . '. Wpisuje się do każdego wniosku.'; ?>
+    <div class="col-md-6"><label class="form-label small fw-semibold" for="trs_address">Adres zamieszkania</label>
+      <input class="form-control form-control-sm" id="trs_address" name="address" maxlength="300" required autocomplete="off" value="<?= h((string)$trData['address']) ?>" aria-describedby="trs_address_h">
+      <div class="form-text" id="trs_address_h"><?= $pdHelp ?></div></div>
     <div class="col-md-6"><label class="form-label small fw-semibold" for="trs_pesel">PESEL</label>
-      <input class="form-control form-control-sm" id="trs_pesel" name="pesel" inputmode="numeric" maxlength="11" pattern="\d{11}" autocomplete="off" value="" aria-describedby="trs_pesel_h">
-      <div class="form-text" id="trs_pesel_h">Wpisz ręcznie — trafia tylko do pobieranego pliku, nie jest zapisywany.</div></div>
+      <div class="input-group input-group-sm">
+        <input class="form-control font-monospace" type="password" id="trs_pesel" name="pesel" inputmode="numeric" maxlength="11" pattern="\d{11}" required autocomplete="off"
+               value="<?= h((string)$trData['pesel']) ?>" aria-describedby="trs_pesel_h">
+        <button type="button" class="btn btn-outline-secondary" data-trs-reveal="trs_pesel" aria-controls="trs_pesel" aria-pressed="false">
+          <i class="bi bi-eye me-1" aria-hidden="true"></i><span>Odkryj PESEL</span></button>
+      </div>
+      <div class="form-text" id="trs_pesel_h"><?= $pdHelp ?></div></div>
     <?php $input('phone', 'Telefon', 'tel'); $input('email', 'E-mail', 'email'); ?>
     <?php if ($tplKey === 'c10'): ?>
     <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" id="trs_newsletter" name="newsletter" value="1" <?= $trData['newsletter'] === '1' ? 'checked' : '' ?>>
@@ -214,4 +222,5 @@ $radios = function (string $k, string $legend, array $opts) use ($trData, $fid) 
   </div>
 </form>
 <?php endif; ?>
+<?php include __DIR__ . '/_reveal.php'; ?>
 <?php include __DIR__ . '/_foot.php'; ?>

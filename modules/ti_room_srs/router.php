@@ -6,7 +6,7 @@
  *   • panel — /karty30/ti/dydaktyk/saleFormularz.php?_route=<trasa> (definiuje TI_ROOM_SRS_PANEL; sesja i CSRF panelu
  *             dydaktyka; kierownik = dyd_is_staff());
  *   • SZO   — /modules/ti_room_srs/router.php?_route=<trasa> (sesja SZO; kierownik = administrator albo zapis w module SRS).
- * Trasy: / (grupy z salą + rezerwacje przestrzeni), /formularz (grupa), /nowa („Rezerwuj przestrzeń”, też cyklicznie), /seria/{id} (zarządzanie serią), /sale (przypisanie
+ * Trasy: /dane (PESEL i adres zamieszkania — wymagane przed rezerwowaniem), / (grupy z salą + rezerwacje przestrzeni), /formularz (grupa), /nowa („Rezerwuj przestrzeń”, też cyklicznie), /seria/{id} (zarządzanie serią), /sale (przypisanie
  * sal — tylko kierownik), /formularz/{id}/plik (podgląd z karty rezerwacji SRS — tylko SZO).
  * Dostęp: kierownik albo uprawnienie „Może rezerwować” (Zespół panelu dydaktyka).
  */
@@ -33,7 +33,14 @@ $r->aliasMiddleware('trs.book', function () {
         http_response_code(403);
         exit('Brak uprawnienia „Może rezerwować” — nadaje je kierownik w Zespole panelu dydaktyka.');
     }
+    // PESEL i adres zamieszkania są we wniosku operatora — bez nich najpierw „Twoje dane do wniosków”
+    if (tiRoomSrsPersonalMissing($me['id'])) {
+        header('Location: ' . Router::current()->route('trs.personal', ['back' => (string)($_SERVER['REQUEST_URI'] ?? '')]));
+        exit;
+    }
 });
+$r->get('/dane',  [RoomSrsController::class, 'personal'])->name('trs.personal');
+$r->post('/dane', [RoomSrsController::class, 'personalSave'])->name('trs.personal.save');
 $r->aliasMiddleware('trs.staff', function () {
     if (!RoomSrsController::me()['staff']) { header('Location: ' . Router::current()->route('trs.index')); exit; }
 });

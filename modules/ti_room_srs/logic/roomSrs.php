@@ -107,6 +107,43 @@ function tiRoomSrsMigrate(): void
         created_at TEXT
     )");
     tiRoomSrsSeriesMigrate();
+    // Adres zamieszkania osoby rezerwującej (wniosek operatora); szyfrowany w warstwie db() — modules/field_crypto/logic/fcColumns.php
+    try { db()->exec("ALTER TABLE users ADD COLUMN adres_zamieszkania TEXT NOT NULL DEFAULT ''"); } catch (\Throwable $e) {}
+}
+
+/* ── Dane osoby rezerwującej (PESEL, adres zamieszkania) ──────────────────── */
+
+/** Kto ogląda formularz: PESEL i adres wypełniamy tylko dla własnych danych albo kierownikowi. */
+function tiRoomSrsViewer(?int $id = null, ?bool $staff = null): array
+{
+    static $v = ['id' => 0, 'staff' => false];
+    if ($id !== null) $v = ['id' => $id, 'staff' => (bool)$staff];
+    return $v;
+}
+
+/** @return array{pesel:string, address:string} */
+function tiRoomSrsPersonalData(int $userId): array
+{
+    tiRoomSrsMigrate();
+    $u = $userId > 0 ? db_one("SELECT rpts_pesel, adres_zamieszkania FROM users WHERE id = ?", [$userId]) : null;
+    return ['pesel' => preg_replace('/\D/', '', (string)($u['rpts_pesel'] ?? '')), 'address' => trim((string)($u['adres_zamieszkania'] ?? ''))];
+}
+
+function tiRoomSrsPersonalMissing(int $userId): bool
+{
+    $p = tiRoomSrsPersonalData($userId);
+    return !tiRoomSrsPeselValid($p['pesel']) || mb_strlen($p['address']) < 5;
+}
+
+/** Zapis PESEL-u (users.rpts_pesel) i adresu zamieszkania w koncie; wyjątek przy błędnych danych. */
+function tiRoomSrsSavePersonal(int $userId, string $pesel, string $address): void
+{
+    tiRoomSrsMigrate();
+    $pesel = preg_replace('/\D/', '', $pesel);
+    $address = mb_substr(trim(preg_replace('/\s+/u', ' ', $address)), 0, 300);
+    if (!tiRoomSrsPeselValid($pesel)) throw new RuntimeException('PESEL jest niepoprawny — sprawdź 11 cyfr.');
+    if (mb_strlen($address) < 5) throw new RuntimeException('Podaj pełny adres zamieszkania (ulica, numer, kod pocztowy, miejscowość).');
+    db_exec("UPDATE users SET rpts_pesel = ?, adres_zamieszkania = ? WHERE id = ?", [$pesel, $address, $userId]);
 }
 
 /* ── Uprawnienie „Może rezerwować” ────────────────────────────────────────── */
@@ -394,7 +431,16 @@ function tiRoomSrsPerson(int $userId): ?array
     return db_one("SELECT id, name, first_name, last_name, email, phone_number FROM users WHERE id = ?", [$userId]);
 }
 
-/** Wspólne pola: organizacja z ustawień i osoba odpowiedzialna (PESEL/adres zawsze puste). */
+/** PESEL i adres osoby odpowiedzialnej z konta — dla niej samej albo kierownika; inaczej puste. */
+function tiRoomSrsPersonPersonal(?array $person): array
+{
+    $v = tiRoomSrsViewer();
+    $id = (int)($person['id'] ?? 0);
+    if (!$id || (!$v['staff'] && $v['id'] !== $id)) return ['pesel' => '', 'address' => ''];
+    return tiRoomSrsPersonalData($id);
+}
+
+/** Wspólne pola: organizacja z ustawień i osoba odpowiedzialna (PESEL i adres z jej konta — tiRoomSrsPersonPersonal). */
 function tiRoomSrsBaseData(?array $person): array
 {
     $org = ti_org_contact_info();
@@ -406,12 +452,13 @@ function tiRoomSrsBaseData(?array $person): array
         $first = $first !== '' ? $first : implode(' ', $parts);
     }
     $krs = trim((string)org_setting('org_krs'));
+    $pd = tiRoomSrsPersonPersonal($person);
     return [
         'room' => '', 'terms' => '',
         'orgName' => $org['name'], 'orgAddress' => $org['address'], 'orgPhone' => $org['phone'], 'orgEmail' => $org['email'],
         'orgKrs' => $krs !== '' ? 'KRS ' . $krs : '', 'entityType' => 'ngo', 'newsletter' => '',
         'purpose' => 'wydarzenie', 'topic' => '', 'participants' => '', 'minors' => 'nie', 'statement' => 'nie_dotyczy',
-        'firstName' => $first, 'lastName' => $last, 'address' => '', 'pesel' => '',
+        'firstName' => $first, 'lastName' => $last, 'address' => $pd['address'], 'pesel' => $pd['pesel'],
         'phone' => (string)($person['phone_number'] ?? ''), 'email' => (string)($person['email'] ?? ''), 'equipment' => '',
     ];
 }
@@ -426,8 +473,8 @@ function tiRoomSrsMergeSaved(array $data, ?array $form, array $keepFresh = ['ter
 }
 
 /**
- * Domyślne dane formularza dla grupy w sali w okresie — wszystko, co system wie. PESEL i adres zamieszkania
- * zawsze puste (wpisywane ręcznie przy generowaniu). Dla zapisanego formularza nadpisuje zapisanymi wartościami.
+ * Domyślne dane formularza dla grupy w sali w okresie — wszystko, co system wie, z PESEL-em i adresem zamieszkania
+ * z konta osoby odpowiedzialnej (nie z zapisu formularza). Dla zapisanego formularza nadpisuje zapisanymi wartościami.
  */
 function tiRoomSrsDefaults(int $courseId, int $roomId, string $from, string $to): array
 {
@@ -793,10 +840,10 @@ function tiRoomSrsNotifyApproved(int $formId, int $approverId): void
         : tiRoomSrsPanelLink('/nowa', ['id' => $formId]);
     $subject = 'Rezerwacja sali zatwierdzona — ' . $sum['room'];
     $text = $approver . ' zatwierdził(a) formularz rezerwacji sali.' . "\n\nCo: " . $sum['what'] . "\nSala: " . $sum['room']
-          . "\nTermin:\n" . $sum['terms'] . "\n\nMożesz pobrać i wydrukować formularz (PESEL i adres wpisujesz przy pobieraniu): " . $link . "\n";
+          . "\nTermin:\n" . $sum['terms'] . "\n\nMożesz pobrać i wydrukować formularz (PESEL i adres uzupełniają się z Twojego konta): " . $link . "\n";
     $html = '<p><strong>' . h($approver) . '</strong> zatwierdził(a) formularz rezerwacji sali.</p>'
           . '<p>Co: ' . h($sum['what']) . '<br>Sala: ' . h($sum['room']) . '<br>Termin:<br>' . nl2br(h($sum['terms'])) . '</p>'
-          . '<p><a href="' . h($link) . '">Pobierz i wydrukuj formularz</a> (PESEL i adres wpisujesz przy pobieraniu).</p>';
+          . '<p><a href="' . h($link) . '">Pobierz i wydrukuj formularz</a> (PESEL i adres uzupełniają się z Twojego konta).</p>';
     try { mail_queue_add((string)$author['email'], (string)$author['name'], $subject, $html, $text, 'ti_room_srs_approved', $formId); }
     catch (Throwable $e) { error_log('ti_room_srs mail: ' . $e->getMessage()); }
 }

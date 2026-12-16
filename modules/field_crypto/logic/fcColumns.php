@@ -47,6 +47,7 @@ function fcColumns(): array {
         ['table' => 'ti_nabor_submissions', 'column' => 'participant_birth_date_or_pesel', 'kind' => 'text', 'blind' => null, 'auto' => true],
         // — dane szczególne i dane do weryfikacji RPTS —
         ['table' => 'ti_nabor_submissions', 'column' => 'participant_medical_notes', 'kind' => 'text', 'blind' => null, 'auto' => true],
+        ['table' => 'users', 'column' => 'adres_zamieszkania', 'kind' => 'text', 'blind' => null, 'auto' => true],   // ti_room_srs: wniosek operatora sali
         ['table' => 'users', 'column' => 'rpts_data_urodzenia', 'kind' => 'text', 'blind' => null, 'auto' => true],
         ['table' => 'users', 'column' => 'rpts_miejsce_urodzenia', 'kind' => 'text', 'blind' => null, 'auto' => true],
         ['table' => 'users', 'column' => 'rpts_nazwisko_rodowe', 'kind' => 'text', 'blind' => null, 'auto' => true],
