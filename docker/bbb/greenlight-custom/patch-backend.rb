@@ -1,4 +1,4 @@
-# FEER: własne słowo jako kod dostępu do sali Greenlight.
+# FEER: własne słowo jako kod dostępu do sali Greenlight; tryb Webinar.
 # Uruchamiane w Dockerfile; przerywa build, gdy upstream zmienił patchowany kod.
 
 def patch(path, from, to)
@@ -29,5 +29,32 @@ patch settings,
 patch 'app/controllers/api/v1/meetings_controller.rb',
       "        access_code.present? && params[:access_code].present? && access_code == params[:access_code]\n",
       "        access_code.present? && params[:access_code].present? && access_code.to_s.strip.casecmp?(params[:access_code].to_s.strip)\n"
+
+# FEER: tryb Webinar (opcja sali glWebinar).
+patch 'app/services/meeting_starter.rb',
+      "    options.merge!(computed_options(access_code: viewer_code['glViewerAccessCode']))\n",
+      <<~RUBY.gsub(/^(?=.)/, '    ')
+        options.merge!(computed_options(access_code: viewer_code['glViewerAccessCode']))
+
+        webinar = RoomSettingsGetter.new(room_id: @room.id, provider: @room.user.provider, current_user: @current_user,
+                                         settings: 'glWebinar').call
+        if webinar['glWebinar'] == 'true'
+          options.merge!(lockSettingsDisableMic: 'true', lockSettingsDisableCam: 'true', lockSettingsLockOnJoin: 'true')
+        end
+      RUBY
+
+patch 'app/javascript/components/rooms/room/room_settings/RoomSettings.jsx',
+      "              <RoomSettingsRow\n                settingName=\"muteOnStart\"\n",
+      <<~JSX.gsub(/^/, '              ')
+        <RoomSettingsRow
+          settingName="glWebinar"
+          updateMutation={updateMutationWrapper}
+          value={roomSetting?.data?.glWebinar}
+          config={roomConfigs?.glWebinar}
+          description="Tryb Webinar: uczestnicy bez mikrofonu i kamery (prowadzący może odblokować wybraną osobę)"
+        />
+        <RoomSettingsRow
+          settingName="muteOnStart"
+      JSX
 
 puts 'patch-backend: OK'
