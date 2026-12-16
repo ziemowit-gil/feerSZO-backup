@@ -33,12 +33,92 @@ final class RoomFormDocx
         $zip = new ZipArchive();
         if ($zip->open($tmp) !== true) throw new RuntimeException('Nie można otworzyć wzoru formularza.');
         $xml = $zip->getFromName('word/document.xml');
-        $zip->addFromString('word/document.xml', self::fillXml($xml, $d));
+        $xml = self::fillXml($xml, $d);
+        self::addOperatorCopy($zip, $xml);
         self::addFooterCodes($zip, $d['_codes'] ?? null);
         $zip->close();
         $out = (string)file_get_contents($tmp);
         @unlink($tmp);
         return $out;
+    }
+
+    /**
+     * Dwa egzemplarze w jednym dokumencie, każdy we własnej sekcji (od nowej strony, numeracja od 1):
+     *   1) dla Fundacji — nagłówek wzoru ze znakiem wodnym „Dla Fundacji” (header2.xml) i stopka z kodami EZD (footer1.xml),
+     *   2) dla operatora — oryginalny nagłówek (header1.xml) i stopka bez kodów (footer2.xml = kopia footer1 sprzed kodów).
+     * Druga kopia treści bez w14:paraId/textId i zakładek (unikalne identyfikatory w dokumencie).
+     */
+    private static function addOperatorCopy(ZipArchive $zip, string $xml): void
+    {
+        if (!preg_match('~<w:body>(.*)(<w:sectPr\b.*?</w:sectPr>)\s*</w:body>~s', $xml, $m)) {
+            $zip->addFromString('word/document.xml', $xml);
+            return;
+        }
+        [$all, $content, $sect] = $m;
+        $hdrId = preg_match('~<w:headerReference w:type="default" r:id="([^"]+)"~', $sect, $h) ? $h[1] : '';
+        $ftrId = preg_match('~<w:footerReference w:type="default" r:id="([^"]+)"~', $sect, $f) ? $f[1] : '';
+        $rels = (string)$zip->getFromName('word/_rels/document.xml.rels');
+        $target = fn(string $id) => preg_match('~Id="' . preg_quote($id, '~') . '"[^>]*Target="([^"]+)"~', $rels, $t) ? $t[1] : '';
+        $hdrFile = $hdrId ? $target($hdrId) : '';
+        $ftrFile = $ftrId ? $target($ftrId) : '';
+        $types = (string)$zip->getFromName('[Content_Types].xml');
+        $relAdd = $typeAdd = '';
+
+        $feerHdrId = 'rIdTrsWmHdr';
+        $hdrXml = $hdrFile ? (string)$zip->getFromName('word/' . $hdrFile) : '';
+        $wm = '<w:p><w:pPr><w:pStyle w:val="Header"/></w:pPr><w:r><w:rPr><w:noProof/></w:rPr><w:pict>'
+            . '<v:shapetype id="_x0000_t136" coordsize="21600,21600" o:spt="136" adj="10800" path="m@7,l@8,m@5,21600l@6,21600e"><v:formulas>'
+            . '<v:f eqn="sum #0 0 10800"/><v:f eqn="prod #0 2 1"/><v:f eqn="sum 21600 0 @1"/><v:f eqn="sum 0 0 @2"/><v:f eqn="sum 21600 0 @3"/>'
+            . '<v:f eqn="if @0 @3 0"/><v:f eqn="if @0 21600 @1"/><v:f eqn="if @0 0 @2"/><v:f eqn="if @0 @4 21600"/><v:f eqn="mid @5 @6"/>'
+            . '<v:f eqn="mid @8 @5"/><v:f eqn="mid @7 @8"/><v:f eqn="mid @6 @7"/><v:f eqn="sum @6 0 @5"/></v:formulas>'
+            . '<v:path textpathok="t" o:connecttype="custom" o:connectlocs="@9,0;@10,10800;@11,21600;@12,10800" o:connectangles="270,180,90,0"/>'
+            . '<v:textpath on="t" fitshape="t"/><o:lock v:ext="edit" text="t" shapetype="t"/></v:shapetype>'
+            . '<v:shape id="TrsWaterMark" o:spid="_x0000_s4097" type="#_x0000_t136" style="position:absolute;margin-left:0;margin-top:0;width:440pt;height:110pt;'
+            . 'rotation:315;z-index:-251654144;mso-position-horizontal:center;mso-position-horizontal-relative:margin;mso-position-vertical:center;'
+            . 'mso-position-vertical-relative:margin" o:allowincell="f" fillcolor="#bfbfbf" stroked="f"><v:fill opacity=".45"/>'
+            . '<v:textpath style="font-family:&quot;Calibri&quot;;font-size:1pt" string="Dla Fundacji"/></v:shape></w:pict></w:r></w:p>';
+        if ($hdrXml !== '') {
+            $feerHdr = str_replace('</w:hdr>', $wm . '</w:hdr>', $hdrXml);
+            $hRels = $zip->getFromName('word/_rels/' . $hdrFile . '.rels');
+            if ($hRels !== false) $zip->addFromString('word/_rels/header2.xml.rels', $hRels);
+        } else {
+            $feerHdr = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+                     . ' xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office"'
+                     . ' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' . $wm . '</w:hdr>';
+        }
+        $zip->addFromString('word/header2.xml', $feerHdr);
+        $relAdd .= '<Relationship Id="' . $feerHdrId . '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header2.xml"/>';
+        $typeAdd .= '<Override PartName="/word/header2.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>';
+
+        $opFtrId = 'rIdTrsOpFtr';
+        if ($ftrFile !== '') {
+            $zip->addFromString('word/footer2.xml', (string)$zip->getFromName('word/' . $ftrFile));
+            $fRels = $zip->getFromName('word/_rels/' . $ftrFile . '.rels');
+            if ($fRels !== false) $zip->addFromString('word/_rels/footer2.xml.rels', $fRels);
+            $relAdd .= '<Relationship Id="' . $opFtrId . '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer2.xml"/>';
+            $typeAdd .= '<Override PartName="/word/footer2.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>';
+        }
+        $zip->addFromString('word/_rels/document.xml.rels', str_replace('</Relationships>', $relAdd . '</Relationships>', $rels));
+        $zip->addFromString('[Content_Types].xml', str_replace('</Types>', $typeAdd . '</Types>', $types));
+
+        $withRefs = function (string $sect, string $hdr, string $ftr): string {
+            $sect = preg_replace('~<w:(header|footer)Reference w:type="(first|even)"[^>]*/>~', '', $sect);
+            $sect = preg_replace('~<w:headerReference w:type="default"[^>]*/>~', '', $sect);
+            $sect = preg_replace('~<w:footerReference w:type="default"[^>]*/>~', '', $sect);
+            $sect = preg_replace('~<w:titlePg\b[^>]*/>~', '', $sect);
+            $refs = '<w:headerReference w:type="default" r:id="' . $hdr . '"/>' . ($ftr !== '' ? '<w:footerReference w:type="default" r:id="' . $ftr . '"/>' : '');
+            $sect = preg_replace('~^(<w:sectPr\b[^>]*>)~', '$1' . $refs, $sect);
+            if (!str_contains($sect, '<w:pgNumType')) $sect = str_replace('</w:sectPr>', '<w:pgNumType w:start="1"/></w:sectPr>', $sect);
+            return $sect;
+        };
+        $feerSect = $withRefs($sect, $feerHdrId, $ftrId);
+        $opSect = $hdrId !== '' ? $withRefs($sect, $hdrId, $ftrFile !== '' ? $opFtrId : '') : preg_replace('~<w:headerReference w:type="default"[^>]*/>~', '', $sect);
+        if ($ftrFile !== '' && $hdrId === '') $opSect = str_replace('r:id="' . $ftrId . '"', 'r:id="' . $opFtrId . '"', $opSect);
+
+        $copy2 = preg_replace('~\sw14:(paraId|textId)="[^"]*"~', '', $content);
+        $copy2 = preg_replace('~<w:bookmark(Start|End)\b[^>]*/>~', '', $copy2);
+        $body = '<w:body>' . $content . '<w:p><w:pPr>' . $feerSect . '</w:pPr></w:p>' . $copy2 . $opSect . '</w:body>';
+        $zip->addFromString('word/document.xml', str_replace($all, $body, $xml));
     }
 
     /**

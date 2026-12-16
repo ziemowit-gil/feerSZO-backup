@@ -45,7 +45,10 @@ final class RoomFormC10Pdf
         return __DIR__ . '/templates/wniosekC10.pdf';
     }
 
-    /** $d — jak RoomFormDocx::render() plus orgKrs, entityType (ngo|grupa|mieszkaniec), newsletter ('1'|''). Zwraca PDF. */
+    /**
+     * $d — jak RoomFormDocx::render() plus orgKrs, entityType (ngo|grupa|mieszkaniec), newsletter ('1'|''). Zwraca PDF.
+     * Dwa egzemplarze w jednym pliku: dla Fundacji (znak wodny, kody EZD z $d['_codes']) i dla operatora (bez obu).
+     */
     public static function render(array $d): string
     {
         $tmp = defined('UPLOAD_DIR') && is_dir(UPLOAD_DIR) && is_writable(UPLOAD_DIR) ? rtrim(UPLOAD_DIR, '/') . '/tmp' : sys_get_temp_dir() . '/mpdf';
@@ -54,12 +57,19 @@ final class RoomFormC10Pdf
                                'margin_header' => 0, 'margin_footer' => 0, 'tempDir' => $tmp]);
         $pdf->SetAutoPageBreak(false);
         $pages = $pdf->setSourceFile(self::templatePath());
+        $first = true;
+        foreach ([true, false] as $forFeer) {
         for ($p = 1; $p <= $pages; $p++) {
-            if ($p > 1) $pdf->AddPage();
+            if (!$first) $pdf->AddPage();
+            $first = false;
             $pdf->useTemplate($pdf->importPage($p));
+            if ($forFeer) {
+                $pdf->SetTextColor(150, 150, 150);
+                $pdf->watermark('Dla Fundacji', 45, 90, 0.18);
+                self::codes($pdf, $d['_codes'] ?? null);
+            }
             $pdf->SetTextColor(20, 40, 120);
             $pdf->SetDrawColor(20, 40, 120);
-            self::codes($pdf, $d['_codes'] ?? null);
             if ($p === 1) {
                 foreach (self::CELLS as $k => [$top, $bottom]) {
                     $val = $k === 'terms' ? implode("\n", (array)($d['terms'] ?? [])) : (string)($d[$k] ?? '');
@@ -70,6 +80,7 @@ final class RoomFormC10Pdf
                 $want = (string)($d[$k] ?? '');
                 if ($want !== '' && isset($opts[$want]) && $opts[$want][0] === $p) self::cross($pdf, ...array_slice($opts[$want], 1));
             }
+        }
         }
         return $pdf->Output('', 'S');
     }
