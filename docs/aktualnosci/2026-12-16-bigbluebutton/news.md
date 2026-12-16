@@ -8,6 +8,8 @@ Sala BigBlueButton i Greenlight (strona z listą sal) są teraz w całości po p
 
 ## Prezentacja na pierwszym planie
 
+![Sala BigBlueButton oczami uczestnika: prezentacja na całe okno, menu po polsku](02-sala-uczestnik.png)
+
 Po wejściu do sali prezentacja zajmuje całe okno. Czat i lista uczestników są zamknięte i otwierają się przyciskami po lewej stronie. Kamery widać w pasku przy prezentacji.
 
 Trybu pełnoekranowego przeglądarka nie włącza sama. Jeśli chcesz mieć prezentację na całym ekranie, kliknij przycisk pełnego ekranu w rogu prezentacji.
@@ -22,11 +24,15 @@ Najlepiej zaczynać zajęcia z panelu prowadzącego. Wtedy w sali działają mat
 
 ## Dwóch prowadzących
 
+![Sala oczami prowadzącego: w górnym pasku kto prowadzi i przycisk „Przełącz prowadzącego”](01-sala-prowadzacy.png)
+
 Gdy zajęcia prowadzą dwie osoby, w górnym pasku sali widać, kto teraz prowadzi, ile czasu zostało do zmiany i kto mówi. Ten pasek widzą tylko prowadzący.
 
 Przycisk „Przełącz prowadzącego” przekazuje prezentację drugiej osobie jednym kliknięciem, bez szukania jej na liście uczestników. Osoba, która w danej chwili nie prezentuje, może pisać na tablicy, więc oboje możecie zaznaczać coś na slajdach.
 
 W menu opcji (trzy kropki w prawym górnym rogu) jest „Prowadzący i plan bloków”. Wybierasz tam, kto jest prowadzącym A, a kto B, i możesz rozpisać zajęcia na bloki: kto prowadzi, od którego slajdu i ile minut. Wtedy przycisk przełączania przechodzi do następnego bloku i sam ustawia jego pierwszy slajd. Bez planu przycisk zamienia prowadzących miejscami, a licznik odmierza 15 minut.
+
+![Okno „Prowadzący i plan bloków” z wyborem prowadzących A i B](03-plan-blokow.png)
 
 ## Materiały lekcji
 
