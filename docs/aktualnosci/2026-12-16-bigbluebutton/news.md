@@ -36,13 +36,19 @@ W menu opcji (trzy kropki w prawym górnym rogu) jest „Prowadzący i plan blok
 
 ## Materiały lekcji
 
+![Okno „Materiały lekcji” z materiałami grupy z SZO](04-materialy-lekcji.png)
+
 W górnym pasku jest przycisk „Materiały lekcji”. Otwiera listę materiałów grupy z SZO, osobno dla dzisiejszej lekcji i dla całej grupy. Pliki pobiera się bez logowania do SZO, a linki otwierają się w nowej karcie.
 
 Prowadzący, który ma prezentację, może kliknąć „Pokaż jako prezentację” przy pliku PDF, PowerPoint, Word lub obrazie. Plik od razu trafia na tablicę.
 
 ## Szybki test
 
+![Okno „Szybki test”: wybrany test grupy i lista pytań z przyciskami „Zadaj”](05-szybki-test.png)
+
 Prowadzący ma w górnym pasku przycisk „Szybki test”. Wybierasz test grupy z SZO i zadajesz pytania po kolei. Każde pytanie pojawia się uczestnikom jako ankieta w sali. Przycisk „Zakończ i pokaż wyniki” pokazuje wyniki wszystkim, a przy pytaniu z jedną poprawną odpowiedzią także tę odpowiedź.
+
+![Pytanie z szybkiego testu w sali uczestnika](06-pytanie-u-uczestnika.png)
 
 Na koniec kliknij „Zapisz wyniki w SZO”. Każdy kursant dostaje podejście do testu policzone z zadanych pytań. Jeśli test ma przenoszenie wyników do dziennika, ocena trafia tam tak samo jak po teście rozwiązanym w panelu kursanta.
 
