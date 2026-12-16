@@ -161,7 +161,8 @@ final class TiBbb
     {
         $api = self::client();
         $org = defined('ORG_NAME') ? ORG_NAME : 'TI';
-        $r = $api->create((string)$course['bbb_meeting_id'], [
+        require_once __DIR__ . '/TiBbbPlugin.php';
+        $r = $api->create((string)$course['bbb_meeting_id'], TiBbbPlugin::createMeta($course) + [
             'name'        => mb_substr((string)$course['name'], 0, 200),
             'attendeePW'  => (string)$course['bbb_attendee_pw'],
             'moderatorPW' => (string)$course['bbb_moderator_pw'],

@@ -1,0 +1,19 @@
+{
+  "requiredSdkVersion": "~1.0.0-beta.3",
+  "name": "FeerLekcja",
+  "javascriptEntrypointUrl": "FeerLekcja.js",
+  "remoteDataSources": [
+    {
+      "name": "room",
+      "url": "${meta_feerszoroom:https://szo.feer.org.pl/api/internal/ti_bbb_plugin.php?a=none}",
+      "fetchMode": "onDemand",
+      "permissions": ["moderator", "viewer"]
+    },
+    {
+      "name": "staff",
+      "url": "${meta_feerszostaff:https://szo.feer.org.pl/api/internal/ti_bbb_plugin.php?a=none}",
+      "fetchMode": "onDemand",
+      "permissions": ["moderator"]
+    }
+  ]
+}
