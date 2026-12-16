@@ -496,16 +496,15 @@ function res_pending_count_for(int $user_id, bool $is_admin): int {
 // ── Powiadomienia ─────────────────────────────────────────────────────────────
 
 /**
- * Wysyła powiadomienie systemowe + email do wskazanego użytkownika.
+ * Powiadomienie w systemie + zwykły e-mail tekstowy (bez HTML) do wskazanego użytkownika.
  *
  * @param int    $to_user_id  ID odbiorcy
- * @param string $title       Tytuł powiadomienia
- * @param string $body_text   Treść (HTML lub tekst — do maila i systemu)
- * @param string $url         URL przycisku w mailu + link w powiadomieniu
- * @param int    $res_id      ID rezerwacji (do linka)
+ * @param string $title       Temat (powiadomienie i mail)
+ * @param string $body_text   Treść jako zwykły tekst
+ * @param string $url         Link do rezerwacji
+ * @param int    $res_id      ID rezerwacji
  */
 function res_notify(int $to_user_id, string $title, string $body_text, string $url = '', int $res_id = 0): void {
-    // ── Powiadomienie w systemie ──────────────────────────────────────────────
     try {
         require_once dirname(__DIR__, 3) . '/includes/notifications.php';
         notif_migrate();
@@ -514,71 +513,36 @@ function res_notify(int $to_user_id, string $title, string $body_text, string $u
         error_log('[res_notify] notif_create failed: ' . $e->getMessage());
     }
 
-    // ── Email ─────────────────────────────────────────────────────────────────
     try {
         require_once dirname(__DIR__, 3) . '/includes/mail_queue.php';
         $recipient = db_one("SELECT name, email FROM users WHERE id=?", [$to_user_id]);
         if (!$recipient || !$recipient['email']) return;
 
-        $org      = defined('ORG_NAME') ? htmlspecialchars(ORG_NAME, ENT_QUOTES) : 'System';
-        $rname    = htmlspecialchars($recipient['name'], ENT_QUOTES);
-        // Treść ma pogrubienia <strong> (res_notify_event), a dane (imię, cel, nazwa) bywają dowolnym tekstem:
-        // escapujemy całość i przywracamy tylko <strong> — inaczej w mailu widać było dosłowne „<strong>”.
-        $body_esc = nl2br(str_replace(['&lt;strong&gt;', '&lt;/strong&gt;'], ['<strong>', '</strong>'], htmlspecialchars($body_text, ENT_QUOTES)));
-        $btn      = $url
-            ? "<p style='margin:18px 0 0'><a href='" . htmlspecialchars($url, ENT_QUOTES) . "'
-                  style='display:inline-block;background:#6366f1;color:#fff;padding:11px 24px;
-                         border-radius:7px;text-decoration:none;font-weight:700;font-size:14px'>
-                  Przejdź do rezerwacji →</a></p>"
-            : '';
-
-        // Stopka globalna (ustawienia org) lub domyślna
-        $footer_html = '';
+        $first = trim(explode(' ', trim((string)$recipient['name']))[0] ?? '');
+        $text  = ($first !== '' ? "Cześć {$first},\n\n" : "Cześć,\n\n") . trim($body_text) . "\n";
+        if ($url) $text .= "\nSzczegóły rezerwacji: {$url}\n";
+        $text .= "\nTę wiadomość wysłał system rezerwacji. Odpowiedź na nią nigdzie nie trafi.\n";
         try {
             $gf = org_setting('crm_email_footer');
-            if ($gf) $footer_html = '<hr style="border:none;border-top:1px solid #e2e8f0;margin:16px 0">' . $gf;
+            if ($gf) $text .= "\n-- \n" . trim(mail_html_to_text((string)$gf)) . "\n";
         } catch (\Throwable $e) {}
 
-        $html = <<<HTML
-<!DOCTYPE html>
-<html lang="pl"><head><meta charset="UTF-8"></head>
-<body style="font-family:'Segoe UI',Arial,sans-serif;background:#f0f4f8;padding:32px 16px;margin:0">
-<div style="max-width:600px;margin:0 auto;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,.08)">
-  <!-- Nagłówek -->
-  <div style="background:#4f46e5;padding:22px 30px;color:#fff">
-    <div style="font-size:18px;font-weight:700">{$org}</div>
-    <div style="font-size:12px;color:rgba(255,255,255,.65);margin-top:2px">Rezerwacje zasobów</div>
-  </div>
-  <!-- Treść -->
-  <div style="padding:26px 30px;font-size:14px;color:#374151;line-height:1.6">
-    <p style="margin:0 0 12px">Cześć <strong>{$rname}</strong>,</p>
-    <div style="background:#f5f3ff;border-left:4px solid #6366f1;padding:14px 16px;border-radius:0 8px 8px 0;margin:16px 0;color:#1e1b4b">
-      {$body_esc}
-    </div>
-    {$btn}
-  </div>
-  <!-- Podpis / stopka -->
-  <div style="background:#f8fafc;border-top:1px solid #e2e8f0;padding:14px 30px;font-size:11px;color:#94a3b8">
-    Wiadomość automatyczna z systemu <strong>{$org}</strong> — nie odpowiadaj na tę wiadomość.
-    {$footer_html}
-  </div>
-</div>
-</body></html>
-HTML;
-
-        mail_queue_add(
-            $recipient['email'],
-            $recipient['name'],
-            $title,
-            $html,
-            strip_tags($body_text),
-            'reservation',
-            $res_id ?: null
-        );
+        mail_queue_add($recipient['email'], $recipient['name'], $title, '', $text, 'reservation', $res_id ?: null);
         mail_queue_process(1);
     } catch (\Throwable $e) {
         error_log('[res_notify] mail failed: ' . $e->getMessage());
     }
+}
+
+/** Termin rezerwacji po polsku: „18.12.2026, 10:00–12:00” albo „18.12.2026 – 20.12.2026”. */
+function res_notify_term(array $r): string {
+    $d = fn(string $s) => ($t = strtotime($s)) ? date('d.m.Y', $t) : $s;
+    $out = $d((string)$r['date_from']);
+    if (!empty($r['date_to']) && $r['date_to'] !== $r['date_from']) $out .= ' – ' . $d((string)$r['date_to']);
+    $tf = substr((string)($r['time_from'] ?? ''), 0, 5);
+    $tt = substr((string)($r['time_to'] ?? ''), 0, 5);
+    if ($tf !== '' && $tt !== '') $out .= ", {$tf}–{$tt}";
+    return $out;
 }
 
 /**
@@ -589,53 +553,60 @@ function res_notify_event(int $reservation_id, string $new_status, string $note 
     $r = res_reservation_get($reservation_id);
     if (!$r) return;
 
-    $org      = defined('ORG_NAME') ? ORG_NAME : 'System';
     $res_name = $r['res_name'];
-    $date_str = $r['date_from'] . ($r['date_to'] !== $r['date_from'] ? ' – ' . $r['date_to'] : '');
+    $term     = res_notify_term($r);
     $url      = (defined('APP_URL') ? APP_URL : '') . '/modules/srs/view.php?id=' . $reservation_id;
-    $status   = RES_STATUSES[$new_status] ?? ['label' => $new_status];
+    $purpose  = trim((string)($r['purpose'] ?? ''));
+    $note     = trim($note);
 
     switch ($new_status) {
 
-        // Złożono nowy wniosek → powiadom adminów
         case 'pending_admin':
             $admins = db_all("SELECT id FROM users WHERE role IN ('admin','editor') AND is_active=1");
             foreach ($admins as $a) {
                 res_notify(
                     (int)$a['id'],
-                    "Nowy wniosek rezerwacji: {$res_name}",
-                    "Użytkownik <strong>{$r['user_name']}</strong> złożył wniosek rezerwacji zasobu <strong>{$res_name}</strong> w terminie {$date_str}.\n\nCel: {$r['purpose']}",
+                    "Nowy wniosek o rezerwację: {$res_name}",
+                    "{$r['user_name']} chce zarezerwować {$res_name} na {$term}."
+                        . ($purpose !== '' ? "\nCel: {$purpose}" : '')
+                        . "\n\nWniosek czeka na Twoją decyzję.",
                     $url,
                     $reservation_id
                 );
             }
             break;
 
-        // Przekazano do dysponenta → powiadom dysponenta
         case 'pending_dysponent':
             if ($r['dysponent_user_id']) {
                 res_notify(
                     (int)$r['dysponent_user_id'],
-                    "Wniosek do zatwierdzenia: {$res_name}",
-                    "Administrator przekazał do Ciebie wniosek rezerwacji zasobu <strong>{$res_name}</strong>.\n\nTermin: {$date_str}\nWnioskodawca: {$r['user_name']}\nCel: {$r['purpose']}" . ($note ? "\n\nNota admina: {$note}" : ''),
+                    "Wniosek o rezerwację do zatwierdzenia: {$res_name}",
+                    "Administrator przekazał Ci do decyzji wniosek o rezerwację {$res_name}."
+                        . "\n\nTermin: {$term}\nKto prosi: {$r['user_name']}"
+                        . ($purpose !== '' ? "\nCel: {$purpose}" : '')
+                        . ($note !== '' ? "\n\nUwaga od administratora: {$note}" : ''),
                     $url,
                     $reservation_id
                 );
             }
             break;
 
-        // Decyzja dysponenta / admina → powiadom wnioskodawcę
         case 'odmowa':
         case 'oczekuje_dokumenty':
         case 'zgoda':
         case 'rezerwacja':
         case 'anulowana':
-            $status_label = $status['label'];
-            $note_part    = $note ? "\n\nUwagi: {$note}" : '';
+            [$subject, $lead] = match ($new_status) {
+                'zgoda'              => ["Rezerwacja zaakceptowana: {$res_name}", "Twój wniosek o rezerwację {$res_name} na {$term} został zaakceptowany."],
+                'rezerwacja'         => ["Rezerwacja potwierdzona: {$res_name}", "Zarezerwowaliśmy dla Ciebie {$res_name} na {$term}."],
+                'oczekuje_dokumenty' => ["Rezerwacja czeka na dokumenty: {$res_name}", "Żeby dokończyć rezerwację {$res_name} na {$term}, potrzebujemy jeszcze dokumentów."],
+                'odmowa'             => ["Rezerwacja odrzucona: {$res_name}", "Niestety, wniosek o rezerwację {$res_name} na {$term} został odrzucony."],
+                'anulowana'          => ["Rezerwacja anulowana: {$res_name}", "Rezerwacja {$res_name} na {$term} została anulowana."],
+            };
             res_notify(
                 (int)$r['user_id'],
-                "Aktualizacja rezerwacji: {$res_name} — {$status_label}",
-                "Status Twojej rezerwacji zasobu <strong>{$res_name}</strong> (termin: {$date_str}) zmienił się na: <strong>{$status_label}</strong>.{$note_part}",
+                $subject,
+                $lead . ($note !== '' ? "\n\nUwagi: {$note}" : ''),
                 $url,
                 $reservation_id
             );

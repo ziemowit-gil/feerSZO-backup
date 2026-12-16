@@ -809,13 +809,10 @@ function tiRoomSrsNotifyPending(int $formId): void
         $rows = array_merge($rows, db_all("SELECT id, name, email, 'admin' AS role FROM users WHERE role = 'admin' AND is_active = 1 AND COALESCE(email,'') <> ''"));
     }
     $subject = 'Rezerwacja sali czeka na akceptację — ' . $sum['room'];
-    $text = $sum['who'] . ' przygotował(a) formularz rezerwacji sali (' . $sum['src'] . ").\n\n"
+    $text = "Cześć,\n\n" . $sum['who'] . ' wypełnił(a) formularz rezerwacji sali (' . $sum['src'] . ") i czeka na Twoją akceptację.\n\n"
           . 'Co: ' . $sum['what'] . "\nSala: " . $sum['room'] . "\nTermin:\n" . $sum['terms'] . "\n\n"
-          . "Formularz można wydrukować dopiero po akceptacji kierownika.\nZatwierdź: " . $link . "\n";
-    $html = '<p><strong>' . h($sum['who']) . '</strong> przygotował(a) formularz rezerwacji sali (' . h($sum['src']) . ').</p>'
-          . '<p>Co: ' . h($sum['what']) . '<br>Sala: ' . h($sum['room']) . '<br>Termin:<br>' . nl2br(h($sum['terms'])) . '</p>'
-          . '<p>Formularz można wydrukować dopiero po akceptacji kierownika.</p>'
-          . '<p><a href="' . h($link) . '">Otwórz formularze rezerwacji sal i zatwierdź</a></p>';
+          . "Dopóki nie zatwierdzisz, formularza nie da się wydrukować.\nZatwierdzisz go tutaj: " . $link . "\n";
+    $html = '';
     $sent = [];
     foreach ($rows as $r) {
         $email = strtolower(trim((string)$r['email']));
@@ -839,11 +836,10 @@ function tiRoomSrsNotifyApproved(int $formId, int $approverId): void
         ? tiRoomSrsPanelLink('/formularz', ['course' => (int)$form['course_id'], 'room' => (int)$form['room_id'], 'from' => $form['date_from'], 'to' => $form['date_to']])
         : tiRoomSrsPanelLink('/nowa', ['id' => $formId]);
     $subject = 'Rezerwacja sali zatwierdzona — ' . $sum['room'];
-    $text = $approver . ' zatwierdził(a) formularz rezerwacji sali.' . "\n\nCo: " . $sum['what'] . "\nSala: " . $sum['room']
-          . "\nTermin:\n" . $sum['terms'] . "\n\nMożesz pobrać i wydrukować formularz (PESEL i adres uzupełniają się z Twojego konta): " . $link . "\n";
-    $html = '<p><strong>' . h($approver) . '</strong> zatwierdził(a) formularz rezerwacji sali.</p>'
-          . '<p>Co: ' . h($sum['what']) . '<br>Sala: ' . h($sum['room']) . '<br>Termin:<br>' . nl2br(h($sum['terms'])) . '</p>'
-          . '<p><a href="' . h($link) . '">Pobierz i wydrukuj formularz</a> (PESEL i adres uzupełniają się z Twojego konta).</p>';
+    $text = "Cześć,\n\n" . $approver . ' zatwierdził(a) Twój formularz rezerwacji sali.' . "\n\nCo: " . $sum['what'] . "\nSala: " . $sum['room']
+          . "\nTermin:\n" . $sum['terms'] . "\n\nFormularz pobierzesz i wydrukujesz tutaj: " . $link
+          . "\nPESEL i adres wstawią się same z Twojego konta.\n";
+    $html = '';
     try { mail_queue_add((string)$author['email'], (string)$author['name'], $subject, $html, $text, 'ti_room_srs_approved', $formId); }
     catch (Throwable $e) { error_log('ti_room_srs mail: ' . $e->getMessage()); }
 }
