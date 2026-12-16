@@ -51,7 +51,7 @@ final class BbbClient
     }
 
     /** Adres dołączenia (przekierowanie przeglądarki). Rola MODERATOR|VIEWER, hasło dla starszych serwerów (< 2.4). */
-    public function joinUrl(string $meetingId, string $fullName, bool $moderator, string $password = '', string $userId = ''): string
+    public function joinUrl(string $meetingId, string $fullName, bool $moderator, string $password = '', string $userId = '', array $extra = []): string
     {
         $params = [
             'fullName'  => mb_substr($fullName, 0, 100),
@@ -61,7 +61,7 @@ final class BbbClient
         ];
         if ($password !== '') $params['password'] = $password;
         if ($userId !== '')   $params['userID'] = $userId;
-        return $this->url('join', $params);
+        return $this->url('join', $params + $extra);
     }
 
     /** Stan pokoju; ['returncode' => 'FAILED', 'messageKey' => 'notFound'] gdy pokój nie istnieje. */

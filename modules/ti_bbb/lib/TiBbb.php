@@ -174,7 +174,7 @@ final class TiBbb
         $api = self::client();
         $org = defined('ORG_NAME') ? ORG_NAME : 'TI';
         require_once __DIR__ . '/TiBbbPlugin.php';
-        $r = $api->create((string)$course['bbb_meeting_id'], TiBbbPlugin::createMeta($course) + [
+        $r = $api->create((string)$course['bbb_meeting_id'], [
             'name'        => mb_substr(self::roomName($course), 0, 200),
             'attendeePW'  => (string)$course['bbb_attendee_pw'],
             'moderatorPW' => (string)$course['bbb_moderator_pw'],
@@ -186,7 +186,7 @@ final class TiBbb
             throw new RuntimeException('BigBlueButton nie utworzył pokoju: ' . ($r['message'] ?? $r['messageKey'] ?? 'nieznany błąd'));
         }
         $pw = $moderator ? (string)$course['bbb_moderator_pw'] : (string)$course['bbb_attendee_pw'];
-        return $api->joinUrl((string)$course['bbb_meeting_id'], $fullName, $moderator, $pw, $userId);
+        return $api->joinUrl((string)$course['bbb_meeting_id'], $fullName, $moderator, $pw, $userId, TiBbbPlugin::joinData($course, $moderator));
     }
 
     // ── Platforma lekcji ─────────────────────────────────────────────────────

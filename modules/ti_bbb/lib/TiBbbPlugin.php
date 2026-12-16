@@ -4,10 +4,11 @@ declare(strict_types=1);
 /**
  * modules/ti_bbb/lib/TiBbbPlugin.php — dane SZO dla wtyczki BBB „FeerLekcja” (docker/bbb/plugins/lekcja).
  *
- * SZO przy /create pokoju grupy przekazuje dwa adresy jako meta_ (TiBbb::joinRedirect):
- *  • meta_feerszoroom  — dla wszystkich: grupa, dzisiejsza lekcja, materiały (pliki przez podpisane linki),
- *  • meta_feerszostaff — tylko moderatorzy: testy grupy z pytaniami zamkniętymi i token zapisu wyników.
- * Serwer BBB pobiera je sam (remoteDataSources), więc przeglądarka uczestnika ich nie zna.
+ * SZO przy wejściu (/join, TiBbb::joinRedirect) dokłada osobie dwa podpisane adresy jako userdata-*:
+ *  • feer_room  — wszyscy: grupa, dzisiejsza lekcja, materiały (pliki przez podpisane linki),
+ *  • feer_staff — tylko moderatorzy: testy grupy z pytaniami zamkniętymi i adres zapisu wyników.
+ * BBB zapisuje je w user_metadata, a wtyczka czyta tylko własne i pobiera dane wprost z SZO (CORS z hosta BBB).
+ * Serwer BBB 4.0.7 nie obsługuje remoteDataSources (brak plugin-server, /api/plugin/ zwraca stronę klienta).
  * Podpis = HMAC-SHA256 z sekretu BBB (ti_bbb_secret). Wyniki quizu wtyczka moderatora wysyła POST-em (CORS z hosta BBB).
  */
 require_once __DIR__ . '/TiBbb.php';
@@ -39,11 +40,14 @@ final class TiBbbPlugin
     }
 
     /** Parametry meta_ do /create pokoju grupy. */
-    public static function createMeta(array $course): array
+    /** Parametry wejścia (userdata-*): adresy danych SZO dla wtyczki FeerLekcja, testy tylko dla prowadzącego. Widzi je tylko dana osoba. */
+    public static function joinData(array $course, bool $moderator): array
     {
         $cid = (int)$course['id'];
         $u = fn(string $a) => self::endpoint() . '?a=' . $a . '&c=' . $cid . '&s=' . self::sign($a . ':' . $cid);
-        return ['meta_feerszoroom' => $u('room'), 'meta_feerszostaff' => $u('staff')];
+        $d = ['userdata-feer_room' => $u('room')];
+        if ($moderator) $d['userdata-feer_staff'] = $u('staff');
+        return $d;
     }
 
     public static function bbbOrigin(): string

@@ -27,16 +27,17 @@ const POLL_USERS = `subscription FeerPollUsers {
   poll_user { pollId optionIds responded user { extId name } }
 }`;
 
+const USER_META = `subscription FeerUserMeta {
+  user_metadata { parameter value }
+}`;
+
 const ASKED_KEY = 'feer-lekcja-asked';
 const label = (s: string) => (s.length > 80 ? s.slice(0, 79) + '…' : s);
 
-async function remote<T>(api: PluginApi, name: string): Promise<T> {
-  const r: any = await api.getRemoteData(name);
-  if (r && typeof r.json === 'function') {
-    if (!r.ok) throw new Error(String(r.status));
-    return r.json();
-  }
-  return r as T;
+async function getJson<T>(url: string): Promise<T> {
+  const r = await fetch(url, { credentials: 'omit' });
+  if (!r.ok) throw new Error(String(r.status));
+  return r.json();
 }
 
 export default function LekcjaPlugin({ pluginUuid }: { pluginUuid: string }): React.ReactElement {
@@ -48,6 +49,9 @@ export default function LekcjaPlugin({ pluginUuid }: { pluginUuid: string }): Re
   const isPresenter = !!me?.presenter;
   const polls: PollRow[] = (api.useCustomSubscription<{ poll: PollRow[] }>(POLLS)?.data as any)?.poll || [];
   const pollUsers: PollUserRow[] = (api.useCustomSubscription<{ poll_user: PollUserRow[] }>(POLL_USERS)?.data as any)?.poll_user || [];
+  const meta = (api.useCustomSubscription<{ user_metadata: { parameter: string; value: string }[] }>(USER_META)?.data as any)?.user_metadata as { parameter: string; value: string }[] | undefined;
+  const roomUrl = meta?.find((m) => m.parameter === 'feer_room')?.value || '';
+  const staffUrl = meta?.find((m) => m.parameter === 'feer_staff')?.value || '';
   const [createPoll] = api.useCustomMutation<any>(CREATE_POLL);
   const [publishPoll] = api.useCustomMutation<{ pollId: string; showAnswer: boolean }>(PUBLISH_POLL);
 
@@ -67,17 +71,19 @@ export default function LekcjaPlugin({ pluginUuid }: { pluginUuid: string }): Re
 
   const loadRoom = useCallback(() => {
     setRoomErr('');
-    remote<RoomData>(api, 'room').then((d) => setRoom(d?.ok ? d : { ok: false })).catch(() => setRoom({ ok: false }));
-  }, []);
+    if (!roomUrl) { setRoom({ ok: false }); return; }
+    getJson<RoomData>(roomUrl).then((d) => setRoom(d?.ok ? d : { ok: false })).catch(() => setRoom({ ok: false }));
+  }, [roomUrl]);
   const loadStaff = useCallback(() => {
     setStaffErr('');
-    remote<StaffData>(api, 'staff')
+    if (!staffUrl) { setStaffErr('Brak dostępu do testów SZO w tej sali.'); return; }
+    getJson<StaffData>(staffUrl)
       .then((d) => (d?.ok ? setStaff(d) : setStaffErr('SZO nie zwróciło testów dla tej sali.')))
       .catch(() => setStaffErr('Nie udało się pobrać testów z SZO.'));
-  }, []);
+  }, [staffUrl]);
 
-  useEffect(() => { if (me?.userId) loadRoom(); }, [me?.userId]);
-  useEffect(() => { if (isMod && room?.ok && !staff) loadStaff(); }, [isMod, room?.ok]);
+  useEffect(() => { if (me?.userId && meta) loadRoom(); }, [me?.userId, !!meta, roomUrl]);
+  useEffect(() => { if (isMod && room?.ok && !staff) loadStaff(); }, [isMod, room?.ok, staffUrl]);
   useEffect(() => { sessionStorage.setItem(ASKED_KEY, JSON.stringify(asked)); }, [asked]);
 
   const fromSzo = !!room?.ok;
