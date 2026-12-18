@@ -1,0 +1,13 @@
+# praktyki.feer.org.pl — statyczny panel (bez PHP i bazy). Nagłówki bezpieczeństwa; adresy API i Logto muszą zgadzać się z config.js.
+Options -Indexes
+DirectoryIndex index.html
+<IfModule mod_headers.c>
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://szo.feer.org.pl https://logto.feer.org.pl; form-action 'self' https://logto.feer.org.pl; frame-ancestors 'none'; base-uri 'none'; object-src 'none'"
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "no-referrer"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+  Header always set Strict-Transport-Security "max-age=31536000"
+  <FilesMatch "\.(html|js)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>
