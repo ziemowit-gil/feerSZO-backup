@@ -1,0 +1,194 @@
+{
+  "format": "szo-dictionary",
+  "version": 1,
+  "dictionaries": [
+    {
+      "code": "szkoly_uczelnie",
+      "name": "Szkoły / uczelnie",
+      "kind": "dynamic",
+      "parent_code": null,
+      "is_protected": false,
+      "sort_order": 50,
+      "description": "Uczelnie, szkoły i urzędy pracy kierujące na praktyki i staże. Lista wyboru w module Praktyki i staże (panel SZO i formularz praktyki.feer.org.pl). Atrybut crm_contact_id wiąże wpis z kontaktem CRM typu „organizacja” — uzupełnia się sam przy pierwszym użyciu. Nowe wpisy dodawaj w grupie Uczelnie, Szkoły albo Urzędy pracy.",
+      "entries": [
+        {
+          "code": "uczelnie",
+          "label": "Uczelnie",
+          "parent_code": null,
+          "sort_order": 10,
+          "is_active": true,
+          "attributes": {
+            "grupa": true
+          },
+          "labels": {}
+        },
+        {
+          "code": "szkoly",
+          "label": "Szkoły",
+          "parent_code": null,
+          "sort_order": 20,
+          "is_active": true,
+          "attributes": {
+            "grupa": true
+          },
+          "labels": {}
+        },
+        {
+          "code": "urzedy_pracy",
+          "label": "Urzędy pracy",
+          "parent_code": null,
+          "sort_order": 30,
+          "is_active": true,
+          "attributes": {
+            "grupa": true
+          },
+          "labels": {}
+        },
+        {
+          "code": "uj",
+          "label": "Uniwersytet Jagielloński",
+          "parent_code": "uczelnie",
+          "sort_order": 1,
+          "is_active": true,
+          "attributes": {
+            "typ": "uczelnia",
+            "miasto": "Kraków"
+          },
+          "labels": {}
+        },
+        {
+          "code": "uj_cm",
+          "label": "Uniwersytet Jagielloński — Collegium Medicum",
+          "parent_code": "uczelnie",
+          "sort_order": 2,
+          "is_active": true,
+          "attributes": {
+            "typ": "uczelnia",
+            "miasto": "Kraków"
+          },
+          "labels": {}
+        },
+        {
+          "code": "agh",
+          "label": "Akademia Górniczo-Hutnicza im. Stanisława Staszica w Krakowie",
+          "parent_code": "uczelnie",
+          "sort_order": 3,
+          "is_active": true,
+          "attributes": {
+            "typ": "uczelnia",
+            "miasto": "Kraków"
+          },
+          "labels": {}
+        },
+        {
+          "code": "pk",
+          "label": "Politechnika Krakowska im. Tadeusza Kościuszki",
+          "parent_code": "uczelnie",
+          "sort_order": 4,
+          "is_active": true,
+          "attributes": {
+            "typ": "uczelnia",
+            "miasto": "Kraków"
+          },
+          "labels": {}
+        },
+        {
+          "code": "uek",
+          "label": "Uniwersytet Ekonomiczny w Krakowie",
+          "parent_code": "uczelnie",
+          "sort_order": 5,
+          "is_active": true,
+          "attributes": {
+            "typ": "uczelnia",
+            "miasto": "Kraków"
+          },
+          "labels": {}
+        },
+        {
+          "code": "uken",
+          "label": "Uniwersytet Komisji Edukacji Narodowej w Krakowie",
+          "parent_code": "uczelnie",
+          "sort_order": 6,
+          "is_active": true,
+          "attributes": {
+            "typ": "uczelnia",
+            "miasto": "Kraków"
+          },
+          "labels": {}
+        },
+        {
+          "code": "urk",
+          "label": "Uniwersytet Rolniczy im. Hugona Kołłątaja w Krakowie",
+          "parent_code": "uczelnie",
+          "sort_order": 7,
+          "is_active": true,
+          "attributes": {
+            "typ": "uczelnia",
+            "miasto": "Kraków"
+          },
+          "labels": {}
+        },
+        {
+          "code": "upjp2",
+          "label": "Uniwersytet Papieski Jana Pawła II w Krakowie",
+          "parent_code": "uczelnie",
+          "sort_order": 8,
+          "is_active": true,
+          "attributes": {
+            "typ": "uczelnia",
+            "miasto": "Kraków"
+          },
+          "labels": {}
+        },
+        {
+          "code": "ignatianum",
+          "label": "Akademia Ignatianum w Krakowie",
+          "parent_code": "uczelnie",
+          "sort_order": 9,
+          "is_active": true,
+          "attributes": {
+            "typ": "uczelnia",
+            "miasto": "Kraków"
+          },
+          "labels": {}
+        },
+        {
+          "code": "uwf_krakow",
+          "label": "Uniwersytet Wychowania Fizycznego im. Bronisława Czecha w Krakowie",
+          "parent_code": "uczelnie",
+          "sort_order": 10,
+          "is_active": true,
+          "attributes": {
+            "typ": "uczelnia",
+            "miasto": "Kraków"
+          },
+          "labels": {}
+        },
+        {
+          "code": "gup_krakow",
+          "label": "Grodzki Urząd Pracy w Krakowie",
+          "parent_code": "urzedy_pracy",
+          "sort_order": 11,
+          "is_active": true,
+          "attributes": {
+            "typ": "urząd pracy",
+            "miasto": "Kraków"
+          },
+          "labels": {}
+        },
+        {
+          "code": "pup_krakow",
+          "label": "Powiatowy Urząd Pracy w Krakowie",
+          "parent_code": "urzedy_pracy",
+          "sort_order": 12,
+          "is_active": true,
+          "attributes": {
+            "typ": "urząd pracy",
+            "miasto": "Kraków"
+          },
+          "labels": {}
+        }
+      ]
+    }
+  ]
+}

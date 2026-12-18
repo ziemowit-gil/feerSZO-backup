@@ -201,7 +201,7 @@
       '</div></fieldset>' +
       '<fieldset><legend>Praktyka lub staż</legend>' +
         field('type', 'Rodzaj', '<select id="f-type" name="type" required aria-required="true">' + typeOpts + '</select>', { req: 1 }) +
-        field('organization_name', 'Uczelnia, szkoła albo urząd pracy', inp('organization_name', 'text', { hint: 1, ac: 'organization' }), { hint: 'Wymagane przy praktyce studenckiej, szkolnej i stażu z urzędu pracy.' }) +
+        field('organization_name', 'Uczelnia, szkoła albo urząd pracy', inp('organization_name', 'text', { hint: 1, ac: 'off', extra: ' list="dl-org"' }) + '<datalist id="dl-org"></datalist>', { hint: 'Zacznij pisać i wybierz z listy. Jeśli Twojej szkoły nie ma, wpisz pełną nazwę. Wymagane przy praktyce studenckiej, szkolnej i stażu z urzędu pracy.' }) +
         field('field_of_study', 'Kierunek, specjalność lub zawód', inp('field_of_study', 'text')) +
         '<div class="cols">' +
         field('start_date', 'Proponowany początek', inp('start_date', 'date', { hint: 1 }), { hint: 'Format: dzień, miesiąc, rok.' }) +
@@ -224,6 +224,16 @@
       '<div class="actions"><button class="btn" type="submit">Wyślij zgłoszenie</button></div>' +
       '</form>');
     document.getElementById('apply').addEventListener('submit', submitApply);
+    var typeSel = document.getElementById('f-type');
+    typeSel.addEventListener('change', function () { loadOrgs(typeSel.value); });
+    loadOrgs('');
+  }
+
+  function loadOrgs(type) {
+    api('/organizations' + (type ? (C.apiBase.indexOf('?') >= 0 ? '&' : '?') + 'type=' + encodeURIComponent(type) : ''), { auth: false }).then(function (r) {
+      var dl = document.getElementById('dl-org');
+      if (dl) dl.innerHTML = r.data.map(function (o) { return '<option value="' + h(o.name) + '">' + h(o.group + (o.city ? ' · ' + o.city : '')) + '</option>'; }).join('');
+    }).catch(function () {});
   }
 
   function setErrors(form, fields, order) {

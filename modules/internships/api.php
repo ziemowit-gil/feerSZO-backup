@@ -41,6 +41,7 @@ $C = InternshipsApiController::class;
 $r->get('/', [$C, 'index']);
 $r->post('/apply', [$C, 'apply'])->withoutCsrf();
 $r->get('/documents/{id}/download', [$C, 'download']);
+$r->get('/organizations', [$C, 'organizations']);
 $r->group(['praktyki.auth'], function (Router $r) use ($C) {
     $r->get('/me', [$C, 'show']);
     $r->get('/me/tasks', [$C, 'tasks']);

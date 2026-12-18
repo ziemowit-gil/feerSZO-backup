@@ -10,6 +10,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/internshipsSchema.php';
 require_once __DIR__ . '/InternshipMail.php';
+require_once __DIR__ . '/InternshipOrgs.php';
 require_once dirname(__DIR__, 3) . '/includes/crm.php';
 require_once dirname(__DIR__, 3) . '/includes/crm_relations.php';
 require_once dirname(__DIR__, 3) . '/modules/audit_logs/logic/audit_logs.php';
@@ -154,7 +155,7 @@ final class InternshipService
                 'type' => 'osoba', 'status' => 'prospect', 'imie_nazwisko' => $name, 'imie' => $d['first_name'], 'nazwisko' => $d['last_name'],
                 'email' => $d['email'], 'telefon' => $d['phone'] ?: null, 'source' => 'webform:praktyki',
             ]);
-            $orgId = $d['organization_name'] !== '' ? self::organizationId($d['organization_name']) : null;
+            $orgId = $d['organization_name'] !== '' ? self::organizationId($d['organization_name'], $d['type']) : null;
             if ($orgId) crm_relation_add($contactId, $orgId, 'powiazany', 'Praktyka / staż: ' . INTERNSHIP_TYPES[$d['type']]);
 
             $id = db_insert('internships', [
@@ -178,10 +179,9 @@ final class InternshipService
     }
 
     /** Uczelnia / szkoła / PUP jako kontakt CRM typu 'organizacja' (szukany po nazwie, w razie braku zakładany). */
-    public static function organizationId(string $name): int
+    public static function organizationId(string $name, ?string $type = null, bool $addToDict = false): int
     {
-        $row = db_one("SELECT id FROM crm_contacts WHERE crm_active = 1 AND type = 'organizacja' AND lower(imie_nazwisko) = lower(?) ORDER BY id LIMIT 1", [$name]);
-        return $row ? (int)$row['id'] : CrmManager::createContact(['type' => 'organizacja', 'status' => 'prospect', 'imie_nazwisko' => $name, 'source' => 'webform:praktyki']);
+        return InternshipOrgs::resolve($name, $type, $addToDict);
     }
 
     // ── zmiany w panelu SZO ───────────────────────────────────────────────────

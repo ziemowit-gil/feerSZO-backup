@@ -162,11 +162,20 @@ final class InternshipsApiController
     }
 
     // GET /
+    /** Podpowiedzi „Uczelnia, szkoła albo urząd pracy” ze słownika szkoly_uczelnie (publiczne, ?type= zawęża do grupy). */
+    public function organizations(): array
+    {
+        $type = (string)($_GET['type'] ?? '');
+        header('Cache-Control: public, max-age=600');
+        return ['data' => array_map(fn($o) => ['name' => $o['name'], 'group' => $o['group_label'], 'city' => $o['city']],
+            InternshipOrgs::options(isset(INTERNSHIP_TYPES[$type]) ? $type : null))];
+    }
+
     public function index(): array
     {
         return ['data' => ['name' => 'FEER SZO — API Praktyki i Staże', 'version' => 1,
             'auth' => ['logto' => ['resource' => InternshipAuth::resource(), 'scope' => InternshipAuth::scope()], 'bearer_token_prefix' => 'ipk_'],
             'enums' => ['type' => INTERNSHIP_TYPES, 'work_mode' => INTERNSHIP_WORK_MODES, 'status' => INTERNSHIP_STATUSES],
-            'endpoints' => ['POST /apply', 'GET /me', 'GET /me/tasks', 'GET /me/logs', 'POST /me/logs', 'GET /me/documents']]];
+            'endpoints' => ['POST /apply', 'GET /me', 'GET /me/tasks', 'GET /me/logs', 'POST /me/logs', 'GET /me/documents', 'GET /organizations']]];
     }
 }

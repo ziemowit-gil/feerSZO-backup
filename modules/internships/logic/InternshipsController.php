@@ -92,7 +92,7 @@ final class InternshipsController
                     'telefon' => trim((string)($in['phone'] ?? '')) ?: null, 'source' => 'praktyki', 'created_by' => $this->uid()]);
             }
             $org = trim((string)($in['organization_name'] ?? ''));
-            $in['crm_organization_id'] = $org !== '' ? InternshipService::organizationId($org) : null;
+            $in['crm_organization_id'] = $org !== '' ? InternshipService::organizationId($org, (string)($in['type'] ?? ''), true) : null;
             $id = InternshipService::save($id, $in, $this->uid());
             flash_set('success', 'Zapisano praktykę.');
             return $this->back('praktyki.show', ['id' => $id]);
