@@ -1,4 +1,5 @@
-# praktyki.feer.org.pl — statyczny panel (bez PHP i bazy). Nagłówki bezpieczeństwa; adresy API i Logto muszą zgadzać się z config.js.
+# praktyki.feer.org.pl — statyczny panel (bez PHP i bazy). Adresy API i Logto muszą zgadzać się z config.js.
+# Na MyDevil pliki statyczne serwuje nginx z pominięciem Apache: CSP jest też w <meta> index.html, ochrona przed ramką w app.js.
 Options -Indexes
 DirectoryIndex index.html
 <IfModule mod_headers.c>

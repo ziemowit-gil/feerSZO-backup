@@ -7,6 +7,7 @@
  */
 (function () {
   'use strict';
+  if (window.top !== window.self) { document.documentElement.hidden = true; window.top.location = window.self.location.href; return; }
   var C = window.PRK_CONFIG || {};
   var main = document.getElementById('main');
   var live = document.getElementById('live');
