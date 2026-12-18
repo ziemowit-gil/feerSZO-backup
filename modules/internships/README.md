@@ -55,3 +55,18 @@ Ustawienia (tabela `settings`):
 - Gosposia obsługuje kandydatów odrzuconych i anulowanych po `retention_until`. Czyści ich pola, usuwa pliki i anonimizuje kartotekę CRM utworzoną przez formularz, z poszanowaniem blokad prawnych. Każdą operację zapisuje w rejestrze RODO. Dopóki tryb to `preview`, tylko liczy rekordy do anonimizacji.
 
 Ręczne uruchomienie: `php cron/agents/internships.php`.
+
+## Zgłoszenie → podanie → skan → oryginał (2026-12)
+
+- **Numer** `PRAKT/0001` (z id rekordu, `internshipNumber()`) nadawany przy zgłoszeniu: odpowiedź API, maile, podanie, karta i wyszukiwarka w SZO.
+- Przy zgłoszeniu system:
+  - zakłada **koszulkę EZD** w segregatorze rocznym JRWA 143 (`InternshipEzd`, `settings.praktyki_ezd_jrwa`), z `ref_type = internship`;
+  - generuje **podanie do Zarządu FEER** (wzór `praktyka-podanie`), udostępnia je w panelu i wydaje kod `ipk_` na 30 dni;
+  - wysyła jeden mail z numerem, kodem i krokami. `settings.praktyki_auto_podanie = 0` wyłącza automatyczne podanie.
+- Panel WWW działa od statusu `nowe` (`INTERNSHIP_PORTAL`). Przed startem praktyki dziennik zwraca 409.
+- Kandydat wgrywa skan (`POST /me/documents/{id}/scan`, PDF/JPG/PNG do 20 MB). Status zmienia się na „podpisany”, a oryginał ma dotrzeć w **7 dni** na adres `INTERNSHIP_POSTAL_ADDRESS`. Skan trafia do koszulki EZD, koordynatorzy dostają powiadomienie, kandydat mail.
+- W karcie praktyki:
+  - **Oryginał otrzymany** zapisuje `original_received_at`;
+  - po terminie cron wysyła jednorazowo alert do koordynatorów i przypomnienie do kandydata.
+- E-maile o etapach (`InternshipMail`): przy każdej zmianie statusu, z opcją dołączenia notatki. `settings.praktyki_mail_stages = 0` je wyłącza.
+- Uczelnie, szkoły i urzędy pracy pochodzą ze słownika `szkoly_uczelnie` (`InternshipOrgs`, `GET /organizations?type=`).

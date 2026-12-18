@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS internships (
     portal_access        INTEGER NOT NULL DEFAULT 0 CHECK (portal_access IN (0,1)),
     logto_user_id        TEXT,                                                    -- „sub” z tokenu Logto (rola praktykant)
     task_workspace_id    INTEGER REFERENCES task_workspaces(id) ON DELETE SET NULL,
+    ezd_sprawa_id        INTEGER REFERENCES ezd_sprawy(id) ON DELETE SET NULL,   -- koszulka EZD (JRWA 143) zakładana przy zgłoszeniu
     alert_flags          TEXT NOT NULL DEFAULT '{}',                              -- JSON: wysłane alerty Mietka (end14, end3, med, ins)
     source               TEXT NOT NULL DEFAULT 'panel',                           -- panel | www
     consent_rodo_at      TEXT,
@@ -73,7 +74,7 @@ CREATE INDEX IF NOT EXISTS idx_internship_logs_i ON internship_logs(internship_i
 CREATE TABLE IF NOT EXISTS internship_documents (
     id               INTEGER PRIMARY KEY AUTOINCREMENT,
     internship_id    INTEGER NOT NULL REFERENCES internships(id) ON DELETE CASCADE,
-    kind             TEXT NOT NULL CHECK (kind IN ('porozumienie','oswiadczenie_rodo','oswiadczenie_bhp','zaswiadczenie','opinia','inny')),
+    kind             TEXT NOT NULL CHECK (kind IN ('podanie','porozumienie','oswiadczenie_rodo','oswiadczenie_bhp','zaswiadczenie','opinia','inny')),
     gen_document_id  INTEGER REFERENCES gen_documents(id) ON DELETE SET NULL,
     ezd_sprawa_id    INTEGER REFERENCES ezd_sprawy(id) ON DELETE SET NULL,
     title            TEXT NOT NULL,
@@ -82,6 +83,15 @@ CREATE TABLE IF NOT EXISTS internship_documents (
     registry_code    TEXT,                    -- doc_registry.code (QR/kod kreskowy w stopce)
     signature_status TEXT NOT NULL DEFAULT 'do_podpisu' CHECK (signature_status IN ('do_podpisu','podpisany','odrzucony','nie_wymaga')),
     shared           INTEGER NOT NULL DEFAULT 0 CHECK (shared IN (0,1)),   -- widoczny w panelu praktykanta
+    scan_path        TEXT,                    -- skan podpisanego dokumentu (PDF/JPG/PNG), względem uploads/internships/
+    scan_name        TEXT,
+    scan_sha256      TEXT,
+    scan_uploaded_at TEXT,
+    scan_uploaded_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    scan_source      TEXT,                    -- 'www' (kandydat w panelu) albo 'panel' (koordynator)
+    original_due     TEXT,                    -- termin dosłania oryginału (skan z panelu WWW + 7 dni)
+    original_received_at TEXT,
+    original_received_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
     created_by       INTEGER REFERENCES users(id) ON DELETE SET NULL,
     created_at       TEXT NOT NULL DEFAULT (datetime('now'))
 );

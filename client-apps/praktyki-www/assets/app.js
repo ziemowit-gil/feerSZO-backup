@@ -49,9 +49,9 @@
   function api(path, opts) {
     opts = opts || {};
     var headers = { 'Accept': 'application/json' };
-    if (opts.body) headers['Content-Type'] = 'application/json';
+    if (opts.body && !opts.form) headers['Content-Type'] = 'application/json';
     if (opts.auth !== false && S.token) headers['Authorization'] = 'Bearer ' + S.token;
-    return fetch(C.apiBase + path, { method: opts.method || 'GET', headers: headers, body: opts.body ? JSON.stringify(opts.body) : undefined, credentials: 'omit', cache: 'no-store' })
+    return fetch(C.apiBase + path, { method: opts.method || 'GET', headers: headers, body: opts.form ? opts.body : (opts.body ? JSON.stringify(opts.body) : undefined), credentials: 'omit', cache: 'no-store' })
       .then(function (r) {
         return r.json().catch(function () { return {}; }).then(function (b) {
           if (r.ok) return b;
@@ -239,8 +239,8 @@
   function setErrors(form, fields, order) {
     form.querySelectorAll('[aria-invalid]').forEach(function (el) {
       el.removeAttribute('aria-invalid');
-      var hint = document.getElementById('h-' + el.name);
-      if (hint) el.setAttribute('aria-describedby', 'h-' + el.name); else el.removeAttribute('aria-describedby');
+      var hid = el.dataset.hint || 'h-' + el.name;
+      if (document.getElementById(hid)) el.setAttribute('aria-describedby', hid); else el.removeAttribute('aria-describedby');
     });
     form.querySelectorAll('[id^="e-"]').forEach(function (el) { el.innerHTML = ''; });
     var keys = order.filter(function (k) { return fields[k]; }).concat(Object.keys(fields).filter(function (k) { return order.indexOf(k) < 0; }));
@@ -249,7 +249,8 @@
       if (box) box.innerHTML = '<p class="err" id="err-' + k + '">' + h(fields[k]) + '</p>';
       if (el) {
         el.setAttribute('aria-invalid', 'true');
-        el.setAttribute('aria-describedby', ((document.getElementById('h-' + k) ? 'h-' + k + ' ' : '') + 'err-' + k));
+        var hk = el.dataset.hint || 'h-' + k;
+        el.setAttribute('aria-describedby', ((document.getElementById(hk) ? hk + ' ' : '') + 'err-' + k));
       }
     });
     return keys;
@@ -296,14 +297,36 @@
     busy(btn, true, 'Wysyłanie…');
     announce('Wysyłanie zgłoszenia.');
     api('/apply', { method: 'POST', body: d, auth: false }).then(function (r) {
-      show('Zgłoszenie wysłane', '<h1>Dziękujemy!</h1><div class="note note--ok" role="status"><p>' + h(r.data.message) + '</p>' +
-        (r.data.reference ? '<p>Numer zgłoszenia: <strong>' + h(r.data.reference) + '</strong></p>' : '') + '</div><p><a href="#/">Wróć na stronę główną</a></p>');
+      viewConfirm(r.data);
     }).catch(function (e) {
       busy(btn, false);
       if (e.status === 422) { var k = setErrors(f, e.fields, APPLY_FIELDS); summary('summary', k, e.fields); return; }
       document.getElementById('summary').innerHTML = '<div class="note note--err" role="alert" tabindex="-1"><h2>Nie wysłano zgłoszenia</h2><p>' + h(e.message) + '</p></div>';
       document.getElementById('summary').firstChild.focus();
     });
+  }
+
+  function viewConfirm(r) {
+    var steps = r.application_form ? [
+      ['Sprawdź pocztę', 'Na adres ' + r.email + ' wysłaliśmy potwierdzenie z numerem zgłoszenia i kodem dostępu do panelu. Sprawdź też folder „Spam”.'],
+      ['Pobierz podanie', 'Zaloguj się kodem z e-maila i w zakładce „Dokumenty” pobierz podanie do Zarządu Fundacji FEER.'],
+      ['Podpisz i wgraj skan', 'Wydrukuj podanie, podpisz je i wgraj w panelu skan albo czytelne zdjęcie (PDF, JPG lub PNG).'],
+      ['Wyślij oryginał', 'W ciągu ' + r.original_days + ' dni od wgrania skanu wyślij oryginał pocztą na adres: ' + r.postal_address + '. Na kopercie dopisz numer ' + r.reference + '.'],
+      ['Czekaj na odpowiedź', 'Odpowiemy e-mailem w ciągu 7 dni roboczych i zaprosimy na krótką rozmowę.']
+    ] : [
+      ['Sprawdź pocztę', 'Na adres ' + r.email + ' wysłaliśmy potwierdzenie z numerem zgłoszenia.'],
+      ['Czekaj na odpowiedź', 'Odpowiemy e-mailem w ciągu 7 dni roboczych i zaprosimy na krótką rozmowę.']
+    ];
+    show('Zgłoszenie przyjęte ' + r.reference, '<section class="confirm" aria-labelledby="cf-h">' +
+      '<p class="confirm__ok" aria-hidden="true">✓</p>' +
+      '<h1 id="cf-h">Zgłoszenie przyjęte</h1>' +
+      '<p class="confirm__lbl">Twój numer zgłoszenia</p><p class="confirm__num">' + h(r.reference) + '</p>' +
+      '<p class="confirm__hint">Zapisz go: podawaj go w kontakcie z Fundacją i na kopercie z oryginałem podania.</p></section>' +
+      '<h2>Co dalej?</h2><ol class="steps">' + steps.map(function (s) { return '<li><strong>' + h(s[0]) + '</strong><span>' + h(s[1]) + '</span></li>'; }).join('') + '</ol>' +
+      '<div class="actions">' + (r.application_form ? '<a class="btn" href="#/logowanie">Zaloguj się do panelu</a>' : '') +
+      '<button class="btn btn--ghost" type="button" id="cf-print">Wydrukuj tę stronę</button><a class="btn btn--ghost" href="#/">Strona główna</a></div>');
+    document.getElementById('cf-print').addEventListener('click', function () { window.print(); });
+    announce('Zgłoszenie przyjęte. Numer ' + r.reference + '.');
   }
 
   // ── Logowanie ─────────────────────────────────────────────────────────────
@@ -466,10 +489,46 @@
         (r.data.length ? '<ul class="rows">' + r.data.map(function (d) {
           return '<li class="row c-violet"><div class="row__bd"><h3>' + h(d.title) + '</h3>' +
             '<p>Wystawiono ' + fmtDate(d.created_at) + ' · ' + h(SIG[d.signature_status] || d.signature_status) + (d.registry_code ? ' · kod ' + h(d.registry_code) : '') + '</p>' +
-            '<p><button class="btn btn--sm" type="button" data-doc="' + d.id + '">Pobierz<span class="sr"> „' + h(d.title) + '” (DOCX)</span></button></p></div></li>';
+            (d.scan_uploaded_at ? '<p><span class="badge badge--ok">skan wgrany ' + fmtDate(d.scan_uploaded_at) + '</span></p>' : '') +
+            (d.original_received ? '<p><span class="badge badge--ok">oryginał otrzymany</span></p>' :
+              (d.original_due ? '<p class="note note--warn">Wyślij oryginał pocztą do <strong>' + fmtDate(d.original_due) + '</strong> na adres: ' + h(r.meta && r.meta.postal_address || 'Fundacja FEER, ul. Zamknięta 10/1.5, 30-554 Kraków') + '.</p>' : '')) +
+            '<p><button class="btn btn--sm" type="button" data-doc="' + d.id + '">Pobierz<span class="sr"> „' + h(d.title) + '” (DOCX)</span></button></p>' +
+            (d.scan_upload ? '<form class="scan" data-scan="' + d.id + '" novalidate><div id="ssum-' + d.id + '"></div>' +
+              '<div class="field"><label for="f-scan-' + d.id + '">' + (d.scan_uploaded_at ? 'Wgraj nowy skan' : 'Wgraj skan podpisanego dokumentu') + '<span class="sr"> „' + h(d.title) + '”</span></label>' +
+              '<span class="hint" id="h-scan-' + d.id + '">PDF, JPG albo PNG, do 20 MB. Może to być czytelne zdjęcie telefonem.</span>' +
+              '<input id="f-scan-' + d.id + '" name="scan" type="file" accept="application/pdf,image/jpeg,image/png" required aria-required="true" data-hint="h-scan-' + d.id + '" aria-describedby="h-scan-' + d.id + '"><div id="e-scan"></div></div>' +
+              '<button class="btn btn--sm" type="submit">Wyślij skan</button></form>' : '') +
+            '</div></li>';
         }).join('') + '</ul>' : '<p class="empty">Opiekun nie udostępnił jeszcze dokumentów.</p>'));
       main.querySelectorAll('[data-doc]').forEach(function (b) { b.addEventListener('click', function () { download(b); }); });
+      main.querySelectorAll('[data-scan]').forEach(function (f) { f.addEventListener('submit', submitScan); });
     }).catch(function (e) { show('Dokumenty', '<h1>Dokumenty</h1>' + errorBox(e)); });
+  }
+
+  function submitScan(ev) {
+    ev.preventDefault();
+    var f = ev.target, id = f.dataset.scan, file = f.elements.scan.files[0], e = {};
+    if (!file) e.scan = 'Wybierz plik ze skanem.';
+    else if (file.size > 20 * 1024 * 1024) e.scan = 'Plik jest za duży (maks. 20 MB).';
+    else if (['application/pdf', 'image/jpeg', 'image/png'].indexOf(file.type) < 0) e.scan = 'Dozwolone formaty: PDF, JPG, PNG.';
+    var keys = setErrors(f, e, ['scan']);
+    summary('ssum-' + id, keys, e);
+    if (keys.length) return;
+    var fd = new FormData(); fd.append('scan', file);
+    var btn = f.querySelector('button[type=submit]');
+    busy(btn, true, 'Wysyłanie…');
+    api('/me/documents/' + id + '/scan', { method: 'POST', body: fd, form: true }).then(function (r) {
+      show('Skan zapisany', '<section class="confirm" aria-labelledby="sc-h"><p class="confirm__ok" aria-hidden="true">✓</p><h1 id="sc-h">Skan zapisany</h1>' +
+        '<p class="confirm__lbl">Wyślij oryginał pocztą do</p><p class="confirm__num">' + fmtDate(r.data.original_due) + '</p>' +
+        '<p class="confirm__hint">Adres: <strong>' + h(r.data.postal_address) + '</strong>. Na kopercie dopisz numer <strong>' + h(r.data.reference) + '</strong>. Potwierdzenie wysłaliśmy też e-mailem.</p></section>' +
+        '<div class="actions"><button class="btn" type="button" id="sc-back">Wróć do dokumentów</button></div>');
+      document.getElementById('sc-back').addEventListener('click', viewDocs);
+      announce('Skan zapisany. Oryginał wyślij do ' + fmtDate(r.data.original_due) + '.');
+    }).catch(function (err) {
+      busy(btn, false);
+      var fe = err.status === 422 ? err.fields : { scan: err.message };
+      summary('ssum-' + id, setErrors(f, fe, ['scan']), fe);
+    });
   }
 
   /** Link do pliku jest ważny 10 minut — przy kliknięciu pobieramy świeży. */

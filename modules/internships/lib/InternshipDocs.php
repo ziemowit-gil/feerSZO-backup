@@ -21,8 +21,9 @@ final class InternshipDocs
         $fmt = static fn(?string $d): string => $d ? date('d.m.Y', strtotime($d)) : '';
         $hours = $kind === 'zaswiadczenie' || $kind === 'opinia' ? InternshipService::recalcHours((int)$i['id']) : (float)$i['required_hours'];
         $tasks = array_filter(array_column(InternshipService::tasks((int)$i['id']), 'title'));
-        return [
+        return array_merge([
             'imie_nazwisko' => (string)$i['person_name'],
+            'numer_praktyki' => internshipNumber((int)$i['id']),
             'organizacja' => (string)($i['organization_name'] ?? ''),
             'rodzaj' => mb_strtolower(INTERNSHIP_TYPES[$i['type']] ?? $i['type']),
             'kierunek' => (string)($i['field_of_study'] ?? ''),
@@ -36,7 +37,85 @@ final class InternshipDocs
             'numer' => (string)($i['agreement_number'] ?? ''),
             'zakres' => $tasks ? '– ' . implode("\n– ", array_slice($tasks, 0, 15)) : '',
             'zadania' => $tasks ? implode('; ', array_slice($tasks, 0, 15)) : '',
-        ];
+        ], $kind === 'podanie' ? [
+            'rodzaj' => str_starts_with((string)$i['type'], 'staz') ? 'staż' : 'praktykę',
+            'telefon' => (string)($i['person_phone'] ?? ''),
+            'email' => (string)($i['person_email'] ?? ''),
+            'uzasadnienie' => (string)($i['motivation'] ?? ''),
+            'komorka' => (string)($i['project_name'] ?? ''),
+            'status_osoby' => ['praktyka_studencka' => 'studentką / studentem', 'praktyka_szkolna' => 'uczennicą / uczniem', 'staz_pup' => 'osobą skierowaną przez urząd pracy'][$i['type']] ?? '',
+        ] : []);
+    }
+
+    public const SCAN_TYPES = ['application/pdf' => 'pdf', 'image/jpeg' => 'jpg', 'image/png' => 'png'];
+    public const SCAN_MAX = 20 * 1024 * 1024;
+
+    /** Skan podpisanego dokumentu (PDF/JPG/PNG do 20 MB): zapis z SHA-256, status „podpisany”, historia. */
+    public static function storeScan(array $doc, array $file, ?int $uid, string $source = 'panel'): ?string
+    {
+        $err = (int)($file['error'] ?? UPLOAD_ERR_NO_FILE);
+        if ($err === UPLOAD_ERR_NO_FILE) throw new InternshipValidationException(['scan' => 'Wybierz plik ze skanem.']);
+        if ($err === UPLOAD_ERR_INI_SIZE || $err === UPLOAD_ERR_FORM_SIZE || (int)($file['size'] ?? 0) > self::SCAN_MAX) {
+            throw new InternshipValidationException(['scan' => 'Plik jest za duży (maks. 20 MB).']);
+        }
+        if ($err !== UPLOAD_ERR_OK || !is_file((string)$file['tmp_name'])) throw new InternshipValidationException(['scan' => 'Nie udało się przesłać pliku. Spróbuj ponownie.']);
+        $mime = (string)(new finfo(FILEINFO_MIME_TYPE))->file((string)$file['tmp_name']);
+        $ext = self::SCAN_TYPES[$mime] ?? null;
+        if (!$ext) throw new InternshipValidationException(['scan' => 'Dozwolone formaty skanu: PDF, JPG, PNG.']);
+
+        $iid = (int)$doc['internship_id'];
+        $rel = $iid . '/skan_' . (int)$doc['id'] . '_' . date('Ymd_His') . '.' . $ext;
+        $dest = internshipsUploadDir($iid) . basename($rel);
+        $moved = is_uploaded_file((string)$file['tmp_name']) ? move_uploaded_file((string)$file['tmp_name'], $dest) : rename((string)$file['tmp_name'], $dest);
+        if (!$moved) throw new RuntimeException('Nie udało się zapisać skanu.');
+        @chmod($dest, 0640);
+        $old = $doc['scan_path'] ? self::absolutePath(['file_path' => $doc['scan_path']]) : null;
+
+        $due = $source === 'www' && empty($doc['original_received_at']) ? date('Y-m-d', strtotime('+' . INTERNSHIP_ORIGINAL_DAYS . ' days')) : ($doc['original_due'] ?? null);
+        db()->prepare("UPDATE internship_documents SET scan_path = ?, scan_name = ?, scan_sha256 = ?, scan_uploaded_at = datetime('now'), scan_uploaded_by = ?,
+                       scan_source = ?, original_due = ?, signature_status = 'podpisany' WHERE id = ?")
+            ->execute([$rel, mb_substr(basename((string)($file['name'] ?? 'skan.' . $ext)), 0, 200), hash_file('sha256', $dest), $uid, $source, $due, (int)$doc['id']]);
+        if ($old && $old !== realpath($dest)) @unlink($old);
+        InternshipService::event($iid, 'skan', 'Wgrano skan podpisanego dokumentu „' . $doc['title'] . '” (' . strtoupper($ext) . ($source === 'www' ? ', przez kandydata w panelu WWW' : '') . ')'
+            . ($due && $source === 'www' ? '; oryginał do ' . date('d.m.Y', strtotime($due)) : ''), $uid);
+        audit_log('internships.scan', ['internship_id' => $iid, 'document_id' => (int)$doc['id'], 'source' => $source]);
+        if (!empty($doc['ezd_sprawa_id'])) self::attachEzd($dest, 'Skan — ' . $doc['title'] . '.' . $ext, (int)$doc['ezd_sprawa_id'], $uid);
+        if ($source === 'www') {
+            InternshipService::notifyCoordinators('Kandydat wgrał skan: ' . $doc['title'], internshipNumber($iid) . ' — oryginał do ' . ($due ? date('d.m.Y', strtotime($due)) : '—'), $iid);
+        }
+        return $due;
+    }
+
+    /** Dołącza plik do sprawy EZD (błąd nie przerywa operacji). */
+    public static function attachEzd(string $path, string $name, int $sprawaId, ?int $uid): void
+    {
+        try {
+            require_once dirname(__DIR__, 3) . '/includes/ezd.php';
+            if (function_exists('ezd_attach_path')) ezd_attach_path($path, $name, $sprawaId, null, $uid ?: InternshipEzd::systemUser());
+        } catch (\Throwable $e) {
+            error_log('internships ezd attach: ' . $e->getMessage());
+        }
+    }
+
+    public static function streamScan(array $doc): never
+    {
+        $path = $doc['scan_path'] ? self::absolutePath(['file_path' => $doc['scan_path']]) : null;
+        if (!$path) { http_response_code(404); exit; }
+        if ($doc['scan_sha256'] && !hash_equals((string)$doc['scan_sha256'], (string)hash_file('sha256', $path))) {
+            error_log('internships: niezgodna suma SHA-256 skanu dokumentu #' . $doc['id']);
+            http_response_code(409); exit;
+        }
+        $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        $mime = array_search($ext, self::SCAN_TYPES, true) ?: 'application/octet-stream';
+        while (ob_get_level() > 0) ob_end_clean();
+        $fn = trim(preg_replace('/[^A-Za-z0-9]+/', '_', (string)(iconv('UTF-8', 'ASCII//TRANSLIT', 'Skan ' . $doc['title']) ?: 'skan')), '_') ?: 'skan';
+        header('Content-Type: ' . $mime);
+        header('Content-Disposition: inline; filename="' . $fn . '.' . $ext . '"');
+        header('Content-Length: ' . filesize($path));
+        header('Cache-Control: no-store, private');
+        header('X-Content-Type-Options: nosniff');
+        readfile($path);
+        exit;
     }
 
     /** @return int id internship_documents */
@@ -45,6 +124,8 @@ final class InternshipDocs
         $i = InternshipService::find($internshipId);
         if (!$i) throw new RuntimeException('Nie ma takiej praktyki.');
         if (!isset(INTERNSHIP_DOC_KINDS[$kind])) throw new InternshipValidationException(['kind' => 'Nieznany rodzaj dokumentu.']);
+        if ($kind === 'podanie') $share = true;
+        if ($ezdSprawaId <= 0) $ezdSprawaId = (int)($i['ezd_sprawa_id'] ?: InternshipEzd::ensureCase($internshipId, $uid));
         if ($kind === 'zaswiadczenie' && !in_array($i['status'], ['w_trakcie', 'zakonczone'], true)) {
             throw new InternshipValidationException(['kind' => 'Zaświadczenie można wystawić dla praktyki w trakcie albo zakończonej.']);
         }

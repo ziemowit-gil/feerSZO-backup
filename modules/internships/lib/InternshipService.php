@@ -11,6 +11,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/internshipsSchema.php';
 require_once __DIR__ . '/InternshipMail.php';
 require_once __DIR__ . '/InternshipOrgs.php';
+require_once __DIR__ . '/InternshipEzd.php';
 require_once dirname(__DIR__, 3) . '/includes/crm.php';
 require_once dirname(__DIR__, 3) . '/includes/crm_relations.php';
 require_once dirname(__DIR__, 3) . '/modules/audit_logs/logic/audit_logs.php';
@@ -47,8 +48,13 @@ final class InternshipService
         if (!empty($f['type']) && isset(INTERNSHIP_TYPES[$f['type']]))       { $w[] = 'i.type = ?';   $p[] = $f['type']; }
         if (!empty($f['supervisor_id']))                                       { $w[] = 'i.supervisor_id = ?'; $p[] = (int)$f['supervisor_id']; }
         if (($q = trim((string)($f['q'] ?? ''))) !== '') {
-            $w[] = '(c.imie_nazwisko LIKE ? OR c.email LIKE ? OR o.imie_nazwisko LIKE ?)';
-            array_push($p, "%$q%", "%$q%", "%$q%");
+            if (preg_match('~^(?:prakt\s*/\s*)?0*(\d+)$~i', $q, $m)) {
+                $w[] = '(i.id = ? OR c.imie_nazwisko LIKE ? OR c.email LIKE ? OR o.imie_nazwisko LIKE ?)';
+                array_push($p, (int)$m[1], "%$q%", "%$q%", "%$q%");
+            } else {
+                $w[] = '(c.imie_nazwisko LIKE ? OR c.email LIKE ? OR o.imie_nazwisko LIKE ?)';
+                array_push($p, "%$q%", "%$q%", "%$q%");
+            }
         }
         return db_all(
             "SELECT i.*, c.imie_nazwisko AS person_name, c.email AS person_email, o.imie_nazwisko AS organization_name, u.name AS supervisor_name,
@@ -174,8 +180,25 @@ final class InternshipService
         }
         audit_log('internships.apply', ['internship_id' => $id, 'crm_contact_id' => $contactId, 'created_contact' => $created]);
         self::notifyCoordinators('Nowe zgłoszenie na praktykę/staż', $name . ' — ' . INTERNSHIP_TYPES[$d['type']], $id);
-        try { InternshipMail::send(self::find($id) ?? [], 'zgloszenie'); } catch (\Throwable $e) { error_log('internships mail: ' . $e->getMessage()); }
-        return ['internship_id' => $id, 'crm_contact_id' => $contactId, 'created_contact' => $created];
+        $ezd = InternshipEzd::ensureCase($id);
+        $podanie = 0;
+        $mailed = 0;
+        if (org_setting('praktyki_auto_podanie') !== '0') {
+            try {
+                require_once __DIR__ . '/InternshipDocs.php';
+                $sys = InternshipEzd::systemUser();
+                $podanie = InternshipDocs::generate($id, 'podanie', $sys, 'System SZO (formularz WWW)', true);
+                $token = self::issueToken($id, $sys, 30);
+                $mailed = InternshipMail::send(self::find($id) ?? [], 'zgloszenie_podanie', '', null, ['token' => $token]);
+            } catch (\Throwable $e) {
+                error_log('internships podanie: ' . $e->getMessage());
+                self::event($id, 'podanie_error', 'Nie wygenerowano podania: ' . $e->getMessage());
+            }
+        }
+        if (!$mailed) {
+            try { InternshipMail::send(self::find($id) ?? [], 'zgloszenie'); } catch (\Throwable $e) { error_log('internships mail: ' . $e->getMessage()); }
+        }
+        return ['internship_id' => $id, 'crm_contact_id' => $contactId, 'created_contact' => $created, 'ezd_sprawa_id' => $ezd, 'podanie_id' => $podanie, 'email' => $d['email']];
     }
 
     /** Uczelnia / szkoła / PUP jako kontakt CRM typu 'organizacja' (szukany po nazwie, w razie braku zakładany). */
@@ -331,6 +354,18 @@ final class InternshipService
         db_update('internships', ['portal_access' => 1], $id);
         self::event($id, 'token', 'Wydano dostęp do panelu WWW na ' . $days . ' dni', $uid);
         return $raw;
+    }
+
+    /**
+     * Podanie do Zarządu wysłane kandydatowi: dostęp do panelu WWW (przed przyjęciem — tylko dokumenty), kod dostępu
+     * na 30 dni i e-mail z instrukcją: pobierz, podpisz, wgraj skan, oryginał pocztą w 7 dni. Zwraca id z kolejki poczty.
+     */
+    public static function sendApplicationForm(int $id, int $uid): int
+    {
+        $i = self::find($id);
+        if (!$i) return 0;
+        $token = self::issueToken($id, $uid, 30);
+        return InternshipMail::send(self::find($id) ?? $i, 'podanie', '', $uid, ['token' => $token]);
     }
 
     public static function revokeTokens(int $id): void

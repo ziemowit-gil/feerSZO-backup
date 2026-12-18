@@ -14,6 +14,22 @@ final class InternshipMail
             'Dziękujemy za zgłoszenie na {typ} w Fundacji FEER. Nadaliśmy mu numer {ref}.',
             'Odpowiemy e-mailem w ciągu 7 dni roboczych. Jeśli zgłoszenie nas zainteresuje, zaprosimy Cię na krótką rozmowę.',
         ]],
+        'zgloszenie_podanie' => ['Otrzymaliśmy Twoje zgłoszenie ({ref}) — podanie do podpisu', [
+            'Dziękujemy za zgłoszenie na {typ} w Fundacji FEER. Twój numer zgłoszenia to {ref}.',
+            'Krok 1. Zaloguj się do panelu praktykanta: {panel} (kod dostępu jest niżej) i w zakładce „Dokumenty” pobierz podanie do Zarządu Fundacji.',
+            'Krok 2. Wydrukuj podanie, podpisz je i wgraj w panelu skan albo czytelne zdjęcie (PDF, JPG lub PNG).',
+            'Krok 3. Oryginał wyślij pocztą w ciągu {dni} dni od wgrania skanu na adres: {adres}. Na kopercie dopisz numer {ref}.',
+            'Odpowiemy e-mailem w ciągu 7 dni roboczych. Jeśli zgłoszenie nas zainteresuje, zaprosimy Cię na krótką rozmowę.',
+        ]],
+        'podanie' => ['Podanie o praktykę do podpisu ({ref})', [
+            'Przygotowaliśmy Twoje podanie o przyjęcie na {typ} do Zarządu Fundacji FEER. Pobierzesz je w panelu praktykanta, w zakładce „Dokumenty”: {panel}',
+            'Wydrukuj podanie, podpisz je i wgraj skan albo czytelne zdjęcie (PDF, JPG lub PNG) w panelu, przy tym samym dokumencie.',
+            'Oryginał podpisanego podania wyślij pocztą w ciągu {dni} dni od wgrania skanu na adres: {adres}. Na kopercie dopisz numer {ref}.',
+        ]],
+        'skan' => ['Otrzymaliśmy skan podania ({ref})', [
+            'Dziękujemy, otrzymaliśmy skan podpisanego dokumentu.',
+            'Oryginał wyślij pocztą do {termin} na adres: {adres}. Na kopercie dopisz numer {ref}. O decyzji Zarządu poinformujemy Cię e-mailem.',
+        ]],
         'rozmowa' => ['Zapraszamy na rozmowę ({ref})', [
             'Twoje zgłoszenie przeszło pierwszy etap. Chcemy zaprosić Cię na krótką rozmowę o praktyce.',
             'Osoba z Fundacji skontaktuje się z Tobą, żeby ustalić termin i formę rozmowy (na miejscu albo online). Jeśli potrzebujesz dostosowań, napisz o tym w odpowiedzi.',
@@ -55,7 +71,7 @@ final class InternshipMail
     }
 
     /** Wysyła e-mail etapu; $note = dodatkowa wiadomość od koordynatora (opcjonalnie). Zwraca id z kolejki albo 0. */
-    public static function send(array $i, string $stage, string $note = '', ?int $uid = null): int
+    public static function send(array $i, string $stage, string $note = '', ?int $uid = null, array $extra = []): int
     {
         if (!self::enabled() || !isset(self::STAGES[$stage]) || !empty($i['anonymized_at'])) return 0;
         $to = trim((string)($i['person_email'] ?? ''));
@@ -66,9 +82,11 @@ final class InternshipMail
         $contact = org_setting('praktyki_contact_email') ?: 'praktyki@feer.pl';
         $panel = org_setting('praktyki_panel_url') ?: 'https://praktyki.feer.org.pl/';
         $vars = [
-            '{ref}' => 'PR-' . str_pad((string)$i['id'], 5, '0', STR_PAD_LEFT),
+            '{ref}' => internshipNumber((int)$i['id']),
             '{typ}' => mb_strtolower(INTERNSHIP_TYPES[$i['type']] ?? 'praktykę'),
             '{panel}' => $panel, '{kontakt}' => $contact,
+            '{dni}' => (string)INTERNSHIP_ORIGINAL_DAYS, '{adres}' => INTERNSHIP_POSTAL_ADDRESS,
+            '{termin}' => !empty($extra['due']) ? date('d.m.Y', strtotime((string)$extra['due'])) : 'w ciągu ' . INTERNSHIP_ORIGINAL_DAYS . ' dni',
         ];
         $subject = strtr($subject, $vars);
         $first = trim(explode(' ', (string)($i['person_name'] ?? ''))[0] ?? '');
@@ -79,6 +97,12 @@ final class InternshipMail
         foreach ($paras as $t) {
             $t = h(strtr($t, ['{panel}' => "\x01"] + $vars));
             $html .= $p(str_replace("\x01", $link($panel), $t));
+        }
+        if (!empty($extra['token'])) {
+            $html .= '<div style="margin:0 0 14px;padding:12px 14px;border:2px solid #1E6DFF">'
+                . '<p style="margin:0 0 6px;font-weight:600">Twój kod dostępu do panelu (ważny 30 dni)</p>'
+                . '<p style="margin:0 0 6px;font:16px/1.4 Consolas,Menlo,monospace;word-break:break-all">' . h((string)$extra['token']) . '</p>'
+                . '<p style="margin:0;font-size:14px">Na stronie ' . $link($panel) . ' wybierz „Zaloguj się”, a potem wklej kod w polu „Kod dostępu”. Nie przekazuj kodu innym osobom.</p></div>';
         }
         if ($note !== '') {
             $html .= '<div style="margin:0 0 14px;padding:12px 14px;border-left:4px solid #1E6DFF;background:#f1f5ff">'

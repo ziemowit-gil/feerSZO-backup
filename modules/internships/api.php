@@ -48,6 +48,7 @@ $r->group(['praktyki.auth'], function (Router $r) use ($C) {
     $r->get('/me/logs', [$C, 'logs']);
     $r->post('/me/logs', [$C, 'addLog'])->withoutCsrf();   // Bearer bez ciasteczek — CSRF nie dotyczy
     $r->get('/me/documents', [$C, 'documents']);
+    $r->post('/me/documents/{id}/scan', [$C, 'uploadScan'])->withoutCsrf();
 });
 
 // Router odpowiada na 404/405 tekstem — zamieniamy na JSON kontraktu API.

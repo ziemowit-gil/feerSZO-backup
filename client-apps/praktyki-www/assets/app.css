@@ -120,3 +120,15 @@ input:focus,select:focus,textarea:focus{border-color:var(--acc);outline:3px soli
 @media print{.top nav,.skip,.foot,.actions{display:none}.tile{color:#000;background:#fff;border:1px solid #000}}
 .c-blue{--c:var(--t-blue)}.c-green{--c:var(--t-green)}.c-teal{--c:var(--t-teal)}.c-violet{--c:var(--t-violet)}.c-orange{--c:var(--t-orange)}.c-dark{--c:var(--t-dark)}
 .mt0{margin-top:0}.mb1{margin-bottom:1rem}
+.confirm{border:3px solid var(--t-green);padding:2rem 1.5rem;margin:1rem 0 2rem;text-align:center;background:var(--light)}
+.confirm__ok{font-size:3.5rem;line-height:1;margin:0 0 .5rem;color:var(--t-green)}
+.confirm h1{margin:0 0 1rem}
+.confirm__lbl{margin:0;font-weight:600;text-transform:uppercase;letter-spacing:.06em;font-size:.9rem}
+.confirm__num{margin:.25rem 0 .75rem;font-size:clamp(2.25rem,8vw,4rem);font-weight:700;letter-spacing:.04em;font-variant-numeric:tabular-nums;color:var(--ink);word-break:break-word}
+.confirm__hint{margin:0 auto;max-width:40rem}
+.steps{list-style:none;counter-reset:st;padding:0;margin:0 0 1.5rem}
+.steps li{counter-increment:st;position:relative;padding:.75rem 0 .75rem 3.5rem;border-bottom:1px solid var(--line,#d0d7e2)}
+.steps li::before{content:counter(st);position:absolute;left:0;top:.75rem;width:2.5rem;height:2.5rem;display:grid;place-items:center;background:var(--acc);color:#fff;font-weight:700}
+.steps strong{display:block}
+.scan{margin-top:1rem;padding-top:1rem;border-top:1px dashed var(--line,#d0d7e2)}
+@media print{.steps li::before{border:1px solid #000;color:#000;background:none}.confirm{border-color:#000}}

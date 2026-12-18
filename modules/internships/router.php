@@ -40,6 +40,10 @@ $r->group(['praktyki.staff'], function (Router $r) use ($C) {
     $r->post('/{id}/dokumenty',                 [$C, 'docGenerate'])->name('praktyki.doc.generate');
     $r->post('/{id}/dokumenty/{docId}',         [$C, 'docUpdate'])->name('praktyki.doc.update');
     $r->get('/{id}/dokumenty/{docId}/pobierz',  [$C, 'docDownload'])->name('praktyki.doc.download');
+    $r->post('/{id}/dokumenty/{docId}/skan',    [$C, 'docScan'])->name('praktyki.doc.scan');
+    $r->get('/{id}/dokumenty/{docId}/skan',     [$C, 'docScanDownload'])->name('praktyki.doc.scan.download');
+    $r->post('/{id}/dokumenty/{docId}/oryginal', [$C, 'docOriginal'])->name('praktyki.doc.original');
+    $r->post('/{id}/ezd',                       [$C, 'ezdCase'])->name('praktyki.ezd');
     $r->post('/{id}/dostep',                    [$C, 'token'])->name('praktyki.token');
     $r->post('/{id}/dostep/cofnij',             [$C, 'tokenRevoke'])->name('praktyki.token.revoke');
     $r->post('/{id}/zadania',                   [$C, 'task'])->name('praktyki.task');

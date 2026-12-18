@@ -46,7 +46,11 @@ final class InternshipsApiController
         }
         api_audit('create', 'internships', $r['internship_id'], ['apply']);
         http_response_code(201);
-        return ['data' => ['received' => true, 'reference' => 'PR-' . str_pad((string)$r['internship_id'], 5, '0', STR_PAD_LEFT),
+        $email = (string)$r['email'];
+        $masked = preg_replace_callback('/^(.)(.*)(@.*)$/u', fn($m) => $m[1] . str_repeat('•', max(2, mb_strlen($m[2]))) . $m[3], $email);
+        return ['data' => ['received' => true, 'reference' => internshipNumber((int)$r['internship_id']),
+            'email' => $masked, 'application_form' => (bool)$r['podanie_id'],
+            'original_days' => INTERNSHIP_ORIGINAL_DAYS, 'postal_address' => INTERNSHIP_POSTAL_ADDRESS,
             'message' => 'Dziękujemy. Zgłoszenie zostało przyjęte. Odpowiemy e-mailem w ciągu 7 dni roboczych.']];
     }
 
@@ -143,8 +147,26 @@ final class InternshipsApiController
             $link = InternshipAuth::signedDownload((int)$d['id'], (int)$i['id']);
             return ['id' => (int)$d['id'], 'kind' => $d['kind'], 'title' => $d['title'], 'created_at' => $d['created_at'],
                 'registry_code' => $d['registry_code'], 'sha256' => $d['sha256'], 'signature_status' => $d['signature_status'],
-                'format' => 'docx', 'download_url' => $link['url'], 'download_expires_at' => $link['expires_at']];
+                'format' => 'docx', 'download_url' => $link['url'], 'download_expires_at' => $link['expires_at'],
+                'scan_uploaded_at' => $d['scan_uploaded_at'] ?? null, 'original_due' => $d['original_due'] ?? null,
+                'original_received' => !empty($d['original_received_at']),
+                'scan_upload' => $d['kind'] === 'podanie' && empty($d['original_received_at']) && $d['signature_status'] !== 'nie_wymaga'];
         }, InternshipService::documents((int)$i['id'], true))];
+    }
+
+    // POST /me/documents/{id}/scan  (multipart, pole „scan”: PDF/JPG/PNG do 20 MB) — skan podpisanego podania od kandydata
+    public function uploadScan(int $id): array
+    {
+        $i = $this->me();
+        $d = db_one("SELECT * FROM internship_documents WHERE id = ? AND internship_id = ? AND shared = 1", [$id, (int)$i['id']]);
+        if (!$d) self::fail(404, 'not_found', 'Nie ma takiego dokumentu.');
+        if ($d['kind'] !== 'podanie' || !empty($d['original_received_at'])) self::fail(409, 'scan_not_allowed', 'Do tego dokumentu nie wgrywa się skanu.');
+        $due = InternshipDocs::storeScan($d, $_FILES['scan'] ?? [], null, 'www');
+        try { InternshipMail::send(InternshipService::find((int)$i['id']) ?? $i, 'skan', '', null, ['due' => $due]); } catch (\Throwable $e) { error_log('internships mail: ' . $e->getMessage()); }
+        api_audit('update', 'internship_documents', $id, ['scan']);
+        http_response_code(201);
+        return ['data' => ['message' => 'Dziękujemy, skan został zapisany.', 'original_due' => $due,
+            'postal_address' => INTERNSHIP_POSTAL_ADDRESS, 'reference' => internshipNumber((int)$i['id'])]];
     }
 
     // GET /documents/{id}/download?i=&exp=&sig=  (link podpisany — bez nagłówka Authorization)
@@ -176,6 +198,6 @@ final class InternshipsApiController
         return ['data' => ['name' => 'FEER SZO — API Praktyki i Staże', 'version' => 1,
             'auth' => ['logto' => ['resource' => InternshipAuth::resource(), 'scope' => InternshipAuth::scope()], 'bearer_token_prefix' => 'ipk_'],
             'enums' => ['type' => INTERNSHIP_TYPES, 'work_mode' => INTERNSHIP_WORK_MODES, 'status' => INTERNSHIP_STATUSES],
-            'endpoints' => ['POST /apply', 'GET /me', 'GET /me/tasks', 'GET /me/logs', 'POST /me/logs', 'GET /me/documents', 'GET /organizations']]];
+            'endpoints' => ['POST /apply', 'GET /me', 'GET /me/tasks', 'GET /me/logs', 'POST /me/logs', 'GET /me/documents', 'POST /me/documents/{id}/scan', 'GET /organizations']]];
     }
 }

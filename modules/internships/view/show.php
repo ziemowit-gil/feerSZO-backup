@@ -20,7 +20,7 @@ $sigLabels = ['do_podpisu' => 'Do podpisu', 'podpisany' => 'Podpisany', 'odrzuco
 ?>
 <header class="mt-head">
   <div>
-    <p class="mt-kicker"><?= h(INTERNSHIP_TYPES[$i['type']]) ?> · PR-<?= str_pad((string)$id, 5, '0', STR_PAD_LEFT) ?></p>
+    <p class="mt-kicker"><?= h(INTERNSHIP_TYPES[$i['type']]) ?> · <?= h(internshipNumber($id)) ?></p>
     <h1 class="mt-title"><?= h($i['person_name']) ?></h1>
     <p class="mt-lead"><?= prkStatus($i['status']) ?> <?= h($i['organization_name'] ?: 'bez instytucji kierującej') ?><?= $i['project_name'] ? ' · ' . h($i['project_name']) : '' ?></p>
   </div>
@@ -56,6 +56,7 @@ $sigLabels = ['do_podpisu' => 'Do podpisu', 'podpisany' => 'Podpisany', 'odrzuco
           <div><dt>Opiekun</dt><dd><?= h($i['supervisor_name'] ?: '—') ?></dd></div>
           <div><dt>Kierunek / zawód</dt><dd><?= h($i['field_of_study'] ?: '—') ?></dd></div>
           <div><dt>Nr porozumienia</dt><dd><?= h($i['agreement_number'] ?: '—') ?></dd></div>
+          <div><dt>Koszulka EZD</dt><dd><?php if (!empty($i['ezd_sprawa_id'])): $ezdZnak = (string)(db_one("SELECT znak_sprawy FROM ezd_sprawy WHERE id = ?", [(int)$i['ezd_sprawa_id']])['znak_sprawy'] ?? ''); ?><a href="<?= h(InternshipEzd::url((int)$i['ezd_sprawa_id'])) ?>"><?= h($ezdZnak ?: '#' . $i['ezd_sprawa_id']) ?></a><?php elseif ($canWrite): ?><form method="post" action="<?= h(route('praktyki.ezd', ['id' => $id])) ?>" class="prk-inline"><?= Router::csrfField() ?><button class="mt-btn mt-btn--ghost prk-btn-sm" type="submit">Załóż koszulkę (JRWA <?= h(InternshipEzd::jrwa()) ?>)</button></form><?php else: ?>—<?php endif; ?></dd></div>
           <div><dt>Kontakt</dt><dd><a href="<?= h(rtrim(APP_URL, '/') . '/crm/contact/view.php?id=' . (int)$i['crm_contact_id']) ?>"><?= h($i['person_email']) ?></a><?= $i['person_phone'] ? '<br>' . h($i['person_phone']) : '' ?></dd></div>
           <div><dt>Badania lekarskie do</dt><dd><span class="<?= $exp($i['medical_exam_until']) ?>"><?= h(prkDate($i['medical_exam_until'])) ?></span></dd></div>
           <div><dt>Ubezpieczenie NNW do</dt><dd><span class="<?= $exp($i['insurance_until']) ?>"><?= h(prkDate($i['insurance_until'])) ?></span></dd></div>
@@ -178,7 +179,29 @@ $sigLabels = ['do_podpisu' => 'Do podpisu', 'podpisany' => 'Podpisany', 'odrzuco
         <div class="mt-links">
           <?php if ($d['file_path']): ?><a href="<?= h(route('praktyki.doc.download', ['id' => $id, 'docId' => $d['id']])) ?>"><i class="bi bi-download" aria-hidden="true"></i> Pobierz DOCX <span class="visually-hidden"><?= h($d['title']) ?></span></a><?php endif; ?>
           <?php if ($d['gen_document_id']): ?><a href="<?= h(rtrim(APP_URL, '/') . '/generator/view.php?id=' . (int)$d['gen_document_id']) ?>"><i class="bi bi-pencil-square" aria-hidden="true"></i> Otwórz w Generatorze</a><?php endif; ?>
+          <?php if (!empty($d['scan_path'])): ?><a href="<?= h(route('praktyki.doc.scan.download', ['id' => $id, 'docId' => $d['id']])) ?>" target="_blank" rel="noopener"><i class="bi bi-file-earmark-check" aria-hidden="true"></i> Skan podpisanego <span class="visually-hidden"><?= h($d['title']) ?></span> (<?= h(strtoupper(pathinfo((string)$d['scan_path'], PATHINFO_EXTENSION))) ?>, <?= h(date('d.m.Y', strtotime((string)$d['scan_uploaded_at']))) ?>; otwiera się w nowej karcie)</a><?php endif; ?>
         </div>
+        <?php if (!empty($d['original_due']) || !empty($d['original_received_at'])):
+          $late = empty($d['original_received_at']) && $d['original_due'] < date('Y-m-d'); ?>
+        <p class="mt-2">Oryginał: <?php if (!empty($d['original_received_at'])): ?><span class="mt-badge mt-badge--ok">otrzymany <?= h(date('d.m.Y', strtotime((string)$d['original_received_at']))) ?></span><?php else: ?><span class="mt-badge <?= $late ? 'mt-badge--err' : 'mt-badge--warn' ?>"><?= $late ? 'po terminie' : 'czekamy' ?> — termin <?= h(date('d.m.Y', strtotime((string)$d['original_due']))) ?></span><?php endif; ?>
+          <?php if (($d['scan_source'] ?? '') === 'www'): ?> · skan wgrał kandydat<?php endif; ?></p>
+        <?php endif; ?>
+        <?php if ($canWrite && ($d['kind'] === 'podanie' || !empty($d['original_due']))): ?>
+        <form method="post" action="<?= h(route('praktyki.doc.original', ['id' => $id, 'docId' => $d['id']])) ?>" class="prk-inline mt-2">
+          <?= Router::csrfField() ?>
+          <input type="hidden" name="received" value="<?= empty($d['original_received_at']) ? '1' : '0' ?>">
+          <button class="mt-btn <?= empty($d['original_received_at']) ? '' : 'mt-btn--ghost' ?> prk-btn-sm" type="submit"><?= empty($d['original_received_at']) ? 'Oryginał otrzymany' : 'Cofnij „oryginał otrzymany”' ?><span class="visually-hidden">: <?= h($d['title']) ?></span></button>
+        </form>
+        <?php endif; ?>
+        <?php if ($canWrite): ?>
+        <form method="post" enctype="multipart/form-data" action="<?= h(route('praktyki.doc.scan', ['id' => $id, 'docId' => $d['id']])) ?>" class="prk-inline mt-2">
+          <?= Router::csrfField() ?>
+          <label for="sc-<?= (int)$d['id'] ?>" style="font-size:.85rem;text-transform:none;letter-spacing:0"><?= empty($d['scan_path']) ? 'Wgraj skan podpisanego dokumentu' : 'Zastąp skan' ?><span class="visually-hidden">: <?= h($d['title']) ?></span></label>
+          <input id="sc-<?= (int)$d['id'] ?>" type="file" name="scan" accept="application/pdf,image/jpeg,image/png" required aria-describedby="sc-h-<?= (int)$d['id'] ?>">
+          <button class="mt-btn mt-btn--ghost prk-btn-sm" type="submit">Wgraj skan</button>
+          <span class="prk-hint" id="sc-h-<?= (int)$d['id'] ?>">PDF, JPG albo PNG do 20 MB. Status zmieni się na „podpisany”.</span>
+        </form>
+        <?php endif; ?>
         <?php if ($canWrite): ?>
         <form method="post" action="<?= h(route('praktyki.doc.update', ['id' => $id, 'docId' => $d['id']])) ?>" class="prk-inline mt-2">
           <?= Router::csrfField() ?>
@@ -196,8 +219,9 @@ $sigLabels = ['do_podpisu' => 'Do podpisu', 'podpisany' => 'Podpisany', 'odrzuco
     <form method="post" action="<?= h(route('praktyki.doc.generate', ['id' => $id])) ?>" class="prk-form prk-grid prk-grid--3">
       <?= Router::csrfField() ?>
       <div><label for="dk-kind">Rodzaj</label><select id="dk-kind" name="kind"><?php foreach (INTERNSHIP_DOC_KINDS as $k => [$l]): ?><option value="<?= h($k) ?>"><?= h($l) ?></option><?php endforeach; ?></select></div>
-      <div><label for="dk-ezd">Koszulka EZD (id, opcjonalnie)</label><input id="dk-ezd" type="number" name="ezd_sprawa_id" min="0" aria-describedby="dk-ezd-h"><p class="prk-hint" id="dk-ezd-h">Plik zostanie dołączony do sprawy (JRWA 143).</p></div>
+      <div><label for="dk-ezd">Inna koszulka EZD (id, opcjonalnie)</label><input id="dk-ezd" type="number" name="ezd_sprawa_id" min="0" aria-describedby="dk-ezd-h"><p class="prk-hint" id="dk-ezd-h">Puste = koszulka tej praktyki (JRWA <?= h(InternshipEzd::jrwa()) ?>).</p></div>
       <div style="align-self:center"><label style="display:inline-flex;gap:.4rem;align-items:center;text-transform:none;letter-spacing:0;font-size:.95rem;color:var(--pvm-ink)"><input type="checkbox" name="share" value="1" style="width:auto;min-height:0"> Udostępnij od razu w panelu WWW</label></div>
+      <div class="full"><label style="display:inline-flex;gap:.4rem;align-items:center;text-transform:none;letter-spacing:0;font-size:.95rem;color:var(--pvm-ink)"><input type="checkbox" name="send_podanie" value="1" checked style="width:auto;min-height:0"> Przy podaniu: wyślij kandydatowi e-mail z instrukcją i nowym kodem dostępu</label></div>
       <div class="full"><button class="mt-btn" type="submit">Wygeneruj DOCX</button>
         <p class="prk-hint">Zaświadczenie podstawia sumę godzin zatwierdzonych w dzienniku. Dokument dostaje numer i kod QR z rejestru dokumentów oraz sumę SHA-256.</p></div>
     </form>

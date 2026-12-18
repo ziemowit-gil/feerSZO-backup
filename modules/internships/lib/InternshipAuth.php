@@ -62,7 +62,7 @@ final class InternshipAuth
             throw new InternshipAuthException('Nieobsługiwany format tokenu.', 401);
         }
         $i = $iid ? InternshipService::find($iid) : null;
-        if (!$i || (int)$i['portal_access'] !== 1 || !in_array($i['status'], INTERNSHIP_ACTIVE, true) || $i['anonymized_at'] !== null) {
+        if (!$i || (int)$i['portal_access'] !== 1 || !in_array($i['status'], INTERNSHIP_PORTAL, true) || $i['anonymized_at'] !== null) {
             throw new InternshipAuthException('Dostęp do panelu praktyk jest nieaktywny. Skontaktuj się z opiekunem praktyki.', 403);
         }
         return self::$internship = $i;
@@ -81,7 +81,7 @@ final class InternshipAuth
         $email = mb_strtolower((string)($u['primaryEmail'] ?? ''));
         if ($email === '') return 0;
         $row = db_one("SELECT i.id FROM internships i JOIN crm_contacts c ON c.id = i.crm_contact_id
-                        WHERE lower(c.email) = ? AND i.portal_access = 1 AND i.logto_user_id IS NULL AND i.status IN ('zaakceptowane','umowa','w_trakcie')
+                        WHERE lower(c.email) = ? AND i.portal_access = 1 AND i.logto_user_id IS NULL AND i.status IN ('nowe','rozmowa','zaakceptowane','umowa','w_trakcie')
                      ORDER BY i.id DESC LIMIT 1", [$email]);
         if (!$row) return 0;
         db()->prepare("UPDATE internships SET logto_user_id = ? WHERE id = ?")->execute([$sub, (int)$row['id']]);

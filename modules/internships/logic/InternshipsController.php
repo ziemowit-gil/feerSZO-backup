@@ -138,8 +138,10 @@ final class InternshipsController
         $this->load($id, true);
         return $this->guard(function () use ($id) {
             $u = current_user();
-            InternshipDocs::generate($id, (string)($_POST['kind'] ?? ''), $this->uid(), (string)($u['name'] ?? ''), !empty($_POST['share']), (int)($_POST['ezd_sprawa_id'] ?? 0));
-            flash_set('success', 'Wygenerowano dokument (DOCX z kodem i sumą SHA-256).');
+            $kind = (string)($_POST['kind'] ?? '');
+            InternshipDocs::generate($id, $kind, $this->uid(), (string)($u['name'] ?? ''), !empty($_POST['share']), (int)($_POST['ezd_sprawa_id'] ?? 0));
+            $mailed = $kind === 'podanie' && !empty($_POST['send_podanie']) ? InternshipService::sendApplicationForm($id, $this->uid()) : 0;
+            flash_set('success', 'Wygenerowano dokument (DOCX z kodem i sumą SHA-256).' . ($mailed ? ' Wysłano kandydatowi e-mail z podaniem i nowym kodem dostępu.' : ''));
         }, 'praktyki.show', ['id' => $id], '#dokumenty');
     }
 
@@ -163,6 +165,47 @@ final class InternshipsController
         $d = db_one("SELECT * FROM internship_documents WHERE id = ? AND internship_id = ?", [$docId, $id]);
         if (!$d || !$d['file_path']) { http_response_code(404); return 'Brak pliku.'; }
         InternshipDocs::stream($d);
+    }
+
+    public function docScan(int $id, int $docId): ?string
+    {
+        $this->load($id, true);
+        return $this->guard(function () use ($id, $docId) {
+            $d = db_one("SELECT * FROM internship_documents WHERE id = ? AND internship_id = ?", [$docId, $id]);
+            if (!$d) throw new InternshipValidationException(['scan' => 'Nie ma takiego dokumentu.']);
+            InternshipDocs::storeScan($d, $_FILES['scan'] ?? [], $this->uid());
+            flash_set('success', 'Wgrano skan „' . $d['title'] . '”. Status podpisu: podpisany.');
+        }, 'praktyki.show', ['id' => $id], '#dokumenty');
+    }
+
+    public function docOriginal(int $id, int $docId): ?string
+    {
+        $this->load($id, true);
+        return $this->guard(function () use ($id, $docId) {
+            $on = !empty($_POST['received']);
+            db()->prepare("UPDATE internship_documents SET original_received_at = " . ($on ? "datetime('now')" : 'NULL') . ", original_received_by = ? WHERE id = ? AND internship_id = ?")
+                ->execute([$on ? $this->uid() : null, $docId, $id]);
+            InternshipService::event($id, 'oryginal', ($on ? 'Oryginał otrzymany' : 'Cofnięto „oryginał otrzymany”') . ' — dokument #' . $docId, $this->uid());
+            flash_set('success', $on ? 'Zapisano: oryginał otrzymany.' : 'Cofnięto oznaczenie oryginału.');
+        }, 'praktyki.show', ['id' => $id], '#dokumenty');
+    }
+
+    public function ezdCase(int $id): ?string
+    {
+        $this->load($id, true);
+        return $this->guard(function () use ($id) {
+            $sid = InternshipEzd::ensureCase($id, $this->uid());
+            if (!$sid) throw new InternshipValidationException(['ezd' => 'Nie udało się założyć koszulki EZD — szczegóły w historii praktyki.']);
+            flash_set('success', 'Koszulka EZD jest gotowa.');
+        }, 'praktyki.show', ['id' => $id]);
+    }
+
+    public function docScanDownload(int $id, int $docId): ?string
+    {
+        $this->load($id);
+        $d = db_one("SELECT * FROM internship_documents WHERE id = ? AND internship_id = ?", [$docId, $id]);
+        if (!$d || !$d['scan_path']) { http_response_code(404); return 'Brak skanu.'; }
+        InternshipDocs::streamScan($d);
     }
 
     public function token(int $id): ?string

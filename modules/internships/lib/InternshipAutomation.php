@@ -60,6 +60,18 @@ final class InternshipAutomation
                 $out['alert_docs']++;
             }
         }
+        $out['alert_original'] = 0;
+        foreach (db_all("SELECT d.id, d.internship_id, d.title, d.original_due FROM internship_documents d JOIN internships i ON i.id = d.internship_id
+                          WHERE d.original_due IS NOT NULL AND d.original_due < ? AND d.original_received_at IS NULL AND i.anonymized_at IS NULL", [$today]) as $d) {
+            $i = InternshipService::find((int)$d['internship_id']);
+            if (!$i || !self::flag($i, "orig{$d['id']}:{$d['original_due']}")) continue;
+            $txt = internshipNumber((int)$i['id']) . " — {$i['person_name']}: nie dotarł oryginał dokumentu „{$d['title']}” (termin {$d['original_due']}).";
+            InternshipService::notifyCoordinators('Brak oryginału dokumentu praktyki', $txt, (int)$i['id']);
+            self::mail((string)$i['person_email'], (string)$i['person_name'], 'Przypomnienie: oryginał podania ' . internshipNumber((int)$i['id']),
+                "Nie otrzymaliśmy jeszcze oryginału dokumentu „{$d['title']}”. Wyślij go pocztą na adres: " . INTERNSHIP_POSTAL_ADDRESS
+                . ', dopisując na kopercie numer ' . internshipNumber((int)$i['id']) . '. Jeśli już wysłano, zignoruj tę wiadomość.', (int)$i['id']);
+            $out['alert_original']++;
+        }
         return $out;
     }
 

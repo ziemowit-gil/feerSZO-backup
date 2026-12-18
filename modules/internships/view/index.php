@@ -58,7 +58,7 @@ $u = static fn(array $q): string => route('praktyki.index') . '?' . http_build_q
     <tbody>
     <?php foreach ($rows as $r): $pct = $r['required_hours'] > 0 ? min(100, (int)round($r['completed_hours'] / $r['required_hours'] * 100)) : null; ?>
       <tr>
-        <td><a href="<?= h(route('praktyki.show', ['id' => $r['id']])) ?>"><strong><?= h($r['person_name']) ?></strong></a><br><span class="mt-no"><?= h($r['person_email']) ?></span></td>
+        <td><a href="<?= h(route('praktyki.show', ['id' => $r['id']])) ?>"><strong><?= h($r['person_name']) ?></strong></a><br><span class="mt-no"><?= h(internshipNumber((int)$r['id'])) ?> · <?= h($r['person_email']) ?></span></td>
         <td><?= h(INTERNSHIP_TYPES[$r['type']]) ?><br><span class="mt-no"><?= h($r['organization_name'] ?: '—') ?></span></td>
         <td><?= prkStatus($r['status']) ?><?php if ((int)$r['logs_pending'] > 0): ?> <span class="mt-badge mt-badge--warn"><?= (int)$r['logs_pending'] ?> do zatw.</span><?php endif; ?></td>
         <td><?= h(prkDate($r['start_date'])) ?> – <?= h(prkDate($r['end_date'])) ?></td>
