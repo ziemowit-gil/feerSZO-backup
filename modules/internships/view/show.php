@@ -89,6 +89,12 @@ $sigLabels = ['do_podpisu' => 'Do podpisu', 'podpisany' => 'Podpisany', 'odrzuco
         </fieldset>
         <label for="st-note" class="mt-3">Notatka (trafia do historii CRM)</label>
         <textarea id="st-note" name="note" rows="2"></textarea>
+        <?php if (InternshipMail::enabled()): ?>
+        <div class="form-check mt-2"><input class="form-check-input" type="checkbox" name="send_mail" id="st-mail" value="1" checked style="width:auto;min-height:0">
+          <label class="form-check-label" for="st-mail" style="text-transform:none;letter-spacing:0;font-size:.95rem;color:var(--pvm-ink)">Wyślij e-mail o nowym etapie<?= !empty($i['person_email']) ? ' na ' . h($i['person_email']) : '' ?></label></div>
+        <div class="form-check"><input class="form-check-input" type="checkbox" name="note_in_mail" id="st-note-mail" value="1" style="width:auto;min-height:0">
+          <label class="form-check-label" for="st-note-mail" style="text-transform:none;letter-spacing:0;font-size:.95rem;color:var(--pvm-ink)">Dołącz notatkę do e-maila jako wiadomość od koordynatora</label></div>
+        <?php endif; ?>
         <div class="prk-actions"><button class="mt-btn" type="submit">Zapisz status</button></div>
       </form>
     </aside>

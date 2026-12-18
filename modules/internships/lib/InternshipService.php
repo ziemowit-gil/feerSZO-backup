@@ -9,6 +9,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/internshipsSchema.php';
+require_once __DIR__ . '/InternshipMail.php';
 require_once dirname(__DIR__, 3) . '/includes/crm.php';
 require_once dirname(__DIR__, 3) . '/includes/crm_relations.php';
 require_once dirname(__DIR__, 3) . '/modules/audit_logs/logic/audit_logs.php';
@@ -172,6 +173,7 @@ final class InternshipService
         }
         audit_log('internships.apply', ['internship_id' => $id, 'crm_contact_id' => $contactId, 'created_contact' => $created]);
         self::notifyCoordinators('Nowe zgłoszenie na praktykę/staż', $name . ' — ' . INTERNSHIP_TYPES[$d['type']], $id);
+        try { InternshipMail::send(self::find($id) ?? [], 'zgloszenie'); } catch (\Throwable $e) { error_log('internships mail: ' . $e->getMessage()); }
         return ['internship_id' => $id, 'crm_contact_id' => $contactId, 'created_contact' => $created];
     }
 
@@ -219,7 +221,7 @@ final class InternshipService
         return $id;
     }
 
-    public static function setStatus(int $id, string $to, int $uid, string $note = ''): void
+    public static function setStatus(int $id, string $to, int $uid, string $note = '', bool $mail = true, string $mailNote = ''): int
     {
         $i = self::find($id);
         if (!$i) throw new RuntimeException('Nie ma takiej praktyki.');
@@ -241,6 +243,13 @@ final class InternshipService
                 'description' => $note, 'status' => 'done', 'created_by' => $uid, 'completed_at' => date('Y-m-d H:i:s'), 'created_at' => date('Y-m-d H:i:s')]);
         } catch (\Throwable $e) { /* historia CRM pomocnicza */ }
         audit_log('internships.status', ['internship_id' => $id, 'from' => $i['status'], 'to' => $to]);
+        if (!$mail) return 0;
+        try {
+            return InternshipMail::send(self::find($id) ?? [], $to, $mailNote, $uid);
+        } catch (\Throwable $e) {
+            error_log('internships mail: ' . $e->getMessage());
+            return 0;
+        }
     }
 
     // ── dziennik praktyk ──────────────────────────────────────────────────────

@@ -107,8 +107,10 @@ final class InternshipsController
     {
         $this->load($id, true);
         return $this->guard(function () use ($id) {
-            InternshipService::setStatus($id, (string)($_POST['status'] ?? ''), $this->uid(), trim((string)($_POST['note'] ?? '')));
-            flash_set('success', 'Zmieniono status.');
+            $note = trim((string)($_POST['note'] ?? ''));
+            $mail = !empty($_POST['send_mail']);
+            $sent = InternshipService::setStatus($id, (string)($_POST['status'] ?? ''), $this->uid(), $note, $mail, $mail && !empty($_POST['note_in_mail']) ? $note : '');
+            flash_set('success', 'Zmieniono status.' . ($mail ? ($sent ? ' Wysłano e-mail do osoby.' : ' E-mail nie został wysłany (brak adresu albo powiadomienia wyłączone).') : ''));
         }, 'praktyki.show', ['id' => $id]);
     }
 
