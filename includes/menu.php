@@ -522,6 +522,8 @@ function _menu_editor(): array {
     if (module_enabled('rekrutacja_enabled')
         && (is_admin() || !empty(current_user()['rekrutacja_operator'])))
         $obs_g[] = _mi('Nabór','/rekrutacja/index.php','bi-person-plus',['match'=>'/rekrutacja/','kw'=>'nabór rekrutacja kandydaci cv wolontariusze pracownicy zgłoszenia']);
+    if (is_admin() || (function_exists('can_read') && can_read('internships')))
+        $obs_g[] = _mi('Praktyki i staże','/modules/internships/router.php','bi-mortarboard',['match'=>'/modules/internships/','kw'=>'praktyki staże praktykanci stażyści pup uczelnia dziennik praktyk zaświadczenie']);
     if (module_enabled('messages_enabled'))
         $obs_g[] = _mi('Wiadomości','/admin/messages.php','bi-chat-dots',['match'=>'/admin/messages','badge'=>$cnt['msg'],'kw'=>'wiadomości czat','attr'=>'data-msg-sb-badge']);
     if (module_enabled('events_enabled'))

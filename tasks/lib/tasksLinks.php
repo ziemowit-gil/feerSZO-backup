@@ -21,6 +21,7 @@ const TASKS_LINK_TYPES = [
     'ti_client'   => 'Uczestnik TI',
     'contract'    => 'Umowa',
     'action'      => 'Działanie',
+    'internship'  => 'Praktyka / staż',
 ];
 const TASKS_LINK_CONTRACT_TYPES = ['wolontariat', 'zlecenie', 'dzielo', 'praca', 'inne', 'powierzenie', 'uslugi', 'szk'];
 
@@ -91,6 +92,14 @@ function tasksLinksDescribe(string $type, string $ref): array
                 $out['title'] = (string)$c['name'];
                 $acc = db_one("SELECT MIN(id) AS id FROM k30_ti_student_accounts WHERE client_id=?", [(int)$ref]);
                 $out['url'] = APP_URL . '/karty30/ti/dydaktyk/konta.php' . (!empty($acc['id']) ? '?selected=' . (int)$acc['id'] : '');
+                break;
+            case 'internship':
+                $i = db_one("SELECT i.id, c.imie_nazwisko FROM internships i JOIN crm_contacts c ON c.id = i.crm_contact_id WHERE i.id=?", [(int)$ref]);
+                if (!$i) break;
+                $out['exists'] = true;
+                $out['can'] = is_admin() || can_read('internships');
+                $out['title'] = 'Praktyka: ' . trim((string)$i['imie_nazwisko']);
+                $out['url'] = rtrim(APP_URL, '/') . '/modules/internships/router.php?_route=/' . (int)$ref;
                 break;
             case 'action':
                 $a = db_one("SELECT id, nazwa FROM actions WHERE id=?", [(int)$ref]);
